@@ -47,7 +47,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenGuide
 }) => {
   const [activeTab, setActiveTab] = useState<
-    'all' | 'exams' | 'solver' | 'cohorts' | 'gamification' | 'portals' | 'database'
+    'all' | 'exams' | 'solver' | 'cohorts' | 'gamification' | 'portals'
   >('all');
 
   // Interactive sample quiz state on the landing page
@@ -259,8 +259,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             { id: 'solver', label: 'AI STEM & Vision OCR', icon: Brain },
             { id: 'cohorts', label: '5 Age Cohorts (5–60)', icon: GraduationCap },
             { id: 'gamification', label: 'Streaks & Gamification', icon: Flame },
-            { id: 'portals', label: 'Portals, OTP & Portfolio', icon: Users },
-            { id: 'database', label: 'MySQL Cloud & Ledgers', icon: Database }
+            { id: 'portals', label: 'Portals, OTP & Portfolio', icon: Users }
           ].map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -620,57 +619,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="font-bold text-purple-600 hover:text-purple-800 flex items-center gap-1 cursor-pointer"
                 >
                   <span>Access Portals</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Module 7: MySQL Cloud Database & Cryptographic Ledgers */}
-          {(activeTab === 'all' || activeTab === 'database') && (
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-md hover:shadow-xl transition-all flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 font-bold mb-4 group-hover:scale-110 transition-transform">
-                  <Database className="w-6 h-6" />
-                </div>
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                    Centralized Cloud
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-500">MySQL Cloud Database</span>
-                </div>
-                <h3 className="text-lg font-black text-slate-900 mb-2">
-                  Cloud Synchronization & Conduction Ledgers
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed mb-4">
-                  Multi-machine real-time synchronization backed by MySQL Cloud Database with resilient event queuing, OTP verification, and cryptographic audit logs.
-                </p>
-                <ul className="space-y-2 text-xs text-slate-700">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span><strong>MySQL Cloud:</strong> Relational tables, views &amp; feedback tickets</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span><strong>Cryptographic Ledgers:</strong> SHA-256 test conduction signatures</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span><strong>Database OTP Verification:</strong> 6-digit email OTPs stored in auth_otps</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span><strong>Autonomous Scheduler:</strong> Daily exam, practice, and quiz generators</span>
-                  </li>
-                </ul>
-              </div>
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">SHA-256 Authenticated</span>
-                <button
-                  onClick={onOpenSignIn}
-                  className="font-bold text-emerald-600 hover:text-emerald-800 flex items-center gap-1 cursor-pointer"
-                >
-                  <span>View Database</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
