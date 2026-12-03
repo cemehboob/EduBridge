@@ -243,24 +243,24 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
               <div className="text-2xl sm:text-3xl font-black text-white">100%</div>
               <div className="text-xs text-emerald-200 font-semibold mt-1">Real-Time Cloud Sync</div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Prisma Postgres • SHA-256 Ledger</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">MySQL Cloud • SHA-256 Ledger</div>
             </div>
           </div>
 
         </div>
       </section>
 
-      {/* ==================== FUNCTIONAL MODULES NAV ==================== */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-20">
-        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-2 sm:p-3 flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto">
+      {/* ==================== FUNCTIONAL MODULES NAV (Full-Page Width) ==================== */}
+      <section className="w-full px-3 sm:px-6 lg:px-10 -mt-6 relative z-20">
+        <div className="w-full bg-white rounded-2xl shadow-xl border border-slate-200 p-2 sm:p-3 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           {[
             { id: 'all', label: 'All Capabilities', icon: Layers },
             { id: 'exams', label: 'Multi-Exam Mastery', icon: Award },
-            { id: 'solver', label: 'AI STEM & Voice Solver', icon: Brain },
-            { id: 'cohorts', label: '5 Age Cohorts', icon: GraduationCap },
+            { id: 'solver', label: 'AI STEM & Vision OCR', icon: Brain },
+            { id: 'cohorts', label: '5 Age Cohorts (5–60)', icon: GraduationCap },
             { id: 'gamification', label: 'Streaks & Gamification', icon: Flame },
-            { id: 'portals', label: 'Role-Based Portals', icon: Users },
-            { id: 'database', label: 'Prisma Postgres & Ledgers', icon: Database }
+            { id: 'portals', label: 'Portals, OTP & Portfolio', icon: Users },
+            { id: 'database', label: 'MySQL Cloud & Ledgers', icon: Database }
           ].map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -282,6 +282,17 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              document.getElementById('homepage-feedback')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 transition-all cursor-pointer"
+          >
+            <MessageSquare className="w-4 h-4 text-indigo-500" />
+            <span>Feedback</span>
+          </button>
         </div>
       </section>
 
@@ -294,7 +305,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             Complete EduBridge Functional Matrix
           </h2>
           <p className="text-slate-600 text-sm mt-2">
-            Every feature is architected for academic excellence, accessible across devices, and authoritatively logged in Prisma Postgres.
+            Every feature is architected for academic excellence, accessible across devices, and authoritatively logged in MySQL Cloud Database.
           </p>
         </div>
 
@@ -615,7 +626,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           )}
 
-          {/* Module 7: Prisma Postgres & Cryptographic Ledgers */}
+          {/* Module 7: MySQL Cloud Database & Cryptographic Ledgers */}
           {(activeTab === 'all' || activeTab === 'database') && (
             <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-md hover:shadow-xl transition-all flex flex-col justify-between group">
               <div>
@@ -626,18 +637,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
                     Centralized Cloud
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-500">Prisma Postgres</span>
+                  <span className="text-[11px] font-semibold text-slate-500">MySQL Cloud Database</span>
                 </div>
                 <h3 className="text-lg font-black text-slate-900 mb-2">
                   Cloud Synchronization & Conduction Ledgers
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed mb-4">
-                  Multi-machine real-time synchronization backed by Prisma Postgres high-performance database with resilient event queuing and cryptographic audit logs.
+                  Multi-machine real-time synchronization backed by MySQL Cloud Database with resilient event queuing, OTP verification, and cryptographic audit logs.
                 </p>
                 <ul className="space-y-2 text-xs text-slate-700">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span><strong>Prisma Postgres:</strong> 23 relational tables & views with pooled connections</span>
+                    <span><strong>MySQL Cloud:</strong> Relational tables, views &amp; feedback tickets</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
