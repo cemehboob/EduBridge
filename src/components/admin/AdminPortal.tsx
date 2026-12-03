@@ -877,16 +877,6 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               <Database className="w-3.5 h-3.5 shrink-0" />
               <span>Database &amp; Setup (23 Objects)</span>
             </button>
-            <button
-              type="button"
-              onClick={() => { sound.playClick(); syncActivities(); }}
-              disabled={isSyncingServer}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer transition-all shadow-2xs"
-              title="Pull latest activities across all machines from central server"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingServer ? 'animate-spin text-indigo-600' : 'text-indigo-600'}`} />
-              <span>{isSyncingServer ? 'Syncing...' : `Sync Now (${lastSyncTime})`}</span>
-            </button>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Central Vault Online ({allActivities.length} Activities)</span>
