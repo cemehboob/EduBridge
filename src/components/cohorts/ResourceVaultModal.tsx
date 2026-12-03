@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Download,
@@ -8,10 +8,14 @@ import {
   CheckCircle2,
   Sparkles,
   BookOpen,
-  Filter
+  Filter,
+  RefreshCw,
+  Plus,
+  Database
 } from 'lucide-react';
 import { AgeCohortId, ResourceVaultItem } from '../../types';
-import { resourceVaultItems } from '../../data/ageCohortsData';
+import { resourceVaultItems as SEED_RESOURCE_VAULT_ITEMS } from '../../data/ageCohortsData';
+import { StorageService } from '../../services/storage';
 import { sound } from '../../utils/audio';
 
 interface ResourceVaultModalProps {
@@ -27,12 +31,49 @@ export const ResourceVaultModal: React.FC<ResourceVaultModalProps> = ({
 }) => {
   const [selectedCohort, setSelectedCohort] = useState<string>(defaultCohort || 'all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeItem, setActiveItem] = useState<ResourceVaultItem>(resourceVaultItems[0]);
+  const [vaultItems, setVaultItems] = useState<ResourceVaultItem[]>(SEED_RESOURCE_VAULT_ITEMS);
+  const [activeItem, setActiveItem] = useState<ResourceVaultItem>(SEED_RESOURCE_VAULT_ITEMS[0]);
   const [copied, setCopied] = useState(false);
+  const [dbSource, setDbSource] = useState<'database' | 'seed'>('seed');
+  const [loadingDb, setLoadingDb] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newCategory, setNewCategory] = useState('Study Guide');
+  const [newCohort, setNewCohort] = useState<AgeCohortId>('academy');
+  const [newBadge, setNewBadge] = useState('DB Resource');
+  const [newDescription, setNewDescription] = useState('');
+  const [newContent, setNewContent] = useState('');
+  const [savingItem, setSavingItem] = useState(false);
+
+  const activeUser = StorageService.getActiveUser();
+  const canManageResources = activeUser?.role === 'admin' || activeUser?.role === 'teacher';
+
+  const loadVaultFromDb = async () => {
+    setLoadingDb(true);
+    try {
+      const res = await fetch('/api/resources');
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && Array.isArray(data.items) && data.items.length > 0) {
+        setVaultItems(data.items);
+        setDbSource(data.source === 'database' ? 'database' : 'seed');
+        setActiveItem((prev) => data.items.find((i: ResourceVaultItem) => i.id === prev?.id) || data.items[0]);
+      }
+    } catch {
+      setDbSource('seed');
+    } finally {
+      setLoadingDb(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      loadVaultFromDb();
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const filteredItems = resourceVaultItems.filter((item) => {
+  const filteredItems = vaultItems.filter((item) => {
     const matchesCohort = selectedCohort === 'all' || item.cohort === selectedCohort;
     const matchesSearch =
       item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -93,6 +134,49 @@ export const ResourceVaultModal: React.FC<ResourceVaultModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleCreateResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newDescription.trim() || !newContent.trim()) return;
+    sound.playClick();
+    setSavingItem(true);
+    const cohortLabels: Record<AgeCohortId, string> = {
+      early: 'Ages 5–8: Little Explorers',
+      junior: 'Ages 9–14: Junior Scholars',
+      academy: 'Ages 15–24: Academy & Exams',
+      pro: 'Ages 25–54: Professional Fluency',
+      senior: 'Ages 55+: Golden Age'
+    };
+    try {
+      const res = await fetch('/api/resources', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cohort: newCohort,
+          cohortLabel: cohortLabels[newCohort],
+          title: newTitle.trim(),
+          category: newCategory.trim() || 'Study Guide',
+          description: newDescription.trim(),
+          badge: newBadge.trim() || 'DB Resource',
+          printableContent: newContent
+        })
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && Array.isArray(data.items)) {
+        sound.playSuccess();
+        setVaultItems(data.items);
+        setDbSource('database');
+        const created = data.items.find((i: ResourceVaultItem) => i.id === data.id);
+        if (created) setActiveItem(created);
+        setShowAddForm(false);
+        setNewTitle('');
+        setNewDescription('');
+        setNewContent('');
+      }
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div className="bg-white w-full max-w-6xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
@@ -108,6 +192,10 @@ export const ResourceVaultModal: React.FC<ResourceVaultModalProps> = ({
                 <h2 className="text-xl font-black tracking-tight">EduBridge Universal Resource Vault</h2>
                 <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/20 text-white">
                   Ages 5 to 100+
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-200/40 text-emerald-100">
+                  <Database className="w-3 h-3" />
+                  <span>{dbSource === 'database' ? 'Database Synced' : 'Seed Ready'}</span>
                 </span>
               </div>
               <p className="text-xs text-blue-100">
@@ -148,17 +236,105 @@ export const ResourceVaultModal: React.FC<ResourceVaultModalProps> = ({
             </select>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search cheat-sheets..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
-            />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder="Search cheat-sheets..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => { sound.playClick(); loadVaultFromDb(); }}
+              disabled={loadingDb}
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              title="Reload resources from database"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingDb ? 'animate-spin' : ''}`} />
+            </button>
+            {canManageResources && (
+              <button
+                type="button"
+                onClick={() => { sound.playClick(); setShowAddForm(!showAddForm); }}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{showAddForm ? 'Close' : 'Add Resource'}</span>
+              </button>
+            )}
           </div>
         </div>
+
+        {showAddForm && canManageResources && (
+          <form onSubmit={handleCreateResource} className="p-4 bg-indigo-50/60 border-b border-indigo-200 space-y-2.5 shrink-0">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Resource Title *"
+                className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs"
+              />
+              <input
+                type="text"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="Category (e.g., IELTS Writing)"
+                className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs"
+              />
+              <select
+                value={newCohort}
+                onChange={(e) => setNewCohort(e.target.value as AgeCohortId)}
+                className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-bold"
+              >
+                <option value="early">Ages 5–8: Little Explorers</option>
+                <option value="junior">Ages 9–14: Junior Scholars</option>
+                <option value="academy">Ages 15–24: Academy &amp; Exams</option>
+                <option value="pro">Ages 25–54: Professional Fluency</option>
+                <option value="senior">Ages 55+: Golden Age</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                required
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                placeholder="Short description *"
+                className="sm:col-span-2 px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs"
+              />
+              <input
+                type="text"
+                value={newBadge}
+                onChange={(e) => setNewBadge(e.target.value)}
+                placeholder="Badge label"
+                className="px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs"
+              />
+            </div>
+            <textarea
+              rows={3}
+              required
+              value={newContent}
+              onChange={(e) => setNewContent(e.target.value)}
+              placeholder="Printable study sheet content *"
+              className="w-full px-3 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-mono"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingItem}
+                className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                {savingItem ? 'Saving to Database...' : 'Save Resource to Database'}
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Split Content: Left List / Right Preview */}
         <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
@@ -167,7 +343,50 @@ export const ResourceVaultModal: React.FC<ResourceVaultModalProps> = ({
           <div className="md:col-span-5 border-r border-slate-200 overflow-y-auto p-3 space-y-2.5 bg-slate-50/50">
             {filteredItems.map((item) => {
               const isSelected = activeItem.id === item.id;
-              return (
+              const handleCreateResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newDescription.trim() || !newContent.trim()) return;
+    sound.playClick();
+    setSavingItem(true);
+    const cohortLabels: Record<AgeCohortId, string> = {
+      early: 'Ages 5–8: Little Explorers',
+      junior: 'Ages 9–14: Junior Scholars',
+      academy: 'Ages 15–24: Academy & Exams',
+      pro: 'Ages 25–54: Professional Fluency',
+      senior: 'Ages 55+: Golden Age'
+    };
+    try {
+      const res = await fetch('/api/resources', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cohort: newCohort,
+          cohortLabel: cohortLabels[newCohort],
+          title: newTitle.trim(),
+          category: newCategory.trim() || 'Study Guide',
+          description: newDescription.trim(),
+          badge: newBadge.trim() || 'DB Resource',
+          printableContent: newContent
+        })
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && Array.isArray(data.items)) {
+        sound.playSuccess();
+        setVaultItems(data.items);
+        setDbSource('database');
+        const created = data.items.find((i: ResourceVaultItem) => i.id === data.id);
+        if (created) setActiveItem(created);
+        setShowAddForm(false);
+        setNewTitle('');
+        setNewDescription('');
+        setNewContent('');
+      }
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  return (
                 <div
                   key={item.id}
                   onClick={() => {

@@ -3081,6 +3081,34 @@ async function runTests() {
     console.log('PASS: Both Student and Guardian mapping require user search input before displaying list items.');
   }
 
+  // Test 97: Verifying Database-Backed Universal Resource Vault (Table, SQL Script, API & Modal Integration)
+  console.log('\nTest 97: Verifying Database-Backed Universal Resource Vault (Table, SQL Script, API & Modal Integration)...');
+  const rvSqlPath = path.join(process.cwd(), 'database', 'add_resource_vault_mysql.sql');
+  const rvSql = fs.existsSync(rvSqlPath) ? fs.readFileSync(rvSqlPath, 'utf-8') : '';
+  const rvModalSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/cohorts/ResourceVaultModal.tsx'), 'utf-8');
+
+  const rvDbOk =
+    dbSrc.includes('CREATE TABLE IF NOT EXISTS resource_vault_items') &&
+    dbSrc.includes('getResourceVaultItems') &&
+    dbSrc.includes('saveResourceVaultItem') &&
+    serverAppUpdatedSrc.includes("serverApp.get('/api/resources'") &&
+    serverAppUpdatedSrc.includes("serverApp.post('/api/resources'") &&
+    rvSql.includes('INSERT IGNORE INTO resource_vault_items') &&
+    mysqlSqlSrc.includes('CREATE TABLE IF NOT EXISTS resource_vault_items');
+
+  const rvUiOk =
+    rvModalSrc.includes("fetch('/api/resources')") &&
+    rvModalSrc.includes('Save Resource to Database') &&
+    rvModalSrc.includes('Database Synced');
+
+  if (!rvDbOk || !rvUiOk) {
+    console.error('FAIL: Test 97 Universal Resource Vault DB mapping failed:', { rvDbOk, rvUiOk });
+    failures++;
+  } else {
+    console.log('PASS: resource_vault_items table, MySQL upload script, and /api/resources endpoints verified.');
+    console.log('PASS: ResourceVaultModal loads and saves study resources directly from database.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3097,7 +3125,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 96 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 97 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

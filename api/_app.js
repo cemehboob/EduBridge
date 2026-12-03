@@ -9451,6 +9451,203 @@ var cohortQuizQuestions = [
 	},
 	...ageAdaptiveQuizzes
 ];
+// src/data/ageCohortsData.ts
+var resourceVaultItems = [
+	{
+		id: "rv1",
+		cohort: "early",
+		cohortLabel: "Ages 5–8: Little Explorers",
+		title: "Complete Phonics A–Z Chart & Sound Blends Reference",
+		category: "Early Phonics & Reading",
+		description: "Printable alphabet sound sheet with phonetic vowel markers, consonants, and key blends (SH, CH, TH, OO) for early readers.",
+		badge: "Montessori Phonics",
+		downloadFilename: "EduBridge-Early-Phonics-Reference-Ages5-8.txt",
+		printableContent: `=====================================================
+EDUBRIDGE UNIVERSAL OPEN LEARNING PLATFORM
+RESOURCE VAULT: EARLY CHILDHOOD PHONICS & BLENDS (AGES 5-8)
+=====================================================
+
+A is for Apple  • /æ/   • "The sweet red apple."
+B is for Bear   • /b/   • "The brown bear loves honey."
+C is for Cat    • /k/   • "The playful cat purrs."
+D is for Duck   • /d/   • "The yellow duck swims."
+E is for Elephant • /ɛ/ • "The gentle elephant waves."
+F is for Fish   • /f/   • "The silver fish darts fast."
+G is for Giraffe • /ɡ/  • "The tall giraffe nibbles leaves."
+H is for Horse  • /h/   • "The strong horse trots."
+I is for Igloo  • /ɪ/   • "The cozy ice igloo."
+J is for Jellyfish • /dʒ/ • "The glowing sea jellyfish."
+K is for Kite   • /k/   • "The high flying kite."
+L is for Lion   • /l/   • "The proud golden lion."
+M is for Monkey • /m/   • "The playful swinging monkey."
+N is for Nest   • /n/   • "Warm twigs in the bird nest."
+O is for Owl    • /ɒ/   • "The wise night owl."
+P is for Panda  • /p/   • "The happy bamboo panda."
+Q is for Queen  • /kw/  • "The queen in her royal crown."
+R is for Rainbow • /r/  • "Seven bright sky colors."
+S is for Sun    • /s/   • "Warm morning sunshine."
+T is for Tiger  • /t/   • "Bold orange and black stripes."
+U is for Umbrella • /ʌ/ • "Dry under rainy skies."
+V is for Violin • /v/   • "Sweet musical strings."
+W is for Whale  • /w/   • "Mighty ocean swimmer."
+X is for Xylophone • /ks/ • "Tapping pleasant chimes."
+Y is for Yacht  • /j/   • "White sailing boat."
+Z is for Zebra  • /z/   • "Running on the savannah."
+
+SPECIAL PHONIC BLENDS:
+• SH /ʃ/  - Quiet sound: Ship, Shell, Shoe
+• CH /tʃ/ - Train chime: Cheese, Chair, Cherry
+• TH /θ/  - Gentle tongue: Thumb, Think, Three
+• OO /uː/ - Owl hoot: Moon, Book, Spoon
+
+PRACTICE RULE: 10 minutes daily with cheer and high-fives!`
+	},
+	{
+		id: "rv2",
+		cohort: "junior",
+		cohortLabel: "Ages 9–14: Junior Scholars",
+		title: "Mental Math Superpower Shortcuts & Inquiry Guide",
+		category: "STEM & Math Fluency",
+		description: "Instant mental calculation algorithms: multiplying by 25, squaring numbers ending in 5, Gauss summation, and percentage breakdowns.",
+		badge: "Mental Math Logic",
+		downloadFilename: "EduBridge-Junior-Mental-Math-Shortcuts.txt",
+		printableContent: `=====================================================
+EDUBRIDGE UNIVERSAL OPEN LEARNING PLATFORM
+RESOURCE VAULT: MENTAL MATH SUPERPOWER SHORTCUTS (AGES 9-14)
+=====================================================
+
+1. SQUARING NUMBERS ENDING IN 5:
+   Rule: Multiply the tens digit by the next integer; append 25.
+   • Example: 35² → Tens digit is 3.
+     Next integer is 4.
+     3 × 4 = 12.
+     Append 25 → 1,225!
+   • Example: 65² → 6 × 7 = 42 → 4,225!
+
+2. MULTIPLYING ANY NUMBER BY 25 IN YOUR HEAD:
+   Rule: Divide the number by 4, then multiply by 100.
+   • Example: 48 × 25 → 48 ÷ 4 = 12 → 12 × 100 = 1,200!
+   • Example: 84 × 25 → 84 ÷ 4 = 21 → 2,100!
+
+3. FAST 15% AND 20% TIPS / PERCENTAGES:
+   • Step 1: Find 10% by shifting the decimal point one place left ($64.00 → $6.40).
+   • Step 2: Half of 10% gives 5% ($3.20).
+   • Step 3: Add them together for 15%: $6.40 + $3.20 = $9.60!
+
+4. GAUSS SUMMATION (1 + 2 + 3 + ... + N):
+   Formula: [N × (N + 1)] ÷ 2
+   • Sum of 1 to 20: 20 × 21 ÷ 2 = 10 × 21 = 210!
+   • Sum of 1 to 100: 100 × 101 ÷ 2 = 50 × 101 = 5,050!`
+	},
+	{
+		id: "rv3",
+		cohort: "academy",
+		cohortLabel: "Ages 15–24: Academy & Exams",
+		title: "IELTS/PTE Band 9 Essay Architecture & T/F/NG Matrix",
+		category: "High-Stakes Exam Suite",
+		description: "Complete 4-paragraph academic essay blueprint, Band 9 discourse connectors, and the definitive True vs False vs Not Given decision tree.",
+		badge: "Official Rubric Master",
+		downloadFilename: "EduBridge-Band9-Essay-TFNG-Rubric-Vault.txt",
+		printableContent: `=====================================================
+EDUBRIDGE UNIVERSAL OPEN LEARNING PLATFORM
+RESOURCE VAULT: BAND 9 ESSAY BLUEPRINT & T/F/NG MATRIX (AGES 15-24)
+=====================================================
+
+PART 1: THE BAND 9 4-PARAGRAPH ESSAY STRUCTURE:
+
+PARAGRAPH 1: INTRODUCTION (45-55 words)
+• Sentence 1 (Hook / Paraphrase): Rephrase the prompt with academic synonymy.
+• Sentence 2 (Concession): "While it is frequently argued that [Opposing View]..."
+• Sentence 3 (Thesis Statement): "...this essay will contend that [Clear Direct Position] because of [Reason A] and [Reason B]."
+
+PARAGRAPH 2: PRIMARY ARGUMENT (90-100 words)
+• Topic Sentence: "Chief among the justifications for [Position] is [Reason A]."
+• Elaboration: Explain the causal mechanism.
+• Concrete Example: Real-world citation or empirical observation.
+• Concluding Synthesis: Tie back to main thesis.
+
+PARAGRAPH 3: COUNTER-ARGUMENT & REFUTATION (90-100 words)
+• Concession: "Admittedly, skeptics contend that [Counterpoint]..."
+• Disassembly: "...nevertheless, this assertion overlooks the pivotal reality that [Rebuttal]."
+• Evidence: Concrete illustrative consequence.
+
+PARAGRAPH 4: CONCLUSION (40-50 words)
+• Summary: "In conclusion, despite [acknowledged nuance], the preponderance of evidence indicates [rephrased thesis]."
+• Forward Foresight: "Moving forward, unless [Action is taken], society risks [Consequence]."
+
+-----------------------------------------------------
+PART 2: TRUE / FALSE / NOT GIVEN (T/F/NG) DECISION TREE:
+
+• TRUE: The statement expresses the EXACT SAME meaning as the passage via accurate paraphrasing.
+• FALSE: The passage explicitly states the DIRECT OPPOSITE or a mutually exclusive fact.
+• NOT GIVEN: The passage neither confirms nor denies the claim. Even if the statement is true in real life, if the text does not mention it, the answer is strictly NOT GIVEN!`
+	},
+	{
+		id: "rv4",
+		cohort: "pro",
+		cohortLabel: "Ages 25–54: Professional Fluency",
+		title: "Executive Email Diplomacy & Salary Negotiation Cheat-Sheet",
+		category: "Workplace Fluency",
+		description: "Tactical phrasing scripts for pushing back on unrealistic deadlines, handling difficult stakeholders, and negotiating promotions with quantified data.",
+		badge: "Executive Fluency",
+		downloadFilename: "EduBridge-Executive-Email-Diplomacy-Scripts.txt",
+		printableContent: `=====================================================
+EDUBRIDGE UNIVERSAL OPEN LEARNING PLATFORM
+RESOURCE VAULT: EXECUTIVE EMAIL DIPLOMACY & SALARY SCRIPTS (AGES 25-54)
+=====================================================
+
+1. HOW TO PUSH BACK ON UNREALISTIC DEADLINES WITHOUT SAYING "NO":
+   Weak: "We cannot do this by Friday, it's impossible."
+   Diplomatic: "To ensure this project receives the analytical rigor leadership expects without introducing compliance risks, delivering by Friday would require pruning [Scope Item B]. Alternatively, we can deliver the full comprehensive scope by next Tuesday. Which option best aligns with your timeline?"
+
+2. PREVENTING SCOPE CREEP DIPLOMATICALLY:
+   Weak: "That's not in the contract."
+   Diplomatic: "I would be thrilled to incorporate this feature! Because it expands beyond our agreed initial sprint scope, I have drafted an addendum outlining the associated timeline adjustment (+4 business days). Shall we proceed with this revised schedule?"
+
+3. PERFORMANCE-BASED SALARY & TITLE ALIGNMENT SCRIPT:
+   "Given the expansion of my scope over the past twelve months—including a 24% increase in client revenue and reducing onboarding cycles by 50%—I would welcome 30 minutes to review my business impact and discuss calibrating my compensation with the Senior Lead benchmark."
+
+4. 60-SECOND ELEVATOR PITCH PACING RULE:
+   • Target Cadence: 130 to 150 words per minute.
+   • Rule of Three: Problem (15s) → Solution & Metric (30s) → Clear Call to Action (15s).`
+	},
+	{
+		id: "rv5",
+		cohort: "senior",
+		cohortLabel: "Ages 55+: Golden Age",
+		title: "Everyday Digital Safety & Cognitive Vitality Checklist",
+		category: "Senior Safety & Vitality",
+		description: "Pocket guide to identifying phishing scams, phone spoofing, secure password generation, and daily brain health exercises.",
+		badge: "Lifelong Vitality",
+		downloadFilename: "EduBridge-Senior-Digital-Safety-Checklist.txt",
+		printableContent: `=====================================================
+EDUBRIDGE UNIVERSAL OPEN LEARNING PLATFORM
+RESOURCE VAULT: SENIOR DIGITAL SAFETY & VITALITY CHECKLIST (AGES 55+)
+=====================================================
+
+GOLDEN RULES OF DIGITAL SAFETY:
+
+1. THE "STOP & BREATHE" RULE:
+   Scammers create artificial urgency ("Your account will close in 1 hour!"). Whenever a message demands immediate panic action, pause and breathe. Legitimate institutions never close accounts without written notices.
+
+2. SUSPICIOUS PHONE CALLS:
+   • If someone calls claiming to be from Microsoft, Apple, Medicare, or your bank, HANG UP immediately.
+   • Look up the official customer service number printed on your physical billing statement or credit card and call them directly.
+
+3. TEXT MESSAGE SCAMS:
+   • Never click links in texts claiming you have a stuck package with a $1.50 fee.
+   • Never share 6-digit verification codes over the phone with anyone.
+
+4. THE 4-WORD PASSPHRASE METHOD:
+   Instead of hard-to-remember passwords with random symbols, choose four friendly unrelated words:
+   "BlueCastleDancesSunny" - Easy for you to remember, practically impossible for computer scripts to crack!
+
+5. DAILY COGNITIVE VITALITY HABITS:
+   • 15 minutes of word association or crossword puzzles.
+   • Write one memory in your reflective journal each evening.
+   • Listen to articulate audiobooks or speech narrations at a gentle 0.82x pace.`
+	}
+];
 // src/services/apiService.ts
 var TOKEN_KEY = "edubridge_auth_token_v1";
 var SERVER_URL_KEY = "edubridge_central_server_url";
@@ -16171,6 +16368,23 @@ async function initializeMysqlDatabase(sql) {
       INDEX idx_feedback_created (created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS resource_vault_items (
+      id                  VARCHAR(128) PRIMARY KEY,
+      cohort              VARCHAR(64) NOT NULL,
+      cohort_label        VARCHAR(191) NOT NULL,
+      title               VARCHAR(255) NOT NULL,
+      category            VARCHAR(128) NOT NULL,
+      description         TEXT NOT NULL,
+      badge               VARCHAR(128) DEFAULT 'Study Guide',
+      printable_content   LONGTEXT NOT NULL,
+      download_filename   VARCHAR(255) NOT NULL,
+      created_at          VARCHAR(64),
+      updated_at          VARCHAR(64),
+      INDEX idx_rv_cohort (cohort),
+      INDEX idx_rv_category (category)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
 	await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
 	await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -16477,6 +16691,23 @@ async function initializeDatabase() {
   `;
 	await sql`CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_tickets(status)`;
 	await sql`CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_tickets(created_at)`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS resource_vault_items (
+      id                  TEXT PRIMARY KEY,
+      cohort              TEXT NOT NULL,
+      cohort_label        TEXT NOT NULL,
+      title               TEXT NOT NULL,
+      category            TEXT NOT NULL,
+      description         TEXT NOT NULL,
+      badge               TEXT DEFAULT 'Study Guide',
+      printable_content   TEXT NOT NULL,
+      download_filename   TEXT NOT NULL,
+      created_at          TEXT,
+      updated_at          TEXT
+    )
+  `;
+	await sql`CREATE INDEX IF NOT EXISTS idx_rv_cohort ON resource_vault_items(cohort)`;
+	await sql`CREATE INDEX IF NOT EXISTS idx_rv_category ON resource_vault_items(category)`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW mock_tests AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW practice_tests AS SELECT * FROM standard_tests WHERE test_type = 'practice'`;
@@ -17013,6 +17244,24 @@ async function seedInitialData() {
         ON CONFLICT (key) DO NOTHING
       `;
 	} catch {}
+	try {
+		const rvCountRows = await sql`SELECT COUNT(*) as count FROM resource_vault_items`;
+		if (parseInt(String(rvCountRows[0]?.count || "0"), 10) === 0) {
+			const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+			for (const item of resourceVaultItems) await sql`
+          INSERT INTO resource_vault_items (
+            id, cohort, cohort_label, title, category, description, badge, printable_content, download_filename, created_at, updated_at
+          )
+          VALUES (
+            ${item.id}, ${item.cohort}, ${item.cohortLabel}, ${item.title}, ${item.category},
+            ${item.description}, ${item.badge}, ${item.printableContent}, ${item.downloadFilename}, ${nowIso}, ${nowIso}
+          )
+          ON CONFLICT (id) DO NOTHING
+        `;
+		}
+	} catch (rvErr) {
+		console.warn("[EduBridge DB] Skipping resource_vault_items seed:", rvErr?.message);
+	}
 	console.log("[EduBridge DB] Initial Prisma Postgres seed verified.");
 }
 function safeJsonParse(val, fallback = null) {
@@ -18179,6 +18428,61 @@ var DbStorage = {
 			createdAt: r.created_at,
 			adminResponse: typeof r.admin_response === "string" ? safeJsonParse(r.admin_response, void 0) : r.admin_response || void 0
 		}));
+	},
+	getResourceVaultItems: async (cohort, q) => {
+		if (!isDbConfigured()) return resourceVaultItems;
+		let items = (await getSql()`
+      SELECT id, cohort, cohort_label, title, category, description, badge, printable_content, download_filename, created_at, updated_at
+      FROM resource_vault_items
+      ORDER BY id ASC
+    `).map((r) => ({
+			id: r.id,
+			cohort: r.cohort,
+			cohortLabel: r.cohort_label,
+			title: r.title,
+			category: r.category,
+			description: r.description,
+			badge: r.badge || "Study Guide",
+			printableContent: r.printable_content,
+			downloadFilename: r.download_filename,
+			createdAt: r.created_at,
+			updatedAt: r.updated_at
+		}));
+		if (items.length === 0) items = [...resourceVaultItems];
+		if (cohort && cohort !== "all") items = items.filter((i) => i.cohort === cohort);
+		if (q && q.trim()) {
+			const ql = q.trim().toLowerCase();
+			items = items.filter((i) => i.title.toLowerCase().includes(ql) || i.category.toLowerCase().includes(ql) || i.description.toLowerCase().includes(ql));
+		}
+		return items;
+	},
+	saveResourceVaultItem: async (item) => {
+		if (!isDbConfigured()) return;
+		const sql = getSql();
+		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO resource_vault_items (
+        id, cohort, cohort_label, title, category, description, badge, printable_content, download_filename, created_at, updated_at
+      )
+      VALUES (
+        ${item.id}, ${item.cohort}, ${item.cohortLabel}, ${item.title}, ${item.category},
+        ${item.description}, ${item.badge || "Study Guide"}, ${item.printableContent}, ${item.downloadFilename}, ${nowIso}, ${nowIso}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        cohort = EXCLUDED.cohort,
+        cohort_label = EXCLUDED.cohort_label,
+        title = EXCLUDED.title,
+        category = EXCLUDED.category,
+        description = EXCLUDED.description,
+        badge = EXCLUDED.badge,
+        printable_content = EXCLUDED.printable_content,
+        download_filename = EXCLUDED.download_filename,
+        updated_at = EXCLUDED.updated_at
+    `;
+	},
+	deleteResourceVaultItem: async (id) => {
+		if (!isDbConfigured()) return;
+		await getSql()`DELETE FROM resource_vault_items WHERE id = ${id}`;
 	}
 };
 // server/scheduler.ts
@@ -24362,6 +24666,83 @@ serverApp.post("/api/links/unmap", async (req, res) => {
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Failed to unmap relationship."
+		});
+	}
+});
+serverApp.get("/api/resources", async (req, res) => {
+	try {
+		const cohort = typeof req.query.cohort === "string" ? req.query.cohort : void 0;
+		const q = typeof req.query.q === "string" ? req.query.q : void 0;
+		const items = await DbStorage.getResourceVaultItems(cohort, q);
+		res.json({
+			success: true,
+			items,
+			source: isDbConfigured() ? "database" : "seed"
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load resource vault."
+		});
+	}
+});
+serverApp.post("/api/resources", async (req, res) => {
+	try {
+		const { id, cohort = "academy", cohortLabel = "Ages 15–24: Academy & Exams", title, category = "Study Guide", description, badge = "Study Guide", printableContent, downloadFilename } = req.body || {};
+		if (!title || !description || !printableContent) {
+			res.status(400).json({
+				success: false,
+				error: "title, description, and printableContent are required."
+			});
+			return;
+		}
+		const itemId = id || `rv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+		const safeFilename = downloadFilename || `EduBridge-${String(title).replace(/[^a-zA-Z0-9]+/g, "-").slice(0, 48)}.txt`;
+		await DbStorage.saveResourceVaultItem({
+			id: String(itemId),
+			cohort: String(cohort),
+			cohortLabel: String(cohortLabel),
+			title: String(title).trim(),
+			category: String(category).trim(),
+			description: String(description).trim(),
+			badge: String(badge).trim(),
+			printableContent: String(printableContent),
+			downloadFilename: safeFilename
+		});
+		const items = await DbStorage.getResourceVaultItems();
+		res.json({
+			success: true,
+			id: itemId,
+			items,
+			message: "Resource Vault item saved to database."
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to save resource vault item."
+		});
+	}
+});
+serverApp.delete("/api/resources/:id", async (req, res) => {
+	try {
+		const id = String(req.params.id || "").trim();
+		if (!id) {
+			res.status(400).json({
+				success: false,
+				error: "Resource ID is required."
+			});
+			return;
+		}
+		await DbStorage.deleteResourceVaultItem(id);
+		const items = await DbStorage.getResourceVaultItems();
+		res.json({
+			success: true,
+			items
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to delete resource vault item."
 		});
 	}
 });

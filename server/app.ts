@@ -2426,6 +2426,74 @@ serverApp.post('/api/links/unmap', async (req: Request, res: Response) => {
   }
 });
 
+// ==================== UNIVERSAL RESOURCE VAULT (DATABASE-BACKED) ====================
+serverApp.get('/api/resources', async (req: Request, res: Response) => {
+  try {
+    const cohort = typeof req.query.cohort === 'string' ? req.query.cohort : undefined;
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const items = await DbStorage.getResourceVaultItems(cohort, q);
+    res.json({ success: true, items, source: isDbConfigured() ? 'database' : 'seed' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load resource vault.' });
+  }
+});
+
+serverApp.post('/api/resources', async (req: Request, res: Response) => {
+  try {
+    const {
+      id,
+      cohort = 'academy',
+      cohortLabel = 'Ages 15–24: Academy & Exams',
+      title,
+      category = 'Study Guide',
+      description,
+      badge = 'Study Guide',
+      printableContent,
+      downloadFilename
+    } = req.body || {};
+
+    if (!title || !description || !printableContent) {
+      res.status(400).json({ success: false, error: 'title, description, and printableContent are required.' });
+      return;
+    }
+
+    const itemId = id || `rv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const safeFilename = downloadFilename || `EduBridge-${String(title).replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 48)}.txt`;
+
+    await DbStorage.saveResourceVaultItem({
+      id: String(itemId),
+      cohort: String(cohort),
+      cohortLabel: String(cohortLabel),
+      title: String(title).trim(),
+      category: String(category).trim(),
+      description: String(description).trim(),
+      badge: String(badge).trim(),
+      printableContent: String(printableContent),
+      downloadFilename: safeFilename
+    });
+
+    const items = await DbStorage.getResourceVaultItems();
+    res.json({ success: true, id: itemId, items, message: 'Resource Vault item saved to database.' });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to save resource vault item.' });
+  }
+});
+
+serverApp.delete('/api/resources/:id', async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Resource ID is required.' });
+      return;
+    }
+    await DbStorage.deleteResourceVaultItem(id);
+    const items = await DbStorage.getResourceVaultItems();
+    res.json({ success: true, items });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to delete resource vault item.' });
+  }
+});
+
 // Public & Authenticated Feedback Endpoints (persisted in feedback_tickets table)
 serverApp.get('/api/feedback', async (_req: Request, res: Response) => {
   try {

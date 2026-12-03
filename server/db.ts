@@ -27,6 +27,7 @@ import { initialActivities, initialQuestionAttempts } from '../src/data/activity
 import { multiExamMockTests } from '../src/data/multiExamMockTestsData';
 import { mockTests } from '../src/data/initialData';
 import { cohortQuizQuestions } from '../src/data/cohortQuizzesData';
+import { resourceVaultItems as SEED_RESOURCE_VAULT_ITEMS } from '../src/data/ageCohortsData';
 import { IELTSPracticeService } from '../src/services/ieltsPracticeService';
 import { ageAdaptiveMockTests, ageAdaptivePracticeTests, ageAdaptiveQuizzes } from '../src/data/ageAdaptiveBank';
 import { DEFAULT_COLOR_SCHEME } from '../src/utils/themeManager';
@@ -531,6 +532,24 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS resource_vault_items (
+      id                  VARCHAR(128) PRIMARY KEY,
+      cohort              VARCHAR(64) NOT NULL,
+      cohort_label        VARCHAR(191) NOT NULL,
+      title               VARCHAR(255) NOT NULL,
+      category            VARCHAR(128) NOT NULL,
+      description         TEXT NOT NULL,
+      badge               VARCHAR(128) DEFAULT 'Study Guide',
+      printable_content   LONGTEXT NOT NULL,
+      download_filename   VARCHAR(255) NOT NULL,
+      created_at          VARCHAR(64),
+      updated_at          VARCHAR(64),
+      INDEX idx_rv_cohort (cohort),
+      INDEX idx_rv_category (category)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
   // Views for MySQL
   await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
   await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
@@ -879,6 +898,25 @@ export async function initializeDatabase(): Promise<void> {
 
   await sql`CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_tickets(status)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_tickets(created_at)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS resource_vault_items (
+      id                  TEXT PRIMARY KEY,
+      cohort              TEXT NOT NULL,
+      cohort_label        TEXT NOT NULL,
+      title               TEXT NOT NULL,
+      category            TEXT NOT NULL,
+      description         TEXT NOT NULL,
+      badge               TEXT DEFAULT 'Study Guide',
+      printable_content   TEXT NOT NULL,
+      download_filename   TEXT NOT NULL,
+      created_at          TEXT,
+      updated_at          TEXT
+    )
+  `;
+
+  await sql`CREATE INDEX IF NOT EXISTS idx_rv_cohort ON resource_vault_items(cohort)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_rv_category ON resource_vault_items(category)`;
 
   // ─── Views (First-Class Database Objects for Exams, Tests, Practice, Quizzes, Configs) ───
   await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -1426,6 +1464,29 @@ export async function seedInitialData(): Promise<void> {
         ON CONFLICT (key) DO NOTHING
       `;
     } catch {}
+  }
+
+  // Seed resource_vault_items if empty
+  try {
+    const rvCountRows = await sql`SELECT COUNT(*) as count FROM resource_vault_items`;
+    const rvCount = parseInt(String(rvCountRows[0]?.count || '0'), 10);
+    if (rvCount === 0) {
+      const nowIso = new Date().toISOString();
+      for (const item of SEED_RESOURCE_VAULT_ITEMS) {
+        await sql`
+          INSERT INTO resource_vault_items (
+            id, cohort, cohort_label, title, category, description, badge, printable_content, download_filename, created_at, updated_at
+          )
+          VALUES (
+            ${item.id}, ${item.cohort}, ${item.cohortLabel}, ${item.title}, ${item.category},
+            ${item.description}, ${item.badge}, ${item.printableContent}, ${item.downloadFilename}, ${nowIso}, ${nowIso}
+          )
+          ON CONFLICT (id) DO NOTHING
+        `;
+      }
+    }
+  } catch (rvErr: any) {
+    console.warn('[EduBridge DB] Skipping resource_vault_items seed:', rvErr?.message);
   }
 
   console.log('[EduBridge DB] Initial Prisma Postgres seed verified.');
@@ -2917,5 +2978,87 @@ export const DbStorage = {
       createdAt: r.created_at,
       adminResponse: typeof r.admin_response === 'string' ? safeJsonParse(r.admin_response, undefined) : r.admin_response || undefined
     }));
+  },
+
+  getResourceVaultItems: async (cohort?: string, q?: string): Promise<any[]> => {
+    if (!isDbConfigured()) {
+      return SEED_RESOURCE_VAULT_ITEMS;
+    }
+    const sql = getSql();
+    const rows = await sql`
+      SELECT id, cohort, cohort_label, title, category, description, badge, printable_content, download_filename, created_at, updated_at
+      FROM resource_vault_items
+      ORDER BY id ASC
+    `;
+    let items = rows.map((r: any) => ({
+      id: r.id,
+      cohort: r.cohort,
+      cohortLabel: r.cohort_label,
+      title: r.title,
+      category: r.category,
+      description: r.description,
+      badge: r.badge || 'Study Guide',
+      printableContent: r.printable_content,
+      downloadFilename: r.download_filename,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at
+    }));
+    if (items.length === 0) {
+      items = [...SEED_RESOURCE_VAULT_ITEMS] as any[];
+    }
+    if (cohort && cohort !== 'all') {
+      items = items.filter((i: any) => i.cohort === cohort);
+    }
+    if (q && q.trim()) {
+      const ql = q.trim().toLowerCase();
+      items = items.filter(
+        (i: any) =>
+          i.title.toLowerCase().includes(ql) ||
+          i.category.toLowerCase().includes(ql) ||
+          i.description.toLowerCase().includes(ql)
+      );
+    }
+    return items;
+  },
+
+  saveResourceVaultItem: async (item: {
+    id: string;
+    cohort: string;
+    cohortLabel: string;
+    title: string;
+    category: string;
+    description: string;
+    badge?: string;
+    printableContent: string;
+    downloadFilename: string;
+  }): Promise<void> => {
+    if (!isDbConfigured()) return;
+    const sql = getSql();
+    const nowIso = new Date().toISOString();
+    await sql`
+      INSERT INTO resource_vault_items (
+        id, cohort, cohort_label, title, category, description, badge, printable_content, download_filename, created_at, updated_at
+      )
+      VALUES (
+        ${item.id}, ${item.cohort}, ${item.cohortLabel}, ${item.title}, ${item.category},
+        ${item.description}, ${item.badge || 'Study Guide'}, ${item.printableContent}, ${item.downloadFilename}, ${nowIso}, ${nowIso}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        cohort = EXCLUDED.cohort,
+        cohort_label = EXCLUDED.cohort_label,
+        title = EXCLUDED.title,
+        category = EXCLUDED.category,
+        description = EXCLUDED.description,
+        badge = EXCLUDED.badge,
+        printable_content = EXCLUDED.printable_content,
+        download_filename = EXCLUDED.download_filename,
+        updated_at = EXCLUDED.updated_at
+    `;
+  },
+
+  deleteResourceVaultItem: async (id: string): Promise<void> => {
+    if (!isDbConfigured()) return;
+    const sql = getSql();
+    await sql`DELETE FROM resource_vault_items WHERE id = ${id}`;
   }
 };

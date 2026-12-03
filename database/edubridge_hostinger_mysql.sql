@@ -259,6 +259,22 @@ CREATE TABLE IF NOT EXISTS feedback_tickets (
   INDEX idx_feedback_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS resource_vault_items (
+  id                  VARCHAR(128) PRIMARY KEY,
+  cohort              VARCHAR(64) NOT NULL,
+  cohort_label        VARCHAR(191) NOT NULL,
+  title               VARCHAR(255) NOT NULL,
+  category            VARCHAR(128) NOT NULL,
+  description         TEXT NOT NULL,
+  badge               VARCHAR(128) DEFAULT 'Study Guide',
+  printable_content   LONGTEXT NOT NULL,
+  download_filename   VARCHAR(255) NOT NULL,
+  created_at          VARCHAR(64),
+  updated_at          VARCHAR(64),
+  INDEX idx_rv_cohort (cohort),
+  INDEX idx_rv_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 2. Views
 
 CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET';
