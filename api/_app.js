@@ -16153,6 +16153,24 @@ async function initializeMysqlDatabase(sql) {
       INDEX idx_configs_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS feedback_tickets (
+      id                  VARCHAR(128) PRIMARY KEY,
+      user_id             VARCHAR(128) NOT NULL DEFAULT 'public_visitor',
+      user_name           VARCHAR(191) NOT NULL DEFAULT 'EduBridge Visitor',
+      user_email          VARCHAR(191) DEFAULT '',
+      user_role           VARCHAR(64) DEFAULT 'student',
+      category            VARCHAR(128) NOT NULL DEFAULT 'General Inquiry',
+      priority            VARCHAR(64) NOT NULL DEFAULT 'Medium',
+      subject             VARCHAR(255) NOT NULL,
+      description         LONGTEXT NOT NULL,
+      status              VARCHAR(64) NOT NULL DEFAULT 'Pending Review',
+      created_at          VARCHAR(64) NOT NULL,
+      admin_response      LONGTEXT,
+      INDEX idx_feedback_status (status),
+      INDEX idx_feedback_created (created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
 	await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
 	await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -16441,6 +16459,24 @@ async function initializeDatabase() {
     )
   `;
 	await sql`CREATE INDEX IF NOT EXISTS idx_configs_category ON app_configurations(category)`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS feedback_tickets (
+      id                  TEXT PRIMARY KEY,
+      user_id             TEXT NOT NULL DEFAULT 'public_visitor',
+      user_name           TEXT NOT NULL DEFAULT 'EduBridge Visitor',
+      user_email          TEXT DEFAULT '',
+      user_role           TEXT DEFAULT 'student',
+      category            TEXT NOT NULL DEFAULT 'General Inquiry',
+      priority            TEXT NOT NULL DEFAULT 'Medium',
+      subject             TEXT NOT NULL,
+      description         TEXT NOT NULL,
+      status              TEXT NOT NULL DEFAULT 'Pending Review',
+      created_at          TEXT NOT NULL,
+      admin_response      JSONB
+    )
+  `;
+	await sql`CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_tickets(status)`;
+	await sql`CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_tickets(created_at)`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW mock_tests AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW practice_tests AS SELECT * FROM standard_tests WHERE test_type = 'practice'`;
@@ -18102,6 +18138,46 @@ var DbStorage = {
 			createdAt: new Date(Number(r.created_at)).toISOString(),
 			status: r.status,
 			metadata: typeof r.metadata === "string" ? safeJsonParse(r.metadata, {}) : r.metadata || {}
+		}));
+	},
+	saveFeedbackTicket: async (ticket) => {
+		if (!isDbConfigured()) return;
+		await getSql()`
+      INSERT INTO feedback_tickets (
+        id, user_id, user_name, user_email, user_role,
+        category, priority, subject, description, status, created_at, admin_response
+      )
+      VALUES (
+        ${ticket.id}, ${ticket.userId}, ${ticket.userName}, ${ticket.userEmail || ""}, ${ticket.userRole || "student"},
+        ${ticket.category}, ${ticket.priority}, ${ticket.subject}, ${ticket.description},
+        ${ticket.status || "Pending Review"}, ${ticket.createdAt},
+        ${ticket.adminResponse ? JSON.stringify(ticket.adminResponse) : null}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        status = EXCLUDED.status,
+        admin_response = EXCLUDED.admin_response
+    `;
+	},
+	getFeedbackTickets: async (limit = 100) => {
+		if (!isDbConfigured()) return [];
+		return (await getSql()`
+      SELECT id, user_id, user_name, user_email, user_role, category, priority, subject, description, status, created_at, admin_response
+      FROM feedback_tickets
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			userName: r.user_name,
+			userEmail: r.user_email,
+			userRole: r.user_role,
+			category: r.category,
+			priority: r.priority,
+			subject: r.subject,
+			description: r.description,
+			status: r.status,
+			createdAt: r.created_at,
+			adminResponse: typeof r.admin_response === "string" ? safeJsonParse(r.admin_response, void 0) : r.admin_response || void 0
 		}));
 	}
 };
@@ -24289,9 +24365,23 @@ serverApp.post("/api/links/unmap", async (req, res) => {
 		});
 	}
 });
+serverApp.get("/api/feedback", async (_req, res) => {
+	try {
+		const tickets = await DbStorage.getFeedbackTickets(100);
+		res.json({
+			success: true,
+			tickets
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load feedback tickets."
+		});
+	}
+});
 serverApp.post("/api/feedback", async (req, res) => {
 	try {
-		const { type = "Issue", name = "EduBridge Visitor", email = "", subject, description } = req.body || {};
+		const { id, userId = "public_visitor", type = "Issue", category, priority, name = "EduBridge Visitor", userName, email = "", userEmail, userRole = "student", subject, description } = req.body || {};
 		if (!subject || !description) {
 			res.status(400).json({
 				success: false,
@@ -24300,23 +24390,42 @@ serverApp.post("/api/feedback", async (req, res) => {
 			return;
 		}
 		const timestamp = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+		const ticketId = id || `fb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+		const resolvedName = String(userName || name).trim() || "EduBridge Visitor";
+		const resolvedEmail = String(userEmail || email).trim();
+		const resolvedCategory = category || (type === "Bug" ? "Bug Report" : type === "Enhancement" ? "Feature Request" : "General Inquiry");
+		const resolvedPriority = priority || (type === "Bug" ? "High" : "Medium");
+		await DbStorage.saveFeedbackTicket({
+			id: ticketId,
+			userId: String(userId),
+			userName: resolvedName,
+			userEmail: resolvedEmail,
+			userRole: String(userRole),
+			category: String(resolvedCategory),
+			priority: String(resolvedPriority),
+			subject: String(subject).trim(),
+			description: String(description).trim(),
+			status: "Pending Review",
+			createdAt: timestamp
+		});
 		await DbStorage.saveActivity({
 			id: `act_fb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-			userId: "public_visitor",
-			userName: String(name).trim() || "EduBridge Visitor",
-			userRole: "student",
+			userId: String(userId),
+			userName: resolvedName,
+			userRole: String(userRole),
 			type: "admin_action",
 			category: `Feedback (${type})`,
 			title: `[${type}] ${String(subject).trim()}`,
 			timestamp,
 			status: "completed",
 			score: String(type),
-			details: `${String(description).trim()}${email ? ` (Contact: ${String(email).trim()})` : ""}`,
+			details: `${String(description).trim()}${resolvedEmail ? ` (Contact: ${resolvedEmail})` : ""}`,
 			relativeTime: "Just now"
-		});
+		}).catch(() => {});
 		res.json({
 			success: true,
-			message: "Feedback submitted successfully."
+			id: ticketId,
+			message: "Feedback saved to database successfully."
 		});
 	} catch (err) {
 		res.status(500).json({

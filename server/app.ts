@@ -2426,30 +2426,75 @@ serverApp.post('/api/links/unmap', async (req: Request, res: Response) => {
   }
 });
 
-// Public Feedback Endpoint (Issue / Bug / Enhancement from HomePage)
+// Public & Authenticated Feedback Endpoints (persisted in feedback_tickets table)
+serverApp.get('/api/feedback', async (_req: Request, res: Response) => {
+  try {
+    const tickets = await DbStorage.getFeedbackTickets(100);
+    res.json({ success: true, tickets });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load feedback tickets.' });
+  }
+});
+
 serverApp.post('/api/feedback', async (req: Request, res: Response) => {
   try {
-    const { type = 'Issue', name = 'EduBridge Visitor', email = '', subject, description } = req.body || {};
+    const {
+      id,
+      userId = 'public_visitor',
+      type = 'Issue',
+      category,
+      priority,
+      name = 'EduBridge Visitor',
+      userName,
+      email = '',
+      userEmail,
+      userRole = 'student',
+      subject,
+      description
+    } = req.body || {};
+
     if (!subject || !description) {
       res.status(400).json({ success: false, error: 'Subject and description are required.' });
       return;
     }
+
     const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const ticketId = id || `fb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const resolvedName = String(userName || name).trim() || 'EduBridge Visitor';
+    const resolvedEmail = String(userEmail || email).trim();
+    const resolvedCategory = category || (type === 'Bug' ? 'Bug Report' : type === 'Enhancement' ? 'Feature Request' : 'General Inquiry');
+    const resolvedPriority = priority || (type === 'Bug' ? 'High' : 'Medium');
+
+    await DbStorage.saveFeedbackTicket({
+      id: ticketId,
+      userId: String(userId),
+      userName: resolvedName,
+      userEmail: resolvedEmail,
+      userRole: String(userRole),
+      category: String(resolvedCategory),
+      priority: String(resolvedPriority),
+      subject: String(subject).trim(),
+      description: String(description).trim(),
+      status: 'Pending Review',
+      createdAt: timestamp
+    });
+
     await DbStorage.saveActivity({
       id: `act_fb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      userId: 'public_visitor',
-      userName: String(name).trim() || 'EduBridge Visitor',
-      userRole: 'student',
+      userId: String(userId),
+      userName: resolvedName,
+      userRole: String(userRole) as any,
       type: 'admin_action' as any,
       category: `Feedback (${type})`,
       title: `[${type}] ${String(subject).trim()}`,
       timestamp,
       status: 'completed',
       score: String(type),
-      details: `${String(description).trim()}${email ? ` (Contact: ${String(email).trim()})` : ''}`,
+      details: `${String(description).trim()}${resolvedEmail ? ` (Contact: ${resolvedEmail})` : ''}`,
       relativeTime: 'Just now'
-    });
-    res.json({ success: true, message: 'Feedback submitted successfully.' });
+    }).catch(() => {});
+
+    res.json({ success: true, id: ticketId, message: 'Feedback saved to database successfully.' });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to save feedback.' });
   }

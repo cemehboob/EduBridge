@@ -126,7 +126,12 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || user.role !== 'student') return;
-    fetch(`/api/links/directory?role=guardian&q=${encodeURIComponent(guardianSearch.trim())}`)
+    const q = guardianSearch.trim();
+    if (!q) {
+      setGuardianResults([]);
+      return;
+    }
+    fetch(`/api/links/directory?role=guardian&q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((d) => { if (d?.success && Array.isArray(d.users)) setGuardianResults(d.users); })
       .catch(() => {});
@@ -765,11 +770,11 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
                   type="text"
                   value={guardianSearch}
                   onChange={(e) => setGuardianSearch(e.target.value)}
-                  placeholder="Search parent or teacher by name or email..."
+                  placeholder="Search parent or teacher by username, name, or email..."
                   className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
 
-                {guardianResults.length > 0 && (
+                {guardianSearch.trim() && guardianResults.length > 0 && (
                   <div className="max-h-32 overflow-y-auto rounded-xl border border-indigo-100 bg-white divide-y divide-slate-100">
                     {guardianResults.map((g) => {
                       const alreadyLinked = linkedGuardians.some((lg) => lg.id === g.id);

@@ -3050,6 +3050,37 @@ async function runTests() {
     console.log('PASS: AuthModal, ProfileSetupModal, and StudentLinkManager support searchable mapping and switching.');
   }
 
+  // Test 96: Verifying feedback_tickets DB Table, Upload SQL Script & Search-Before-Display Mapping
+  console.log('\nTest 96: Verifying feedback_tickets DB Table, Upload SQL Script & Search-Before-Display Mapping...');
+  const feedbackMigrationPath = path.join(process.cwd(), 'database', 'add_feedback_tickets_mysql.sql');
+  const feedbackMigrationSql = fs.existsSync(feedbackMigrationPath) ? fs.readFileSync(feedbackMigrationPath, 'utf-8') : '';
+
+  const feedbackTableOk =
+    dbSrc.includes('CREATE TABLE IF NOT EXISTS feedback_tickets') &&
+    dbSrc.includes('saveFeedbackTicket') &&
+    dbSrc.includes('getFeedbackTickets') &&
+    serverAppUpdatedSrc.includes('DbStorage.saveFeedbackTicket') &&
+    serverAppUpdatedSrc.includes("serverApp.get('/api/feedback'") &&
+    feedbackMigrationSql.includes('CREATE TABLE IF NOT EXISTS feedback_tickets') &&
+    mysqlSqlSrc.includes('CREATE TABLE IF NOT EXISTS feedback_tickets');
+
+  const searchBeforeDisplayOk =
+    authModalUpdatedSrc.includes('setRegDirectoryGuardians([])') &&
+    authModalUpdatedSrc.includes('setRegDirectoryStudents([])') &&
+    profileModalSrc.includes('setGuardianResults([])') &&
+    linkMgrSrc.includes('setDirectoryStudents([])');
+
+  if (!feedbackTableOk || !searchBeforeDisplayOk) {
+    console.error('FAIL: Test 96 feedback_tickets / search-before-display check failed:', {
+      feedbackTableOk,
+      searchBeforeDisplayOk
+    });
+    failures++;
+  } else {
+    console.log('PASS: feedback_tickets table, MySQL upload script, and API persistence verified.');
+    console.log('PASS: Both Student and Guardian mapping require user search input before displaying list items.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3066,7 +3097,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 95 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 96 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

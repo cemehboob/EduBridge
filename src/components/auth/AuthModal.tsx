@@ -88,7 +88,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || tab !== 'register') return;
-    fetch(`/api/links/directory?role=guardian&q=${encodeURIComponent(regGuardianSearch.trim())}`)
+    const q = regGuardianSearch.trim();
+    if (!q) {
+      setRegDirectoryGuardians([]);
+      return;
+    }
+    fetch(`/api/links/directory?role=guardian&q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((d) => { if (d?.success && Array.isArray(d.users)) setRegDirectoryGuardians(d.users); })
       .catch(() => {});
@@ -96,7 +101,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || tab !== 'register') return;
-    fetch(`/api/links/directory?role=student&q=${encodeURIComponent(regStudentSearch.trim())}`)
+    const q = regStudentSearch.trim();
+    if (!q) {
+      setRegDirectoryStudents([]);
+      return;
+    }
+    fetch(`/api/links/directory?role=student&q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((d) => { if (d?.success && Array.isArray(d.users)) setRegDirectoryStudents(d.users); })
       .catch(() => {});
@@ -1146,10 +1156,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="text"
                     value={regGuardianSearch}
                     onChange={(e) => setRegGuardianSearch(e.target.value)}
-                    placeholder="Search parent or teacher by name or email..."
+                    placeholder="Search parent or teacher by username, name, or email..."
                     className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
-                  {regDirectoryGuardians.length > 0 && (
+                  {regGuardianSearch.trim() && regDirectoryGuardians.length > 0 && (
                     <div className="max-h-28 overflow-y-auto rounded-xl border border-indigo-100 bg-white divide-y divide-slate-100">
                       {regDirectoryGuardians.map((g) => {
                         const checked = selectedGuardianIds.includes(g.id);
@@ -1170,6 +1180,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                                 className="w-3.5 h-3.5 text-indigo-600 rounded"
                               />
                               <span className="font-semibold text-slate-800">{g.name}</span>
+                              {g.username && <span className="text-[10px] text-indigo-600 font-mono">@{g.username}</span>}
                               <span className="text-[10px] text-slate-400 font-mono">({g.email})</span>
                             </div>
                             <span className="text-[10px] font-bold uppercase text-indigo-600">{g.role}</span>
@@ -1177,6 +1188,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         );
                       })}
                     </div>
+                  )}
+                  {selectedGuardianIds.length > 0 && (
+                    <p className="text-[10px] font-bold text-indigo-700">
+                      {selectedGuardianIds.length} parent/teacher selected to map upon activation.
+                    </p>
                   )}
                 </div>
               )}

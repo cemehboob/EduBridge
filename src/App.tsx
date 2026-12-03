@@ -1075,6 +1075,11 @@ export default function App() {
     const updated = [newTicket, ...feedbackTickets];
     setFeedbackTickets(updated);
     StorageService.saveFeedbackTickets(updated);
+    fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newTicket)
+    }).catch(() => {});
 
     // Add Audit Log
     const newLog: AuditLog = {

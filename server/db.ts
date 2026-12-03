@@ -512,6 +512,25 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS feedback_tickets (
+      id                  VARCHAR(128) PRIMARY KEY,
+      user_id             VARCHAR(128) NOT NULL DEFAULT 'public_visitor',
+      user_name           VARCHAR(191) NOT NULL DEFAULT 'EduBridge Visitor',
+      user_email          VARCHAR(191) DEFAULT '',
+      user_role           VARCHAR(64) DEFAULT 'student',
+      category            VARCHAR(128) NOT NULL DEFAULT 'General Inquiry',
+      priority            VARCHAR(64) NOT NULL DEFAULT 'Medium',
+      subject             VARCHAR(255) NOT NULL,
+      description         LONGTEXT NOT NULL,
+      status              VARCHAR(64) NOT NULL DEFAULT 'Pending Review',
+      created_at          VARCHAR(64) NOT NULL,
+      admin_response      LONGTEXT,
+      INDEX idx_feedback_status (status),
+      INDEX idx_feedback_created (created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
   // Views for MySQL
   await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
   await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
@@ -840,6 +859,26 @@ export async function initializeDatabase(): Promise<void> {
   `;
 
   await sql`CREATE INDEX IF NOT EXISTS idx_configs_category ON app_configurations(category)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS feedback_tickets (
+      id                  TEXT PRIMARY KEY,
+      user_id             TEXT NOT NULL DEFAULT 'public_visitor',
+      user_name           TEXT NOT NULL DEFAULT 'EduBridge Visitor',
+      user_email          TEXT DEFAULT '',
+      user_role           TEXT DEFAULT 'student',
+      category            TEXT NOT NULL DEFAULT 'General Inquiry',
+      priority            TEXT NOT NULL DEFAULT 'Medium',
+      subject             TEXT NOT NULL,
+      description         TEXT NOT NULL,
+      status              TEXT NOT NULL DEFAULT 'Pending Review',
+      created_at          TEXT NOT NULL,
+      admin_response      JSONB
+    )
+  `;
+
+  await sql`CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_tickets(status)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_tickets(created_at)`;
 
   // ─── Views (First-Class Database Objects for Exams, Tests, Practice, Quizzes, Configs) ───
   await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -2819,6 +2858,64 @@ export const DbStorage = {
       createdAt: new Date(Number(r.created_at)).toISOString(),
       status: r.status,
       metadata: typeof r.metadata === 'string' ? safeJsonParse(r.metadata, {}) : r.metadata || {}
+    }));
+  },
+
+  saveFeedbackTicket: async (ticket: {
+    id: string;
+    userId: string;
+    userName: string;
+    userEmail: string;
+    userRole: string;
+    category: string;
+    priority: string;
+    subject: string;
+    description: string;
+    status: string;
+    createdAt: string;
+    adminResponse?: any;
+  }): Promise<void> => {
+    if (!isDbConfigured()) return;
+    const sql = getSql();
+    await sql`
+      INSERT INTO feedback_tickets (
+        id, user_id, user_name, user_email, user_role,
+        category, priority, subject, description, status, created_at, admin_response
+      )
+      VALUES (
+        ${ticket.id}, ${ticket.userId}, ${ticket.userName}, ${ticket.userEmail || ''}, ${ticket.userRole || 'student'},
+        ${ticket.category}, ${ticket.priority}, ${ticket.subject}, ${ticket.description},
+        ${ticket.status || 'Pending Review'}, ${ticket.createdAt},
+        ${ticket.adminResponse ? JSON.stringify(ticket.adminResponse) : null}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        status = EXCLUDED.status,
+        admin_response = EXCLUDED.admin_response
+    `;
+  },
+
+  getFeedbackTickets: async (limit: number = 100): Promise<any[]> => {
+    if (!isDbConfigured()) return [];
+    const sql = getSql();
+    const rows = await sql`
+      SELECT id, user_id, user_name, user_email, user_role, category, priority, subject, description, status, created_at, admin_response
+      FROM feedback_tickets
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `;
+    return rows.map((r: any) => ({
+      id: r.id,
+      userId: r.user_id,
+      userName: r.user_name,
+      userEmail: r.user_email,
+      userRole: r.user_role,
+      category: r.category,
+      priority: r.priority,
+      subject: r.subject,
+      description: r.description,
+      status: r.status,
+      createdAt: r.created_at,
+      adminResponse: typeof r.admin_response === 'string' ? safeJsonParse(r.admin_response, undefined) : r.admin_response || undefined
     }));
   }
 };
