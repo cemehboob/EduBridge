@@ -1801,19 +1801,47 @@ export const DbStorage = {
     return rows.length > 0 ? rowToUser(rows[0]) : null;
   },
 
+  isUsernameTaken: async (username: string): Promise<boolean> => {
+    const clean = username.trim().toLowerCase();
+    if (!clean) return false;
+    if (!isDbConfigured()) {
+      const users = await ServerStorage.getUsers();
+      return users.some((u) => (u.username || '').trim().toLowerCase() === clean);
+    }
+    const sql = getSql();
+    const rows = await sql`
+      SELECT id FROM users
+      WHERE LOWER(username) = ${clean}
+      LIMIT 1
+    `;
+    return rows.length > 0;
+  },
+
   createUser: async (user: UserAccount): Promise<UserAccount> => {
     if (!isDbConfigured()) {
       return ServerStorage.createUser(user);
     }
     const sql = getSql();
-    // Check uniqueness
+    const cleanEmail = user.email.trim().toLowerCase();
+    const cleanUsername = (user.username || '').trim().toLowerCase();
+    // Check email & id uniqueness
     const existing = await sql`
       SELECT id FROM users
-      WHERE id = ${user.id} OR LOWER(email) = ${user.email.toLowerCase()}
+      WHERE id = ${user.id} OR LOWER(email) = ${cleanEmail}
       LIMIT 1
     `;
     if (existing.length > 0) {
       throw new Error('An account already exists with this email address.');
+    }
+    if (cleanUsername) {
+      const existingUsername = await sql`
+        SELECT id FROM users
+        WHERE LOWER(username) = ${cleanUsername}
+        LIMIT 1
+      `;
+      if (existingUsername.length > 0) {
+        throw new Error(`The username "${cleanUsername}" is already taken. Please choose another username.`);
+      }
     }
     await sql`
       INSERT INTO users (

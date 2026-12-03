@@ -346,6 +346,69 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newUserDob, setNewUserDob] = useState('2002-05-14');
   const [newUserRole, setNewUserRole] = useState<UserRole>('student');
   const [createUserError, setCreateUserError] = useState<string | null>(null);
+  const [newUserUsernameStatus, setNewUserUsernameStatus] = useState<{
+    state: 'idle' | 'checking' | 'valid' | 'invalid';
+    message?: string;
+  }>({ state: 'idle' });
+
+  useEffect(() => {
+    if (!showAddUserModal) {
+      setNewUserUsernameStatus({ state: 'idle' });
+      return;
+    }
+    const clean = newUserUsername.trim().toLowerCase();
+    if (!clean) {
+      setNewUserUsernameStatus({ state: 'idle' });
+      return;
+    }
+    if (clean.length < 3 || clean.length > 32) {
+      setNewUserUsernameStatus({
+        state: 'invalid',
+        message: 'Username must be between 3 and 32 characters long.'
+      });
+      return;
+    }
+    if (!/^[a-z0-9._-]+$/.test(clean)) {
+      setNewUserUsernameStatus({
+        state: 'invalid',
+        message: 'Only lowercase letters, numbers, dots (.), underscores (_), and hyphens (-) are allowed.'
+      });
+      return;
+    }
+    if (users.some((u) => (u.username || u.email.split('@')[0] || '').toLowerCase() === clean)) {
+      setNewUserUsernameStatus({
+        state: 'invalid',
+        message: `The username "${clean}" is already taken.`
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setNewUserUsernameStatus({ state: 'checking', message: 'Checking availability...' });
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiService.auth.checkUsername(clean);
+        if (cancelled) return;
+        if (res.available) {
+          setNewUserUsernameStatus({ state: 'valid', message: res.message || `Username "@${clean}" is available.` });
+        } else {
+          setNewUserUsernameStatus({
+            state: 'invalid',
+            message: res.message || `The username "${clean}" is already taken.`
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setNewUserUsernameStatus({ state: 'valid', message: `Username "@${clean}" format is valid.` });
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showAddUserModal, newUserUsername, users]);
 
   // Admin User Edit Credentials state
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
@@ -660,11 +723,31 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       return;
     }
 
-    // 2. Strict duplicate username check
+    // 2. Strict format & duplicate username check
+    if (cleanUsername.length < 3 || cleanUsername.length > 32) {
+      sound.playError();
+      setCreateUserError('Username must be between 3 and 32 characters long.');
+      return;
+    }
+    if (!/^[a-z0-9._-]+$/.test(cleanUsername)) {
+      sound.playError();
+      setCreateUserError('Username can only contain lowercase letters, numbers, dots (.), underscores (_), and hyphens (-).');
+      return;
+    }
     if (users.some((u) => (u.username || u.email.split('@')[0] || '').toLowerCase() === cleanUsername)) {
       sound.playError();
       setCreateUserError(`The username "${cleanUsername}" is already taken.`);
       return;
+    }
+    try {
+      const usernameCheck = await apiService.auth.checkUsername(cleanUsername);
+      if (!usernameCheck.available) {
+        sound.playError();
+        setCreateUserError(usernameCheck.message || `The username "${cleanUsername}" is already taken.`);
+        return;
+      }
+    } catch {
+      // Fallback to /api/users server validation if offline
     }
 
     // 3. Strict duplicate email check
@@ -4538,9 +4621,28 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     value={newUserUsername}
                     onChange={(e) => setNewUserUsername(e.target.value)}
                     placeholder={newUserName ? newUserName.toLowerCase().replace(/\s+/g, '.') : 'jordan.lee'}
-                    className="w-full pl-7 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className={`w-full pl-7 pr-3 py-2.5 rounded-xl border text-xs focus:ring-2 font-mono ${
+                      newUserUsernameStatus.state === 'invalid'
+                        ? 'border-rose-400 focus:ring-rose-500 bg-rose-50/40'
+                        : newUserUsernameStatus.state === 'valid'
+                          ? 'border-emerald-400 focus:ring-emerald-500 bg-emerald-50/30'
+                          : 'border-slate-300 focus:ring-indigo-500'
+                    }`}
                   />
                 </div>
+                {newUserUsernameStatus.state !== 'idle' && (
+                  <p
+                    className={`text-[11px] font-semibold mt-1 ${
+                      newUserUsernameStatus.state === 'invalid'
+                        ? 'text-rose-600'
+                        : newUserUsernameStatus.state === 'valid'
+                          ? 'text-emerald-600'
+                          : 'text-indigo-600'
+                    }`}
+                  >
+                    {newUserUsernameStatus.message}
+                  </p>
+                )}
               </div>
 
               <div>

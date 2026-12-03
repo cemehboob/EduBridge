@@ -216,6 +216,17 @@ class ApiService {
       });
     },
 
+    checkUsername: async (username: string): Promise<{
+      success: boolean;
+      available: boolean;
+      username: string;
+      message?: string;
+    }> => {
+      return this.request(`/auth/check-username?username=${encodeURIComponent(username)}`, {
+        method: 'GET'
+      });
+    },
+
     verifyRegistrationOtp: async (
       email: string,
       otp: string

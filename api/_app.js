@@ -9748,6 +9748,9 @@ var ApiService = class {
 					body: JSON.stringify(userData)
 				});
 			},
+			checkUsername: async (username) => {
+				return this.request(`/auth/check-username?username=${encodeURIComponent(username)}`, { method: "GET" });
+			},
 			verifyRegistrationOtp: async (email, otp) => {
 				const res = await this.request("/auth/register/verify-otp", {
 					method: "POST",
@@ -17526,14 +17529,33 @@ var DbStorage = {
     `;
 		return rows.length > 0 ? rowToUser(rows[0]) : null;
 	},
+	isUsernameTaken: async (username) => {
+		const clean = username.trim().toLowerCase();
+		if (!clean) return false;
+		if (!isDbConfigured()) return (await ServerStorage.getUsers()).some((u) => (u.username || "").trim().toLowerCase() === clean);
+		return (await getSql()`
+      SELECT id FROM users
+      WHERE LOWER(username) = ${clean}
+      LIMIT 1
+    `).length > 0;
+	},
 	createUser: async (user) => {
 		if (!isDbConfigured()) return ServerStorage.createUser(user);
 		const sql = getSql();
+		const cleanEmail = user.email.trim().toLowerCase();
+		const cleanUsername = (user.username || "").trim().toLowerCase();
 		if ((await sql`
       SELECT id FROM users
-      WHERE id = ${user.id} OR LOWER(email) = ${user.email.toLowerCase()}
+      WHERE id = ${user.id} OR LOWER(email) = ${cleanEmail}
       LIMIT 1
     `).length > 0) throw new Error("An account already exists with this email address.");
+		if (cleanUsername) {
+			if ((await sql`
+        SELECT id FROM users
+        WHERE LOWER(username) = ${cleanUsername}
+        LIMIT 1
+      `).length > 0) throw new Error(`The username "${cleanUsername}" is already taken. Please choose another username.`);
+		}
 		await sql`
       INSERT INTO users (
         id, name, username, email, password, date_of_birth,
@@ -22501,6 +22523,63 @@ serverApp.get("/api/auth/otp-status", (_req, res) => {
 		reason: OTP_EMAIL_VERIFICATION_ENABLED ? "Email OTP verification is active." : "Email OTP delivery is temporarily paused due to mail server connectivity."
 	});
 });
+function validateUsernameFormat(rawUsername) {
+	const clean = String(rawUsername || "").trim().toLowerCase();
+	if (!clean) return {
+		valid: false,
+		clean,
+		error: "Username is required."
+	};
+	if (clean.length < 3 || clean.length > 32) return {
+		valid: false,
+		clean,
+		error: "Username must be between 3 and 32 characters long."
+	};
+	if (!/^[a-z0-9._-]+$/.test(clean)) return {
+		valid: false,
+		clean,
+		error: "Username can only contain lowercase letters, numbers, dots (.), underscores (_), and hyphens (-)."
+	};
+	return {
+		valid: true,
+		clean
+	};
+}
+serverApp.get("/api/auth/check-username", async (req, res) => {
+	try {
+		const check = validateUsernameFormat(String(req.query.username || ""));
+		if (!check.valid) {
+			res.json({
+				success: true,
+				available: false,
+				username: check.clean,
+				message: check.error
+			});
+			return;
+		}
+		if (await DbStorage.isUsernameTaken(check.clean)) {
+			res.json({
+				success: true,
+				available: false,
+				username: check.clean,
+				message: `The username "${check.clean}" is already taken. Please choose another username.`
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			available: true,
+			username: check.clean,
+			message: `Username "@${check.clean}" is available.`
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			available: false,
+			error: err.message || "Failed to validate username."
+		});
+	}
+});
 serverApp.post("/api/auth/register", async (req, res) => {
 	try {
 		const { name, username, email, password, dateOfBirth, role, preferences, otp } = req.body;
@@ -22511,7 +22590,17 @@ serverApp.post("/api/auth/register", async (req, res) => {
 			});
 			return;
 		}
+		const cleanName = name.trim();
 		const cleanEmail = email.trim().toLowerCase();
+		const usernameCheck = validateUsernameFormat(username || cleanName.toLowerCase().replace(/\s+/g, "."));
+		if (!usernameCheck.valid) {
+			res.status(400).json({
+				success: false,
+				error: usernameCheck.error
+			});
+			return;
+		}
+		const cleanUsername = usernameCheck.clean;
 		if (password.trim().length < 6) {
 			res.status(400).json({
 				success: false,
@@ -22523,6 +22612,13 @@ serverApp.post("/api/auth/register", async (req, res) => {
 			res.status(409).json({
 				success: false,
 				error: `An account with email "${cleanEmail}" is already registered. Please sign in instead.`
+			});
+			return;
+		}
+		if (await DbStorage.isUsernameTaken(cleanUsername)) {
+			res.status(409).json({
+				success: false,
+				error: `The username "${cleanUsername}" is already taken. Please choose another username.`
 			});
 			return;
 		}
@@ -22570,8 +22666,6 @@ serverApp.post("/api/auth/register", async (req, res) => {
 			}
 			await DbStorage.markOtpVerified(record.id);
 		}
-		const cleanName = name.trim();
-		const cleanUsername = (username || cleanName.toLowerCase().replace(/\s+/g, ".")).trim().toLowerCase();
 		const newUser = {
 			id: `usr_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
 			name: cleanName,
@@ -22823,7 +22917,22 @@ serverApp.post("/api/auth/register/request-otp", async (req, res) => {
 			return;
 		}
 		const cleanName = name.trim();
-		const cleanUsername = (username || cleanName.toLowerCase().replace(/\s+/g, ".")).trim().toLowerCase();
+		const usernameCheck = validateUsernameFormat(username || cleanName.toLowerCase().replace(/\s+/g, "."));
+		if (!usernameCheck.valid) {
+			res.status(400).json({
+				success: false,
+				error: usernameCheck.error
+			});
+			return;
+		}
+		const cleanUsername = usernameCheck.clean;
+		if (await DbStorage.isUsernameTaken(cleanUsername)) {
+			res.status(409).json({
+				success: false,
+				error: `The username "${cleanUsername}" is already taken. Please choose another username.`
+			});
+			return;
+		}
 		const existingOtp = await DbStorage.getOtp(cleanEmail, "REGISTRATION");
 		if (existingOtp && Date.now() - existingOtp.lastSentAt < 6e4) {
 			const waitSecs = Math.ceil((6e4 - (Date.now() - existingOtp.lastSentAt)) / 1e3);
@@ -23269,11 +23378,26 @@ serverApp.post("/api/users", authenticateTokenOptional, async (req, res) => {
 		}
 		const cleanName = name.trim();
 		const cleanEmail = email.trim().toLowerCase();
-		const cleanUsername = (username || cleanName.toLowerCase().replace(/\s+/g, ".")).trim().toLowerCase();
+		const usernameCheck = validateUsernameFormat(username || cleanName.toLowerCase().replace(/\s+/g, "."));
+		if (!usernameCheck.valid) {
+			res.status(400).json({
+				success: false,
+				error: usernameCheck.error
+			});
+			return;
+		}
+		const cleanUsername = usernameCheck.clean;
 		if (await DbStorage.getUserByIdentifier(cleanEmail)) {
 			res.status(409).json({
 				success: false,
 				error: `An account with email "${cleanEmail}" already exists.`
+			});
+			return;
+		}
+		if (await DbStorage.isUsernameTaken(cleanUsername)) {
+			res.status(409).json({
+				success: false,
+				error: `The username "${cleanUsername}" is already taken. Please choose another username.`
 			});
 			return;
 		}

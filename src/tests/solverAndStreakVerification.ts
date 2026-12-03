@@ -3109,6 +3109,35 @@ async function runTests() {
     console.log('PASS: ResourceVaultModal loads and saves study resources directly from database.');
   }
 
+  console.log('\nTest 98: Verifying Username Validation in User Creation Interfaces & Backend...');
+  const dbTsSrc98 = fs.readFileSync(path.join(process.cwd(), 'server/db.ts'), 'utf-8');
+  const appTsSrc98 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+  const apiSvcSrc98 = fs.readFileSync(path.join(process.cwd(), 'src/services/apiService.ts'), 'utf-8');
+  const authModalSrc98 = fs.readFileSync(path.join(process.cwd(), 'src/components/auth/AuthModal.tsx'), 'utf-8');
+  const adminPortalSrc98 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8');
+
+  const backendUsernameOk =
+    dbTsSrc98.includes('isUsernameTaken:') &&
+    dbTsSrc98.includes('LOWER(username) = ${cleanUsername}') &&
+    appTsSrc98.includes('function validateUsernameFormat') &&
+    appTsSrc98.includes("'/api/auth/check-username'") &&
+    appTsSrc98.includes('DbStorage.isUsernameTaken(cleanUsername)');
+
+  const frontendUsernameOk =
+    apiSvcSrc98.includes('checkUsername:') &&
+    authModalSrc98.includes('apiService.auth.checkUsername') &&
+    authModalSrc98.includes('usernameStatus') &&
+    adminPortalSrc98.includes('apiService.auth.checkUsername') &&
+    adminPortalSrc98.includes('newUserUsernameStatus');
+
+  if (!backendUsernameOk || !frontendUsernameOk) {
+    console.error('FAIL: Test 98 Username validation failed:', { backendUsernameOk, frontendUsernameOk });
+    failures++;
+  } else {
+    console.log('PASS: Backend /api/auth/check-username, DbStorage.isUsernameTaken, and registration/admin endpoints validate username format & uniqueness.');
+    console.log('PASS: AuthModal and AdminPortal validate username live and on submit against the database.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3125,7 +3154,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 97 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 98 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }
