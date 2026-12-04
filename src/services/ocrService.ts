@@ -89,12 +89,25 @@ export class OCRService {
         img.onload = () => {
           try {
             const maxDim = 1600;
-            let width = img.naturalWidth || img.width || 1024;
-            let height = img.naturalHeight || img.height || 768;
+            const minTargetDim = 1200;
+            const origWidth = img.naturalWidth || img.width || 1024;
+            const origHeight = img.naturalHeight || img.height || 768;
+            let width = origWidth;
+            let height = origHeight;
+            let wasUpscaledSmall = false;
             if (width > maxDim || height > maxDim) {
               const ratio = Math.min(maxDim / width, maxDim / height);
               width = Math.round(width * ratio);
               height = Math.round(height * ratio);
+            } else if (width < minTargetDim && height < minTargetDim) {
+              const scale = Math.min(4, Math.max(minTargetDim / width, minTargetDim / height));
+              const maxRatio = Math.min(maxDim / width, maxDim / height);
+              const appliedScale = Math.min(scale, maxRatio);
+              if (appliedScale > 1.05) {
+                width = Math.round(width * appliedScale);
+                height = Math.round(height * appliedScale);
+                wasUpscaledSmall = origWidth < 900 && origHeight < 900;
+              }
             }
 
             const canvas = document.createElement('canvas');
@@ -106,10 +119,12 @@ export class OCRService {
               return;
             }
 
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             // Fill white background in case of transparent PNG handwriting canvas
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, width, height);
-            if (enhanceContrast) {
+            if (enhanceContrast || wasUpscaledSmall) {
               ctx.filter = 'grayscale(100%) contrast(175%) brightness(108%)';
             }
             ctx.drawImage(img, 0, 0, width, height);

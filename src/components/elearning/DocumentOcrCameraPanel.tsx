@@ -234,8 +234,33 @@ export const DocumentOcrCameraPanel: React.FC<DocumentOcrCameraPanelProps> = ({
       const prepped = await OCRService.preprocessImageForOcr(rotated, enhanceContrast);
       const Tesseract = await import('tesseract.js');
       const result = await Tesseract.recognize(prepped, 'eng');
-      const text = String(result?.data?.text || '').trim();
-      const conf = Number(result?.data?.confidence || 0);
+      let text = String(result?.data?.text || '').trim();
+      let conf = Number(result?.data?.confidence || 0);
+      let ocrEngine = 'tesseract_local';
+
+      if (!text || conf < 25) {
+        setStatusMsg('Local OCR returned low/empty text — trying AI Vision OCR fallback...');
+        try {
+          const visionRes = await OCRService.recognizeWithFreeModel(
+            rotated,
+            isHandwritten ? 'handwriting' : 'image',
+            undefined,
+            { enhanceContrast: true }
+          );
+          if (visionRes?.text && visionRes.text.trim().length > 0) {
+            text = visionRes.text.trim();
+            conf = Math.round(Number(visionRes.confidence || 0.9) * 100);
+            ocrEngine = visionRes.modelUsed || visionRes.source || 'gemini_vision';
+          }
+        } catch {}
+      }
+
+      if (!text) {
+        setStatusMsg(
+          'OCR could not extract text (0% confidence). The image resolution or clarity is too low — please upload a sharper/higher-resolution image (at least 1000px wide), upload the original PDF, or paste/type the text manually below.'
+        );
+        return;
+      }
 
       const flaggedText =
         conf > 0 && conf < 60
@@ -254,7 +279,7 @@ export const DocumentOcrCameraPanel: React.FC<DocumentOcrCameraPanelProps> = ({
         try {
           await apiService.elearning.builder.logOcrPage(docId, active.pageNumber, {
             rotationDeg: active.rotation,
-            ocrEngine: 'tesseract_local',
+            ocrEngine,
             rawOcrText: flaggedText,
             confidenceScore: conf,
             isHandwritten,
@@ -264,7 +289,9 @@ export const DocumentOcrCameraPanel: React.FC<DocumentOcrCameraPanelProps> = ({
           setStatusMsg(quotaErr?.message || 'OCR completed locally; quota log note.');
         }
       }
-      setStatusMsg(`OCR extracted (${Math.round(conf)}% confidence). Please review and edit before approving.`);
+      setStatusMsg(
+        `OCR extracted (${Math.round(conf)}% confidence via ${ocrEngine}). Please review and edit before approving.`
+      );
     } catch (err: any) {
       setStatusMsg(`OCR failed: ${err?.message || 'Could not extract text'}. You can still type or paste the text manually.`);
     } finally {
