@@ -17203,7 +17203,7 @@ async function initializeMysqlDatabase(sql) {
   `;
 	await sql`
     CREATE TABLE IF NOT EXISTS elearning_import_errors (
-      id VARCHAR(128) PRIMARY KEY, import_job_id VARCHAR(128) NOT NULL, row_number INT NOT NULL,
+      id VARCHAR(128) PRIMARY KEY, import_job_id VARCHAR(128) NOT NULL, row_index INT NOT NULL,
       error_reason TEXT NOT NULL, raw_row_json LONGTEXT NULL, created_at VARCHAR(64) NOT NULL,
       INDEX idx_el_imp_err_job (import_job_id),
       CONSTRAINT fk_el_err_job FOREIGN KEY (import_job_id) REFERENCES elearning_import_jobs(id) ON DELETE CASCADE
@@ -17768,7 +17768,7 @@ async function initializeDatabase() {
 	await sql`
     CREATE TABLE IF NOT EXISTS elearning_import_errors (
       id TEXT PRIMARY KEY, import_job_id TEXT NOT NULL REFERENCES elearning_import_jobs(id) ON DELETE CASCADE,
-      row_number INTEGER NOT NULL, error_reason TEXT NOT NULL, raw_row_json TEXT, created_at TEXT NOT NULL
+      row_index INTEGER NOT NULL, error_reason TEXT NOT NULL, raw_row_json TEXT, created_at TEXT NOT NULL
     )
   `;
 	await sql`
@@ -21918,7 +21918,7 @@ var SmartBuilderStorage = {
       )
     `;
 		for (const err of (job.errors || []).slice(0, 100)) await sql`
-        INSERT INTO elearning_import_errors (id, import_job_id, row_number, error_reason, raw_row_json, created_at)
+        INSERT INTO elearning_import_errors (id, import_job_id, row_index, error_reason, raw_row_json, created_at)
         VALUES (${`imperr_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`}, ${jobId}, ${err.rowNumber}, ${err.errorReason}, ${err.rawRow ? JSON.stringify(err.rawRow) : null}, ${now})
       `;
 		return {

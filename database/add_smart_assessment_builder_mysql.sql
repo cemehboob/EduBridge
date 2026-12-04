@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS elearning_import_jobs (
 CREATE TABLE IF NOT EXISTS elearning_import_errors (
   id                VARCHAR(128) PRIMARY KEY,
   import_job_id     VARCHAR(128) NOT NULL,
-  row_number        INT NOT NULL,
+  row_index         INT NOT NULL,
   error_reason      TEXT NOT NULL,
   raw_row_json      LONGTEXT NULL,
   created_at        VARCHAR(64) NOT NULL,

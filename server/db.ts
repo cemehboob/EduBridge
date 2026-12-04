@@ -804,7 +804,7 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS elearning_import_errors (
-      id VARCHAR(128) PRIMARY KEY, import_job_id VARCHAR(128) NOT NULL, row_number INT NOT NULL,
+      id VARCHAR(128) PRIMARY KEY, import_job_id VARCHAR(128) NOT NULL, row_index INT NOT NULL,
       error_reason TEXT NOT NULL, raw_row_json LONGTEXT NULL, created_at VARCHAR(64) NOT NULL,
       INDEX idx_el_imp_err_job (import_job_id),
       CONSTRAINT fk_el_err_job FOREIGN KEY (import_job_id) REFERENCES elearning_import_jobs(id) ON DELETE CASCADE
@@ -1421,7 +1421,7 @@ export async function initializeDatabase(): Promise<void> {
   await sql`
     CREATE TABLE IF NOT EXISTS elearning_import_errors (
       id TEXT PRIMARY KEY, import_job_id TEXT NOT NULL REFERENCES elearning_import_jobs(id) ON DELETE CASCADE,
-      row_number INTEGER NOT NULL, error_reason TEXT NOT NULL, raw_row_json TEXT, created_at TEXT NOT NULL
+      row_index INTEGER NOT NULL, error_reason TEXT NOT NULL, raw_row_json TEXT, created_at TEXT NOT NULL
     )
   `;
   await sql`

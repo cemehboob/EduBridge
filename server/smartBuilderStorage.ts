@@ -322,7 +322,7 @@ export const SmartBuilderStorage = {
     for (const err of (job.errors || []).slice(0, 100)) {
       const errId = `imperr_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
       await sql`
-        INSERT INTO elearning_import_errors (id, import_job_id, row_number, error_reason, raw_row_json, created_at)
+        INSERT INTO elearning_import_errors (id, import_job_id, row_index, error_reason, raw_row_json, created_at)
         VALUES (${errId}, ${jobId}, ${err.rowNumber}, ${err.errorReason}, ${err.rawRow ? JSON.stringify(err.rawRow) : null}, ${now})
       `;
     }
