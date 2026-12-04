@@ -7,9 +7,10 @@ import { formatLocalDateTime } from '../../utils/dateTime';
 import { sound } from '../../utils/audio';
 
 export const AnalyticsExportPanel: React.FC<{ viewerRole: string }> = ({ viewerRole }) => {
-  const [data, setData] = useState<{ summary: any; submissions: any[] }>({
-    summary: { totalTasks: 0, totalSubmissions: 0, averagePercentage: 0 },
-    submissions: []
+  const [data, setData] = useState<{ summary: any; submissions: any[]; rewards: any[] }>({
+    summary: { totalTasks: 0, totalSubmissions: 0, averagePercentage: 0, totalRewards: 0 },
+    submissions: [],
+    rewards: []
   });
   const [loading, setLoading] = useState(false);
   const [filterSubject, setFilterSubject] = useState('');
@@ -23,7 +24,7 @@ export const AnalyticsExportPanel: React.FC<{ viewerRole: string }> = ({ viewerR
     try {
       const res = await apiService.elearning.getAnalytics();
       if (res?.success) {
-        setData({ summary: res.summary, submissions: res.submissions || [] });
+        setData({ summary: res.summary, submissions: res.submissions || [], rewards: res.rewards || [] });
       }
     } catch {}
     setLoading(false);
@@ -190,11 +191,13 @@ export const AnalyticsExportPanel: React.FC<{ viewerRole: string }> = ({ viewerR
         </div>
       </div>
 
-      {/* Subject Performance Bar Chart */}
-      {subjectBars.length > 0 && (
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-          <span className="text-xs font-extrabold text-slate-700 block">Subject-Wise Average Performance</span>
-          {subjectBars.map((b) => (
+      {/* Subject Performance Bar Chart & Rewards Breakdown */}
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+        <span className="text-xs font-extrabold text-slate-700 block">Subject-Wise Average Performance</span>
+        {subjectBars.length === 0 ? (
+          <p className="text-xs text-slate-500">No published submission scores yet for the selected filters.</p>
+        ) : (
+          subjectBars.map((b) => (
             <div key={b.subject} className="space-y-1 text-xs">
               <div className="flex justify-between font-bold text-slate-700">
                 <span>{b.subject} ({b.count} submissions)</span>
@@ -204,7 +207,31 @@ export const AnalyticsExportPanel: React.FC<{ viewerRole: string }> = ({ viewerR
                 <div className="h-full bg-indigo-600 rounded-full" style={{ width: `${Math.min(100, b.avg)}%` }} />
               </div>
             </div>
-          ))}
+          ))
+        )}
+      </div>
+
+      {data.rewards && data.rewards.length > 0 && (
+        <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+          <span className="text-xs font-extrabold text-amber-950 block">
+            Appreciation &amp; Rewards Earned ({data.rewards.length})
+          </span>
+          {(['stars', 'medals', 'flowers', 'gifts', 'badges'] as const).map((cat) => {
+            const count = data.rewards.filter((r) => r.categoryKey === cat).length;
+            if (count === 0) return null;
+            const pct = Math.round((count / data.rewards.length) * 100);
+            return (
+              <div key={cat} className="space-y-1 text-xs">
+                <div className="flex justify-between font-bold text-amber-900 capitalize">
+                  <span>{cat}</span>
+                  <span>{count}</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-amber-100 overflow-hidden">
+                  <div className="h-full bg-amber-500 rounded-full" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

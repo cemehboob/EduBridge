@@ -78,9 +78,19 @@ export function createRewardsEvaluationRouter(deps: RewardsEvalDeps): Router {
     if (linked.includes(studentId)) return true;
     if (actor.role === 'teacher') {
       const groups = await ELearningStorage.listGroupsForActor(actor.id, 'teacher');
-      return groups.some((g: any) =>
-        (g.members || []).some((m: any) => m.studentId === studentId && m.status === 'active')
-      );
+      if (groups.some((g: any) => (g.members || []).some((m: any) => m.studentId === studentId && m.status === 'active'))) {
+        return true;
+      }
+      const tasksRes = await ELearningStorage.listDashboardTasksForActor({
+        actorId: actor.id,
+        actorRole: 'teacher',
+        page: 1,
+        pageSize: 100
+      });
+      for (const t of tasksRes.items || []) {
+        const subs = await ELearningStorage.listSubmissionsForTask(t.id, studentId);
+        if (subs.length > 0) return true;
+      }
     }
     return false;
   }

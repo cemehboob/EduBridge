@@ -24744,7 +24744,16 @@ function createRewardsEvaluationRouter(deps) {
 		if (actor.role === "student") return actor.id === studentId;
 		const links = await deps.getLinksMap();
 		if ((Array.isArray(links[actor.id]) ? links[actor.id] : []).includes(studentId)) return true;
-		if (actor.role === "teacher") return (await ELearningStorage.listGroupsForActor(actor.id, "teacher")).some((g) => (g.members || []).some((m) => m.studentId === studentId && m.status === "active"));
+		if (actor.role === "teacher") {
+			if ((await ELearningStorage.listGroupsForActor(actor.id, "teacher")).some((g) => (g.members || []).some((m) => m.studentId === studentId && m.status === "active"))) return true;
+			const tasksRes = await ELearningStorage.listDashboardTasksForActor({
+				actorId: actor.id,
+				actorRole: "teacher",
+				page: 1,
+				pageSize: 100
+			});
+			for (const t of tasksRes.items || []) if ((await ELearningStorage.listSubmissionsForTask(t.id, studentId)).length > 0) return true;
+		}
 		return false;
 	}
 	router.get("/catalog", async (req, res) => {
@@ -26827,14 +26836,17 @@ function createELearningRouter(deps) {
 				}
 			}
 			const avgPct = allSubmissions.length > 0 ? Math.round(allSubmissions.reduce((a, s) => a + Number(s.percentage || 0), 0) / allSubmissions.length) : 0;
+			const myRewards = actor.role === "student" ? await RewardsEvaluationStorage.listRewardsForStudent(actor.id, true).catch(() => []) : [];
 			res.json({
 				success: true,
 				summary: {
 					totalTasks: tasksRes.total,
 					totalSubmissions: allSubmissions.length,
-					averagePercentage: avgPct
+					averagePercentage: avgPct,
+					totalRewards: myRewards.length
 				},
-				submissions: allSubmissions
+				submissions: allSubmissions,
+				rewards: myRewards
 			});
 		} catch (err) {
 			res.status(500).json({

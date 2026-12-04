@@ -5,6 +5,7 @@ import { ELearningStorage } from './elearningStorage';
 import { EmailService } from './emailService';
 import { createSmartBuilderRouter } from './smartBuilderRoutes';
 import { createRewardsEvaluationRouter } from './rewardsEvaluationRoutes';
+import { RewardsEvaluationStorage } from './rewardsEvaluationStorage';
 
 export interface ELearningDeps {
   resolveActor: (req: any) => Promise<{ id: string; name: string; role: string } | null>;
@@ -1149,14 +1150,20 @@ export function createELearningRouter(deps: ELearningDeps): Router {
         allSubmissions.length > 0
           ? Math.round(allSubmissions.reduce((a, s) => a + Number(s.percentage || 0), 0) / allSubmissions.length)
           : 0;
+      const myRewards =
+        actor.role === 'student'
+          ? await RewardsEvaluationStorage.listRewardsForStudent(actor.id, true).catch(() => [])
+          : [];
       res.json({
         success: true,
         summary: {
           totalTasks: tasksRes.total,
           totalSubmissions: allSubmissions.length,
-          averagePercentage: avgPct
+          averagePercentage: avgPct,
+          totalRewards: myRewards.length
         },
-        submissions: allSubmissions
+        submissions: allSubmissions,
+        rewards: myRewards
       });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to compute analytics.' });

@@ -28,6 +28,7 @@ import { SmartAssessmentBuilder } from './SmartAssessmentBuilder';
 import { ComprehensiveEvaluationModal } from './ComprehensiveEvaluationModal';
 import { SurpriseAppreciationModal } from './SurpriseAppreciationModal';
 import { StudentAchievementsGallery } from './StudentAchievementsGallery';
+import { REWARD_ICON_EMOJI } from '../../data/rewardCatalogSeed';
 
 interface ELearningHubProps {
   currentUser: UserAccount | null;
@@ -107,6 +108,10 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
   // Comprehensive Evaluation & Surprise Appreciation Modals
   const [evaluatingSub, setEvaluatingSub] = useState<any>(null);
   const [surpriseOpen, setSurpriseOpen] = useState(false);
+  const [studentRewardsSummary, setStudentRewardsSummary] = useState<{ rewards: any[]; evaluations: any[] }>({
+    rewards: [],
+    evaluations: []
+  });
 
   const loadAll = async () => {
     setErrorMsg(null);
@@ -125,6 +130,14 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
         setOwnedAssessments(aRes.owned || []);
         setSharedAssessments(aRes.sharedWithMe || []);
         setAuditLogs(logs || []);
+      } else if (currentUser?.id) {
+        const hist = await apiService.elearning.rewardsEval.getStudentHistory(currentUser.id).catch(() => null);
+        if (hist) {
+          setStudentRewardsSummary({
+            rewards: hist.rewards || [],
+            evaluations: hist.evaluations || []
+          });
+        }
       }
     } catch {}
   };
@@ -382,6 +395,71 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
               }
             }}
           />
+
+          {/* Student Rewards & Performance Graph Summary on Main eLearning Page */}
+          {role === 'student' && (
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-amber-600 block">
+                    Recognition &amp; Performance
+                  </span>
+                  <h3 className="text-base font-black text-slate-900">
+                    My Rewards, Medals &amp; Subject Progress ({studentRewardsSummary.rewards.length} Rewards)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('achievements')}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold cursor-pointer"
+                >
+                  Open Appreciation Gallery →
+                </button>
+              </div>
+
+              {studentRewardsSummary.rewards.length === 0 ? (
+                <p className="text-slate-500">
+                  No rewards or medals awarded yet. Complete tasks to earn Stars, Medals, Trophies, and Appreciation Gifts from your Teachers and Parents!
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {studentRewardsSummary.rewards.slice(0, 6).map((rw) => (
+                    <div key={rw.id} className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50/70 to-pink-50/50 border border-amber-200 space-y-1">
+                      <div className="flex items-center gap-2 font-black text-slate-900 text-sm">
+                        <span>{REWARD_ICON_EMOJI[rw.iconKey] || '🏅'}</span>
+                        <span>{rw.rewardName}</span>
+                      </div>
+                      {rw.message && <p className="text-slate-700 italic">&ldquo;{rw.message}&rdquo;</p>}
+                      <div className="text-[10px] text-slate-500 font-semibold">
+                        By {rw.issuerName} ({rw.issuerRole}) · +{rw.bonusPoints || 0} pts
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Live Evaluation Score Graph */}
+              {studentRewardsSummary.evaluations.filter((e) => e.percentage !== null).length > 0 && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="font-black text-slate-800">Published Evaluation Scores Graph</div>
+                  {studentRewardsSummary.evaluations
+                    .filter((e) => e.percentage !== null)
+                    .slice(0, 6)
+                    .map((ev) => (
+                      <div key={ev.id} className="space-y-1">
+                        <div className="flex justify-between font-bold text-slate-700">
+                          <span>{ev.assessmentTitle} ({ev.subjectName})</span>
+                          <span>{ev.obtainedMarks}/{ev.totalMarks} ({ev.percentage}%)</span>
+                        </div>
+                        <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                          <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${Math.min(100, Number(ev.percentage || 0))}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -913,6 +991,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
               studentEmail={evaluatingSub.studentEmail}
               viewerRole={role}
               onPublishedOrSaved={(msg) => {
+                setEvaluatingSub(null);
                 setNotice(msg);
                 openTaskEvaluation(selectedTaskForEval);
               }}

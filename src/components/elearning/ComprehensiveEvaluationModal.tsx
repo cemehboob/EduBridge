@@ -190,8 +190,8 @@ export const ComprehensiveEvaluationModal: React.FC<ComprehensiveEvaluationModal
       const res = await apiService.elearning.rewardsEval.saveEvaluation(buildPayload(status));
       if (res?.evaluation?.id) setSavedEvalId(res.evaluation.id);
       sound.playSuccess();
-      onPublishedOrSaved('Evaluation saved as draft.');
       onClose();
+      onPublishedOrSaved('Evaluation & rewards saved as draft.');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to save evaluation draft.');
     } finally {
@@ -216,8 +216,8 @@ export const ComprehensiveEvaluationModal: React.FC<ComprehensiveEvaluationModal
         answers
       });
       sound.playSuccess();
-      onPublishedOrSaved('Evaluation & appreciation rewards published! Email notification queued.');
       onClose();
+      onPublishedOrSaved('Evaluation & appreciation rewards published! Email notification queued.');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to publish evaluation.');
     } finally {
