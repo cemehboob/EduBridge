@@ -179,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             ) : isAdmin ? (
               visibleRoles.map((r) => {
-                const isActive = activeRole === r.role;
+                const isActive = !isELearningActive && activeRole === r.role;
                 return (
                   <button
                     key={r.role}
@@ -205,7 +205,7 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={() => { sound.playClick(); onRoleChange('student'); }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    activeRole === 'student'
+                    !isELearningActive && activeRole === 'student'
                       ? 'bg-white text-indigo-600 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
                   }`}
@@ -217,7 +217,7 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onClick={() => { sound.playClick(); onRoleChange(currentUser.role); }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    activeRole === currentUser.role
+                    !isELearningActive && activeRole === currentUser.role
                       ? 'bg-white text-indigo-600 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
                   }`}

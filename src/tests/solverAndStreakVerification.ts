@@ -3824,6 +3824,25 @@ async function runTests() {
     console.log('PASS: Zero-AI local question generation (MCQ, T/F, Blank, Short Answer, Manual Required), draft editing, creation date & status display verified.');
   }
 
+  // Test 118: Always Land on Learning App Portal Unless Student Portal is Restricted/Locked
+  console.log('\n[Test 118] Login Landing on Learning App Portal & Locked Student Redirect');
+  const app118 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
+  const header118 = fs.readFileSync(path.join(process.cwd(), 'src/components/Header.tsx'), 'utf-8');
+
+  const test118Ok =
+    app118.includes("const [activeRole, setActiveRole] = useState<UserRole>('student');") &&
+    !app118.includes('setActiveRole(updatedUser.role);') &&
+    app118.includes('checkingStudentLock') &&
+    app118.includes('if (locked) {\n          setIsELearningView(true);\n        }') &&
+    header118.includes("!isELearningActive && activeRole === 'student'");
+
+  if (!test118Ok) {
+    console.error('FAIL: Test 118 Login landing on Learning App portal verification failed');
+    failures++;
+  } else {
+    console.log('PASS: All users land on Learning App portal on login unless Student Portal is restricted/locked.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3840,7 +3859,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 117 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 118 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

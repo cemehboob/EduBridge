@@ -151,7 +151,7 @@ export default function App() {
   }, [currentUser?.id]);
 
   const [profile, setProfile] = useState(() => StorageService.getProfile());
-  const [activeRole, setActiveRole] = useState<UserRole>(() => currentUser?.role || 'student');
+  const [activeRole, setActiveRole] = useState<UserRole>('student');
   const [celebrationModal, setCelebrationModal] = useState<{
     type: CelebrationType;
     title: string;
@@ -189,13 +189,16 @@ export default function App() {
     portalLocked: boolean;
     updatedByName?: string | null;
   }>({ hasGuardianLink: false, portalLocked: false });
+  const [checkingStudentLock, setCheckingStudentLock] = useState<boolean>(() => Boolean(currentUser?.role === 'student'));
 
   useEffect(() => {
     if (!currentUser || currentUser.role !== 'student') {
       setStudentPortalLock({ hasGuardianLink: false, portalLocked: false });
+      setCheckingStudentLock(false);
       return;
     }
     let cancelled = false;
+    setCheckingStudentLock(true);
     apiService.links
       .getMyPortalLock()
       .then((res) => {
@@ -210,7 +213,10 @@ export default function App() {
           setIsELearningView(true);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCheckingStudentLock(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -255,11 +261,14 @@ export default function App() {
     setIsResourceVaultOpen(false);
     setCelebrationModal(null);
 
-    // 4. Reset role to 'student' (the primary learner portal) and route to 'dashboard'
-    if (!isUserAdmin || activeRole === 'student') {
+    // 4. Route home cleanly: locked students stay in their allowed eLearning portal; everyone else lands on Learning App
+    if (currentUser?.role === 'student' && studentPortalLock.portalLocked) {
+      setIsELearningView(true);
+    } else {
+      setIsELearningView(false);
       setActiveRole('student');
+      setStudentTab('dashboard');
     }
-    setStudentTab('dashboard');
 
     // 5. Trigger full reset signal to abort any ongoing test/mock/quiz sessions
     setHomeResetKey((prev) => prev + 1);
@@ -866,8 +875,16 @@ export default function App() {
     setProfile(newProfile);
     StorageService.saveProfile(newProfile);
 
-    // Switch view role to newly connected user's authorized role
-    setActiveRole(updatedUser.role);
+    // Always land on the Learning App portal on login (Parent, Teacher, Admin, unlocked Student).
+    // Restricted/locked students are immediately routed to their allowed eLearning portal via the lock check.
+    if (updatedUser.role === 'student') {
+      setCheckingStudentLock(true);
+    }
+    setActiveRole('student');
+    setStudentTab('dashboard');
+    if (!pendingDeepTaskId) {
+      setIsELearningView(false);
+    }
 
     // Synchronize Font Scale preferences (e.g. Senior gets xlarge by default)
     const newScale: FontScale =
@@ -954,6 +971,10 @@ export default function App() {
     }
     StorageService.setActiveUser(null);
     setCurrentUser(null);
+    setActiveRole('student');
+    setIsELearningView(false);
+    setStudentPortalLock({ hasGuardianLink: false, portalLocked: false });
+    setCheckingStudentLock(false);
     AIService.stopSpeaking();
     setActiveLesson(null);
   };
@@ -1328,6 +1349,12 @@ export default function App() {
             {isELearningView ? (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <ELearningHub currentUser={currentUser} initialTaskId={pendingDeepTaskId} />
+              </main>
+            ) : currentUser?.role === 'student' && checkingStudentLock ? (
+              <main className="max-w-xl mx-auto px-4 py-12">
+                <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm text-center text-xs font-bold text-slate-600">
+                  Checking portal access...
+                </div>
               </main>
             ) : effectiveRole === 'student' && studentPortalLock.portalLocked ? (
               <main className="max-w-2xl mx-auto px-4 py-12">
