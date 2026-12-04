@@ -67,6 +67,7 @@ import { apiService } from '../../services/apiService';
 import { calculateCohortFromDob, calculateEducationLevel } from '../../utils/userProfile';
 import { ShowAttemptModal } from '../common/ShowAttemptModal';
 import { getActivityQuestionStats } from '../../utils/activityStats';
+import { buildLocalUsernameSuggestions, suggestUniqueUsername } from '../../utils/usernameUtils';
 
 interface AdminPortalProps {
   models: OllamaModelInfo[];
@@ -380,14 +381,36 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newUserDob, setNewUserDob] = useState('2002-05-14');
   const [newUserRole, setNewUserRole] = useState<UserRole>('student');
   const [createUserError, setCreateUserError] = useState<string | null>(null);
+  const [newUserUsernameManuallyEdited, setNewUserUsernameManuallyEdited] = useState(false);
   const [newUserUsernameStatus, setNewUserUsernameStatus] = useState<{
     state: 'idle' | 'checking' | 'valid' | 'invalid';
     message?: string;
+    suggestions?: string[];
   }>({ state: 'idle' });
+
+  useEffect(() => {
+    if (!showAddUserModal || newUserUsernameManuallyEdited) return;
+    if (!newUserName.trim()) {
+      setNewUserUsername('');
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const suggested = await suggestUniqueUsername(newUserName, newUserDob, users);
+      if (!cancelled && suggested) {
+        setNewUserUsername(suggested);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showAddUserModal, newUserName, newUserDob, newUserUsernameManuallyEdited, users]);
 
   useEffect(() => {
     if (!showAddUserModal) {
       setNewUserUsernameStatus({ state: 'idle' });
+      setNewUserUsernameManuallyEdited(false);
       return;
     }
     const clean = newUserUsername.trim().toLowerCase();
@@ -410,9 +433,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       return;
     }
     if (users.some((u) => (u.username || u.email.split('@')[0] || '').toLowerCase() === clean)) {
+      const localSuggestions = buildLocalUsernameSuggestions(clean, newUserDob, users);
       setNewUserUsernameStatus({
         state: 'invalid',
-        message: `The username "${clean}" is already taken.`
+        message: `The username "${clean}" is already taken.`,
+        suggestions: localSuggestions
       });
       return;
     }
@@ -421,14 +446,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setNewUserUsernameStatus({ state: 'checking', message: 'Checking availability...' });
     const timer = setTimeout(async () => {
       try {
-        const res = await apiService.auth.checkUsername(clean);
+        const res = await apiService.auth.checkUsername(clean, newUserDob);
         if (cancelled) return;
         if (res.available) {
-          setNewUserUsernameStatus({ state: 'valid', message: res.message || `Username "@${clean}" is available.` });
+          setNewUserUsernameStatus({ state: 'valid', message: res.message || `Username "@${clean}" is available.`, suggestions: [] });
         } else {
+          const suggestions =
+            res.suggestions && res.suggestions.length > 0
+              ? res.suggestions
+              : buildLocalUsernameSuggestions(clean, newUserDob, users);
           setNewUserUsernameStatus({
             state: 'invalid',
-            message: res.message || `The username "${clean}" is already taken.`
+            message: res.message || `The username "${clean}" is already taken.`,
+            suggestions
           });
         }
       } catch {
@@ -442,7 +472,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [showAddUserModal, newUserUsername, users]);
+  }, [showAddUserModal, newUserUsername, newUserDob, users]);
 
   // Admin User Edit Credentials state
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
@@ -771,13 +801,28 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     }
     if (users.some((u) => (u.username || u.email.split('@')[0] || '').toLowerCase() === cleanUsername)) {
       sound.playError();
+      const localSuggestions = buildLocalUsernameSuggestions(cleanUsername, newUserDob, users);
+      setNewUserUsernameStatus({
+        state: 'invalid',
+        message: `The username "${cleanUsername}" is already taken.`,
+        suggestions: localSuggestions
+      });
       setCreateUserError(`The username "${cleanUsername}" is already taken.`);
       return;
     }
     try {
-      const usernameCheck = await apiService.auth.checkUsername(cleanUsername);
+      const usernameCheck = await apiService.auth.checkUsername(cleanUsername, newUserDob);
       if (!usernameCheck.available) {
         sound.playError();
+        const suggestions =
+          usernameCheck.suggestions && usernameCheck.suggestions.length > 0
+            ? usernameCheck.suggestions
+            : buildLocalUsernameSuggestions(cleanUsername, newUserDob, users);
+        setNewUserUsernameStatus({
+          state: 'invalid',
+          message: usernameCheck.message || `The username "${cleanUsername}" is already taken.`,
+          suggestions
+        });
         setCreateUserError(usernameCheck.message || `The username "${cleanUsername}" is already taken.`);
         return;
       }
@@ -834,6 +879,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       sound.playSuccess();
       setNewUserName('');
       setNewUserUsername('');
+      setNewUserUsernameManuallyEdited(false);
       setNewUserEmail('');
       setCreateUserError(null);
       setShowAddUserModal(false);
@@ -4748,14 +4794,34 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Unique Username</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-700">Unique Username</label>
+                  {newUserName.trim() && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setNewUserUsernameManuallyEdited(false);
+                        const suggested = await suggestUniqueUsername(newUserName, newUserDob, users);
+                        if (suggested) setNewUserUsername(suggested);
+                      }}
+                      className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      Auto-suggest
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <span className="text-slate-400 font-bold text-xs absolute left-3 top-2.5">@</span>
                   <input
                     type="text"
                     required
                     value={newUserUsername}
-                    onChange={(e) => setNewUserUsername(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewUserUsername(val);
+                      setNewUserUsernameManuallyEdited(val.trim().length > 0);
+                    }}
                     placeholder={newUserName ? newUserName.toLowerCase().replace(/\s+/g, '.') : 'jordan.lee'}
                     className={`w-full pl-7 pr-3 py-2.5 rounded-xl border text-xs focus:ring-2 font-mono ${
                       newUserUsernameStatus.state === 'invalid'
@@ -4767,17 +4833,37 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   />
                 </div>
                 {newUserUsernameStatus.state !== 'idle' && (
-                  <p
-                    className={`text-[11px] font-semibold mt-1 ${
-                      newUserUsernameStatus.state === 'invalid'
-                        ? 'text-rose-600'
-                        : newUserUsernameStatus.state === 'valid'
-                          ? 'text-emerald-600'
-                          : 'text-indigo-600'
-                    }`}
-                  >
-                    {newUserUsernameStatus.message}
-                  </p>
+                  <div className="mt-1 space-y-1.5">
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        newUserUsernameStatus.state === 'invalid'
+                          ? 'text-rose-600'
+                          : newUserUsernameStatus.state === 'valid'
+                            ? 'text-emerald-600'
+                            : 'text-indigo-600'
+                      }`}
+                    >
+                      {newUserUsernameStatus.message}
+                    </p>
+                    {newUserUsernameStatus.state === 'invalid' && newUserUsernameStatus.suggestions && newUserUsernameStatus.suggestions.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-slate-500">Try available:</span>
+                        {newUserUsernameStatus.suggestions.map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            onClick={() => {
+                              setNewUserUsername(suggestion);
+                              setNewUserUsernameManuallyEdited(true);
+                            }}
+                            className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-mono font-bold transition-colors"
+                          >
+                            @{suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
 

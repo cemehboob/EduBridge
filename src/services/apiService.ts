@@ -216,13 +216,15 @@ class ApiService {
       });
     },
 
-    checkUsername: async (username: string): Promise<{
+    checkUsername: async (username: string, dob?: string): Promise<{
       success: boolean;
       available: boolean;
       username: string;
+      suggestions?: string[];
       message?: string;
     }> => {
-      return this.request(`/auth/check-username?username=${encodeURIComponent(username)}`, {
+      const dobParam = dob ? `&dob=${encodeURIComponent(dob)}` : '';
+      return this.request(`/auth/check-username?username=${encodeURIComponent(username)}${dobParam}`, {
         method: 'GET'
       });
     },

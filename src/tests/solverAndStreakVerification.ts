@@ -3357,6 +3357,49 @@ async function runTests() {
     console.log('PASS: eLearning DB script, Assessment->Version->Task->Submission separation, RBAC, Sharing, Emails, Analytics & Excel/PDF exports verified.');
   }
 
+  // Test 106: Auto-Suggested Unique Username & Uniqueness Fallback Suggestions (1, 2, or Birth Year)
+  console.log('\n[Test 106] Auto-Suggested Unique Username & Uniqueness Fallback Suggestions');
+  const { buildBaseUsernameFromName, buildLocalUsernameSuggestions } = await import('../utils/usernameUtils');
+  const base106 = buildBaseUsernameFromName('Jordan Lee!');
+  const suggestionsWithDob = buildLocalUsernameSuggestions(
+    'alex.rivera',
+    '2004-09-18',
+    [{ id: 'u1', name: 'Alex Rivera', username: 'alex.rivera', email: 'alex@example.com', password: 'x', dateOfBirth: '2004-09-18', lastLoginAt: 'Never', role: 'student', status: 'active', createdAt: '2026-01-01', preferences: {} as any, profileStats: {} as any }],
+    4
+  );
+  const suggestionsNoDob = buildLocalUsernameSuggestions(
+    'alex.rivera',
+    '',
+    [
+      { id: 'u1', name: 'Alex Rivera', username: 'alex.rivera', email: 'alex@example.com', password: 'x', dateOfBirth: '2004-09-18', lastLoginAt: 'Never', role: 'student', status: 'active', createdAt: '2026-01-01', preferences: {} as any, profileStats: {} as any },
+      { id: 'u2', name: 'Alex Rivera 1', username: 'alex.rivera1', email: 'alex1@example.com', password: 'x', dateOfBirth: '2004-09-18', lastLoginAt: 'Never', role: 'student', status: 'active', createdAt: '2026-01-01', preferences: {} as any, profileStats: {} as any }
+    ],
+    4
+  );
+  const appTsSrc106 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+  const authModalSrc106 = fs.readFileSync(path.join(process.cwd(), 'src/components/auth/AuthModal.tsx'), 'utf-8');
+  const adminPortalSrc106 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8');
+
+  const test106Ok =
+    base106 === 'jordan.lee' &&
+    suggestionsWithDob.includes('alex.rivera2004') &&
+    suggestionsWithDob.includes('alex.rivera1') &&
+    !suggestionsNoDob.includes('alex.rivera1') &&
+    suggestionsNoDob.includes('alex.rivera2') &&
+    appTsSrc106.includes('buildUsernameSuggestions') &&
+    appTsSrc106.includes('suggestions,') &&
+    authModalSrc106.includes('suggestUniqueUsername') &&
+    authModalSrc106.includes('Try available:') &&
+    adminPortalSrc106.includes('suggestUniqueUsername') &&
+    adminPortalSrc106.includes('Try available:');
+
+  if (!test106Ok) {
+    console.error('FAIL: Test 106 unique username auto-suggestion & fallback verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Unique username auto-suggestion and birth-year / numeric (1, 2) fallback suggestions verified across backend and AuthModal/AdminPortal.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3373,7 +3416,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 105 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 106 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

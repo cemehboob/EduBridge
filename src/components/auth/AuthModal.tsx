@@ -23,6 +23,7 @@ import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
 import { calculateAge, calculateCohortFromDob, calculateEducationLevel } from '../../utils/userProfile';
+import { buildLocalUsernameSuggestions, suggestUniqueUsername } from '../../utils/usernameUtils';
 
 // Temporarily bypass email OTP delivery due to mail/exchange server connectivity issues
 const OTP_EMAIL_TEMPORARILY_DISABLED = false;
@@ -67,9 +68,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regLanguage, setRegLanguage] = useState('Spanish');
   const [regOtpCode, setRegOtpCode] = useState('');
   const [regPendingUser, setRegPendingUser] = useState<UserAccount | null>(null);
+  const [usernameManuallyEdited, setUsernameManuallyEdited] = useState(false);
   const [usernameStatus, setUsernameStatus] = useState<{
     state: 'idle' | 'checking' | 'valid' | 'invalid';
     message?: string;
+    suggestions?: string[];
   }>({ state: 'idle' });
 
   // Forgot password & 6-digit OTP state
@@ -125,6 +128,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return () => clearInterval(interval);
   }, [resendCooldown]);
 
+  // Auto-suggest and fill unique username when Full Name or DOB changes (unless manually edited)
+  useEffect(() => {
+    if (!isOpen || tab !== 'register' || usernameManuallyEdited) return;
+    if (!regName.trim()) {
+      setRegUsername('');
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const suggested = await suggestUniqueUsername(regName, regDob, users);
+      if (!cancelled && suggested) {
+        setRegUsername(suggested);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, tab, regName, regDob, usernameManuallyEdited, users]);
+
   // Live username validation against format rules and database
   useEffect(() => {
     if (!isOpen || tab !== 'register') return;
@@ -151,9 +174,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       (u) => (u.username || u.email.split('@')[0] || '').toLowerCase() === clean
     );
     if (localDup) {
+      const localSuggestions = buildLocalUsernameSuggestions(clean, regDob, users);
       setUsernameStatus({
         state: 'invalid',
-        message: `The username "${clean}" is already taken. Please choose another username.`
+        message: `The username "${clean}" is already taken. Please choose another username.`,
+        suggestions: localSuggestions
       });
       return;
     }
@@ -162,14 +187,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setUsernameStatus({ state: 'checking', message: 'Checking availability...' });
     const timer = setTimeout(async () => {
       try {
-        const res = await apiService.auth.checkUsername(clean);
+        const res = await apiService.auth.checkUsername(clean, regDob);
         if (cancelled) return;
         if (res.available) {
-          setUsernameStatus({ state: 'valid', message: res.message || `Username "@${clean}" is available.` });
+          setUsernameStatus({ state: 'valid', message: res.message || `Username "@${clean}" is available.`, suggestions: [] });
         } else {
+          const suggestions =
+            res.suggestions && res.suggestions.length > 0
+              ? res.suggestions
+              : buildLocalUsernameSuggestions(clean, regDob, users);
           setUsernameStatus({
             state: 'invalid',
-            message: res.message || `The username "${clean}" is already taken.`
+            message: res.message || `The username "${clean}" is already taken.`,
+            suggestions
           });
         }
       } catch {
@@ -183,7 +213,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isOpen, tab, regUsername, users]);
+  }, [isOpen, tab, regUsername, regDob, users]);
 
   // Synchronize initialTab when modal opens
   useEffect(() => {
@@ -464,16 +494,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     );
     if (duplicateUsername) {
       sound.playError();
+      const localSuggestions = buildLocalUsernameSuggestions(cleanUsername, regDob, users);
+      setUsernameStatus({
+        state: 'invalid',
+        message: `The username "${cleanUsername}" is already taken.`,
+        suggestions: localSuggestions
+      });
       setErrorMsg(`The username "${cleanUsername}" is already taken. Please choose another username.`);
       return;
     }
     try {
-      const usernameCheck = await apiService.auth.checkUsername(cleanUsername);
+      const usernameCheck = await apiService.auth.checkUsername(cleanUsername, regDob);
       if (!usernameCheck.available) {
         sound.playError();
+        const suggestions =
+          usernameCheck.suggestions && usernameCheck.suggestions.length > 0
+            ? usernameCheck.suggestions
+            : buildLocalUsernameSuggestions(cleanUsername, regDob, users);
         setUsernameStatus({
           state: 'invalid',
-          message: usernameCheck.message || `The username "${cleanUsername}" is already taken.`
+          message: usernameCheck.message || `The username "${cleanUsername}" is already taken.`,
+          suggestions
         });
         setErrorMsg(usernameCheck.message || `The username "${cleanUsername}" is already taken. Please choose another username.`);
         return;
@@ -1139,16 +1180,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Unique Username
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-slate-700">
+                    Unique Username
+                  </label>
+                  {regName.trim() && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUsernameManuallyEdited(false);
+                        const suggested = await suggestUniqueUsername(regName, regDob, users);
+                        if (suggested) setRegUsername(suggested);
+                      }}
+                      className="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      Auto-suggest
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <span className="text-slate-400 font-bold text-sm absolute left-3.5 top-2.5">@</span>
                   <input
                     type="text"
                     required
                     value={regUsername}
-                    onChange={(e) => setRegUsername(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRegUsername(val);
+                      setUsernameManuallyEdited(val.trim().length > 0);
+                    }}
                     placeholder={regName ? regName.toLowerCase().replace(/\s+/g, '.') : 'jordan.lee'}
                     className={`w-full pl-9 pr-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 font-mono ${
                       usernameStatus.state === 'invalid'
@@ -1160,23 +1221,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
                 {usernameStatus.state !== 'idle' ? (
-                  <p
-                    className={`text-[11px] font-semibold mt-1 flex items-center gap-1 ${
-                      usernameStatus.state === 'invalid'
-                        ? 'text-rose-600'
-                        : usernameStatus.state === 'valid'
-                          ? 'text-emerald-600'
-                          : 'text-indigo-600'
-                    }`}
-                  >
-                    {usernameStatus.state === 'invalid' && <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                    {usernameStatus.state === 'valid' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                    {usernameStatus.state === 'checking' && <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />}
-                    <span>{usernameStatus.message}</span>
-                  </p>
+                  <div className="mt-1 space-y-1.5">
+                    <p
+                      className={`text-[11px] font-semibold flex items-center gap-1 ${
+                        usernameStatus.state === 'invalid'
+                          ? 'text-rose-600'
+                          : usernameStatus.state === 'valid'
+                            ? 'text-emerald-600'
+                            : 'text-indigo-600'
+                      }`}
+                    >
+                      {usernameStatus.state === 'invalid' && <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                      {usernameStatus.state === 'valid' && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                      {usernameStatus.state === 'checking' && <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />}
+                      <span>{usernameStatus.message}</span>
+                    </p>
+                    {usernameStatus.state === 'invalid' && usernameStatus.suggestions && usernameStatus.suggestions.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-slate-500">Try available:</span>
+                        {usernameStatus.suggestions.map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            onClick={() => {
+                              setRegUsername(suggestion);
+                              setUsernameManuallyEdited(true);
+                            }}
+                            className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-mono font-bold transition-colors"
+                          >
+                            @{suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <p className="text-[10px] text-slate-400 mt-0.5">
-                    Used for sign in (3–32 chars: letters, numbers, ., _, -). Must be unique in database.
+                    Auto-suggested from your name (3–32 chars: letters, numbers, ., _, -). Must be unique in database.
                   </p>
                 )}
               </div>

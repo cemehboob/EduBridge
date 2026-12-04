@@ -358,20 +358,73 @@ function validateUsernameFormat(rawUsername: string): { valid: boolean; clean: s
   return { valid: true, clean };
 }
 
+function sanitizeBaseUsername(raw: string): string {
+  const cleaned = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '.')
+    .replace(/[^a-z0-9._-]/g, '')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[._-]+|[._-]+$/g, '');
+  if (!cleaned) return 'user';
+  return cleaned.length < 3 ? cleaned.padEnd(3, '0') : cleaned.slice(0, 32);
+}
+
+async function buildUsernameSuggestions(baseRaw: string, dob?: string, limit = 4): Promise<string[]> {
+  const base = sanitizeBaseUsername(baseRaw);
+  const yearMatch = String(dob || '').match(/\b((?:19|20)\d{2})\b/);
+  const birthYear = yearMatch ? yearMatch[1] : '';
+  const candidates: string[] = [];
+
+  const pushCandidate = (prefix: string, suffix: string) => {
+    const maxPrefixLen = Math.max(1, 32 - suffix.length);
+    const trimmedPrefix = prefix.slice(0, maxPrefixLen).replace(/[._-]+$/g, '') || 'u';
+    const candidate = `${trimmedPrefix}${suffix}`;
+    if (validateUsernameFormat(candidate).valid && !candidates.includes(candidate)) {
+      candidates.push(candidate);
+    }
+  };
+
+  if (birthYear) {
+    pushCandidate(base, birthYear);
+    pushCandidate(base, `.${birthYear}`);
+  }
+  for (let i = 1; i <= 12; i += 1) {
+    pushCandidate(base, String(i));
+  }
+  if (birthYear) {
+    pushCandidate(base, `${birthYear}1`);
+    pushCandidate(base, `${birthYear}2`);
+  }
+
+  const available: string[] = [];
+  for (const candidate of candidates) {
+    if (available.length >= limit) break;
+    const taken = await DbStorage.isUsernameTaken(candidate);
+    if (!taken) {
+      available.push(candidate);
+    }
+  }
+  return available;
+}
+
 serverApp.get('/api/auth/check-username', async (req: Request, res: Response) => {
   try {
     const raw = String(req.query.username || '');
+    const dob = String(req.query.dob || '');
     const check = validateUsernameFormat(raw);
     if (!check.valid) {
-      res.json({ success: true, available: false, username: check.clean, message: check.error });
+      res.json({ success: true, available: false, username: check.clean, suggestions: [], message: check.error });
       return;
     }
     const taken = await DbStorage.isUsernameTaken(check.clean);
     if (taken) {
+      const suggestions = await buildUsernameSuggestions(check.clean, dob);
       res.json({
         success: true,
         available: false,
         username: check.clean,
+        suggestions,
         message: `The username "${check.clean}" is already taken. Please choose another username.`
       });
       return;
@@ -380,6 +433,7 @@ serverApp.get('/api/auth/check-username', async (req: Request, res: Response) =>
       success: true,
       available: true,
       username: check.clean,
+      suggestions: [],
       message: `Username "@${check.clean}" is available.`
     });
   } catch (err: any) {
@@ -419,7 +473,12 @@ serverApp.post('/api/auth/register', async (req: Request, res: Response) => {
 
     const usernameTaken = await DbStorage.isUsernameTaken(cleanUsername);
     if (usernameTaken) {
-      res.status(409).json({ success: false, error: `The username "${cleanUsername}" is already taken. Please choose another username.` });
+      const suggestions = await buildUsernameSuggestions(cleanUsername, dateOfBirth);
+      res.status(409).json({
+        success: false,
+        suggestions,
+        error: `The username "${cleanUsername}" is already taken. Please choose another username.`
+      });
       return;
     }
 
@@ -731,7 +790,12 @@ serverApp.post('/api/auth/register/request-otp', async (req: Request, res: Respo
 
     const usernameTaken = await DbStorage.isUsernameTaken(cleanUsername);
     if (usernameTaken) {
-      res.status(409).json({ success: false, error: `The username "${cleanUsername}" is already taken. Please choose another username.` });
+      const suggestions = await buildUsernameSuggestions(cleanUsername, dateOfBirth);
+      res.status(409).json({
+        success: false,
+        suggestions,
+        error: `The username "${cleanUsername}" is already taken. Please choose another username.`
+      });
       return;
     }
 
@@ -1214,7 +1278,12 @@ serverApp.post('/api/users', authenticateTokenOptional, async (req: Authenticate
 
     const usernameTaken = await DbStorage.isUsernameTaken(cleanUsername);
     if (usernameTaken) {
-      res.status(409).json({ success: false, error: `The username "${cleanUsername}" is already taken. Please choose another username.` });
+      const suggestions = await buildUsernameSuggestions(cleanUsername, dateOfBirth);
+      res.status(409).json({
+        success: false,
+        suggestions,
+        error: `The username "${cleanUsername}" is already taken. Please choose another username.`
+      });
       return;
     }
 
