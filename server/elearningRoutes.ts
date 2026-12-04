@@ -503,11 +503,11 @@ export function createELearningRouter(deps: ELearningDeps): Router {
           };
         }
       }
-      let additionalTimePercent = 0;
+      let additionalTimePercent = Math.max(0, Math.min(100, Number(assessment?.version?.additionalTimePercent ?? 0)));
       try {
         const timeMap = await DbStorage.getConfiguration('task_additional_time_map');
-        if (timeMap && typeof timeMap === 'object') {
-          additionalTimePercent = Math.max(0, Number(timeMap[task.id] || 0));
+        if (timeMap && typeof timeMap === 'object' && Object.prototype.hasOwnProperty.call(timeMap, task.id)) {
+          additionalTimePercent = Math.max(0, Math.min(100, Number(timeMap[task.id] || 0)));
         }
       } catch {}
       res.json({ success: true, task: { ...task, additionalTimePercent }, assessment: safeAssessment });
@@ -547,8 +547,11 @@ export function createELearningRouter(deps: ELearningDeps): Router {
         studentIds: Array.isArray(b.studentIds) ? b.studentIds : []
       });
 
-      const additionalTimePercent = Math.max(0, Math.min(100, Number(b.additionalTimePercent || 0)));
-      if (additionalTimePercent > 0) {
+      const additionalTimePercent =
+        b.additionalTimePercent !== undefined
+          ? Math.max(0, Math.min(100, Number(b.additionalTimePercent || 0)))
+          : Math.max(0, Math.min(100, Number(assessment?.version?.additionalTimePercent || 0)));
+      if (b.additionalTimePercent !== undefined || additionalTimePercent > 0) {
         try {
           const existingMap = (await DbStorage.getConfiguration('task_additional_time_map')) || {};
           await DbStorage.setConfiguration(

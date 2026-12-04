@@ -63,6 +63,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
   const [questionCount, setQuestionCount] = useState(5);
   const [marksPerQuestion, setMarksPerQuestion] = useState(1);
   const [duration, setDuration] = useState(30);
+  const [additionalTimePercent, setAdditionalTimePercent] = useState(0);
   const [instructions, setInstructions] = useState('Read each question carefully before answering.');
   const [wordLimit, setWordLimit] = useState<string>('');
   const [referenceMaterial, setReferenceMaterial] = useState('');
@@ -110,6 +111,8 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
         if (d.difficulty) setDifficulty(d.difficulty);
         if (d.language) setLanguage(d.language);
         if (d.learningObjectives) setLearningObjectives(d.learningObjectives);
+        if (d.duration !== undefined) setDuration(Math.max(5, Number(d.duration || 30)));
+        if (d.additionalTimePercent !== undefined) setAdditionalTimePercent(Math.max(0, Math.min(100, Number(d.additionalTimePercent || 0))));
         if (Array.isArray(d.questions)) setQuestions(d.questions);
         if (d.sourceParagraph) setSourceParagraph(d.sourceParagraph);
         if (typeof d.sourceApproved === 'boolean') setSourceApproved(d.sourceApproved);
@@ -143,6 +146,8 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
           difficulty,
           language,
           learningObjectives,
+          duration,
+          additionalTimePercent,
           questions,
           sourceParagraph,
           sourceApproved
@@ -161,6 +166,8 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
     difficulty,
     language,
     learningObjectives,
+    duration,
+    additionalTimePercent,
     questions,
     sourceParagraph,
     sourceApproved
@@ -339,6 +346,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
         learningObjectives,
         category,
         durationMinutes: duration,
+        additionalTimePercent,
         instructions,
         wordLimit: wordLimit ? Number(wordLimit) : undefined,
         referenceMaterial: referenceMaterial || sourceParagraph || undefined,
@@ -363,6 +371,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
       sound.playSuccess();
       localStorage.removeItem(draftStorageKey);
       setTitle('');
+      setAdditionalTimePercent(0);
       setQuestions([]);
       setValidationReport(null);
       onNotice(approveNow ? 'Smart Assessment validated, approved, and saved for assignment!' : 'Assessment draft saved!');
@@ -501,16 +510,30 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
             className="w-full px-3 py-2 rounded-xl border border-slate-300"
           />
         </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Time Duration (Minutes)</label>
-          <input
-            type="number"
-            min={5}
-            value={duration}
-            onChange={(e) => setDuration(Number(e.target.value || 30))}
-            placeholder="30"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="font-bold text-slate-700 block mb-1 truncate" title="Time Duration (Minutes)">Time Duration (Minutes)</label>
+            <input
+              type="number"
+              min={5}
+              value={duration}
+              onChange={(e) => setDuration(Number(e.target.value || 30))}
+              placeholder="30"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300"
+            />
+          </div>
+          <div>
+            <label className="font-bold text-slate-700 block mb-1 truncate" title="Additional Grace Time (%)">Additional Grace Time (%)</label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={additionalTimePercent}
+              onChange={(e) => setAdditionalTimePercent(Math.max(0, Math.min(100, Number(e.target.value || 0))))}
+              placeholder="0"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300"
+            />
+          </div>
         </div>
       </div>
 

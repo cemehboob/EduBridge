@@ -297,6 +297,7 @@ export const ELearningStorage = {
     markingScheme?: any;
     instructions?: string;
     durationMinutes?: number;
+    additionalTimePercent?: number;
     maxMarks?: number;
     passingPercentage?: number;
   }): Promise<any> => {
@@ -325,11 +326,13 @@ export const ELearningStorage = {
     await sql`
       INSERT INTO elearning_assessment_versions (
         id, assessment_id, version_number, questions_snapshot_json, marking_scheme_json,
-        instructions, duration_minutes, max_marks, passing_percentage, created_by, created_at
+        instructions, duration_minutes, additional_time_percent, max_marks, passing_percentage, created_by, created_at
       )
       VALUES (
         ${verId}, ${id}, 1, ${JSON.stringify(data.questions || [])}, ${JSON.stringify(data.markingScheme || {})},
-        ${data.instructions || ''}, ${Number(data.durationMinutes || 30)}, ${Number(totalMax || 10)},
+        ${data.instructions || ''}, ${Number(data.durationMinutes || 30)},
+        ${Math.max(0, Math.min(100, Number(data.additionalTimePercent ?? 0)))},
+        ${Number(totalMax || 10)},
         ${Number(data.passingPercentage || 60)}, ${data.ownerId}, ${now}
       )
     `;
@@ -349,6 +352,7 @@ export const ELearningStorage = {
       markingScheme?: any;
       instructions?: string;
       durationMinutes?: number;
+      additionalTimePercent?: number;
       maxMarks?: number;
       passingPercentage?: number;
     }
@@ -368,12 +372,14 @@ export const ELearningStorage = {
     await sql`
       INSERT INTO elearning_assessment_versions (
         id, assessment_id, version_number, questions_snapshot_json, marking_scheme_json,
-        instructions, duration_minutes, max_marks, passing_percentage, created_by, created_at
+        instructions, duration_minutes, additional_time_percent, max_marks, passing_percentage, created_by, created_at
       )
       VALUES (
         ${verId}, ${assessmentId}, ${nextVer}, ${JSON.stringify(updates.questions || [])},
         ${JSON.stringify(updates.markingScheme || {})}, ${updates.instructions || ''},
-        ${Number(updates.durationMinutes || 30)}, ${Number(totalMax || 10)},
+        ${Number(updates.durationMinutes || 30)},
+        ${Math.max(0, Math.min(100, Number(updates.additionalTimePercent ?? 0)))},
+        ${Number(totalMax || 10)},
         ${Number(updates.passingPercentage || 60)}, ${actorId}, ${now}
       )
     `;
@@ -430,6 +436,7 @@ export const ELearningStorage = {
             markingScheme: safeParse(v.marking_scheme_json, {}),
             instructions: v.instructions,
             durationMinutes: Number(v.duration_minutes || 30),
+            additionalTimePercent: Number(v.additional_time_percent ?? 0),
             maxMarks: Number(v.max_marks || 10),
             passingPercentage: Number(v.passing_percentage || 60),
             createdBy: v.created_by,

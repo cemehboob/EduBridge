@@ -659,7 +659,7 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
       id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, version_number INT NOT NULL,
       questions_snapshot_json LONGTEXT NOT NULL, marking_scheme_json LONGTEXT, instructions TEXT,
-      duration_minutes INT NOT NULL DEFAULT 30, max_marks DOUBLE NOT NULL DEFAULT 10, passing_percentage DOUBLE NOT NULL DEFAULT 60,
+      duration_minutes INT NOT NULL DEFAULT 30, additional_time_percent DOUBLE NOT NULL DEFAULT 0, max_marks DOUBLE NOT NULL DEFAULT 10, passing_percentage DOUBLE NOT NULL DEFAULT 60,
       created_by VARCHAR(128) NOT NULL, created_at VARCHAR(64) NOT NULL,
       UNIQUE KEY uq_el_assess_ver (assessment_id, version_number)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -762,6 +762,16 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
       }
     } catch {}
   }
+  try {
+    const existingGraceCol = await sql`
+      SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'elearning_assessment_versions' AND COLUMN_NAME = 'additional_time_percent'
+      LIMIT 1
+    `;
+    if (existingGraceCol.length === 0) {
+      await (sql as any).unsafe(`ALTER TABLE elearning_assessment_versions ADD COLUMN additional_time_percent DOUBLE NOT NULL DEFAULT 0`);
+    }
+  } catch {}
 
   await sql`
     CREATE TABLE IF NOT EXISTS elearning_source_documents (
@@ -1353,7 +1363,7 @@ export async function initializeDatabase(): Promise<void> {
     CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
       id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, version_number INTEGER NOT NULL,
       questions_snapshot_json TEXT NOT NULL, marking_scheme_json TEXT, instructions TEXT,
-      duration_minutes INTEGER NOT NULL DEFAULT 30, max_marks DOUBLE PRECISION NOT NULL DEFAULT 10,
+      duration_minutes INTEGER NOT NULL DEFAULT 30, additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0, max_marks DOUBLE PRECISION NOT NULL DEFAULT 10,
       passing_percentage DOUBLE PRECISION NOT NULL DEFAULT 60, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
       UNIQUE (assessment_id, version_number)
     )
@@ -1435,6 +1445,7 @@ export async function initializeDatabase(): Promise<void> {
   await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'draft'`;
   await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_by TEXT`;
   await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_at TEXT`;
+  await sql`ALTER TABLE elearning_assessment_versions ADD COLUMN IF NOT EXISTS additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0`;
 
   await sql`
     CREATE TABLE IF NOT EXISTS elearning_source_documents (

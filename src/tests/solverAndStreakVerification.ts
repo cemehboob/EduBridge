@@ -3586,6 +3586,33 @@ async function runTests() {
     console.log('PASS: Predictive type-ahead autocomplete from historical assessment fields verified.');
   }
 
+  // Test 112: Additional Grace Time (%) DB Column + Smart Assessment Builder Placement + ELearningHub Inheritance
+  console.log('\n[Test 112] Additional Grace Time (%) Persistence & Builder Placement');
+  const sbSql112 = fs.readFileSync(path.join(process.cwd(), 'database/add_smart_assessment_builder_mysql.sql'), 'utf-8');
+  const dbTs112 = fs.readFileSync(path.join(process.cwd(), 'server/db.ts'), 'utf-8');
+  const storage112 = fs.readFileSync(path.join(process.cwd(), 'server/elearningStorage.ts'), 'utf-8');
+  const routes112 = fs.readFileSync(path.join(process.cwd(), 'server/elearningRoutes.ts'), 'utf-8');
+  const builder112 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/SmartAssessmentBuilder.tsx'), 'utf-8');
+  const hub112 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+
+  const test112Ok =
+    sbSql112.includes("sp_add_el_assess_ver_col('additional_time_percent'") &&
+    dbTs112.includes('additional_time_percent DOUBLE NOT NULL DEFAULT 0') &&
+    dbTs112.includes('additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0') &&
+    storage112.includes('additional_time_percent') &&
+    storage112.includes('additionalTimePercent: Number(v.additional_time_percent ?? 0)') &&
+    routes112.includes('assessment?.version?.additionalTimePercent') &&
+    builder112.includes('Additional Grace Time (%)') &&
+    builder112.includes('additionalTimePercent') &&
+    hub112.includes('picked.version?.additionalTimePercent');
+
+  if (!test112Ok) {
+    console.error('FAIL: Test 112 Additional Grace Time (%) persistence & placement verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Additional Grace Time (%) DB column, Smart Assessment Builder input, and ELearningHub inheritance verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3602,7 +3629,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 111 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 112 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

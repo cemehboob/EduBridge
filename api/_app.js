@@ -17177,7 +17177,7 @@ async function initializeMysqlDatabase(sql) {
     CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
       id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, version_number INT NOT NULL,
       questions_snapshot_json LONGTEXT NOT NULL, marking_scheme_json LONGTEXT, instructions TEXT,
-      duration_minutes INT NOT NULL DEFAULT 30, max_marks DOUBLE NOT NULL DEFAULT 10, passing_percentage DOUBLE NOT NULL DEFAULT 60,
+      duration_minutes INT NOT NULL DEFAULT 30, additional_time_percent DOUBLE NOT NULL DEFAULT 0, max_marks DOUBLE NOT NULL DEFAULT 10, passing_percentage DOUBLE NOT NULL DEFAULT 60,
       created_by VARCHAR(128) NOT NULL, created_at VARCHAR(64) NOT NULL,
       UNIQUE KEY uq_el_assess_ver (assessment_id, version_number)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -17271,6 +17271,13 @@ async function initializeMysqlDatabase(sql) {
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'elearning_assessments' AND COLUMN_NAME = ${colName}
         LIMIT 1
       `).length === 0) await sql.unsafe(`ALTER TABLE elearning_assessments ADD COLUMN ${colName} ${colDef}`);
+	} catch {}
+	try {
+		if ((await sql`
+      SELECT 1 FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'elearning_assessment_versions' AND COLUMN_NAME = 'additional_time_percent'
+      LIMIT 1
+    `).length === 0) await sql.unsafe(`ALTER TABLE elearning_assessment_versions ADD COLUMN additional_time_percent DOUBLE NOT NULL DEFAULT 0`);
 	} catch {}
 	await sql`
     CREATE TABLE IF NOT EXISTS elearning_source_documents (
@@ -17811,7 +17818,7 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
       id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, version_number INTEGER NOT NULL,
       questions_snapshot_json TEXT NOT NULL, marking_scheme_json TEXT, instructions TEXT,
-      duration_minutes INTEGER NOT NULL DEFAULT 30, max_marks DOUBLE PRECISION NOT NULL DEFAULT 10,
+      duration_minutes INTEGER NOT NULL DEFAULT 30, additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0, max_marks DOUBLE PRECISION NOT NULL DEFAULT 10,
       passing_percentage DOUBLE PRECISION NOT NULL DEFAULT 60, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
       UNIQUE (assessment_id, version_number)
     )
@@ -17891,6 +17898,7 @@ async function initializeDatabase() {
 	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'draft'`;
 	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_by TEXT`;
 	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_at TEXT`;
+	await sql`ALTER TABLE elearning_assessment_versions ADD COLUMN IF NOT EXISTS additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0`;
 	await sql`
     CREATE TABLE IF NOT EXISTS elearning_source_documents (
       id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_role TEXT NOT NULL, assessment_id TEXT,
@@ -20567,11 +20575,13 @@ var ELearningStorage = {
 		await sql`
       INSERT INTO elearning_assessment_versions (
         id, assessment_id, version_number, questions_snapshot_json, marking_scheme_json,
-        instructions, duration_minutes, max_marks, passing_percentage, created_by, created_at
+        instructions, duration_minutes, additional_time_percent, max_marks, passing_percentage, created_by, created_at
       )
       VALUES (
         ${verId}, ${id}, 1, ${JSON.stringify(data.questions || [])}, ${JSON.stringify(data.markingScheme || {})},
-        ${data.instructions || ""}, ${Number(data.durationMinutes || 30)}, ${Number(totalMax || 10)},
+        ${data.instructions || ""}, ${Number(data.durationMinutes || 30)},
+        ${Math.max(0, Math.min(100, Number(data.additionalTimePercent ?? 0)))},
+        ${Number(totalMax || 10)},
         ${Number(data.passingPercentage || 60)}, ${data.ownerId}, ${now}
       )
     `;
@@ -20590,12 +20600,14 @@ var ELearningStorage = {
 		await sql`
       INSERT INTO elearning_assessment_versions (
         id, assessment_id, version_number, questions_snapshot_json, marking_scheme_json,
-        instructions, duration_minutes, max_marks, passing_percentage, created_by, created_at
+        instructions, duration_minutes, additional_time_percent, max_marks, passing_percentage, created_by, created_at
       )
       VALUES (
         ${verId}, ${assessmentId}, ${nextVer}, ${JSON.stringify(updates.questions || [])},
         ${JSON.stringify(updates.markingScheme || {})}, ${updates.instructions || ""},
-        ${Number(updates.durationMinutes || 30)}, ${Number(totalMax || 10)},
+        ${Number(updates.durationMinutes || 30)},
+        ${Math.max(0, Math.min(100, Number(updates.additionalTimePercent ?? 0)))},
+        ${Number(totalMax || 10)},
         ${Number(updates.passingPercentage || 60)}, ${actorId}, ${now}
       )
     `;
@@ -20646,6 +20658,7 @@ var ELearningStorage = {
 				markingScheme: safeParse$1(v.marking_scheme_json, {}),
 				instructions: v.instructions,
 				durationMinutes: Number(v.duration_minutes || 30),
+				additionalTimePercent: Number(v.additional_time_percent ?? 0),
 				maxMarks: Number(v.max_marks || 10),
 				passingPercentage: Number(v.passing_percentage || 60),
 				createdBy: v.created_by,
@@ -29141,10 +29154,10 @@ function createELearningRouter(deps) {
 					}
 				};
 			}
-			let additionalTimePercent = 0;
+			let additionalTimePercent = Math.max(0, Math.min(100, Number(assessment?.version?.additionalTimePercent ?? 0)));
 			try {
 				const timeMap = await DbStorage.getConfiguration("task_additional_time_map");
-				if (timeMap && typeof timeMap === "object") additionalTimePercent = Math.max(0, Number(timeMap[task.id] || 0));
+				if (timeMap && typeof timeMap === "object" && Object.prototype.hasOwnProperty.call(timeMap, task.id)) additionalTimePercent = Math.max(0, Math.min(100, Number(timeMap[task.id] || 0)));
 			} catch {}
 			res.json({
 				success: true,
@@ -29197,8 +29210,8 @@ function createELearningRouter(deps) {
 				resultPolicy: b.resultPolicy,
 				studentIds: Array.isArray(b.studentIds) ? b.studentIds : []
 			});
-			const additionalTimePercent = Math.max(0, Math.min(100, Number(b.additionalTimePercent || 0)));
-			if (additionalTimePercent > 0) try {
+			const additionalTimePercent = b.additionalTimePercent !== void 0 ? Math.max(0, Math.min(100, Number(b.additionalTimePercent || 0))) : Math.max(0, Math.min(100, Number(assessment?.version?.additionalTimePercent || 0)));
+			if (b.additionalTimePercent !== void 0 || additionalTimePercent > 0) try {
 				const existingMap = await DbStorage.getConfiguration("task_additional_time_map") || {};
 				await DbStorage.setConfiguration("task_additional_time_map", {
 					...existingMap,

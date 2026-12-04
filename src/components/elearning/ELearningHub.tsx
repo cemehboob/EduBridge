@@ -771,7 +771,19 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
           <form onSubmit={handleAssignTask} className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3">
             <h3 className="font-black text-slate-900 text-base">Assign Assessment as Independent Task</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <select required value={assignAsmId} onChange={(e) => setAssignAsmId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+              <select
+                required
+                value={assignAsmId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setAssignAsmId(nextId);
+                  const picked = ownedAssessments.find((a) => a.id === nextId);
+                  if (picked) {
+                    setAssignAdditionalTimePercent(Math.max(0, Math.min(100, Number(picked.version?.additionalTimePercent ?? 0))));
+                  }
+                }}
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white"
+              >
                 <option value="">Select Assessment...</option>
                 {ownedAssessments.map((a) => (
                   <option key={a.id} value={a.id}>{a.title} (v{a.currentVersion})</option>

@@ -52,6 +52,29 @@ CALL sp_add_el_assessment_col('approved_at', 'VARCHAR(64) NULL');
 
 DROP PROCEDURE IF EXISTS sp_add_el_assessment_col;
 
+-- Guarded ALTER TABLE on elearning_assessment_versions for Additional Grace Time (%)
+DELIMITER //
+DROP PROCEDURE IF EXISTS sp_add_el_assess_ver_col //
+CREATE PROCEDURE sp_add_el_assess_ver_col(IN col_name VARCHAR(64), IN col_def VARCHAR(255))
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'elearning_assessment_versions'
+      AND COLUMN_NAME = col_name
+  ) THEN
+    SET @ddl = CONCAT('ALTER TABLE elearning_assessment_versions ADD COLUMN ', col_name, ' ', col_def);
+    PREPARE stmt FROM @ddl;
+    EXECUTE stmt;
+    DEALLOCATE PREPARE stmt;
+  END IF;
+END //
+DELIMITER ;
+
+CALL sp_add_el_assess_ver_col('additional_time_percent', 'DOUBLE NOT NULL DEFAULT 0');
+
+DROP PROCEDURE IF EXISTS sp_add_el_assess_ver_col;
+
 -- 2. Uploaded Source Documents (PDF, Scanned Pages, Camera Photos - metadata + private file path)
 CREATE TABLE IF NOT EXISTS elearning_source_documents (
   id                VARCHAR(128) PRIMARY KEY,
