@@ -789,4 +789,89 @@ export class EmailService {
       };
     }
   }
+
+  public static async sendTaskPublishedEmail(params: {
+    to: string;
+    studentName: string;
+    taskTitle: string;
+    subject: string;
+    deadline: string;
+    instructions: string;
+    appLink: string;
+  }): Promise<{ success: boolean; status: 'DELIVERED' | 'SIMULATED'; info: string }> {
+    const emailSubject = `EduBridge Task Assigned: ${params.taskTitle}`;
+    const text = [
+      `Hello ${params.studentName},`,
+      '',
+      `A new learning task "${params.taskTitle}" (${params.subject}) has been published for you on EduBridge.`,
+      `Deadline: ${params.deadline || 'See dashboard'}`,
+      params.instructions ? `Instructions: ${params.instructions}` : '',
+      '',
+      `Open Task (sign-in required): ${params.appLink}`
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const html = `
+      <div style="font-family: Arial, sans-serif; padding: 20px; background: #f8fafc;">
+        <div style="max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px; padding: 24px; border: 1px solid #e2e8f0;">
+          <h2 style="margin: 0 0 8px; color: #312e81;">New Assessment Assigned</h2>
+          <p style="color: #334155; font-size: 14px;">Hello <strong>${params.studentName}</strong>,</p>
+          <p style="color: #334155; font-size: 14px;"><strong>${params.taskTitle}</strong> (${params.subject}) is now open.</p>
+          <p style="color: #475569; font-size: 13px;"><strong>Deadline:</strong> ${params.deadline || 'See dashboard'}</p>
+          ${params.instructions ? `<p style="color: #475569; font-size: 13px;"><strong>Instructions:</strong> ${params.instructions}</p>` : ''}
+          <a href="${params.appLink}" style="display: inline-block; margin-top: 12px; padding: 10px 18px; background: #4f46e5; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 13px;">Open Task in EduBridge</a>
+        </div>
+      </div>
+    `;
+    return this.sendMail({
+      to: params.to,
+      subject: emailSubject,
+      text,
+      html,
+      type: 'GENERAL'
+    });
+  }
+
+  public static async sendResultPublishedEmail(params: {
+    to: string;
+    studentName: string;
+    taskTitle: string;
+    marksObtained: number;
+    maxMarks: number;
+    percentage: number;
+    feedback?: string;
+    appLink: string;
+  }): Promise<{ success: boolean; status: 'DELIVERED' | 'SIMULATED'; info: string }> {
+    const emailSubject = `EduBridge Result Published: ${params.taskTitle}`;
+    const text = [
+      `Hello ${params.studentName},`,
+      '',
+      `Your result for "${params.taskTitle}" has been published.`,
+      `Score: ${params.marksObtained} / ${params.maxMarks} (${params.percentage}%)`,
+      params.feedback ? `Feedback: ${params.feedback}` : '',
+      '',
+      `View Result (sign-in required): ${params.appLink}`
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const html = `
+      <div style="font-family: Arial, sans-serif; padding: 20px; background: #f8fafc;">
+        <div style="max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px; padding: 24px; border: 1px solid #e2e8f0;">
+          <h2 style="margin: 0 0 8px; color: #065f46;">Assessment Result Published</h2>
+          <p style="color: #334155; font-size: 14px;">Hello <strong>${params.studentName}</strong>,</p>
+          <p style="color: #334155; font-size: 14px;">Your result for <strong>${params.taskTitle}</strong> is ready:</p>
+          <p style="font-size: 16px; font-weight: bold; color: #4f46e5;">${params.marksObtained} / ${params.maxMarks} (${params.percentage}%)</p>
+          ${params.feedback ? `<p style="color: #475569; font-size: 13px;"><strong>Feedback:</strong> ${params.feedback}</p>` : ''}
+          <a href="${params.appLink}" style="display: inline-block; margin-top: 12px; padding: 10px 18px; background: #059669; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 13px;">View Full Result</a>
+        </div>
+      </div>
+    `;
+    return this.sendMail({
+      to: params.to,
+      subject: emailSubject,
+      text,
+      html,
+      type: 'GENERAL'
+    });
+  }
 }

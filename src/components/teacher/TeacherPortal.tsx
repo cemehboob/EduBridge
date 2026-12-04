@@ -20,6 +20,7 @@ import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
+import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
 
 interface TeacherPortalProps {
   assignments: CourseAssignment[];
@@ -27,6 +28,7 @@ interface TeacherPortalProps {
   currentUser?: UserAccount | null;
   onAddQuestion: (q: QuestionBankItem) => void;
   onAddAssignment: (a: CourseAssignment) => void;
+  onOpenELearning?: () => void;
 }
 
 export const TeacherPortal: React.FC<TeacherPortalProps> = ({
@@ -34,7 +36,8 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
   questionBank,
   currentUser,
   onAddQuestion,
-  onAddAssignment
+  onAddAssignment,
+  onOpenELearning
 }) => {
   const [activeTab, setActiveTab] = useState<'students' | 'assignments' | 'question-bank' | 'analytics'>('students');
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudentRecord[]>([]);
@@ -106,6 +109,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
 
   return (
     <div className="w-full space-y-8 pb-12">
+      <CentralizedTaskWidget viewerRole="teacher" onOpenELearning={onOpenELearning} />
       
       {/* Top Banner */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">

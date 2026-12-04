@@ -1,0 +1,996 @@
+import React, { useState, useEffect } from 'react';
+import {
+  GraduationCap,
+  Users,
+  FilePlus2,
+  ClipboardCheck,
+  BarChart3,
+  ShieldCheck,
+  Sparkles,
+  Share2,
+  Copy,
+  Clock,
+  Send,
+  CheckCircle2,
+  XCircle,
+  Plus,
+  Trash2,
+  RefreshCw
+} from 'lucide-react';
+import { UserAccount } from '../../types';
+import { apiService } from '../../services/apiService';
+import { formatLocalDateTime } from '../../utils/dateTime';
+import { sound } from '../../utils/audio';
+import { CentralizedTaskWidget } from './CentralizedTaskWidget';
+import { StudentTaskRunnerModal } from './StudentTaskRunnerModal';
+import { AnalyticsExportPanel } from './AnalyticsExportPanel';
+
+interface ELearningHubProps {
+  currentUser: UserAccount | null;
+  initialTaskId?: string | null;
+}
+
+export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initialTaskId }) => {
+  const role = currentUser?.role || 'student';
+  const isCreator = ['teacher', 'parent', 'admin'].includes(role);
+
+  const [activeTab, setActiveTab] = useState<'tasks' | 'classrooms' | 'assessments' | 'evaluation' | 'analytics' | 'audit'>('tasks');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Task Runner Modal (for students)
+  const [runningTaskId, setRunningTaskId] = useState<string | null>(initialTaskId || null);
+
+  // Classrooms / Groups state
+  const [groups, setGroups] = useState<any[]>([]);
+  const [groupName, setGroupName] = useState('');
+  const [groupCode, setGroupCode] = useState('');
+  const [groupSubject, setGroupSubject] = useState('Mathematics');
+  const [groupDesc, setGroupDesc] = useState('');
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [studentSearchQ, setStudentSearchQ] = useState('');
+  const [studentSearchResults, setStudentSearchResults] = useState<any[]>([]);
+  const [enrollGroupId, setEnrollGroupId] = useState('');
+
+  // Assessments & AI Builder state
+  const [ownedAssessments, setOwnedAssessments] = useState<any[]>([]);
+  const [sharedAssessments, setSharedAssessments] = useState<any[]>([]);
+  const [asmTitle, setAsmTitle] = useState('');
+  const [asmSubject, setAsmSubject] = useState('Mathematics');
+  const [asmTopic, setAsmTopic] = useState('Algebra');
+  const [asmGrade, setAsmGrade] = useState('Grade 8');
+  const [asmDifficulty, setAsmDifficulty] = useState('Intermediate');
+  const [asmCategory, setAsmCategory] = useState<'quiz' | 'sample_test' | 'mock_test'>('sample_test');
+  const [asmDuration, setAsmDuration] = useState(30);
+  const [asmInstructions, setAsmInstructions] = useState('Read each question carefully before answering.');
+  const [draftQuestions, setDraftQuestions] = useState<any[]>([]);
+  const [aiCount, setAiCount] = useState(5);
+  const [aiFormat, setAiFormat] = useState<'mcq' | 'true_false' | 'written'>('mcq');
+  const [aiObjectives, setAiObjectives] = useState('');
+  const [aiLanguage, setAiLanguage] = useState('English');
+  const [aiGenerating, setAiGenerating] = useState(false);
+
+  // Manual question adder
+  const [manText, setManText] = useState('');
+  const [manOpts, setManOpts] = useState('Option A, Option B, Option C, Option D');
+  const [manCorrect, setManCorrect] = useState('Option A');
+
+  // Sharing state
+  const [shareTargetEmail, setShareTargetEmail] = useState('');
+  const [shareTeacherResults, setShareTeacherResults] = useState<any[]>([]);
+  const [sharePermission, setSharePermission] = useState<'view_only' | 'copy_use' | 'copy_modify'>('copy_use');
+  const [sharingAsmId, setSharingAsmId] = useState<string>('');
+
+  // Task Assignment & Evaluation state
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [assignAsmId, setAssignAsmId] = useState('');
+  const [assignGroupId, setAssignGroupId] = useState('');
+  const [assignTitle, setAssignTitle] = useState('');
+  const [assignDeadline, setAssignDeadline] = useState('2026-12-31T23:59');
+  const [assignMaxAttempts, setAssignMaxAttempts] = useState(1);
+  const [assignPublishNow, setAssignPublishNow] = useState(true);
+
+  const [selectedTaskForEval, setSelectedTaskForEval] = useState<any>(null);
+  const [taskSubmissions, setTaskSubmissions] = useState<any[]>([]);
+  const [evalMarks, setEvalMarks] = useState<Record<string, number>>({});
+  const [evalFeedback, setEvalFeedback] = useState<Record<string, string>>({});
+  const [extendDeadlineVal, setExtendDeadlineVal] = useState('');
+  const [extendReason, setExtendReason] = useState('');
+
+  // Audit Logs
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+  const loadAll = async () => {
+    setErrorMsg(null);
+    try {
+      const [gList, tRes] = await Promise.all([
+        apiService.elearning.getGroups().catch(() => []),
+        apiService.elearning.getTasks({ status: 'all', page: 1, pageSize: 20 }).catch(() => ({ items: [] }))
+      ]);
+      setGroups(gList || []);
+      setTasks(tRes?.items || []);
+      if (isCreator) {
+        const [aRes, logs] = await Promise.all([
+          apiService.elearning.getAssessments().catch(() => ({ owned: [], sharedWithMe: [] })),
+          apiService.elearning.getAuditLogs().catch(() => [])
+        ]);
+        setOwnedAssessments(aRes.owned || []);
+        setSharedAssessments(aRes.sharedWithMe || []);
+        setAuditLogs(logs || []);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (currentUser) loadAll();
+  }, [currentUser?.id]);
+
+  // Search students for enrollment
+  useEffect(() => {
+    const q = studentSearchQ.trim();
+    if (!q) {
+      setStudentSearchResults([]);
+      return;
+    }
+    fetch(`/api/links/directory?role=student&q=${encodeURIComponent(q)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && Array.isArray(d.users)) setStudentSearchResults(d.users);
+      })
+      .catch(() => {});
+  }, [studentSearchQ]);
+
+  // Search teachers for sharing
+  useEffect(() => {
+    const q = shareTargetEmail.trim();
+    if (!q) {
+      setShareTeacherResults([]);
+      return;
+    }
+    fetch(`/api/links/directory?role=guardian&q=${encodeURIComponent(q)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && Array.isArray(d.users)) {
+          setShareTeacherResults(d.users.filter((u: any) => u.role === 'teacher' && u.id !== currentUser?.id));
+        }
+      })
+      .catch(() => {});
+  }, [shareTargetEmail]);
+
+  const handleCreateGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setNotice(null);
+    try {
+      const res = await apiService.elearning.createGroup({
+        name: groupName,
+        code: groupCode,
+        subject: groupSubject,
+        description: groupDesc
+      });
+      sound.playSuccess();
+      setNotice(`Classroom "${res.group.name}" (${res.group.code}) created.`);
+      setGroupName('');
+      setGroupCode('');
+      setGroupDesc('');
+      loadAll();
+    } catch (err: any) {
+      sound.playError();
+      setErrorMsg(err?.message || 'Failed to create classroom.');
+    }
+  };
+
+  const handleJoinByCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setNotice(null);
+    try {
+      const res = await apiService.elearning.joinByCode(joinCodeInput);
+      sound.playSuccess();
+      setNotice(`Enrollment request sent to "${res.groupName}". Awaiting teacher/parent approval.`);
+      setJoinCodeInput('');
+    } catch (err: any) {
+      sound.playError();
+      setErrorMsg(err?.message || 'Could not submit join request.');
+    }
+  };
+
+  const handleAiGenerate = async () => {
+    sound.playClick();
+    setAiGenerating(true);
+    setErrorMsg(null);
+    try {
+      const res = await apiService.elearning.generateAiQuestions({
+        subject: asmSubject,
+        topic: asmTopic,
+        gradeLevel: asmGrade,
+        difficulty: asmDifficulty,
+        category: asmCategory,
+        count: aiCount,
+        format: aiFormat,
+        language: aiLanguage,
+        objectives: aiObjectives
+      });
+      setDraftQuestions((prev) => [...prev, ...(res.questions || [])]);
+      sound.playSuccess();
+      setNotice(`Generated ${res.questions?.length || 0} draft questions (${res.remainingTokens} AI tokens remaining). Review & approve before saving.`);
+    } catch (err: any) {
+      sound.playError();
+      setErrorMsg(err?.message || 'AI generation failed.');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const handleSaveAssessment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    try {
+      const approved = draftQuestions.filter((q) => q.draftApproved !== false);
+      if (approved.length === 0) {
+        setErrorMsg('Please add or approve at least 1 question.');
+        return;
+      }
+      const res = await apiService.elearning.createAssessment({
+        title: asmTitle,
+        subject: asmSubject,
+        topic: asmTopic,
+        gradeLevel: asmGrade,
+        difficulty: asmDifficulty,
+        category: asmCategory,
+        durationMinutes: asmDuration,
+        instructions: asmInstructions,
+        status: 'approved',
+        questions: approved
+      });
+      sound.playSuccess();
+      setNotice(`Assessment "${res.assessment.title}" (v1) saved.`);
+      setAsmTitle('');
+      setDraftQuestions([]);
+      loadAll();
+    } catch (err: any) {
+      sound.playError();
+      setErrorMsg(err?.message || 'Failed to save assessment.');
+    }
+  };
+
+  const handleAssignTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    try {
+      const res = await apiService.elearning.createTask({
+        assessmentId: assignAsmId,
+        groupId: assignGroupId || null,
+        title: assignTitle || undefined,
+        deadlineAt: assignDeadline ? new Date(assignDeadline).toISOString() : undefined,
+        maxAttempts: assignMaxAttempts,
+        publishNow: assignPublishNow
+      });
+      sound.playSuccess();
+      setNotice(`Task "${res.task.title}" ${assignPublishNow ? 'published and students notified' : 'saved as draft'}.`);
+      setAssignTitle('');
+      loadAll();
+    } catch (err: any) {
+      sound.playError();
+      setErrorMsg(err?.message || 'Failed to assign task.');
+    }
+  };
+
+  const openTaskEvaluation = async (task: any) => {
+    sound.playClick();
+    setSelectedTaskForEval(task);
+    try {
+      const subs = await apiService.elearning.getTaskSubmissions(task.id);
+      setTaskSubmissions(subs || []);
+      const marksMap: Record<string, number> = {};
+      const fbMap: Record<string, string> = {};
+      for (const s of subs || []) {
+        marksMap[s.id] = s.marksObtained;
+        fbMap[s.id] = s.overallFeedback || '';
+      }
+      setEvalMarks(marksMap);
+      setEvalFeedback(fbMap);
+    } catch {}
+  };
+
+  return (
+    <div className="w-full space-y-6 pb-12">
+      {/* Top Header */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600 block">
+            EduBridge Virtual Classrooms &amp; Task System
+          </span>
+          <h2 className="text-2xl font-black text-slate-900 flex items-center gap-2">
+            <GraduationCap className="w-6 h-6 text-indigo-600" />
+            <span>eLearning Hub ({role.toUpperCase()})</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {role === 'student'
+              ? 'Join classrooms, complete published tasks, and track published grades & feedback.'
+              : 'Create classrooms, build versioned & AI-assisted assessments, assign tasks, evaluate submissions, and export reports.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200 text-xs font-bold">
+          {[
+            { id: 'tasks', label: 'Tasks', icon: ClipboardCheck },
+            { id: 'classrooms', label: 'Classrooms', icon: Users },
+            ...(isCreator
+              ? [
+                  { id: 'assessments', label: 'Assessments & AI', icon: FilePlus2 },
+                  { id: 'evaluation', label: 'Assign & Evaluate', icon: CheckCircle2 },
+                  { id: 'analytics', label: 'Analytics & Export', icon: BarChart3 },
+                  { id: 'audit', label: 'Audit Trail', icon: ShieldCheck }
+                ]
+              : [{ id: 'analytics', label: 'My Analytics', icon: BarChart3 }])
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  setActiveTab(tab.id as any);
+                }}
+                className={`px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === tab.id ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-200/70'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {notice && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+          {notice}
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* 1. TASKS TAB */}
+      {activeTab === 'tasks' && (
+        <div className="space-y-6">
+          <CentralizedTaskWidget
+            viewerRole={role as any}
+            onOpenTask={(t) => {
+              if (role === 'student') {
+                setRunningTaskId(t.id);
+              } else {
+                setActiveTab('evaluation');
+                openTaskEvaluation(t);
+              }
+            }}
+          />
+        </div>
+      )}
+
+      {/* 2. CLASSROOMS TAB */}
+      {activeTab === 'classrooms' && (
+        <div className="space-y-6">
+          {role === 'student' ? (
+            <form onSubmit={handleJoinByCode} className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3">
+              <h3 className="font-black text-slate-900 text-base">Join Classroom by Group Code</h3>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  required
+                  value={joinCodeInput}
+                  onChange={(e) => setJoinCodeInput(e.target.value)}
+                  placeholder="Enter Group Code (e.g. MATH8-2026)"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono uppercase"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  Request Enrollment
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleCreateGroup} className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
+              <h3 className="font-black text-slate-900 text-base">Create Virtual Classroom / Group</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <input
+                  type="text"
+                  required
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="Group Name (e.g. Mathematics Class 8)"
+                  className="px-3 py-2.5 rounded-xl border border-slate-300"
+                />
+                <input
+                  type="text"
+                  required
+                  value={groupCode}
+                  onChange={(e) => setGroupCode(e.target.value)}
+                  placeholder="Unique Code (e.g. MATH8-2026)"
+                  className="px-3 py-2.5 rounded-xl border border-slate-300 font-mono uppercase"
+                />
+                <input
+                  type="text"
+                  required
+                  value={groupSubject}
+                  onChange={(e) => setGroupSubject(e.target.value)}
+                  placeholder="Subject (e.g. Mathematics)"
+                  className="px-3 py-2.5 rounded-xl border border-slate-300"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={groupDesc}
+                  onChange={(e) => setGroupDesc(e.target.value)}
+                  placeholder="Description..."
+                  className="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  + Create Group
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* List Groups */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {groups.map((g) => (
+              <div key={g.id} className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">
+                      {g.code}
+                    </span>
+                    <h4 className="font-black text-slate-900 text-base mt-1">{g.name}</h4>
+                    <p className="text-slate-500">{g.subject} · {g.description}</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] uppercase">
+                    {g.members?.filter((m: any) => m.status === 'active').length || 0} Students
+                  </span>
+                </div>
+
+                {isCreator && (
+                  <>
+                    {/* Pending Join Requests */}
+                    {g.pendingRequests?.length > 0 && (
+                      <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+                        <span className="font-bold text-amber-900 block">Pending Join Requests ({g.pendingRequests.length})</span>
+                        {g.pendingRequests.map((jr: any) => (
+                          <div key={jr.id} className="flex items-center justify-between gap-2 bg-white p-2 rounded-xl border border-amber-200">
+                            <span>{jr.studentName} ({jr.studentEmail})</span>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiService.elearning.reviewJoinRequest(jr.id, 'approved');
+                                  loadAll();
+                                }}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiService.elearning.reviewJoinRequest(jr.id, 'rejected');
+                                  loadAll();
+                                }}
+                                className="px-2 py-1 rounded-lg bg-rose-600 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Search & Enroll Student */}
+                    <div className="space-y-1.5">
+                      <input
+                        type="text"
+                        value={enrollGroupId === g.id ? studentSearchQ : ''}
+                        onFocus={() => setEnrollGroupId(g.id)}
+                        onChange={(e) => {
+                          setEnrollGroupId(g.id);
+                          setStudentSearchQ(e.target.value);
+                        }}
+                        placeholder="Search student by name/email to enroll..."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                      {enrollGroupId === g.id && studentSearchResults.length > 0 && (
+                        <div className="p-2 rounded-xl bg-slate-50 border border-slate-200 space-y-1 max-h-32 overflow-y-auto">
+                          {studentSearchResults.map((st) => (
+                            <div key={st.id} className="flex items-center justify-between p-1.5 bg-white rounded-lg border border-slate-200">
+                              <span>{st.name} ({st.email})</span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiService.elearning.addMember(g.id, st.id);
+                                  setStudentSearchQ('');
+                                  loadAll();
+                                }}
+                                className="px-2 py-1 rounded bg-indigo-600 text-white font-bold text-[10px] cursor-pointer"
+                              >
+                                Enroll
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Active Members */}
+                    <div className="space-y-1 max-h-36 overflow-y-auto">
+                      {(g.members || []).filter((m: any) => m.status === 'active').map((m: any) => (
+                        <div key={m.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200">
+                          <span className="font-semibold text-slate-800">{m.studentName} ({m.studentEmail})</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiService.elearning.removeMember(g.id, m.studentId);
+                              loadAll();
+                            }}
+                            className="text-rose-600 hover:text-rose-800 font-bold text-[10px] cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 3. ASSESSMENTS & AI BUILDER TAB */}
+      {activeTab === 'assessments' && isCreator && (
+        <div className="space-y-6">
+          <form onSubmit={handleSaveAssessment} className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4 text-xs">
+            <h3 className="font-black text-slate-900 text-base">Create Custom Assessment (Manual + AI Draft Approval)</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input type="text" required value={asmTitle} onChange={(e) => setAsmTitle(e.target.value)} placeholder="Assessment Title" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <input type="text" required value={asmSubject} onChange={(e) => setAsmSubject(e.target.value)} placeholder="Subject" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <input type="text" value={asmTopic} onChange={(e) => setAsmTopic(e.target.value)} placeholder="Topic (e.g. Algebra)" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <input type="text" value={asmGrade} onChange={(e) => setAsmGrade(e.target.value)} placeholder="Class/Grade (e.g. Grade 8)" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <select value={asmDifficulty} onChange={(e) => setAsmDifficulty(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </select>
+              <select value={asmCategory} onChange={(e) => setAsmCategory(e.target.value as any)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                <option value="quiz">Quiz</option>
+                <option value="sample_test">Sample Test</option>
+                <option value="mock_test">Mock Test</option>
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input type="text" value={asmInstructions} onChange={(e) => setAsmInstructions(e.target.value)} placeholder="Instructions..." className="px-3 py-2 rounded-xl border border-slate-300" />
+              <input type="number" min={5} value={asmDuration} onChange={(e) => setAsmDuration(Number(e.target.value))} placeholder="Duration (min)" className="px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+
+            {/* AI Question Generator */}
+            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-black text-indigo-950 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-indigo-600" />
+                  <span>AI Question Generator (Saved as Draft for Approval)</span>
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <input type="number" min={1} max={15} value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white" title="Count" />
+                <select value={aiFormat} onChange={(e) => setAiFormat(e.target.value as any)} className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white">
+                  <option value="mcq">MCQ</option>
+                  <option value="true_false">True / False</option>
+                  <option value="written">Written / Short Answer</option>
+                </select>
+                <input type="text" value={aiLanguage} onChange={(e) => setAiLanguage(e.target.value)} placeholder="Language" className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white" />
+                <input type="text" value={aiObjectives} onChange={(e) => setAiObjectives(e.target.value)} placeholder="Learning objectives..." className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white" />
+              </div>
+              <button
+                type="button"
+                disabled={aiGenerating}
+                onClick={handleAiGenerate}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${aiGenerating ? 'animate-spin' : ''}`} />
+                <span>{aiGenerating ? 'Generating Draft Questions...' : 'Generate AI Draft Questions'}</span>
+              </button>
+            </div>
+
+            {/* Manual Question Adder */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <span className="font-bold text-slate-800 block">Add Manual Question</span>
+              <input type="text" value={manText} onChange={(e) => setManText(e.target.value)} placeholder="Question text..." className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" value={manOpts} onChange={(e) => setManOpts(e.target.value)} placeholder="Comma-separated options" className="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+                <input type="text" value={manCorrect} onChange={(e) => setManCorrect(e.target.value)} placeholder="Correct answer" className="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!manText.trim()) return;
+                  setDraftQuestions((prev) => [
+                    ...prev,
+                    {
+                      id: `mq_${Date.now()}`,
+                      type: 'mcq',
+                      questionText: manText.trim(),
+                      options: manOpts.split(',').map((s) => s.trim()).filter(Boolean),
+                      correctAnswer: manCorrect.trim(),
+                      marks: 1,
+                      draftApproved: true
+                    }
+                  ]);
+                  setManText('');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Question to Draft ({draftQuestions.length})</span>
+              </button>
+            </div>
+
+            {/* Draft Preview & Approval */}
+            {draftQuestions.length > 0 && (
+              <div className="space-y-2">
+                <span className="font-bold text-slate-800 block">Draft Questions Preview ({draftQuestions.length})</span>
+                {draftQuestions.map((dq, idx) => (
+                  <div key={dq.id || idx} className="p-3 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-slate-900">Q{idx + 1}. {dq.questionText}</span>
+                      <span className="text-[11px] text-emerald-700 block">Answer: {String(dq.correctAnswer)}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label className="flex items-center gap-1 text-[11px] font-bold">
+                        <input
+                          type="checkbox"
+                          checked={dq.draftApproved !== false}
+                          onChange={(e) =>
+                            setDraftQuestions((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, draftApproved: e.target.checked } : item))
+                            )
+                          }
+                        />
+                        Approve
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setDraftQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button type="submit" className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+              Save Versioned Assessment
+            </button>
+          </form>
+
+          {/* Owned & Shared Assessments */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
+              <h4 className="font-black text-slate-900 text-sm">My Assessments ({ownedAssessments.length})</h4>
+              {ownedAssessments.map((a) => (
+                <div key={a.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex justify-between font-bold">
+                    <span>{a.title} (v{a.currentVersion})</span>
+                    <span className="text-indigo-700">{a.version?.questions?.length || 0} Qs</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {role === 'teacher' && (
+                      <button
+                        type="button"
+                        onClick={() => setSharingAsmId(sharingAsmId === a.id ? '' : a.id)}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Share2 className="w-3 h-3" />
+                        <span>Share</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAssignAsmId(a.id);
+                        setAssignTitle(a.title);
+                        setActiveTab('evaluation');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold cursor-pointer"
+                    >
+                      Assign as Task
+                    </button>
+                  </div>
+                  {sharingAsmId === a.id && (
+                    <div className="p-2.5 rounded-xl bg-white border border-indigo-200 space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={shareTargetEmail}
+                          onChange={(e) => setShareTargetEmail(e.target.value)}
+                          placeholder="Search teacher by name/email..."
+                          className="flex-1 px-2.5 py-1 rounded-lg border border-slate-300"
+                        />
+                        <select
+                          value={sharePermission}
+                          onChange={(e) => setSharePermission(e.target.value as any)}
+                          className="px-2 py-1 rounded-lg border border-slate-300"
+                        >
+                          <option value="view_only">View Only</option>
+                          <option value="copy_use">Copy &amp; Use</option>
+                          <option value="copy_modify">Copy &amp; Modify</option>
+                        </select>
+                      </div>
+                      {shareTeacherResults.map((tr) => (
+                        <div key={tr.id} className="flex items-center justify-between p-1.5 bg-slate-50 rounded-lg">
+                          <span>{tr.name} ({tr.email})</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiService.elearning.shareAssessment(a.id, tr.id, sharePermission);
+                              setNotice(`Shared "${a.title}" with ${tr.name} (${sharePermission}).`);
+                              setShareTargetEmail('');
+                              loadAll();
+                            }}
+                            className="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold text-[10px] cursor-pointer"
+                          >
+                            Grant
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
+              <h4 className="font-black text-slate-900 text-sm">Shared With Me ({sharedAssessments.length})</h4>
+              {sharedAssessments.map((sa) => (
+                <div key={sa.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex justify-between font-bold">
+                    <span>{sa.title}</span>
+                    <span className="text-[10px] uppercase text-indigo-600">{sa.sharePermission}</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 block">Shared by: {sa.sharedByName}</span>
+                  {['copy_use', 'copy_modify'].includes(sa.sharePermission) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiService.elearning.copyAssessment(sa.id);
+                        setNotice(`Created your independent copy of "${sa.title}".`);
+                        loadAll();
+                      }}
+                      className="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy Independently</span>
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. ASSIGN & EVALUATE TAB */}
+      {activeTab === 'evaluation' && isCreator && (
+        <div className="space-y-6 text-xs">
+          <form onSubmit={handleAssignTask} className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3">
+            <h3 className="font-black text-slate-900 text-base">Assign Assessment as Independent Task</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select required value={assignAsmId} onChange={(e) => setAssignAsmId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                <option value="">Select Assessment...</option>
+                {ownedAssessments.map((a) => (
+                  <option key={a.id} value={a.id}>{a.title} (v{a.currentVersion})</option>
+                ))}
+              </select>
+              <select value={assignGroupId} onChange={(e) => setAssignGroupId(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                <option value="">Select Group/Class...</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>{g.name} ({g.code})</option>
+                ))}
+              </select>
+              <input type="text" value={assignTitle} onChange={(e) => setAssignTitle(e.target.value)} placeholder="Task Title (optional)" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <input type="datetime-local" value={assignDeadline} onChange={(e) => setAssignDeadline(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300" />
+              <input type="number" min={1} max={10} value={assignMaxAttempts} onChange={(e) => setAssignMaxAttempts(Number(e.target.value))} placeholder="Max Attempts" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <label className="flex items-center gap-2 font-bold text-slate-700 px-2">
+                <input type="checkbox" checked={assignPublishNow} onChange={(e) => setAssignPublishNow(e.target.checked)} />
+                Publish &amp; Email Students Immediately
+              </label>
+            </div>
+            <button type="submit" className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">
+              Create &amp; Assign Task
+            </button>
+          </form>
+
+          {/* Task Lifecycle & Evaluation Queue */}
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3">
+            <h4 className="font-black text-slate-900 text-sm">Manage Tasks, Deadlines &amp; Submissions ({tasks.length})</h4>
+            {tasks.map((t) => (
+              <div key={t.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="font-black text-slate-900 block">{t.title}</span>
+                  <span className="text-[11px] text-slate-500 font-mono">
+                    {t.publicationStatus.toUpperCase()} · {t.lifecycleStatus.toUpperCase()} · Submissions: {t.submissionsCount}
+                    {t.deadlineAt ? ` · Due: ${formatLocalDateTime(t.deadlineAt)}` : ''}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {t.publicationStatus === 'draft' && t.ownerId === currentUser?.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiService.elearning.publishTask(t.id);
+                        setNotice(`Published "${t.title}" and dispatched notifications.`);
+                        loadAll();
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
+                    >
+                      Publish
+                    </button>
+                  )}
+                  {t.ownerId === currentUser?.id && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiService.elearning.copyTask(t.id);
+                        setNotice(`Copied "${t.title}" as a new independent Draft task.`);
+                        loadAll();
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-bold cursor-pointer"
+                    >
+                      Copy as New Task
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openTaskEvaluation(t)}
+                    className="px-3 py-1 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer"
+                  >
+                    Review Submissions
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {selectedTaskForEval && (
+            <div className="bg-white rounded-3xl p-6 border border-indigo-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <h4 className="font-black text-slate-900 text-base">
+                  Submissions for: {selectedTaskForEval.title} ({taskSubmissions.length})
+                </h4>
+                {selectedTaskForEval.ownerId === currentUser?.id && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input type="datetime-local" value={extendDeadlineVal} onChange={(e) => setExtendDeadlineVal(e.target.value)} className="px-2 py-1 rounded-lg border border-slate-300" />
+                    <input type="text" value={extendReason} onChange={(e) => setExtendReason(e.target.value)} placeholder="Extension reason..." className="px-2 py-1 rounded-lg border border-slate-300" />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!extendDeadlineVal || !extendReason.trim()) return;
+                        await apiService.elearning.extendDeadline(selectedTaskForEval.id, new Date(extendDeadlineVal).toISOString(), extendReason);
+                        setNotice('Deadline extended and logged in audit trail.');
+                        loadAll();
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold cursor-pointer"
+                    >
+                      Extend Deadline
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {taskSubmissions.map((s) => (
+                <div key={s.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="flex justify-between font-bold text-slate-900">
+                    <span>{s.studentName} ({s.studentEmail}) · Attempt #{s.attemptNumber}</span>
+                    <span>{s.marksObtained}/{s.maxMarks} ({s.percentage}%) · {s.resultPublished ? 'PUBLISHED' : 'DRAFT'}</span>
+                  </div>
+                  {selectedTaskForEval.ownerId === currentUser?.id && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="number"
+                        value={evalMarks[s.id] ?? s.marksObtained}
+                        onChange={(e) => setEvalMarks((p) => ({ ...p, [s.id]: Number(e.target.value) }))}
+                        className="w-24 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-bold"
+                      />
+                      <input
+                        type="text"
+                        value={evalFeedback[s.id] ?? ''}
+                        onChange={(e) => setEvalFeedback((p) => ({ ...p, [s.id]: e.target.value }))}
+                        placeholder="Teacher feedback..."
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiService.elearning.evaluateSubmission(s.id, {
+                            marksObtained: evalMarks[s.id],
+                            overallFeedback: evalFeedback[s.id],
+                            publishResult: false
+                          });
+                          setNotice('Evaluation saved as draft.');
+                          openTaskEvaluation(selectedTaskForEval);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-slate-700 text-white font-bold cursor-pointer"
+                      >
+                        Save Draft
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await apiService.elearning.evaluateSubmission(s.id, {
+                            marksObtained: evalMarks[s.id],
+                            overallFeedback: evalFeedback[s.id],
+                            publishResult: true
+                          });
+                          setNotice('Result published and student notified by email.');
+                          openTaskEvaluation(selectedTaskForEval);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer"
+                      >
+                        Publish Result
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 5. ANALYTICS & EXPORTS TAB */}
+      {activeTab === 'analytics' && <AnalyticsExportPanel viewerRole={role} />}
+
+      {/* 6. AUDIT TRAIL TAB */}
+      {activeTab === 'audit' && isCreator && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3 text-xs">
+          <h3 className="font-black text-slate-900 text-base">eLearning Audit Trail ({auditLogs.length})</h3>
+          <div className="space-y-1.5 max-h-96 overflow-y-auto">
+            {auditLogs.map((l) => (
+              <div key={l.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex justify-between gap-3">
+                <div>
+                  <span className="font-black text-indigo-700">{l.action}</span> ·{' '}
+                  <span className="font-semibold text-slate-800">{l.entityType} ({l.entityId})</span>
+                </div>
+                <span className="font-mono text-slate-500">{formatLocalDateTime(l.createdAt)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {runningTaskId && currentUser && (
+        <StudentTaskRunnerModal
+          taskId={runningTaskId}
+          studentId={currentUser.id}
+          onClose={() => setRunningTaskId(null)}
+          onSubmitted={() => loadAll()}
+        />
+      )}
+    </div>
+  );
+};

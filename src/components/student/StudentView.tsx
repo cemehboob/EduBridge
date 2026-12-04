@@ -61,12 +61,13 @@ import { KidFutureDreams } from './kids/KidFutureDreams';
 import { UniversalLearningArena } from '../cohorts/UniversalLearningArena';
 import { QuestionSolverView } from '../solver/QuestionSolverView';
 import { ActivityBoardView } from './ActivityBoardView';
+import { ELearningHub } from '../elearning/ELearningHub';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
 import { sound } from '../../utils/audio';
 
-export type StudentTab = 'dashboard' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
+export type StudentTab = 'dashboard' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
 
 interface StudentViewProps {
   profile: UserProfile;
@@ -873,6 +874,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
               });
             }}
           />
+        )}
+
+        {activeTab === 'elearning' && (
+          <ELearningHub currentUser={currentUser || null} />
         )}
 
         {activeTab === 'language' && (

@@ -27,18 +27,30 @@ export const AdminAiReviewLimitsPanel: React.FC = () => {
   const [filterRole, setFilterRole] = useState<string>('');
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [loadingUsage, setLoadingUsage] = useState<boolean>(false);
+  const [elConfig, setElConfig] = useState<any>({
+    enabled: true,
+    operations: {
+      teacher_generation: 15000,
+      parent_generation: 8000,
+      question_regeneration: 5000,
+      writing_evaluation: 10000,
+      question_explanation: 8000
+    }
+  });
 
   const loadData = async () => {
     setLoadingUsage(true);
     try {
-      const [limRes, useRes] = await Promise.all([
+      const [limRes, useRes, elRes] = await Promise.all([
         apiService.review.adminGetLimits(),
         apiService.review.adminGetTokenUsage({
           userRole: filterRole || undefined,
           assessmentCategory: filterCategory || undefined
-        })
+        }),
+        apiService.elearning.getAiLimits().catch(() => null)
       ]);
       if (limRes?.config) setConfig(limRes.config);
+      if (elRes?.config) setElConfig(elRes.config);
       if (useRes) {
         setUsageLogs(useRes.logs || []);
         setExhaustedScopes(useRes.exhaustedScopes || []);
@@ -60,8 +72,12 @@ export const AdminAiReviewLimitsPanel: React.FC = () => {
     setSaving(true);
     setSaveMsg(null);
     try {
-      const res = await apiService.review.adminSaveLimits(config);
+      const [res, elRes] = await Promise.all([
+        apiService.review.adminSaveLimits(config),
+        apiService.elearning.saveAiLimits(elConfig)
+      ]);
       if (res?.config) setConfig(res.config);
+      if (elRes?.config) setElConfig(elRes.config);
       sound.playSuccess();
       setSaveMsg('AI Review Token Limits saved to database and enforced immediately.');
     } catch (err: any) {
@@ -250,6 +266,46 @@ export const AdminAiReviewLimitsPanel: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+
+        {/* eLearning AI Operation Limits */}
+        <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-indigo-950">eLearning AI Operation Limits (Daily Tokens per User)</span>
+            <label className="flex items-center gap-1.5 font-bold text-indigo-800">
+              <input
+                type="checkbox"
+                checked={Boolean(elConfig.enabled)}
+                onChange={(e) => setElConfig((p: any) => ({ ...p, enabled: e.target.checked }))}
+              />
+              <span>Enforce eLearning Limits</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {[
+              { key: 'teacher_generation', label: 'Teacher Generation' },
+              { key: 'parent_generation', label: 'Parent Generation' },
+              { key: 'question_regeneration', label: 'Question Regeneration' },
+              { key: 'writing_evaluation', label: 'Writing Evaluation' },
+              { key: 'question_explanation', label: 'Question Explanation' }
+            ].map((op) => (
+              <div key={op.key} className="p-2.5 rounded-xl bg-white border border-indigo-200 space-y-1">
+                <label className="text-[10px] font-bold text-slate-600 block">{op.label}</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={elConfig.operations?.[op.key] ?? 0}
+                  onChange={(e) =>
+                    setElConfig((p: any) => ({
+                      ...p,
+                      operations: { ...(p.operations || {}), [op.key]: Number(e.target.value || 0) }
+                    }))
+                  }
+                  className="w-full px-2 py-1 rounded-lg border border-slate-300 font-mono text-xs font-bold"
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

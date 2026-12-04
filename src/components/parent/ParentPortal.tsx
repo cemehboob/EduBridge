@@ -20,14 +20,16 @@ import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
+import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
 
 interface ParentPortalProps {
   progress: ChildProgress;
   currentUser?: UserAccount | null;
   onSendEncouragement?: (msg: string) => void;
+  onOpenELearning?: () => void;
 }
 
-export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUser }) => {
+export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUser, onOpenELearning }) => {
   const [encouragementNote, setEncouragementNote] = useState('');
   const [isSent, setIsSent] = useState(false);
   const [dailyTimeLimit, setDailyTimeLimit] = useState(3.5);
@@ -103,6 +105,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
 
   return (
     <div className="w-full space-y-8 pb-12">
+      <CentralizedTaskWidget viewerRole="parent" onOpenELearning={onOpenELearning} />
       {loadingLinks && !activeStudent ? (
         <div className="bg-white rounded-3xl p-8 border border-slate-200/90 shadow-xs text-center space-y-2">
           <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin mx-auto" />

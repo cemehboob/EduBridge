@@ -33,6 +33,8 @@ import { StorageService } from '../../services/storage';
 import { ShowAttemptModal } from '../common/ShowAttemptModal';
 import { PaginationBar } from '../common/PaginationBar';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
+import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
+import { StudentTaskRunnerModal } from '../elearning/StudentTaskRunnerModal';
 import { getActivityQuestionStats, isAppInteractionActivity } from '../../utils/activityStats';
 import { formatLocalDateTime, getLocalDateKey, parseUtcAwareDate } from '../../utils/dateTime';
 
@@ -66,6 +68,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
   } | null>(null);
   const [isTableHighlighted, setIsTableHighlighted] = useState<boolean>(false);
   const [selectedAttemptForModal, setSelectedAttemptForModal] = useState<UserActivityRecord | null>(null);
+  const [activeELearningTaskId, setActiveELearningTaskId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
   const activityTableRef = useRef<HTMLDivElement>(null);
@@ -325,6 +328,11 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <CentralizedTaskWidget
+        viewerRole="student"
+        onOpenTask={(t) => setActiveELearningTaskId(t.id)}
+        onOpenELearning={() => onNavigateTab('elearning')}
+      />
       {/* 1. Welcome & Activity Summary Banner */}
       <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-indigo-700/50">
         <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-500/20 via-transparent to-transparent pointer-events-none" />
@@ -1515,6 +1523,13 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
         onClose={() => setSelectedAttemptForModal(null)}
         activity={selectedAttemptForModal}
       />
+      {activeELearningTaskId && (currentUser?.id || profile?.id) && (
+        <StudentTaskRunnerModal
+          taskId={activeELearningTaskId}
+          studentId={currentUser?.id || profile?.id || ''}
+          onClose={() => setActiveELearningTaskId(null)}
+        />
+      )}
     </div>
   );
 };

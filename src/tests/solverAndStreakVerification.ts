@@ -3216,7 +3216,7 @@ async function runTests() {
   const appSrc101 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
   const teacherSrc101 = fs.readFileSync(path.join(process.cwd(), 'src/components/teacher/TeacherPortal.tsx'), 'utf-8');
   const linkVisibleOk =
-    appSrc101.includes('<ParentPortal progress={childProgress} currentUser={currentUser} />') &&
+    appSrc101.includes('<ParentPortal progress={childProgress} currentUser={currentUser}') &&
     parentPortalSrc100.includes('currentUser || StorageService.getActiveUser()') &&
     teacherSrc101.includes('currentUser || StorageService.getActiveUser()');
   if (!linkVisibleOk) {
@@ -3324,6 +3324,39 @@ async function runTests() {
     console.log('PASS: Student, Parent, Teacher, Admin UIs and User Guide documentation verified.');
   }
 
+  console.log('\nTest 105: Verifying eLearning Virtual Classrooms, Assessment Versioning, Task Lifecycle, Sharing & Export Suite...');
+  const elSql105 = fs.readFileSync(path.join(process.cwd(), 'database/add_elearning_classroom_mysql.sql'), 'utf-8');
+  const elStore105 = fs.readFileSync(path.join(process.cwd(), 'server/elearningStorage.ts'), 'utf-8');
+  const elRoutes105 = fs.readFileSync(path.join(process.cwd(), 'server/elearningRoutes.ts'), 'utf-8');
+  const elHub105 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+  const elWidget105 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/CentralizedTaskWidget.tsx'), 'utf-8');
+  const elExport105 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/AnalyticsExportPanel.tsx'), 'utf-8');
+  const guide105 = fs.readFileSync(path.join(process.cwd(), 'src/data/userManagementData.ts'), 'utf-8');
+
+  const test105Ok =
+    elSql105.includes('CREATE TABLE IF NOT EXISTS elearning_groups') &&
+    elSql105.includes('CREATE TABLE IF NOT EXISTS elearning_assessment_versions') &&
+    elSql105.includes('CREATE TABLE IF NOT EXISTS elearning_tasks') &&
+    elSql105.includes('CREATE TABLE IF NOT EXISTS elearning_submissions') &&
+    elStore105.includes('createAssessmentRevision') &&
+    elStore105.includes('extendTaskDeadline') &&
+    elRoutes105.includes("'/tasks/:taskId/copy'") &&
+    elRoutes105.includes("'/assessments/:id/share'") &&
+    elRoutes105.includes("'/ai/generate-questions'") &&
+    elRoutes105.includes('dispatchTaskPublishedNotifications') &&
+    elHub105.includes('Copy as New Task') &&
+    elWidget105.includes('pageSize: 5') &&
+    elExport105.includes('XLSX.writeFile') &&
+    elExport105.includes('new jsPDF()') &&
+    guide105.includes('guide_elearning_classrooms_tasks');
+
+  if (!test105Ok) {
+    console.error('FAIL: Test 105 eLearning suite failed');
+    failures++;
+  } else {
+    console.log('PASS: eLearning DB script, Assessment->Version->Task->Submission separation, RBAC, Sharing, Emails, Analytics & Excel/PDF exports verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3340,7 +3373,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 104 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 105 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

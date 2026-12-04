@@ -1508,5 +1508,44 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'guide_elearning_classrooms_tasks',
+    title: 'eLearning Virtual Classrooms, Task Assignment & Assessment System',
+    category: 'Exam Prep & Security',
+    icon: 'GraduationCap',
+    minRole: 'student',
+    summary: 'Complete guide to Virtual Classrooms, Group Enrollment, Versioned Assessments, AI Draft Question Generation, Independent Task Lifecycles, Teacher-to-Teacher Sharing, Evaluation, Result Publication, and Excel/PDF Exports.',
+    keywords: ['elearning', 'virtual classroom', 'group code', 'task assignment', 'assessment versioning', 'teacher sharing', 'excel export', 'pdf export'],
+    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
+    screenshotCaption: 'EduBridge eLearning Hub: Virtual Classrooms, Centralized 5-Task Dashboard, AI Builder, Evaluation & Reports.',
+    contentSections: [
+      {
+        heading: '1. Centralized 5-Task Dashboard & Virtual Classrooms',
+        text: 'Students, Parents, and Teachers see the 5 latest relevant tasks at the top of their dashboard in descending order, with status filters and View All pagination.',
+        steps: [
+          'Parents and Teachers create private Virtual Classrooms with unique codes (e.g., MATH8-2026) and approve student join requests.',
+          'Students can belong to multiple groups across multiple Teachers and Parents simultaneously without exposing records across peers.',
+          'Unpublished draft tasks remain strictly hidden from students.'
+        ]
+      },
+      {
+        heading: '2. Versioned Assessments, AI Draft Generation & Sharing',
+        text: 'Assessments, Tasks, and Submissions are strictly separated: one Assessment can power multiple independent Tasks across Teachers without sharing student records.',
+        steps: [
+          'Generate AI draft questions tailored to Subject, Topic, Grade, Difficulty, Language, and Format; review, edit, and approve before saving.',
+          'Teachers can share assessments (View Only, Copy & Use, Copy & Modify); receiving Teachers get an independent Assessment ID and Task lifecycle.',
+          'Expired tasks cannot be silently reactivated — use Copy as New Task or controlled Deadline Extension with audit reason.'
+        ]
+      },
+      {
+        heading: '3. Evaluation, Result Publication, Email Alerts & Exports',
+        text: 'Teachers review auto-scored MCQs and grade subjective answers, save Draft evaluations, Publish Results (triggering email notifications), and export Excel (.xlsx) or PDF (.pdf) reports.',
+        steps: [
+          'Parents monitor both Parent-assigned and Teacher-assigned tasks/results for their linked children in read-only mode.',
+          'Administrators configure AI token limits per operation and monitor usage across roles.'
+        ]
+      }
+    ]
   }
 ];

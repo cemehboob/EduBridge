@@ -44,6 +44,7 @@ import { ExerciseModal } from './components/common/ExerciseModal';
 import { OfflineSyncModal } from './components/common/OfflineSyncModal';
 import { CelebrationModal, CelebrationType } from './components/student/CelebrationModal';
 import { AuthModal } from './components/auth/AuthModal';
+import { ELearningHub } from './components/elearning/ELearningHub';
 import { ProfileSetupModal } from './components/auth/ProfileSetupModal';
 import { FeedbackModal } from './components/feedback/FeedbackModal';
 import { UserGuideModal } from './components/guide/UserGuideModal';
@@ -179,6 +180,27 @@ export default function App() {
   // Active Student Tab & Global Home Navigation
   const [studentTab, setStudentTab] = useState<StudentTab>('dashboard');
   const [homeResetKey, setHomeResetKey] = useState<number>(0);
+  const [isELearningView, setIsELearningView] = useState<boolean>(false);
+  const [pendingDeepTaskId] = useState<string | null>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const sp = new URLSearchParams(window.location.search);
+        return sp.get('taskId');
+      }
+    } catch {}
+    return null;
+  });
+
+  useEffect(() => {
+    if (pendingDeepTaskId) {
+      if (currentUser) {
+        setIsELearningView(true);
+      } else {
+        setAuthModalInitialTab('login');
+        setIsAuthModalOpen(true);
+      }
+    }
+  }, [pendingDeepTaskId, currentUser?.id]);
 
   // Stop any active test/practice/quiz/speech and route directly to homepage
   const handleNavigateHome = () => {
@@ -1184,9 +1206,12 @@ export default function App() {
         onRoleChange={(newRole) => {
           const isGuardian = currentUser?.role === 'parent' || currentUser?.role === 'teacher';
           if (isUserAdmin || newRole === currentUser?.role || (isGuardian && newRole === 'student')) {
+            setIsELearningView(false);
             setActiveRole(newRole);
           }
         }}
+        isELearningActive={isELearningView}
+        onOpenELearning={() => setIsELearningView(true)}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
         isOnline={isOnline}
@@ -1243,7 +1268,11 @@ export default function App() {
           />
         ) : (
           <div className="py-4 sm:py-6">
-            {effectiveRole === 'student' && (
+            {isELearningView ? (
+              <main className="w-full px-3 sm:px-4 lg:px-6">
+                <ELearningHub currentUser={currentUser} initialTaskId={pendingDeepTaskId} />
+              </main>
+            ) : effectiveRole === 'student' && (
               <StudentView
                 key={`${currentUser?.id || 'guest'}_${homeResetKey}`}
                 activeTab={studentTab}
@@ -1297,13 +1326,13 @@ export default function App() {
               />
             )}
 
-            {effectiveRole === 'parent' && (
+            {!isELearningView && effectiveRole === 'parent' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
-                <ParentPortal progress={childProgress} currentUser={currentUser} />
+                <ParentPortal progress={childProgress} currentUser={currentUser} onOpenELearning={() => setIsELearningView(true)} />
               </main>
             )}
 
-            {effectiveRole === 'teacher' && (
+            {!isELearningView && effectiveRole === 'teacher' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <TeacherPortal
                   assignments={assignments}
@@ -1311,11 +1340,12 @@ export default function App() {
                   currentUser={currentUser}
                   onAddQuestion={handleAddQuestion}
                   onAddAssignment={handleAddAssignment}
+                  onOpenELearning={() => setIsELearningView(true)}
                 />
               </main>
             )}
 
-            {effectiveRole === 'admin' && isUserAdmin && (
+            {!isELearningView && effectiveRole === 'admin' && isUserAdmin && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <AdminPortal
                   models={ollamaModels}

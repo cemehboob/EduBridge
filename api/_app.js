@@ -1,5 +1,5 @@
 import "dotenv/config";
-import express from "express";
+import express, { Router } from "express";
 import crypto from "crypto";
 import postgres from "postgres";
 import mysql from "mysql2/promise";
@@ -1739,6 +1739,51 @@ var initialUserGuideArticles = [
 			text: "Token allowances are strictly enforced on the backend before calling the AI provider, with concurrency locking to prevent parallel requests from exceeding limits.",
 			steps: ["When a user's allowance is exhausted, AI Assistant requests return a clear notice while keeping original attempts, answers, results, and official explanations accessible.", "Monitor live token usage in the AI Token Consumption Monitor filtered by user, role, category, test, or attempt, and view users who have exhausted their allocated allowance."]
 		}]
+	},
+	{
+		id: "guide_elearning_classrooms_tasks",
+		title: "eLearning Virtual Classrooms, Task Assignment & Assessment System",
+		category: "Exam Prep & Security",
+		icon: "GraduationCap",
+		minRole: "student",
+		summary: "Complete guide to Virtual Classrooms, Group Enrollment, Versioned Assessments, AI Draft Question Generation, Independent Task Lifecycles, Teacher-to-Teacher Sharing, Evaluation, Result Publication, and Excel/PDF Exports.",
+		keywords: [
+			"elearning",
+			"virtual classroom",
+			"group code",
+			"task assignment",
+			"assessment versioning",
+			"teacher sharing",
+			"excel export",
+			"pdf export"
+		],
+		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
+		screenshotCaption: "EduBridge eLearning Hub: Virtual Classrooms, Centralized 5-Task Dashboard, AI Builder, Evaluation & Reports.",
+		contentSections: [
+			{
+				heading: "1. Centralized 5-Task Dashboard & Virtual Classrooms",
+				text: "Students, Parents, and Teachers see the 5 latest relevant tasks at the top of their dashboard in descending order, with status filters and View All pagination.",
+				steps: [
+					"Parents and Teachers create private Virtual Classrooms with unique codes (e.g., MATH8-2026) and approve student join requests.",
+					"Students can belong to multiple groups across multiple Teachers and Parents simultaneously without exposing records across peers.",
+					"Unpublished draft tasks remain strictly hidden from students."
+				]
+			},
+			{
+				heading: "2. Versioned Assessments, AI Draft Generation & Sharing",
+				text: "Assessments, Tasks, and Submissions are strictly separated: one Assessment can power multiple independent Tasks across Teachers without sharing student records.",
+				steps: [
+					"Generate AI draft questions tailored to Subject, Topic, Grade, Difficulty, Language, and Format; review, edit, and approve before saving.",
+					"Teachers can share assessments (View Only, Copy & Use, Copy & Modify); receiving Teachers get an independent Assessment ID and Task lifecycle.",
+					"Expired tasks cannot be silently reactivated — use Copy as New Task or controlled Deadline Extension with audit reason."
+				]
+			},
+			{
+				heading: "3. Evaluation, Result Publication, Email Alerts & Exports",
+				text: "Teachers review auto-scored MCQs and grade subjective answers, save Draft evaluations, Publish Results (triggering email notifications), and export Excel (.xlsx) or PDF (.pdf) reports.",
+				steps: ["Parents monitor both Parent-assigned and Teacher-assigned tasks/results for their linked children in read-only mode.", "Administrators configure AI token limits per operation and monitor usage across roles."]
+			}
+		]
 	}
 ];
 // src/data/activityData.ts
@@ -10142,6 +10187,154 @@ var ApiService = class {
 				return this.request(`/admin/ai-token-usage${qStr}`);
 			}
 		};
+		this.elearning = {
+			getGroups: async () => {
+				return (await this.request("/elearning/groups")).groups || [];
+			},
+			createGroup: async (data) => {
+				return this.request("/elearning/groups", {
+					method: "POST",
+					body: JSON.stringify(data)
+				});
+			},
+			joinByCode: async (code) => {
+				return this.request("/elearning/groups/join-by-code", {
+					method: "POST",
+					body: JSON.stringify({ code })
+				});
+			},
+			addMember: async (groupId, studentId, assignExistingTaskIds) => {
+				return this.request(`/elearning/groups/${encodeURIComponent(groupId)}/members`, {
+					method: "POST",
+					body: JSON.stringify({
+						studentId,
+						assignExistingTaskIds
+					})
+				});
+			},
+			removeMember: async (groupId, studentId) => {
+				return this.request(`/elearning/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(studentId)}`, { method: "DELETE" });
+			},
+			reviewJoinRequest: async (requestId, decision, assignExistingTaskIds) => {
+				return this.request(`/elearning/join-requests/${encodeURIComponent(requestId)}/review`, {
+					method: "POST",
+					body: JSON.stringify({
+						decision,
+						assignExistingTaskIds
+					})
+				});
+			},
+			getAssessments: async () => {
+				const res = await this.request("/elearning/assessments");
+				return {
+					owned: res.owned || [],
+					sharedWithMe: res.sharedWithMe || []
+				};
+			},
+			createAssessment: async (data) => {
+				return this.request("/elearning/assessments", {
+					method: "POST",
+					body: JSON.stringify(data)
+				});
+			},
+			createRevision: async (assessmentId, data) => {
+				return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/revisions`, {
+					method: "POST",
+					body: JSON.stringify(data)
+				});
+			},
+			shareAssessment: async (assessmentId, sharedWithTeacherId, permission) => {
+				return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/share`, {
+					method: "POST",
+					body: JSON.stringify({
+						sharedWithTeacherId,
+						permission
+					})
+				});
+			},
+			revokeShare: async (assessmentId, sharedWithTeacherId) => {
+				return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/revoke-share`, {
+					method: "POST",
+					body: JSON.stringify({ sharedWithTeacherId })
+				});
+			},
+			copyAssessment: async (assessmentId, title) => {
+				return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/copy`, {
+					method: "POST",
+					body: JSON.stringify({ title })
+				});
+			},
+			getTasks: async (params) => {
+				const qs = new URLSearchParams();
+				if (params?.status) qs.set("status", params.status);
+				qs.set("page", String(params?.page || 1));
+				qs.set("pageSize", String(params?.pageSize || 5));
+				return this.request(`/elearning/tasks?${qs.toString()}`);
+			},
+			getTaskDetail: async (taskId) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}`);
+			},
+			createTask: async (data) => {
+				return this.request("/elearning/tasks", {
+					method: "POST",
+					body: JSON.stringify(data)
+				});
+			},
+			publishTask: async (taskId) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/publish`, { method: "POST" });
+			},
+			extendDeadline: async (taskId, newDeadline, reason) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/extend-deadline`, {
+					method: "POST",
+					body: JSON.stringify({
+						newDeadline,
+						reason
+					})
+				});
+			},
+			copyTask: async (taskId, data) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/copy`, {
+					method: "POST",
+					body: JSON.stringify(data || {})
+				});
+			},
+			submitTask: async (taskId, answers) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/submit`, {
+					method: "POST",
+					body: JSON.stringify({ answers })
+				});
+			},
+			getTaskSubmissions: async (taskId) => {
+				return (await this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/submissions`)).submissions || [];
+			},
+			evaluateSubmission: async (submissionId, data) => {
+				return this.request(`/elearning/submissions/${encodeURIComponent(submissionId)}/evaluate`, {
+					method: "POST",
+					body: JSON.stringify(data)
+				});
+			},
+			generateAiQuestions: async (data) => {
+				return this.request("/elearning/ai/generate-questions", {
+					method: "POST",
+					body: JSON.stringify(data)
+				});
+			},
+			getAiLimits: async () => {
+				return this.request("/elearning/ai-limits");
+			},
+			saveAiLimits: async (config) => {
+				return this.request("/elearning/ai-limits", {
+					method: "POST",
+					body: JSON.stringify(config)
+				});
+			},
+			getAnalytics: async () => {
+				return this.request("/elearning/analytics");
+			},
+			getAuditLogs: async () => {
+				return (await this.request("/elearning/audit-logs")).logs || [];
+			}
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -16717,6 +16910,117 @@ async function initializeMysqlDatabase(sql) {
       INDEX idx_ait_attempt (attempt_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_groups (
+      id VARCHAR(128) PRIMARY KEY, name VARCHAR(191) NOT NULL, code VARCHAR(64) NOT NULL,
+      description TEXT, subject VARCHAR(128) NOT NULL, owner_id VARCHAR(128) NOT NULL,
+      owner_role VARCHAR(32) NOT NULL, status VARCHAR(32) NOT NULL DEFAULT 'active',
+      start_date VARCHAR(64), end_date VARCHAR(64), created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_group_code (code), INDEX idx_el_group_owner (owner_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_members (
+      id VARCHAR(128) PRIMARY KEY, group_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'active', joined_at VARCHAR(64) NOT NULL, removed_at VARCHAR(64),
+      UNIQUE KEY uq_el_member (group_id, student_id), INDEX idx_el_member_student (student_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_join_requests (
+      id VARCHAR(128) PRIMARY KEY, group_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending', reviewed_by VARCHAR(128), reviewed_at VARCHAR(64), created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_jr_group (group_id, status), INDEX idx_el_jr_student (student_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessments (
+      id VARCHAR(128) PRIMARY KEY, title VARCHAR(255) NOT NULL, description TEXT,
+      subject VARCHAR(128) NOT NULL, topic VARCHAR(191), grade_level VARCHAR(64),
+      difficulty VARCHAR(64) NOT NULL DEFAULT 'Intermediate', category VARCHAR(64) NOT NULL DEFAULT 'sample_test',
+      owner_id VARCHAR(128) NOT NULL, owner_role VARCHAR(32) NOT NULL, current_version INT NOT NULL DEFAULT 1,
+      source_assessment_id VARCHAR(128), status VARCHAR(32) NOT NULL DEFAULT 'draft', settings_json LONGTEXT,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_assess_owner (owner_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, version_number INT NOT NULL,
+      questions_snapshot_json LONGTEXT NOT NULL, marking_scheme_json LONGTEXT, instructions TEXT,
+      duration_minutes INT NOT NULL DEFAULT 30, max_marks DOUBLE NOT NULL DEFAULT 10, passing_percentage DOUBLE NOT NULL DEFAULT 60,
+      created_by VARCHAR(128) NOT NULL, created_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_assess_ver (assessment_id, version_number)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_shares (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, owner_id VARCHAR(128) NOT NULL,
+      shared_with_teacher_id VARCHAR(128) NOT NULL, permission VARCHAR(32) NOT NULL DEFAULT 'view_only',
+      status VARCHAR(32) NOT NULL DEFAULT 'active', created_at VARCHAR(64) NOT NULL, revoked_at VARCHAR(64),
+      UNIQUE KEY uq_el_share (assessment_id, shared_with_teacher_id), INDEX idx_el_share_target (shared_with_teacher_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_tasks (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, assessment_version INT NOT NULL DEFAULT 1,
+      owner_id VARCHAR(128) NOT NULL, owner_role VARCHAR(32) NOT NULL, group_id VARCHAR(128),
+      title VARCHAR(255) NOT NULL, description TEXT, task_source VARCHAR(32) NOT NULL DEFAULT 'teacher',
+      publication_status VARCHAR(32) NOT NULL DEFAULT 'draft', lifecycle_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      start_at VARCHAR(64), published_at VARCHAR(64), deadline_at VARCHAR(64),
+      max_attempts INT NOT NULL DEFAULT 1, result_policy VARCHAR(32) NOT NULL DEFAULT 'manual_publish',
+      copied_from_task_id VARCHAR(128), created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_task_owner (owner_id, lifecycle_status), INDEX idx_el_task_group (group_id, publication_status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_assignments (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL,
+      assigned_at VARCHAR(64) NOT NULL, status VARCHAR(32) NOT NULL DEFAULT 'assigned',
+      UNIQUE KEY uq_el_task_stu (task_id, student_id), INDEX idx_el_ta_student (student_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_deadline_extensions (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, previous_deadline VARCHAR(64),
+      new_deadline VARCHAR(64) NOT NULL, reason TEXT NOT NULL, acting_user_id VARCHAR(128) NOT NULL,
+      created_at VARCHAR(64) NOT NULL, INDEX idx_el_ext_task (task_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_submissions (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, assessment_id VARCHAR(128) NOT NULL,
+      assessment_version INT NOT NULL DEFAULT 1, student_id VARCHAR(128) NOT NULL, attempt_number INT NOT NULL DEFAULT 1,
+      answers_snapshot_json LONGTEXT NOT NULL, marks_obtained DOUBLE NOT NULL DEFAULT 0, max_marks DOUBLE NOT NULL DEFAULT 0,
+      percentage DOUBLE NOT NULL DEFAULT 0, evaluation_status VARCHAR(32) NOT NULL DEFAULT 'pending_review',
+      evaluator_id VARCHAR(128), overall_feedback TEXT, result_published TINYINT(1) NOT NULL DEFAULT 0,
+      published_at VARCHAR(64), submitted_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_sub_attempt (task_id, student_id, attempt_number), INDEX idx_el_sub_student (student_id, submitted_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluation_history (
+      id VARCHAR(128) PRIMARY KEY, submission_id VARCHAR(128) NOT NULL, previous_marks DOUBLE NOT NULL,
+      new_marks DOUBLE NOT NULL, reason TEXT NOT NULL, evaluator_id VARCHAR(128) NOT NULL,
+      created_at VARCHAR(64) NOT NULL, INDEX idx_el_evh_sub (submission_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notifications (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128), submission_id VARCHAR(128),
+      recipient_id VARCHAR(128) NOT NULL, recipient_email VARCHAR(191) NOT NULL, type VARCHAR(64) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending', retry_count INT NOT NULL DEFAULT 0,
+      dedupe_key VARCHAR(255) NOT NULL, sent_at VARCHAR(64), created_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_notif_dedupe (dedupe_key)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_audit_logs (
+      id VARCHAR(128) PRIMARY KEY, acting_user_id VARCHAR(128) NOT NULL, acting_role VARCHAR(32) NOT NULL,
+      action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+      details_json LONGTEXT, created_at VARCHAR(64) NOT NULL, INDEX idx_el_audit_actor (acting_user_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
 	await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
 	await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -17108,6 +17412,105 @@ async function initializeDatabase() {
 	await sql`CREATE INDEX IF NOT EXISTS idx_ait_user ON ai_token_usage_logs(user_id, user_role)`;
 	await sql`CREATE INDEX IF NOT EXISTS idx_ait_scope ON ai_token_usage_logs(scope_key)`;
 	await sql`CREATE INDEX IF NOT EXISTS idx_ait_attempt ON ai_token_usage_logs(attempt_id)`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_groups (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, description TEXT,
+      subject TEXT NOT NULL, owner_id TEXT NOT NULL, owner_role TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active', start_date TEXT, end_date TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_members (
+      id TEXT PRIMARY KEY, group_id TEXT NOT NULL, student_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active', joined_at TEXT NOT NULL, removed_at TEXT,
+      UNIQUE (group_id, student_id)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_join_requests (
+      id TEXT PRIMARY KEY, group_id TEXT NOT NULL, student_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT, reviewed_at TEXT, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessments (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, subject TEXT NOT NULL,
+      topic TEXT, grade_level TEXT, difficulty TEXT NOT NULL DEFAULT 'Intermediate',
+      category TEXT NOT NULL DEFAULT 'sample_test', owner_id TEXT NOT NULL, owner_role TEXT NOT NULL,
+      current_version INTEGER NOT NULL DEFAULT 1, source_assessment_id TEXT,
+      status TEXT NOT NULL DEFAULT 'draft', settings_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, version_number INTEGER NOT NULL,
+      questions_snapshot_json TEXT NOT NULL, marking_scheme_json TEXT, instructions TEXT,
+      duration_minutes INTEGER NOT NULL DEFAULT 30, max_marks DOUBLE PRECISION NOT NULL DEFAULT 10,
+      passing_percentage DOUBLE PRECISION NOT NULL DEFAULT 60, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+      UNIQUE (assessment_id, version_number)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_shares (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+      shared_with_teacher_id TEXT NOT NULL, permission TEXT NOT NULL DEFAULT 'view_only',
+      status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, revoked_at TEXT,
+      UNIQUE (assessment_id, shared_with_teacher_id)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_tasks (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, assessment_version INTEGER NOT NULL DEFAULT 1,
+      owner_id TEXT NOT NULL, owner_role TEXT NOT NULL, group_id TEXT, title TEXT NOT NULL, description TEXT,
+      task_source TEXT NOT NULL DEFAULT 'teacher', publication_status TEXT NOT NULL DEFAULT 'draft',
+      lifecycle_status TEXT NOT NULL DEFAULT 'draft', start_at TEXT, published_at TEXT, deadline_at TEXT,
+      max_attempts INTEGER NOT NULL DEFAULT 1, result_policy TEXT NOT NULL DEFAULT 'manual_publish',
+      copied_from_task_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_assignments (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, student_id TEXT NOT NULL,
+      assigned_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'assigned',
+      UNIQUE (task_id, student_id)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_deadline_extensions (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, previous_deadline TEXT, new_deadline TEXT NOT NULL,
+      reason TEXT NOT NULL, acting_user_id TEXT NOT NULL, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_submissions (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, assessment_id TEXT NOT NULL,
+      assessment_version INTEGER NOT NULL DEFAULT 1, student_id TEXT NOT NULL, attempt_number INTEGER NOT NULL DEFAULT 1,
+      answers_snapshot_json TEXT NOT NULL, marks_obtained DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_marks DOUBLE PRECISION NOT NULL DEFAULT 0, percentage DOUBLE PRECISION NOT NULL DEFAULT 0,
+      evaluation_status TEXT NOT NULL DEFAULT 'pending_review', evaluator_id TEXT, overall_feedback TEXT,
+      result_published INTEGER NOT NULL DEFAULT 0, published_at TEXT, submitted_at TEXT NOT NULL,
+      UNIQUE (task_id, student_id, attempt_number)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluation_history (
+      id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, previous_marks DOUBLE PRECISION NOT NULL,
+      new_marks DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL, evaluator_id TEXT NOT NULL, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notifications (
+      id TEXT PRIMARY KEY, task_id TEXT, submission_id TEXT, recipient_id TEXT NOT NULL,
+      recipient_email TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+      retry_count INTEGER NOT NULL DEFAULT 0, dedupe_key TEXT NOT NULL UNIQUE, sent_at TEXT, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_audit_logs (
+      id TEXT PRIMARY KEY, acting_user_id TEXT NOT NULL, acting_role TEXT NOT NULL, action TEXT NOT NULL,
+      entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL
+    )
+  `;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW mock_tests AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW practice_tests AS SELECT * FROM standard_tests WHERE test_type = 'practice'`;
@@ -19430,6 +19833,790 @@ async function executeAllDatabaseScheduledJobs() {
 		totalQuizzes
 	};
 }
+// server/elearningStorage.ts
+function safeParse(raw, fallback) {
+	if (raw === null || raw === void 0) return fallback;
+	if (typeof raw !== "string") return raw;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return fallback;
+	}
+}
+var ELearningStorage = {
+	logAudit: async (entry) => {
+		if (!isDbConfigured()) return;
+		const sql = getSql();
+		const id = `elaud_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_audit_logs (id, acting_user_id, acting_role, action, entity_type, entity_id, details_json, created_at)
+      VALUES (${id}, ${entry.actingUserId}, ${entry.actingRole}, ${entry.action}, ${entry.entityType}, ${entry.entityId}, ${JSON.stringify(entry.details || {})}, ${now})
+    `;
+	},
+	getAuditLogs: async (filter) => {
+		if (!isDbConfigured()) return [];
+		const sql = getSql();
+		let whereFrag = sql`WHERE 1=1`;
+		if (filter?.actorId) whereFrag = sql`${whereFrag} AND acting_user_id = ${filter.actorId}`;
+		if (filter?.entityType) whereFrag = sql`${whereFrag} AND entity_type = ${filter.entityType}`;
+		const lim = Math.max(1, Math.min(300, Number(filter?.limit || 100)));
+		return (await sql`SELECT * FROM elearning_audit_logs ${whereFrag} ORDER BY created_at DESC LIMIT ${lim}`).map((r) => ({
+			id: r.id,
+			actingUserId: r.acting_user_id,
+			actingRole: r.acting_role,
+			action: r.action,
+			entityType: r.entity_type,
+			entityId: r.entity_id,
+			details: safeParse(r.details_json, {}),
+			createdAt: r.created_at
+		}));
+	},
+	createGroup: async (g) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const cleanCode = g.code.trim().toUpperCase();
+		if ((await sql`SELECT id FROM elearning_groups WHERE UPPER(code) = ${cleanCode} LIMIT 1`).length > 0) throw new Error(`Group code "${cleanCode}" is already in use.`);
+		const id = g.id || `GRP-${Math.floor(1e4 + Math.random() * 9e4)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_groups (id, name, code, description, subject, owner_id, owner_role, status, start_date, end_date, created_at, updated_at)
+      VALUES (${id}, ${g.name.trim()}, ${cleanCode}, ${g.description || ""}, ${g.subject.trim()}, ${g.ownerId}, ${g.ownerRole}, 'active', ${g.startDate || null}, ${g.endDate || null}, ${now}, ${now})
+    `;
+		return ELearningStorage.getGroupById(id);
+	},
+	getGroupById: async (id) => {
+		if (!isDbConfigured()) return null;
+		const rows = await getSql()`SELECT * FROM elearning_groups WHERE id = ${id} LIMIT 1`;
+		if (!rows.length) return null;
+		const r = rows[0];
+		return {
+			id: r.id,
+			name: r.name,
+			code: r.code,
+			description: r.description,
+			subject: r.subject,
+			ownerId: r.owner_id,
+			ownerRole: r.owner_role,
+			status: r.status,
+			startDate: r.start_date,
+			endDate: r.end_date,
+			createdAt: r.created_at,
+			updatedAt: r.updated_at
+		};
+	},
+	getGroupByCode: async (code) => {
+		if (!isDbConfigured()) return null;
+		const rows = await getSql()`SELECT * FROM elearning_groups WHERE UPPER(code) = ${code.trim().toUpperCase()} LIMIT 1`;
+		if (!rows.length) return null;
+		const r = rows[0];
+		return {
+			id: r.id,
+			name: r.name,
+			code: r.code,
+			description: r.description,
+			subject: r.subject,
+			ownerId: r.owner_id,
+			ownerRole: r.owner_role,
+			status: r.status,
+			startDate: r.start_date,
+			endDate: r.end_date,
+			createdAt: r.created_at,
+			updatedAt: r.updated_at
+		};
+	},
+	listGroupsForActor: async (actorId, actorRole) => {
+		if (!isDbConfigured()) return [];
+		const sql = getSql();
+		let rows = [];
+		if (actorRole === "admin") rows = await sql`SELECT * FROM elearning_groups ORDER BY created_at DESC`;
+		else if (actorRole === "student") rows = await sql`
+        SELECT g.* FROM elearning_groups g
+        INNER JOIN elearning_group_members m ON m.group_id = g.id
+        WHERE m.student_id = ${actorId} AND m.status = 'active'
+        ORDER BY g.created_at DESC
+      `;
+		else rows = await sql`SELECT * FROM elearning_groups WHERE owner_id = ${actorId} ORDER BY created_at DESC`;
+		const result = [];
+		for (const r of rows) {
+			const members = await ELearningStorage.getGroupMembers(r.id);
+			const requests = actorRole === "student" ? [] : await ELearningStorage.getJoinRequests(r.id);
+			result.push({
+				id: r.id,
+				name: r.name,
+				code: r.code,
+				description: r.description,
+				subject: r.subject,
+				ownerId: r.owner_id,
+				ownerRole: r.owner_role,
+				status: r.status,
+				startDate: r.start_date,
+				endDate: r.end_date,
+				createdAt: r.created_at,
+				updatedAt: r.updated_at,
+				members,
+				pendingRequests: requests.filter((jr) => jr.status === "pending")
+			});
+		}
+		return result;
+	},
+	getGroupMembers: async (groupId) => {
+		if (!isDbConfigured()) return [];
+		return (await getSql()`
+      SELECT m.*, u.name AS student_name, u.email AS student_email, u.username AS student_username
+      FROM elearning_group_members m
+      LEFT JOIN users u ON u.id = m.student_id
+      WHERE m.group_id = ${groupId}
+      ORDER BY m.joined_at DESC
+    `).map((r) => ({
+			id: r.id,
+			groupId: r.group_id,
+			studentId: r.student_id,
+			studentName: r.student_name || r.student_id,
+			studentEmail: r.student_email || "",
+			studentUsername: r.student_username || "",
+			status: r.status,
+			joinedAt: r.joined_at,
+			removedAt: r.removed_at
+		}));
+	},
+	addMemberToGroup: async (groupId, studentId) => {
+		if (!isDbConfigured()) return;
+		await getSql()`
+      INSERT INTO elearning_group_members (id, group_id, student_id, status, joined_at, removed_at)
+      VALUES (${`elmem_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`}, ${groupId}, ${studentId}, 'active', ${(/* @__PURE__ */ new Date()).toISOString()}, NULL)
+      ON CONFLICT (group_id, student_id) DO UPDATE SET
+        status = 'active',
+        joined_at = EXCLUDED.joined_at,
+        removed_at = NULL
+    `;
+	},
+	removeMemberFromGroup: async (groupId, studentId) => {
+		if (!isDbConfigured()) return;
+		await getSql()`
+      UPDATE elearning_group_members
+      SET status = 'removed', removed_at = ${(/* @__PURE__ */ new Date()).toISOString()}
+      WHERE group_id = ${groupId} AND student_id = ${studentId}
+    `;
+	},
+	createJoinRequest: async (groupId, studentId) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		if ((await sql`
+      SELECT id FROM elearning_group_members
+      WHERE group_id = ${groupId} AND student_id = ${studentId} AND status = 'active' LIMIT 1
+    `).length > 0) throw new Error("You are already an active member of this group.");
+		if ((await sql`
+      SELECT id FROM elearning_group_join_requests
+      WHERE group_id = ${groupId} AND student_id = ${studentId} AND status = 'pending' LIMIT 1
+    `).length > 0) throw new Error("A pending enrollment request already exists for this group.");
+		const id = `eljr_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_group_join_requests (id, group_id, student_id, status, created_at)
+      VALUES (${id}, ${groupId}, ${studentId}, 'pending', ${now})
+    `;
+		return {
+			id,
+			groupId,
+			studentId,
+			status: "pending",
+			createdAt: now
+		};
+	},
+	getJoinRequests: async (groupId) => {
+		if (!isDbConfigured()) return [];
+		return (await getSql()`
+      SELECT r.*, u.name AS student_name, u.email AS student_email
+      FROM elearning_group_join_requests r
+      LEFT JOIN users u ON u.id = r.student_id
+      WHERE r.group_id = ${groupId}
+      ORDER BY r.created_at DESC
+    `).map((r) => ({
+			id: r.id,
+			groupId: r.group_id,
+			studentId: r.student_id,
+			studentName: r.student_name || r.student_id,
+			studentEmail: r.student_email || "",
+			status: r.status,
+			reviewedBy: r.reviewed_by,
+			reviewedAt: r.reviewed_at,
+			createdAt: r.created_at
+		}));
+	},
+	reviewJoinRequest: async (requestId, decision, reviewerId) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const rows = await sql`SELECT * FROM elearning_group_join_requests WHERE id = ${requestId} LIMIT 1`;
+		if (!rows.length) throw new Error("Join request not found.");
+		const jr = rows[0];
+		await sql`
+      UPDATE elearning_group_join_requests
+      SET status = ${decision}, reviewed_by = ${reviewerId}, reviewed_at = ${(/* @__PURE__ */ new Date()).toISOString()}
+      WHERE id = ${requestId}
+    `;
+		if (decision === "approved") await ELearningStorage.addMemberToGroup(jr.group_id, jr.student_id);
+		return {
+			id: requestId,
+			groupId: jr.group_id,
+			studentId: jr.student_id,
+			status: decision
+		};
+	},
+	createAssessmentWithVersion: async (data) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const id = `ASM-${Date.now()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+		const verId = `ASMV-${id}-1`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const totalMax = data.maxMarks ?? data.questions.reduce((acc, q) => acc + Number(q.marks ?? 1), 0);
+		await sql`
+      INSERT INTO elearning_assessments (
+        id, title, description, subject, topic, grade_level, difficulty, category,
+        owner_id, owner_role, current_version, source_assessment_id, status, settings_json, created_at, updated_at
+      )
+      VALUES (
+        ${id}, ${data.title.trim()}, ${data.description || ""}, ${data.subject.trim()},
+        ${data.topic || ""}, ${data.gradeLevel || ""}, ${data.difficulty || "Intermediate"},
+        ${data.category || "sample_test"}, ${data.ownerId}, ${data.ownerRole}, 1,
+        ${data.sourceAssessmentId || null}, ${data.status || "draft"}, ${JSON.stringify(data.settings || {})}, ${now}, ${now}
+      )
+    `;
+		await sql`
+      INSERT INTO elearning_assessment_versions (
+        id, assessment_id, version_number, questions_snapshot_json, marking_scheme_json,
+        instructions, duration_minutes, max_marks, passing_percentage, created_by, created_at
+      )
+      VALUES (
+        ${verId}, ${id}, 1, ${JSON.stringify(data.questions || [])}, ${JSON.stringify(data.markingScheme || {})},
+        ${data.instructions || ""}, ${Number(data.durationMinutes || 30)}, ${Number(totalMax || 10)},
+        ${Number(data.passingPercentage || 60)}, ${data.ownerId}, ${now}
+      )
+    `;
+		return ELearningStorage.getAssessmentWithVersion(id, 1);
+	},
+	createAssessmentRevision: async (assessmentId, actorId, updates) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const existing = await sql`SELECT * FROM elearning_assessments WHERE id = ${assessmentId} LIMIT 1`;
+		if (!existing.length) throw new Error("Assessment not found.");
+		const cur = existing[0];
+		const nextVer = Number(cur.current_version || 1) + 1;
+		const verId = `ASMV-${assessmentId}-${nextVer}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const totalMax = updates.maxMarks ?? updates.questions.reduce((acc, q) => acc + Number(q.marks ?? 1), 0);
+		await sql`
+      INSERT INTO elearning_assessment_versions (
+        id, assessment_id, version_number, questions_snapshot_json, marking_scheme_json,
+        instructions, duration_minutes, max_marks, passing_percentage, created_by, created_at
+      )
+      VALUES (
+        ${verId}, ${assessmentId}, ${nextVer}, ${JSON.stringify(updates.questions || [])},
+        ${JSON.stringify(updates.markingScheme || {})}, ${updates.instructions || ""},
+        ${Number(updates.durationMinutes || 30)}, ${Number(totalMax || 10)},
+        ${Number(updates.passingPercentage || 60)}, ${actorId}, ${now}
+      )
+    `;
+		await sql`
+      UPDATE elearning_assessments
+      SET title = ${updates.title || cur.title},
+          description = ${updates.description ?? cur.description},
+          status = ${updates.status || cur.status},
+          settings_json = ${updates.settings ? JSON.stringify(updates.settings) : cur.settings_json},
+          current_version = ${nextVer},
+          updated_at = ${now}
+      WHERE id = ${assessmentId}
+    `;
+		return ELearningStorage.getAssessmentWithVersion(assessmentId, nextVer);
+	},
+	getAssessmentWithVersion: async (assessmentId, versionNumber) => {
+		if (!isDbConfigured()) return null;
+		const sql = getSql();
+		const rows = await sql`SELECT * FROM elearning_assessments WHERE id = ${assessmentId} LIMIT 1`;
+		if (!rows.length) return null;
+		const a = rows[0];
+		const v = (await sql`
+      SELECT * FROM elearning_assessment_versions
+      WHERE assessment_id = ${assessmentId} AND version_number = ${versionNumber || Number(a.current_version || 1)}
+      LIMIT 1
+    `)[0];
+		return {
+			id: a.id,
+			title: a.title,
+			description: a.description,
+			subject: a.subject,
+			topic: a.topic,
+			gradeLevel: a.grade_level,
+			difficulty: a.difficulty,
+			category: a.category,
+			ownerId: a.owner_id,
+			ownerRole: a.owner_role,
+			currentVersion: Number(a.current_version || 1),
+			sourceAssessmentId: a.source_assessment_id,
+			status: a.status,
+			settings: safeParse(a.settings_json, {}),
+			createdAt: a.created_at,
+			updatedAt: a.updated_at,
+			version: v ? {
+				id: v.id,
+				versionNumber: Number(v.version_number),
+				questions: safeParse(v.questions_snapshot_json, []),
+				markingScheme: safeParse(v.marking_scheme_json, {}),
+				instructions: v.instructions,
+				durationMinutes: Number(v.duration_minutes || 30),
+				maxMarks: Number(v.max_marks || 10),
+				passingPercentage: Number(v.passing_percentage || 60),
+				createdBy: v.created_by,
+				createdAt: v.created_at
+			} : null
+		};
+	},
+	listAssessmentsForOwner: async (ownerId, actorRole) => {
+		if (!isDbConfigured()) return {
+			owned: [],
+			sharedWithMe: []
+		};
+		const sql = getSql();
+		const ownedRows = actorRole === "admin" ? await sql`SELECT id FROM elearning_assessments ORDER BY updated_at DESC` : await sql`SELECT id FROM elearning_assessments WHERE owner_id = ${ownerId} ORDER BY updated_at DESC`;
+		const owned = [];
+		for (const r of ownedRows) {
+			const full = await ELearningStorage.getAssessmentWithVersion(r.id);
+			if (full) {
+				const shares = await ELearningStorage.getSharesForAssessment(r.id);
+				owned.push({
+					...full,
+					shares
+				});
+			}
+		}
+		const shareRows = await sql`
+      SELECT s.*, a.title AS assess_title, u.name AS owner_name
+      FROM elearning_assessment_shares s
+      INNER JOIN elearning_assessments a ON a.id = s.assessment_id
+      LEFT JOIN users u ON u.id = s.owner_id
+      WHERE s.shared_with_teacher_id = ${ownerId} AND s.status = 'active'
+      ORDER BY s.created_at DESC
+    `;
+		const sharedWithMe = [];
+		for (const s of shareRows) {
+			const full = await ELearningStorage.getAssessmentWithVersion(s.assessment_id);
+			if (full) sharedWithMe.push({
+				...full,
+				shareId: s.id,
+				sharePermission: s.permission,
+				sharedByName: s.owner_name || s.owner_id
+			});
+		}
+		return {
+			owned,
+			sharedWithMe
+		};
+	},
+	shareAssessment: async (data) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const id = `elsh_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_assessment_shares (id, assessment_id, owner_id, shared_with_teacher_id, permission, status, created_at, revoked_at)
+      VALUES (${id}, ${data.assessmentId}, ${data.ownerId}, ${data.sharedWithTeacherId}, ${data.permission}, 'active', ${now}, NULL)
+      ON CONFLICT (assessment_id, shared_with_teacher_id) DO UPDATE SET
+        permission = EXCLUDED.permission,
+        status = 'active',
+        revoked_at = NULL
+    `;
+		return {
+			id,
+			...data,
+			status: "active",
+			createdAt: now
+		};
+	},
+	revokeAssessmentShare: async (assessmentId, sharedWithTeacherId) => {
+		if (!isDbConfigured()) return;
+		await getSql()`
+      UPDATE elearning_assessment_shares
+      SET status = 'revoked', revoked_at = ${(/* @__PURE__ */ new Date()).toISOString()}
+      WHERE assessment_id = ${assessmentId} AND shared_with_teacher_id = ${sharedWithTeacherId}
+    `;
+	},
+	getSharesForAssessment: async (assessmentId) => {
+		if (!isDbConfigured()) return [];
+		return (await getSql()`
+      SELECT s.*, u.name AS teacher_name, u.email AS teacher_email
+      FROM elearning_assessment_shares s
+      LEFT JOIN users u ON u.id = s.shared_with_teacher_id
+      WHERE s.assessment_id = ${assessmentId}
+      ORDER BY s.created_at DESC
+    `).map((r) => ({
+			id: r.id,
+			assessmentId: r.assessment_id,
+			ownerId: r.owner_id,
+			sharedWithTeacherId: r.shared_with_teacher_id,
+			teacherName: r.teacher_name || r.shared_with_teacher_id,
+			teacherEmail: r.teacher_email || "",
+			permission: r.permission,
+			status: r.status,
+			createdAt: r.created_at,
+			revokedAt: r.revoked_at
+		}));
+	},
+	createTask: async (t) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const id = `TSK-${Date.now()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const pubStatus = t.publicationStatus || "draft";
+		const lifeStatus = pubStatus === "published" ? "assigned" : "draft";
+		const publishedAt = pubStatus === "published" ? now : null;
+		await sql`
+      INSERT INTO elearning_tasks (
+        id, assessment_id, assessment_version, owner_id, owner_role, group_id,
+        title, description, task_source, publication_status, lifecycle_status,
+        start_at, published_at, deadline_at, max_attempts, result_policy,
+        copied_from_task_id, created_at, updated_at
+      )
+      VALUES (
+        ${id}, ${t.assessmentId}, ${t.assessmentVersion}, ${t.ownerId}, ${t.ownerRole},
+        ${t.groupId || null}, ${t.title.trim()}, ${t.description || ""},
+        ${t.taskSource || (t.ownerRole === "parent" ? "parent" : t.ownerRole === "student" ? "student_self" : "teacher")},
+        ${pubStatus}, ${lifeStatus}, ${t.startAt || now}, ${publishedAt},
+        ${t.deadlineAt || null}, ${Math.max(1, Number(t.maxAttempts || 1))},
+        ${t.resultPolicy || "manual_publish"}, ${t.copiedFromTaskId || null}, ${now}, ${now}
+      )
+    `;
+		const targetStudents = new Set(t.studentIds || []);
+		if (t.groupId && targetStudents.size === 0) {
+			const members = await ELearningStorage.getGroupMembers(t.groupId);
+			for (const m of members) if (m.status === "active") targetStudents.add(m.studentId);
+		}
+		for (const sid of targetStudents) await sql`
+        INSERT INTO elearning_task_assignments (id, task_id, student_id, assigned_at, status)
+        VALUES (${`elta_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`}, ${id}, ${sid}, ${now}, 'assigned')
+        ON CONFLICT (task_id, student_id) DO NOTHING
+      `;
+		return ELearningStorage.getTaskById(id);
+	},
+	getTaskById: async (taskId) => {
+		if (!isDbConfigured()) return null;
+		const sql = getSql();
+		const rows = await sql`
+      SELECT t.*, u.name AS owner_name, g.name AS group_name, a.subject AS assessment_subject, a.category AS assessment_category
+      FROM elearning_tasks t
+      LEFT JOIN users u ON u.id = t.owner_id
+      LEFT JOIN elearning_groups g ON g.id = t.group_id
+      LEFT JOIN elearning_assessments a ON a.id = t.assessment_id
+      WHERE t.id = ${taskId}
+      LIMIT 1
+    `;
+		if (!rows.length) return null;
+		const r = rows[0];
+		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		let lifecycleStatus = r.lifecycle_status;
+		if (r.publication_status === "published" && r.deadline_at && nowIso > r.deadline_at && ![
+			"completed",
+			"expired",
+			"archived"
+		].includes(lifecycleStatus)) {
+			lifecycleStatus = "expired";
+			await sql`UPDATE elearning_tasks SET lifecycle_status = 'expired', updated_at = ${nowIso} WHERE id = ${taskId}`;
+		}
+		const assignRows = await sql`SELECT student_id FROM elearning_task_assignments WHERE task_id = ${taskId}`;
+		const extRows = await sql`SELECT * FROM elearning_deadline_extensions WHERE task_id = ${taskId} ORDER BY created_at DESC`;
+		return {
+			id: r.id,
+			assessmentId: r.assessment_id,
+			assessmentVersion: Number(r.assessment_version || 1),
+			ownerId: r.owner_id,
+			ownerName: r.owner_name || r.owner_id,
+			ownerRole: r.owner_role,
+			groupId: r.group_id,
+			groupName: r.group_name || null,
+			assessmentSubject: r.assessment_subject || "",
+			assessmentCategory: r.assessment_category || "sample_test",
+			title: r.title,
+			description: r.description,
+			taskSource: r.task_source,
+			publicationStatus: r.publication_status,
+			lifecycleStatus,
+			startAt: r.start_at,
+			publishedAt: r.published_at,
+			deadlineAt: r.deadline_at,
+			maxAttempts: Number(r.max_attempts || 1),
+			resultPolicy: r.result_policy,
+			copiedFromTaskId: r.copied_from_task_id,
+			assignedStudentIds: assignRows.map((ar) => ar.student_id),
+			deadlineExtensions: extRows.map((er) => ({
+				id: er.id,
+				previousDeadline: er.previous_deadline,
+				newDeadline: er.new_deadline,
+				reason: er.reason,
+				actingUserId: er.acting_user_id,
+				createdAt: er.created_at
+			})),
+			createdAt: r.created_at,
+			updatedAt: r.updated_at
+		};
+	},
+	listDashboardTasksForActor: async (params) => {
+		const page = Math.max(1, Number(params.page || 1));
+		const pageSize = Math.max(1, Math.min(50, Number(params.pageSize || 5)));
+		if (!isDbConfigured()) return {
+			items: [],
+			total: 0,
+			page,
+			pageSize,
+			totalPages: 1
+		};
+		const sql = getSql();
+		let taskRows = [];
+		if (params.actorRole === "admin") taskRows = await sql`SELECT id FROM elearning_tasks ORDER BY COALESCE(published_at, created_at) DESC`;
+		else if (params.actorRole === "student") taskRows = await sql`
+        SELECT DISTINCT t.id, COALESCE(t.published_at, t.created_at) AS sort_ts
+        FROM elearning_tasks t
+        LEFT JOIN elearning_task_assignments ta ON ta.task_id = t.id AND ta.student_id = ${params.actorId}
+        WHERE (t.publication_status = 'published' AND ta.student_id = ${params.actorId})
+           OR (t.owner_id = ${params.actorId} AND t.task_source = 'student_self')
+        ORDER BY sort_ts DESC
+      `;
+		else if (params.actorRole === "parent") {
+			const kids = params.linkedStudentIds || [];
+			if (kids.length > 0) {
+				let orKids = sql`ta.student_id = ${kids[0]}`;
+				for (let i = 1; i < kids.length; i++) orKids = sql`${orKids} OR ta.student_id = ${kids[i]}`;
+				taskRows = await sql`
+          SELECT DISTINCT t.id, COALESCE(t.published_at, t.created_at) AS sort_ts
+          FROM elearning_tasks t
+          LEFT JOIN elearning_task_assignments ta ON ta.task_id = t.id
+          WHERE t.owner_id = ${params.actorId}
+             OR (t.publication_status = 'published' AND (${orKids}))
+          ORDER BY sort_ts DESC
+        `;
+			} else taskRows = await sql`
+          SELECT id FROM elearning_tasks WHERE owner_id = ${params.actorId} ORDER BY COALESCE(published_at, created_at) DESC
+        `;
+		} else taskRows = await sql`
+        SELECT id FROM elearning_tasks WHERE owner_id = ${params.actorId} ORDER BY COALESCE(published_at, created_at) DESC
+      `;
+		const hydrated = [];
+		for (const tr of taskRows) {
+			const t = await ELearningStorage.getTaskById(tr.id);
+			if (!t) continue;
+			let submissionStatus = "pending";
+			let resultStatus = "unpublished";
+			let mySubmissions = [];
+			if (params.actorRole === "student") {
+				mySubmissions = await ELearningStorage.listSubmissionsForTask(t.id, params.actorId);
+				if (mySubmissions.length > 0) {
+					const latest = mySubmissions[0];
+					submissionStatus = "submitted";
+					resultStatus = latest.resultPublished ? "result_published" : latest.evaluationStatus === "evaluated" ? "evaluated" : "under_review";
+				} else if (t.lifecycleStatus === "expired") submissionStatus = "expired";
+			} else {
+				mySubmissions = await ELearningStorage.listSubmissionsForTask(t.id);
+				if (mySubmissions.some((s) => s.resultPublished)) resultStatus = "result_published";
+				else if (mySubmissions.some((s) => s.evaluationStatus === "evaluated")) resultStatus = "evaluated";
+				else if (mySubmissions.length > 0) {
+					submissionStatus = "submitted";
+					resultStatus = "under_review";
+				}
+			}
+			hydrated.push({
+				...t,
+				submissionStatus,
+				resultStatus,
+				submissionsCount: mySubmissions.length,
+				latestSubmission: mySubmissions[0] || null
+			});
+		}
+		const sf = (params.statusFilter || "all").toLowerCase();
+		const filtered = hydrated.filter((item) => {
+			if (sf === "all") return true;
+			if (sf === "pending") return item.submissionStatus === "pending" && item.lifecycleStatus !== "expired";
+			if (sf === "in_progress") return item.lifecycleStatus === "in_progress";
+			if (sf === "submitted") return item.submissionStatus === "submitted";
+			if (sf === "under_review") return item.resultStatus === "under_review";
+			if (sf === "completed") return item.resultStatus === "result_published" || item.lifecycleStatus === "completed";
+			if (sf === "expired") return item.lifecycleStatus === "expired";
+			return true;
+		});
+		const total = filtered.length;
+		const totalPages = Math.max(1, Math.ceil(total / pageSize));
+		const safePage = Math.min(page, totalPages);
+		return {
+			items: filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
+			total,
+			page: safePage,
+			pageSize,
+			totalPages
+		};
+	},
+	publishTask: async (taskId) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      UPDATE elearning_tasks
+      SET publication_status = 'published',
+          lifecycle_status = 'published',
+          published_at = ${now},
+          updated_at = ${now}
+      WHERE id = ${taskId}
+    `;
+		return ELearningStorage.getTaskById(taskId);
+	},
+	extendTaskDeadline: async (taskId, newDeadline, reason, actingUserId) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const cur = await ELearningStorage.getTaskById(taskId);
+		if (!cur) throw new Error("Task not found.");
+		const extId = `elext_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_deadline_extensions (id, task_id, previous_deadline, new_deadline, reason, acting_user_id, created_at)
+      VALUES (${extId}, ${taskId}, ${cur.deadlineAt || null}, ${newDeadline}, ${reason.trim()}, ${actingUserId}, ${now})
+    `;
+		await sql`
+      UPDATE elearning_tasks
+      SET deadline_at = ${newDeadline}, lifecycle_status = ${cur.publicationStatus === "published" ? "assigned" : cur.lifecycleStatus}, updated_at = ${now}
+      WHERE id = ${taskId}
+    `;
+		return ELearningStorage.getTaskById(taskId);
+	},
+	assignStudentToExistingTask: async (taskId, studentId) => {
+		if (!isDbConfigured()) return;
+		await getSql()`
+      INSERT INTO elearning_task_assignments (id, task_id, student_id, assigned_at, status)
+      VALUES (${`elta_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`}, ${taskId}, ${studentId}, ${(/* @__PURE__ */ new Date()).toISOString()}, 'assigned')
+      ON CONFLICT (task_id, student_id) DO NOTHING
+    `;
+	},
+	createSubmission: async (sub) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const existing = await sql`
+      SELECT COUNT(*) AS cnt FROM elearning_submissions
+      WHERE task_id = ${sub.taskId} AND student_id = ${sub.studentId}
+    `;
+		const attemptNumber = Number(existing[0]?.cnt || 0) + 1;
+		const id = `SUB-${Date.now()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_submissions (
+        id, task_id, assessment_id, assessment_version, student_id, attempt_number,
+        answers_snapshot_json, marks_obtained, max_marks, percentage,
+        evaluation_status, result_published, submitted_at
+      )
+      VALUES (
+        ${id}, ${sub.taskId}, ${sub.assessmentId}, ${sub.assessmentVersion}, ${sub.studentId}, ${attemptNumber},
+        ${JSON.stringify(sub.answers || [])}, ${sub.marksObtained}, ${sub.maxMarks}, ${sub.percentage},
+        ${sub.evaluationStatus}, 0, ${now}
+      )
+    `;
+		return ELearningStorage.getSubmissionById(id);
+	},
+	getSubmissionById: async (id) => {
+		if (!isDbConfigured()) return null;
+		const sql = getSql();
+		const rows = await sql`
+      SELECT s.*, u.name AS student_name, u.email AS student_email, t.title AS task_title, t.owner_id AS task_owner_id, t.group_id
+      FROM elearning_submissions s
+      LEFT JOIN users u ON u.id = s.student_id
+      LEFT JOIN elearning_tasks t ON t.id = s.task_id
+      WHERE s.id = ${id} LIMIT 1
+    `;
+		if (!rows.length) return null;
+		const r = rows[0];
+		const hist = await sql`SELECT * FROM elearning_evaluation_history WHERE submission_id = ${id} ORDER BY created_at DESC`;
+		return {
+			id: r.id,
+			taskId: r.task_id,
+			taskTitle: r.task_title || r.task_id,
+			taskOwnerId: r.task_owner_id,
+			groupId: r.group_id,
+			assessmentId: r.assessment_id,
+			assessmentVersion: Number(r.assessment_version || 1),
+			studentId: r.student_id,
+			studentName: r.student_name || r.student_id,
+			studentEmail: r.student_email || "",
+			attemptNumber: Number(r.attempt_number || 1),
+			answers: safeParse(r.answers_snapshot_json, []),
+			marksObtained: Number(r.marks_obtained || 0),
+			maxMarks: Number(r.max_marks || 0),
+			percentage: Number(r.percentage || 0),
+			evaluationStatus: r.evaluation_status,
+			evaluatorId: r.evaluator_id,
+			overallFeedback: r.overall_feedback,
+			resultPublished: Boolean(r.result_published),
+			publishedAt: r.published_at,
+			submittedAt: r.submitted_at,
+			revisionHistory: hist.map((h) => ({
+				id: h.id,
+				previousMarks: Number(h.previous_marks),
+				newMarks: Number(h.new_marks),
+				reason: h.reason,
+				evaluatorId: h.evaluator_id,
+				createdAt: h.created_at
+			}))
+		};
+	},
+	listSubmissionsForTask: async (taskId, studentId) => {
+		if (!isDbConfigured()) return [];
+		const sql = getSql();
+		const rows = studentId ? await sql`SELECT id FROM elearning_submissions WHERE task_id = ${taskId} AND student_id = ${studentId} ORDER BY submitted_at DESC` : await sql`SELECT id FROM elearning_submissions WHERE task_id = ${taskId} ORDER BY submitted_at DESC`;
+		const list = [];
+		for (const r of rows) {
+			const s = await ELearningStorage.getSubmissionById(r.id);
+			if (s) list.push(s);
+		}
+		return list;
+	},
+	evaluateSubmission: async (submissionId, evaluatorId, updates) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const cur = await ELearningStorage.getSubmissionById(submissionId);
+		if (!cur) throw new Error("Submission not found.");
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const pct = updates.maxMarks > 0 ? Math.round(updates.marksObtained / updates.maxMarks * 100) : 0;
+		if (cur.marksObtained !== updates.marksObtained || cur.resultPublished) await sql`
+        INSERT INTO elearning_evaluation_history (id, submission_id, previous_marks, new_marks, reason, evaluator_id, created_at)
+        VALUES (${`elevh_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`}, ${submissionId}, ${cur.marksObtained}, ${updates.marksObtained}, ${updates.revisionReason || "Teacher evaluation update"}, ${evaluatorId}, ${now})
+      `;
+		const nextPublished = updates.publishResult !== void 0 ? updates.publishResult ? 1 : 0 : cur.resultPublished ? 1 : 0;
+		const nextEvalStatus = updates.publishResult ? "result_published" : "evaluated";
+		await sql`
+      UPDATE elearning_submissions
+      SET answers_snapshot_json = ${JSON.stringify(updates.answers)},
+          marks_obtained = ${updates.marksObtained},
+          max_marks = ${updates.maxMarks},
+          percentage = ${pct},
+          evaluation_status = ${nextEvalStatus},
+          evaluator_id = ${evaluatorId},
+          overall_feedback = ${updates.overallFeedback ?? cur.overallFeedback ?? ""},
+          result_published = ${nextPublished},
+          published_at = ${updates.publishResult ? now : cur.publishedAt || null}
+      WHERE id = ${submissionId}
+    `;
+		return ELearningStorage.getSubmissionById(submissionId);
+	},
+	recordNotification: async (n) => {
+		if (!isDbConfigured()) return false;
+		const sql = getSql();
+		const existing = await sql`SELECT id, status FROM elearning_notifications WHERE dedupe_key = ${n.dedupeKey} LIMIT 1`;
+		if (existing.length > 0 && existing[0].status === "sent") return false;
+		const id = existing[0]?.id || `elnt_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO elearning_notifications (id, task_id, submission_id, recipient_id, recipient_email, type, status, retry_count, dedupe_key, sent_at, created_at)
+      VALUES (${id}, ${n.taskId || null}, ${n.submissionId || null}, ${n.recipientId}, ${n.recipientEmail}, ${n.type}, ${n.status}, 0, ${n.dedupeKey}, ${n.status === "sent" ? now : null}, ${now})
+      ON CONFLICT (dedupe_key) DO UPDATE SET
+        status = EXCLUDED.status,
+        retry_count = elearning_notifications.retry_count + 1,
+        sent_at = EXCLUDED.sent_at
+    `;
+		return true;
+	}
+};
 // server/emailService.ts
 var VAULT_DIR = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) ? path.resolve("/tmp", "server_vault") : path.resolve(process.cwd(), "data", "server_vault");
 var SMTP_CONFIG_FILE = path.join(VAULT_DIR, "smtp_config.json");
@@ -20107,7 +21294,1510 @@ var EmailService = class {
 			};
 		}
 	}
+	static async sendTaskPublishedEmail(params) {
+		const emailSubject = `EduBridge Task Assigned: ${params.taskTitle}`;
+		const text = [
+			`Hello ${params.studentName},`,
+			"",
+			`A new learning task "${params.taskTitle}" (${params.subject}) has been published for you on EduBridge.`,
+			`Deadline: ${params.deadline || "See dashboard"}`,
+			params.instructions ? `Instructions: ${params.instructions}` : "",
+			"",
+			`Open Task (sign-in required): ${params.appLink}`
+		].filter(Boolean).join("\n");
+		const html = `
+      <div style="font-family: Arial, sans-serif; padding: 20px; background: #f8fafc;">
+        <div style="max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px; padding: 24px; border: 1px solid #e2e8f0;">
+          <h2 style="margin: 0 0 8px; color: #312e81;">New Assessment Assigned</h2>
+          <p style="color: #334155; font-size: 14px;">Hello <strong>${params.studentName}</strong>,</p>
+          <p style="color: #334155; font-size: 14px;"><strong>${params.taskTitle}</strong> (${params.subject}) is now open.</p>
+          <p style="color: #475569; font-size: 13px;"><strong>Deadline:</strong> ${params.deadline || "See dashboard"}</p>
+          ${params.instructions ? `<p style="color: #475569; font-size: 13px;"><strong>Instructions:</strong> ${params.instructions}</p>` : ""}
+          <a href="${params.appLink}" style="display: inline-block; margin-top: 12px; padding: 10px 18px; background: #4f46e5; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 13px;">Open Task in EduBridge</a>
+        </div>
+      </div>
+    `;
+		return this.sendMail({
+			to: params.to,
+			subject: emailSubject,
+			text,
+			html,
+			type: "GENERAL"
+		});
+	}
+	static async sendResultPublishedEmail(params) {
+		const emailSubject = `EduBridge Result Published: ${params.taskTitle}`;
+		const text = [
+			`Hello ${params.studentName},`,
+			"",
+			`Your result for "${params.taskTitle}" has been published.`,
+			`Score: ${params.marksObtained} / ${params.maxMarks} (${params.percentage}%)`,
+			params.feedback ? `Feedback: ${params.feedback}` : "",
+			"",
+			`View Result (sign-in required): ${params.appLink}`
+		].filter(Boolean).join("\n");
+		const html = `
+      <div style="font-family: Arial, sans-serif; padding: 20px; background: #f8fafc;">
+        <div style="max-width: 560px; margin: 0 auto; background: #fff; border-radius: 14px; padding: 24px; border: 1px solid #e2e8f0;">
+          <h2 style="margin: 0 0 8px; color: #065f46;">Assessment Result Published</h2>
+          <p style="color: #334155; font-size: 14px;">Hello <strong>${params.studentName}</strong>,</p>
+          <p style="color: #334155; font-size: 14px;">Your result for <strong>${params.taskTitle}</strong> is ready:</p>
+          <p style="font-size: 16px; font-weight: bold; color: #4f46e5;">${params.marksObtained} / ${params.maxMarks} (${params.percentage}%)</p>
+          ${params.feedback ? `<p style="color: #475569; font-size: 13px;"><strong>Feedback:</strong> ${params.feedback}</p>` : ""}
+          <a href="${params.appLink}" style="display: inline-block; margin-top: 12px; padding: 10px 18px; background: #059669; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 13px;">View Full Result</a>
+        </div>
+      </div>
+    `;
+		return this.sendMail({
+			to: params.to,
+			subject: emailSubject,
+			text,
+			html,
+			type: "GENERAL"
+		});
+	}
 };
+// server/elearningRoutes.ts
+var DEFAULT_ELEARNING_AI_LIMITS = {
+	enabled: true,
+	operations: {
+		teacher_generation: 15e3,
+		parent_generation: 8e3,
+		question_regeneration: 5e3,
+		writing_evaluation: 1e4,
+		question_explanation: 8e3
+	},
+	groupOverrides: {},
+	userOverrides: {}
+};
+async function getELearningAiLimits() {
+	try {
+		const cfg = await DbStorage.getConfiguration("elearning_ai_limits");
+		if (cfg && typeof cfg === "object") return {
+			enabled: cfg.enabled !== void 0 ? Boolean(cfg.enabled) : true,
+			operations: {
+				...DEFAULT_ELEARNING_AI_LIMITS.operations,
+				...cfg.operations || {}
+			},
+			groupOverrides: cfg.groupOverrides || {},
+			userOverrides: cfg.userOverrides || {}
+		};
+	} catch {}
+	return { ...DEFAULT_ELEARNING_AI_LIMITS };
+}
+function createELearningRouter(deps) {
+	const router = Router();
+	const requireActor = async (req, res) => {
+		const actor = await deps.resolveActor(req);
+		if (!actor) {
+			res.status(401).json({
+				success: false,
+				error: "Authentication required."
+			});
+			return null;
+		}
+		return actor;
+	};
+	router.get("/groups", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const groups = await ELearningStorage.listGroupsForActor(actor.id, actor.role);
+			res.json({
+				success: true,
+				groups
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load groups."
+			});
+		}
+	});
+	router.post("/groups", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Only Parents and Teachers can create groups/classes."
+				});
+				return;
+			}
+			const { name, code, description, subject, startDate, endDate } = req.body || {};
+			if (!name || !code || !subject) {
+				res.status(400).json({
+					success: false,
+					error: "Group name, unique code, and subject are required."
+				});
+				return;
+			}
+			const group = await ELearningStorage.createGroup({
+				name,
+				code,
+				description,
+				subject,
+				ownerId: actor.id,
+				ownerRole: actor.role,
+				startDate,
+				endDate
+			});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "GROUP_CREATED",
+				entityType: "elearning_group",
+				entityId: group.id,
+				details: {
+					name: group.name,
+					code: group.code
+				}
+			});
+			res.status(201).json({
+				success: true,
+				group
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to create group."
+			});
+		}
+	});
+	router.post("/groups/join-by-code", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (actor.role !== "student") {
+				res.status(403).json({
+					success: false,
+					error: "Only students can submit group join requests."
+				});
+				return;
+			}
+			const code = String(req.body?.code || "").trim();
+			if (!code) {
+				res.status(400).json({
+					success: false,
+					error: "Group code is required."
+				});
+				return;
+			}
+			const group = await ELearningStorage.getGroupByCode(code);
+			if (!group) {
+				res.status(404).json({
+					success: false,
+					error: `No active group found with code "${code.toUpperCase()}".`
+				});
+				return;
+			}
+			const request = await ELearningStorage.createJoinRequest(group.id, actor.id);
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "GROUP_JOIN_REQUESTED",
+				entityType: "elearning_group",
+				entityId: group.id,
+				details: {
+					code: group.code,
+					requestId: request.id
+				}
+			});
+			res.status(201).json({
+				success: true,
+				request,
+				groupName: group.name
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to submit join request."
+			});
+		}
+	});
+	router.post("/groups/:groupId/members", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const group = await ELearningStorage.getGroupById(String(req.params.groupId));
+			if (!group) {
+				res.status(404).json({
+					success: false,
+					error: "Group not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && group.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the group owner can enroll students."
+				});
+				return;
+			}
+			const { studentId, assignExistingTaskIds } = req.body || {};
+			if (!studentId) {
+				res.status(400).json({
+					success: false,
+					error: "studentId is required."
+				});
+				return;
+			}
+			await ELearningStorage.addMemberToGroup(group.id, String(studentId));
+			if (Array.isArray(assignExistingTaskIds)) for (const tid of assignExistingTaskIds) await ELearningStorage.assignStudentToExistingTask(String(tid), String(studentId));
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "STUDENT_ENROLLED",
+				entityType: "elearning_group",
+				entityId: group.id,
+				details: {
+					studentId,
+					assignExistingTaskIds: assignExistingTaskIds || []
+				}
+			});
+			res.json({ success: true });
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to enroll student."
+			});
+		}
+	});
+	router.delete("/groups/:groupId/members/:studentId", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const group = await ELearningStorage.getGroupById(String(req.params.groupId));
+			if (!group) {
+				res.status(404).json({
+					success: false,
+					error: "Group not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && group.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the group owner can remove students."
+				});
+				return;
+			}
+			await ELearningStorage.removeMemberFromGroup(group.id, String(req.params.studentId));
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "STUDENT_REMOVED",
+				entityType: "elearning_group",
+				entityId: group.id,
+				details: { studentId: req.params.studentId }
+			});
+			res.json({ success: true });
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to remove student."
+			});
+		}
+	});
+	router.post("/join-requests/:requestId/review", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const decision = req.body?.decision === "approved" ? "approved" : "rejected";
+			const result = await ELearningStorage.reviewJoinRequest(String(req.params.requestId), decision, actor.id);
+			const group = await ELearningStorage.getGroupById(result.groupId);
+			if (group && actor.role !== "admin" && group.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized to review join request for this group."
+				});
+				return;
+			}
+			if (decision === "approved" && Array.isArray(req.body?.assignExistingTaskIds)) for (const tid of req.body.assignExistingTaskIds) await ELearningStorage.assignStudentToExistingTask(String(tid), result.studentId);
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: `JOIN_REQUEST_${decision.toUpperCase()}`,
+				entityType: "elearning_group",
+				entityId: result.groupId,
+				details: result
+			});
+			res.json({
+				success: true,
+				result
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to review join request."
+			});
+		}
+	});
+	router.get("/assessments", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (actor.role === "student") {
+				res.status(403).json({
+					success: false,
+					error: "Students cannot browse private creator assessments."
+				});
+				return;
+			}
+			const data = await ELearningStorage.listAssessmentsForOwner(actor.id, actor.role);
+			res.json({
+				success: true,
+				...data
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load assessments."
+			});
+		}
+	});
+	router.post("/assessments", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Only Teachers and Parents can create assessments."
+				});
+				return;
+			}
+			const b = req.body || {};
+			if (!b.title || !b.subject || !Array.isArray(b.questions) || b.questions.length === 0) {
+				res.status(400).json({
+					success: false,
+					error: "Title, subject, and at least 1 question are required."
+				});
+				return;
+			}
+			const assessment = await ELearningStorage.createAssessmentWithVersion({
+				...b,
+				ownerId: actor.id,
+				ownerRole: actor.role
+			});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ASSESSMENT_CREATED",
+				entityType: "elearning_assessment",
+				entityId: assessment.id,
+				details: {
+					title: assessment.title,
+					version: 1,
+					questionCount: b.questions.length
+				}
+			});
+			res.status(201).json({
+				success: true,
+				assessment
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to create assessment."
+			});
+		}
+	});
+	router.post("/assessments/:id/revisions", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const cur = await ELearningStorage.getAssessmentWithVersion(String(req.params.id));
+			if (!cur) {
+				res.status(404).json({
+					success: false,
+					error: "Assessment not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && cur.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the assessment owner can create a new version."
+				});
+				return;
+			}
+			const updated = await ELearningStorage.createAssessmentRevision(cur.id, actor.id, req.body || {});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ASSESSMENT_VERSION_CREATED",
+				entityType: "elearning_assessment",
+				entityId: cur.id,
+				details: { newVersion: updated.currentVersion }
+			});
+			res.json({
+				success: true,
+				assessment: updated
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to create assessment revision."
+			});
+		}
+	});
+	router.post("/assessments/:id/share", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const cur = await ELearningStorage.getAssessmentWithVersion(String(req.params.id));
+			if (!cur) {
+				res.status(404).json({
+					success: false,
+					error: "Assessment not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && cur.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the assessment owner can share it."
+				});
+				return;
+			}
+			const { sharedWithTeacherId, permission } = req.body || {};
+			if (!sharedWithTeacherId) {
+				res.status(400).json({
+					success: false,
+					error: "sharedWithTeacherId is required."
+				});
+				return;
+			}
+			const share = await ELearningStorage.shareAssessment({
+				assessmentId: cur.id,
+				ownerId: actor.id,
+				sharedWithTeacherId: String(sharedWithTeacherId),
+				permission: [
+					"view_only",
+					"copy_use",
+					"copy_modify"
+				].includes(permission) ? permission : "view_only"
+			});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ASSESSMENT_SHARED",
+				entityType: "elearning_assessment",
+				entityId: cur.id,
+				details: {
+					sharedWithTeacherId,
+					permission: share.permission
+				}
+			});
+			res.json({
+				success: true,
+				share
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to share assessment."
+			});
+		}
+	});
+	router.post("/assessments/:id/revoke-share", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const cur = await ELearningStorage.getAssessmentWithVersion(String(req.params.id));
+			if (!cur || actor.role !== "admin" && cur.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized."
+				});
+				return;
+			}
+			await ELearningStorage.revokeAssessmentShare(cur.id, String(req.body?.sharedWithTeacherId || ""));
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ASSESSMENT_SHARE_REVOKED",
+				entityType: "elearning_assessment",
+				entityId: cur.id,
+				details: { sharedWithTeacherId: req.body?.sharedWithTeacherId }
+			});
+			res.json({ success: true });
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to revoke share."
+			});
+		}
+	});
+	router.post("/assessments/:id/copy", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized."
+				});
+				return;
+			}
+			const source = await ELearningStorage.getAssessmentWithVersion(String(req.params.id));
+			if (!source || !source.version) {
+				res.status(404).json({
+					success: false,
+					error: "Source assessment not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && source.ownerId !== actor.id) {
+				if (!(await ELearningStorage.getSharesForAssessment(source.id)).find((s) => s.sharedWithTeacherId === actor.id && s.status === "active" && ["copy_use", "copy_modify"].includes(s.permission))) {
+					res.status(403).json({
+						success: false,
+						error: "You do not have copy permission for this assessment."
+					});
+					return;
+				}
+			}
+			const copy = await ELearningStorage.createAssessmentWithVersion({
+				title: req.body?.title || `${source.title} (Copy)`,
+				description: source.description,
+				subject: source.subject,
+				topic: source.topic,
+				gradeLevel: source.gradeLevel,
+				difficulty: source.difficulty,
+				category: source.category,
+				ownerId: actor.id,
+				ownerRole: actor.role,
+				sourceAssessmentId: source.id,
+				status: "draft",
+				settings: source.settings,
+				questions: source.version.questions,
+				markingScheme: source.version.markingScheme,
+				instructions: source.version.instructions,
+				durationMinutes: source.version.durationMinutes,
+				maxMarks: source.version.maxMarks,
+				passingPercentage: source.version.passingPercentage
+			});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ASSESSMENT_COPIED",
+				entityType: "elearning_assessment",
+				entityId: copy.id,
+				details: { sourceAssessmentId: source.id }
+			});
+			res.status(201).json({
+				success: true,
+				assessment: copy
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to copy assessment."
+			});
+		}
+	});
+	router.get("/tasks", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			let linkedStudentIds = [];
+			if (actor.role === "parent") {
+				const map = await deps.getLinksMap();
+				linkedStudentIds = Array.isArray(map[actor.id]) ? map[actor.id] : [];
+			}
+			const data = await ELearningStorage.listDashboardTasksForActor({
+				actorId: actor.id,
+				actorRole: actor.role,
+				linkedStudentIds,
+				statusFilter: String(req.query.status || "all"),
+				page: Number(req.query.page || 1),
+				pageSize: Number(req.query.pageSize || 5)
+			});
+			res.json({
+				success: true,
+				...data
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load tasks."
+			});
+		}
+	});
+	router.get("/tasks/:taskId", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!task) {
+				res.status(404).json({
+					success: false,
+					error: "Task not found."
+				});
+				return;
+			}
+			if (actor.role === "student") {
+				const assigned = task.assignedStudentIds.includes(actor.id);
+				const isSelf = task.ownerId === actor.id && task.taskSource === "student_self";
+				if (!assigned && !isSelf || task.publicationStatus !== "published" && !isSelf) {
+					res.status(403).json({
+						success: false,
+						error: "This task is unpublished or not assigned to you."
+					});
+					return;
+				}
+			} else if (actor.role === "parent") {
+				const map = await deps.getLinksMap();
+				const kids = Array.isArray(map[actor.id]) ? map[actor.id] : [];
+				const hasKid = task.assignedStudentIds.some((sid) => kids.includes(sid));
+				if (task.ownerId !== actor.id && !hasKid) {
+					res.status(403).json({
+						success: false,
+						error: "Unauthorized to view this task."
+					});
+					return;
+				}
+			} else if (actor.role === "teacher" && task.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized to view another teacher task."
+				});
+				return;
+			}
+			const assessment = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
+			let safeAssessment = assessment;
+			if (actor.role === "student" && assessment?.version) {
+				if (!(await ELearningStorage.listSubmissionsForTask(task.id, actor.id)).some((s) => s.resultPublished)) safeAssessment = {
+					...assessment,
+					version: {
+						...assessment.version,
+						questions: (assessment.version.questions || []).map((q) => ({
+							...q,
+							correctAnswer: void 0,
+							explanation: void 0
+						}))
+					}
+				};
+			}
+			res.json({
+				success: true,
+				task,
+				assessment: safeAssessment
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load task."
+			});
+		}
+	});
+	router.post("/tasks", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const b = req.body || {};
+			const assessment = await ELearningStorage.getAssessmentWithVersion(String(b.assessmentId || ""));
+			if (!assessment) {
+				res.status(404).json({
+					success: false,
+					error: "Assessment not found."
+				});
+				return;
+			}
+			if (actor.role === "student" && b.taskSource !== "student_self") {
+				res.status(403).json({
+					success: false,
+					error: "Students can only create self-assigned study tasks."
+				});
+				return;
+			}
+			const task = await ELearningStorage.createTask({
+				assessmentId: assessment.id,
+				assessmentVersion: b.assessmentVersion || assessment.currentVersion,
+				ownerId: actor.id,
+				ownerRole: actor.role,
+				groupId: b.groupId || null,
+				title: b.title || assessment.title,
+				description: b.description || assessment.description,
+				taskSource: b.taskSource,
+				publicationStatus: b.publishNow ? "published" : "draft",
+				startAt: b.startAt,
+				deadlineAt: b.deadlineAt,
+				maxAttempts: b.maxAttempts,
+				resultPolicy: b.resultPolicy,
+				studentIds: Array.isArray(b.studentIds) ? b.studentIds : []
+			});
+			if (b.publishNow) await dispatchTaskPublishedNotifications(task, assessment, req.headers.origin || "https://helpandeducate.com");
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: b.publishNow ? "TASK_PUBLISHED" : "TASK_CREATED",
+				entityType: "elearning_task",
+				entityId: task.id,
+				details: {
+					title: task.title,
+					groupId: task.groupId,
+					deadlineAt: task.deadlineAt
+				}
+			});
+			res.status(201).json({
+				success: true,
+				task
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to create task."
+			});
+		}
+	});
+	router.post("/tasks/:taskId/publish", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!task || actor.role !== "admin" && task.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the task owner can publish it."
+				});
+				return;
+			}
+			const published = await ELearningStorage.publishTask(task.id);
+			await dispatchTaskPublishedNotifications(published, await ELearningStorage.getAssessmentWithVersion(published.assessmentId, published.assessmentVersion), req.headers.origin || "https://helpandeducate.com");
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "TASK_PUBLISHED",
+				entityType: "elearning_task",
+				entityId: published.id,
+				details: { assignedCount: published.assignedStudentIds.length }
+			});
+			res.json({
+				success: true,
+				task: published
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to publish task."
+			});
+		}
+	});
+	router.post("/tasks/:taskId/extend-deadline", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!task || actor.role !== "admin" && task.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the task owner can extend its deadline."
+				});
+				return;
+			}
+			const { newDeadline, reason } = req.body || {};
+			if (!newDeadline || !reason || !String(reason).trim()) {
+				res.status(400).json({
+					success: false,
+					error: "New deadline and extension reason are required."
+				});
+				return;
+			}
+			const updated = await ELearningStorage.extendTaskDeadline(task.id, String(newDeadline), String(reason), actor.id);
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "TASK_DEADLINE_EXTENDED",
+				entityType: "elearning_task",
+				entityId: task.id,
+				details: {
+					previousDeadline: task.deadlineAt,
+					newDeadline,
+					reason
+				}
+			});
+			res.json({
+				success: true,
+				task: updated
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to extend deadline."
+			});
+		}
+	});
+	router.post("/tasks/:taskId/copy", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const orig = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!orig || actor.role !== "admin" && orig.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized to copy this task."
+				});
+				return;
+			}
+			const copy = await ELearningStorage.createTask({
+				assessmentId: orig.assessmentId,
+				assessmentVersion: orig.assessmentVersion,
+				ownerId: actor.id,
+				ownerRole: actor.role,
+				groupId: req.body?.groupId !== void 0 ? req.body.groupId : orig.groupId,
+				title: req.body?.title || `${orig.title} (New Cycle)`,
+				description: req.body?.description ?? orig.description,
+				taskSource: orig.taskSource,
+				publicationStatus: "draft",
+				deadlineAt: req.body?.deadlineAt || null,
+				maxAttempts: Number(req.body?.maxAttempts ?? orig.maxAttempts),
+				resultPolicy: orig.resultPolicy,
+				copiedFromTaskId: orig.id,
+				studentIds: Array.isArray(req.body?.studentIds) ? req.body.studentIds : orig.assignedStudentIds
+			});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "TASK_COPIED",
+				entityType: "elearning_task",
+				entityId: copy.id,
+				details: { copiedFromTaskId: orig.id }
+			});
+			res.status(201).json({
+				success: true,
+				task: copy
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to copy task."
+			});
+		}
+	});
+	router.post("/tasks/:taskId/submit", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (actor.role !== "student") {
+				res.status(403).json({
+					success: false,
+					error: "Only students can submit task attempts."
+				});
+				return;
+			}
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!task) {
+				res.status(404).json({
+					success: false,
+					error: "Task not found."
+				});
+				return;
+			}
+			const isSelf = task.ownerId === actor.id && task.taskSource === "student_self";
+			if (!task.assignedStudentIds.includes(actor.id) && !isSelf || task.publicationStatus !== "published" && !isSelf) {
+				res.status(403).json({
+					success: false,
+					error: "You are not authorized to submit this task."
+				});
+				return;
+			}
+			if (task.lifecycleStatus === "expired" || task.deadlineAt && (/* @__PURE__ */ new Date()).toISOString() > task.deadlineAt) {
+				res.status(400).json({
+					success: false,
+					error: "Task deadline has expired. Submissions are closed."
+				});
+				return;
+			}
+			const lockKey = `submit:${task.id}:${actor.id}`;
+			const submission = await deps.withScopeLock(lockKey, async () => {
+				if ((await ELearningStorage.listSubmissionsForTask(task.id, actor.id)).length >= task.maxAttempts) throw new Error(`Maximum allowed attempts (${task.maxAttempts}) already submitted.`);
+				const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
+				const questions = assess?.version?.questions || [];
+				const rawAnswers = req.body?.answers || {};
+				let marksObtained = 0;
+				let maxMarks = 0;
+				let hasSubjective = false;
+				const evaluatedAnswers = questions.map((q, idx) => {
+					const qKey = q.id || `q_${idx + 1}`;
+					const stuAns = rawAnswers[qKey] ?? rawAnswers[idx] ?? "";
+					const qMax = Number(q.marks ?? 1);
+					maxMarks += qMax;
+					const qType = q.type || (Array.isArray(q.options) && q.options.length > 0 ? "mcq" : "short_answer");
+					const hasAns = Array.isArray(stuAns) ? stuAns.length > 0 : Boolean(String(stuAns || "").trim());
+					let isCorrect = false;
+					let awarded = 0;
+					let resultStatus = "unanswered";
+					if (!hasAns) resultStatus = "unanswered";
+					else if ([
+						"mcq",
+						"true_false",
+						"multi_mcq"
+					].includes(qType)) {
+						if (Array.isArray(q.correctAnswer)) {
+							const corSet = q.correctAnswer.map((v) => String(v).trim().toLowerCase()).sort();
+							const stuSet = (Array.isArray(stuAns) ? stuAns : [stuAns]).map((v) => String(v).trim().toLowerCase()).sort();
+							isCorrect = corSet.length === stuSet.length && corSet.every((v, i) => v === stuSet[i]);
+						} else isCorrect = String(stuAns).trim().toLowerCase() === String(q.correctAnswer || "").trim().toLowerCase();
+						awarded = isCorrect ? qMax : 0;
+						marksObtained += awarded;
+						resultStatus = isCorrect ? "correct" : "incorrect";
+					} else {
+						hasSubjective = true;
+						resultStatus = "pending_review";
+					}
+					return {
+						questionIndex: idx + 1,
+						questionId: qKey,
+						questionText: q.questionText || q.prompt || "",
+						questionType: qType,
+						optionsSnapshot: q.options || [],
+						studentAnswer: stuAns,
+						correctAnswer: q.correctAnswer ?? q.modelAnswer ?? "",
+						resultStatus,
+						marksObtained: awarded,
+						maxMarks: qMax,
+						explanation: q.explanation || "",
+						teacherFeedback: ""
+					};
+				});
+				const pct = maxMarks > 0 ? Math.round(marksObtained / maxMarks * 100) : 0;
+				const createdSub = await ELearningStorage.createSubmission({
+					taskId: task.id,
+					assessmentId: task.assessmentId,
+					assessmentVersion: task.assessmentVersion,
+					studentId: actor.id,
+					answers: evaluatedAnswers,
+					marksObtained,
+					maxMarks,
+					percentage: pct,
+					evaluationStatus: hasSubjective ? "pending_review" : "evaluated"
+				});
+				const correctCnt = evaluatedAnswers.filter((a) => a.resultStatus === "correct").length;
+				const incorrectCnt = evaluatedAnswers.filter((a) => a.resultStatus === "incorrect").length;
+				const unansCnt = evaluatedAnswers.filter((a) => a.resultStatus === "unanswered").length;
+				await DbStorage.saveTestAttemptSnapshot({
+					id: `att_${createdSub.id}`,
+					userId: actor.id,
+					userName: actor.name,
+					testId: task.assessmentId,
+					testName: task.title,
+					assessmentCategory: [
+						"quiz",
+						"sample_test",
+						"mock_test"
+					].includes(assess?.category) ? assess.category : "sample_test",
+					examStandard: assess?.subject || "eLearning",
+					attemptTimestamp: (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19),
+					totalQuestions: evaluatedAnswers.length,
+					correctAnswers: correctCnt,
+					incorrectAnswers: incorrectCnt,
+					unansweredQuestions: unansCnt,
+					marksObtained,
+					maxMarks,
+					percentage: pct,
+					finalResult: hasSubjective ? "Pending Review" : `${pct}%`,
+					completionStatus: "completed",
+					testSettingsSnapshot: {
+						taskId: task.id,
+						submissionId: createdSub.id,
+						assessmentVersion: task.assessmentVersion
+					}
+				}, evaluatedAnswers.map((a) => ({
+					id: `attq_${createdSub.id}_${a.questionIndex}`,
+					questionIndex: a.questionIndex,
+					questionId: a.questionId,
+					questionText: a.questionText,
+					questionType: [
+						"mcq",
+						"multi_mcq",
+						"written",
+						"speaking"
+					].includes(a.questionType) ? a.questionType : "written",
+					optionsSnapshot: a.optionsSnapshot,
+					studentAnswer: a.studentAnswer,
+					correctAnswer: a.correctAnswer,
+					resultStatus: a.resultStatus === "pending_review" ? "incorrect" : a.resultStatus,
+					marksObtained: a.marksObtained,
+					maxMarks: a.maxMarks,
+					explanation: a.explanation
+				})));
+				await ELearningStorage.logAudit({
+					actingUserId: actor.id,
+					actingRole: actor.role,
+					action: "TASK_SUBMITTED",
+					entityType: "elearning_submission",
+					entityId: createdSub.id,
+					details: {
+						taskId: task.id,
+						attemptNumber: createdSub.attemptNumber
+					}
+				});
+				return createdSub;
+			});
+			res.status(201).json({
+				success: true,
+				submission
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Submission failed."
+			});
+		}
+	});
+	router.get("/tasks/:taskId/submissions", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!task) {
+				res.status(404).json({
+					success: false,
+					error: "Task not found."
+				});
+				return;
+			}
+			if (actor.role === "student") {
+				const subs = await ELearningStorage.listSubmissionsForTask(task.id, actor.id);
+				res.json({
+					success: true,
+					submissions: subs
+				});
+				return;
+			}
+			if (actor.role === "parent") {
+				const map = await deps.getLinksMap();
+				const kids = Array.isArray(map[actor.id]) ? map[actor.id] : [];
+				if (task.ownerId === actor.id) {
+					const subs = await ELearningStorage.listSubmissionsForTask(task.id);
+					res.json({
+						success: true,
+						submissions: subs
+					});
+					return;
+				}
+				const allSubs = await ELearningStorage.listSubmissionsForTask(task.id);
+				res.json({
+					success: true,
+					submissions: allSubs.filter((s) => kids.includes(s.studentId))
+				});
+				return;
+			}
+			if (actor.role === "teacher" && task.ownerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the initiating teacher can view these submissions."
+				});
+				return;
+			}
+			const subs = await ELearningStorage.listSubmissionsForTask(task.id);
+			res.json({
+				success: true,
+				submissions: subs
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load submissions."
+			});
+		}
+	});
+	router.post("/submissions/:submissionId/evaluate", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const sub = await ELearningStorage.getSubmissionById(String(req.params.submissionId));
+			if (!sub) {
+				res.status(404).json({
+					success: false,
+					error: "Submission not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && sub.taskOwnerId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the task owner can evaluate or publish this submission."
+				});
+				return;
+			}
+			const { answers, marksObtained, maxMarks, overallFeedback, publishResult, revisionReason } = req.body || {};
+			const updated = await ELearningStorage.evaluateSubmission(sub.id, actor.id, {
+				answers: Array.isArray(answers) ? answers : sub.answers,
+				marksObtained: Number(marksObtained ?? sub.marksObtained),
+				maxMarks: Number(maxMarks ?? sub.maxMarks),
+				overallFeedback,
+				publishResult: Boolean(publishResult),
+				revisionReason
+			});
+			if (publishResult && updated.studentEmail) {
+				const dedupeKey = `result_pub:${updated.id}:${updated.publishedAt || ""}`;
+				if (await ELearningStorage.recordNotification({
+					taskId: updated.taskId,
+					submissionId: updated.id,
+					recipientId: updated.studentId,
+					recipientEmail: updated.studentEmail,
+					type: "RESULT_PUBLISHED",
+					status: "pending",
+					dedupeKey
+				})) {
+					const mailRes = await EmailService.sendResultPublishedEmail({
+						to: updated.studentEmail,
+						studentName: updated.studentName,
+						taskTitle: updated.taskTitle,
+						marksObtained: updated.marksObtained,
+						maxMarks: updated.maxMarks,
+						percentage: updated.percentage,
+						feedback: updated.overallFeedback,
+						appLink: `${req.headers.origin || "https://helpandeducate.com"}/?taskId=${encodeURIComponent(updated.taskId)}`
+					});
+					await ELearningStorage.recordNotification({
+						taskId: updated.taskId,
+						submissionId: updated.id,
+						recipientId: updated.studentId,
+						recipientEmail: updated.studentEmail,
+						type: "RESULT_PUBLISHED",
+						status: mailRes.success ? "sent" : "failed",
+						dedupeKey
+					});
+				}
+			}
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: publishResult ? "RESULT_PUBLISHED" : "SUBMISSION_EVALUATED",
+				entityType: "elearning_submission",
+				entityId: updated.id,
+				details: {
+					marksObtained: updated.marksObtained,
+					maxMarks: updated.maxMarks,
+					revisionReason
+				}
+			});
+			res.json({
+				success: true,
+				submission: updated
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Evaluation failed."
+			});
+		}
+	});
+	router.get("/ai-limits", async (req, res) => {
+		try {
+			if (!await requireActor(req, res)) return;
+			const config = await getELearningAiLimits();
+			res.json({
+				success: true,
+				config
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to read eLearning AI limits."
+			});
+		}
+	});
+	router.post("/ai-limits", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin role required."
+				});
+				return;
+			}
+			const cur = await getELearningAiLimits();
+			const b = req.body || {};
+			const updated = {
+				enabled: b.enabled !== void 0 ? Boolean(b.enabled) : cur.enabled,
+				operations: {
+					...cur.operations,
+					...b.operations || {}
+				},
+				groupOverrides: b.groupOverrides || cur.groupOverrides,
+				userOverrides: b.userOverrides || cur.userOverrides
+			};
+			await DbStorage.setConfiguration("elearning_ai_limits", updated, "ai_limits", "eLearning AI operation limits", actor.id);
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ELEARNING_AI_LIMITS_UPDATED",
+				entityType: "app_configurations",
+				entityId: "elearning_ai_limits",
+				details: updated
+			});
+			res.json({
+				success: true,
+				config: updated
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save eLearning AI limits."
+			});
+		}
+	});
+	router.post("/ai/generate-questions", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor || ![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Only Teachers and Parents can generate AI questions."
+				});
+				return;
+			}
+			const b = req.body || {};
+			const subject = String(b.subject || "Mathematics").trim();
+			const topic = String(b.topic || "Core Concepts").trim();
+			const gradeLevel = String(b.gradeLevel || "Grade 8").trim();
+			const difficulty = String(b.difficulty || "Intermediate").trim();
+			const count = Math.max(1, Math.min(20, Number(b.count || 5)));
+			const format = String(b.format || "mcq").trim();
+			const language = String(b.language || "English").trim();
+			const opKey = b.isRegeneration ? "question_regeneration" : actor.role === "parent" ? "parent_generation" : "teacher_generation";
+			const cfg = await getELearningAiLimits();
+			const limit = cfg.userOverrides?.[actor.id] ?? (b.groupId ? cfg.groupOverrides?.[b.groupId] : void 0) ?? cfg.operations[opKey] ?? 8e3;
+			const scopeKey = `el:${actor.id}:${opKey}:${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`;
+			const result = await deps.withScopeLock(scopeKey, async () => {
+				const used = await DbStorage.getAiTokenUsageSum(scopeKey);
+				if (cfg.enabled && actor.role !== "admin" && used >= limit) return {
+					exhausted: true,
+					usedTokens: used,
+					tokenLimit: limit,
+					remainingTokens: 0
+				};
+				const prompt = `Generate ${count} ${difficulty} level ${format} questions in ${language} strictly for Subject: "${subject}", Grade/Level: "${gradeLevel}", Topic: "${topic}"${b.subtopic ? `, Subtopic: "${b.subtopic}"` : ""}${b.objectives ? `, Learning Objectives: "${b.objectives}"` : ""}. Return ONLY a JSON array where each object has: id, type ("${format}"), questionText, options (4 distinct choices for mcq, or ["True","False"] for true_false, or [] for written), correctAnswer, marks (number), difficulty ("${difficulty}"), explanation.`;
+				let generatedQuestions = [];
+				let promptTokens = Math.ceil(prompt.length / 4);
+				let completionTokens = count * 85;
+				let modelUsed = "edubridge-curriculum-generator";
+				const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+				if (apiKey) for (const m of ["gemini-2.5-flash", "gemini-2.0-flash"]) try {
+					const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							contents: [{ parts: [{ text: prompt }] }],
+							generationConfig: {
+								temperature: .4,
+								maxOutputTokens: 2048
+							}
+						})
+					});
+					if (gRes.ok) {
+						const gData = await gRes.json();
+						const jsonMatch = (gData?.candidates?.[0]?.content?.parts?.[0]?.text || "").match(/\[[\s\S]*\]/);
+						if (jsonMatch) {
+							const parsed = JSON.parse(jsonMatch[0]);
+							if (Array.isArray(parsed) && parsed.length > 0) {
+								generatedQuestions = parsed.map((q, idx) => ({
+									id: q.id || `aiq_${Date.now()}_${idx + 1}`,
+									type: q.type || format,
+									questionText: q.questionText || q.prompt || `${topic} Question ${idx + 1}`,
+									options: Array.isArray(q.options) ? q.options : [],
+									correctAnswer: q.correctAnswer || "",
+									marks: Number(q.marks || 1),
+									difficulty: q.difficulty || difficulty,
+									explanation: q.explanation || "",
+									draftApproved: false
+								}));
+								modelUsed = m;
+								if (gData.usageMetadata) {
+									promptTokens = Number(gData.usageMetadata.promptTokenCount || promptTokens);
+									completionTokens = Number(gData.usageMetadata.candidatesTokenCount || completionTokens);
+								}
+								break;
+							}
+						}
+					}
+				} catch {}
+				if (generatedQuestions.length === 0) generatedQuestions = Array.from({ length: count }, (_, idx) => {
+					const num = idx + 1;
+					const correctOpt = `Apply ${topic} principles accurately to solve ${gradeLevel} ${subject} problem #${num}`;
+					return {
+						id: `aiq_${Date.now()}_${num}`,
+						type: format === "true_false" ? "true_false" : format === "written" ? "written" : "mcq",
+						questionText: `[${gradeLevel} ${subject} · ${difficulty}] Question ${num}: Which approach best demonstrates mastery of ${topic}?`,
+						options: format === "written" ? [] : format === "true_false" ? ["True", "False"] : [
+							correctOpt,
+							`Skip ${topic} verification and guess the final result`,
+							`Apply an unrelated rule from outside ${subject}`,
+							`Ignore the given ${gradeLevel} constraints`
+						],
+						correctAnswer: format === "true_false" ? "True" : correctOpt,
+						marks: Number(b.marksPerQuestion || 1),
+						difficulty,
+						explanation: `Directly reinforces ${gradeLevel} ${subject} (${topic}) learning objective.`,
+						draftApproved: false
+					};
+				});
+				const totalTokens = promptTokens + completionTokens;
+				await DbStorage.recordAiTokenUsage({
+					id: `ait_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`,
+					userId: actor.id,
+					userName: actor.name,
+					userRole: actor.role,
+					attemptId: b.assessmentId || "draft_generation",
+					attemptQuestionId: opKey,
+					testId: b.assessmentId || `${subject}_${topic}`,
+					assessmentCategory: b.category || "sample_test",
+					promptTokens,
+					completionTokens,
+					totalTokens,
+					providerModel: modelUsed,
+					scopeKey
+				});
+				return {
+					exhausted: false,
+					questions: generatedQuestions,
+					tokensUsed: totalTokens,
+					usedTokens: used + totalTokens,
+					tokenLimit: limit,
+					remainingTokens: Math.max(0, limit - (used + totalTokens))
+				};
+			});
+			if (result.exhausted) {
+				res.status(429).json({
+					success: false,
+					exhausted: true,
+					error: `AI ${opKey.replace("_", " ")} token allowance (${result.tokenLimit}) exhausted. You can still create manual or bank questions.`
+				});
+				return;
+			}
+			res.json({
+				success: true,
+				...result
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "AI question generation failed."
+			});
+		}
+	});
+	router.get("/analytics", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			let linkedStudentIds = [];
+			if (actor.role === "parent") {
+				const map = await deps.getLinksMap();
+				linkedStudentIds = Array.isArray(map[actor.id]) ? map[actor.id] : [];
+			}
+			const tasksRes = await ELearningStorage.listDashboardTasksForActor({
+				actorId: actor.id,
+				actorRole: actor.role,
+				linkedStudentIds,
+				page: 1,
+				pageSize: 50
+			});
+			const allSubmissions = [];
+			for (const t of tasksRes.items) {
+				const subs = await ELearningStorage.listSubmissionsForTask(t.id, actor.role === "student" ? actor.id : void 0);
+				for (const s of subs) {
+					if (actor.role === "parent" && t.ownerId !== actor.id && !linkedStudentIds.includes(s.studentId)) continue;
+					if (actor.role === "student" && !s.resultPublished) continue;
+					allSubmissions.push({
+						...s,
+						subject: t.assessmentSubject || "General",
+						groupName: t.groupName || "Individual"
+					});
+				}
+			}
+			const avgPct = allSubmissions.length > 0 ? Math.round(allSubmissions.reduce((a, s) => a + Number(s.percentage || 0), 0) / allSubmissions.length) : 0;
+			res.json({
+				success: true,
+				summary: {
+					totalTasks: tasksRes.total,
+					totalSubmissions: allSubmissions.length,
+					averagePercentage: avgPct
+				},
+				submissions: allSubmissions
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to compute analytics."
+			});
+		}
+	});
+	router.get("/audit-logs", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const logs = await ELearningStorage.getAuditLogs({
+				actorId: actor.role === "admin" ? void 0 : actor.id,
+				limit: 100
+			});
+			res.json({
+				success: true,
+				logs
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load audit logs."
+			});
+		}
+	});
+	async function dispatchTaskPublishedNotifications(task, assessment, origin) {
+		for (const sid of task.assignedStudentIds || []) {
+			const stu = await DbStorage.getUserById(sid);
+			if (!stu?.email) continue;
+			const dedupeKey = `task_pub:${task.id}:${sid}`;
+			if (!await ELearningStorage.recordNotification({
+				taskId: task.id,
+				recipientId: sid,
+				recipientEmail: stu.email,
+				type: "TASK_PUBLISHED",
+				status: "pending",
+				dedupeKey
+			})) continue;
+			const mailRes = await EmailService.sendTaskPublishedEmail({
+				to: stu.email,
+				studentName: stu.name,
+				taskTitle: task.title,
+				subject: assessment?.subject || task.assessmentSubject || "eLearning",
+				deadline: task.deadlineAt || "See dashboard",
+				instructions: assessment?.version?.instructions || task.description || "",
+				appLink: `${origin}/?taskId=${encodeURIComponent(task.id)}`
+			});
+			await ELearningStorage.recordNotification({
+				taskId: task.id,
+				recipientId: sid,
+				recipientEmail: stu.email,
+				type: "TASK_PUBLISHED",
+				status: mailRes.success ? "sent" : "failed",
+				dedupeKey
+			});
+		}
+	}
+	return router;
+}
 // src/services/mathSolverEngine.ts
 /**
 * @license
@@ -26717,6 +29407,11 @@ serverApp.get("/api/admin/ai-token-usage", authenticateTokenOptional, async (req
 		});
 	}
 });
+serverApp.use("/api/elearning", authenticateTokenOptional, createELearningRouter({
+	resolveActor: resolveReviewActor,
+	getLinksMap: getUserStudentLinksMap,
+	withScopeLock
+}));
 serverApp.use((err, _req, res, _next) => {
 	console.error("[EduBridge Server Error]:", err);
 	if (!res.headersSent) res.status(500).json({

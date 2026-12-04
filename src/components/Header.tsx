@@ -52,6 +52,8 @@ interface HeaderProps {
   availableUsers?: UserAccount[];
   onSwitchUser?: (user: UserAccount) => void;
   onOpenRegister?: () => void;
+  isELearningActive?: boolean;
+  onOpenELearning?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -78,7 +80,9 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigateHome,
   availableUsers = [],
   onSwitchUser,
-  onOpenRegister
+  onOpenRegister,
+  isELearningActive,
+  onOpenELearning
 }) => {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -227,6 +231,23 @@ export const Header: React.FC<HeaderProps> = ({
                   Role-Scoped View
                 </span>
               </div>
+            )}
+            {currentUser && onOpenELearning && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  onOpenELearning();
+                }}
+                className={`ml-1.5 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
+                  isELearningActive
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                    : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>eLearning</span>
+              </button>
             )}
           </nav>
 

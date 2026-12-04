@@ -3,6 +3,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { DbStorage, initializeDatabase, seedInitialData, isDbConfigured } from './db';
 import { executeJobOnDatabase, executeAllDatabaseScheduledJobs } from './scheduler';
+import { createELearningRouter } from './elearningRoutes';
 import { UserAccount, UserActivityRecord } from '../src/types';
 import { EmailService } from './emailService';
 import { QuestionSolverService } from '../src/services/questionSolverService';
@@ -3691,6 +3692,17 @@ serverApp.get('/api/admin/ai-token-usage', authenticateTokenOptional, async (req
     res.status(500).json({ success: false, error: err?.message || 'Failed to load AI token usage.' });
   }
 });
+
+// Mount eLearning, Virtual Classrooms, Task Management & Assessment Router
+serverApp.use(
+  '/api/elearning',
+  authenticateTokenOptional,
+  createELearningRouter({
+    resolveActor: resolveReviewActor,
+    getLinksMap: getUserStudentLinksMap,
+    withScopeLock
+  })
+);
 
 // Global Express error handler: prevent any route error from crashing the serverless worker
 serverApp.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

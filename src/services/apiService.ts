@@ -733,6 +733,128 @@ class ApiService {
       return this.request(`/admin/ai-token-usage${qStr}`);
     }
   };
+
+  // --- eLearning, Virtual Classrooms, Task Management & Assessments APIs ---
+  public elearning = {
+    getGroups: async (): Promise<any[]> => {
+      const res = await this.request<{ success: boolean; groups: any[] }>('/elearning/groups');
+      return res.groups || [];
+    },
+    createGroup: async (data: any): Promise<any> => {
+      return this.request('/elearning/groups', { method: 'POST', body: JSON.stringify(data) });
+    },
+    joinByCode: async (code: string): Promise<any> => {
+      return this.request('/elearning/groups/join-by-code', { method: 'POST', body: JSON.stringify({ code }) });
+    },
+    addMember: async (groupId: string, studentId: string, assignExistingTaskIds?: string[]): Promise<any> => {
+      return this.request(`/elearning/groups/${encodeURIComponent(groupId)}/members`, {
+        method: 'POST',
+        body: JSON.stringify({ studentId, assignExistingTaskIds })
+      });
+    },
+    removeMember: async (groupId: string, studentId: string): Promise<any> => {
+      return this.request(`/elearning/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(studentId)}`, {
+        method: 'DELETE'
+      });
+    },
+    reviewJoinRequest: async (requestId: string, decision: 'approved' | 'rejected', assignExistingTaskIds?: string[]): Promise<any> => {
+      return this.request(`/elearning/join-requests/${encodeURIComponent(requestId)}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, assignExistingTaskIds })
+      });
+    },
+    getAssessments: async (): Promise<{ owned: any[]; sharedWithMe: any[] }> => {
+      const res = await this.request<{ success: boolean; owned: any[]; sharedWithMe: any[] }>('/elearning/assessments');
+      return { owned: res.owned || [], sharedWithMe: res.sharedWithMe || [] };
+    },
+    createAssessment: async (data: any): Promise<any> => {
+      return this.request('/elearning/assessments', { method: 'POST', body: JSON.stringify(data) });
+    },
+    createRevision: async (assessmentId: string, data: any): Promise<any> => {
+      return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/revisions`, {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+    },
+    shareAssessment: async (assessmentId: string, sharedWithTeacherId: string, permission: string): Promise<any> => {
+      return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/share`, {
+        method: 'POST',
+        body: JSON.stringify({ sharedWithTeacherId, permission })
+      });
+    },
+    revokeShare: async (assessmentId: string, sharedWithTeacherId: string): Promise<any> => {
+      return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/revoke-share`, {
+        method: 'POST',
+        body: JSON.stringify({ sharedWithTeacherId })
+      });
+    },
+    copyAssessment: async (assessmentId: string, title?: string): Promise<any> => {
+      return this.request(`/elearning/assessments/${encodeURIComponent(assessmentId)}/copy`, {
+        method: 'POST',
+        body: JSON.stringify({ title })
+      });
+    },
+    getTasks: async (params?: { status?: string; page?: number; pageSize?: number }): Promise<any> => {
+      const qs = new URLSearchParams();
+      if (params?.status) qs.set('status', params.status);
+      qs.set('page', String(params?.page || 1));
+      qs.set('pageSize', String(params?.pageSize || 5));
+      return this.request(`/elearning/tasks?${qs.toString()}`);
+    },
+    getTaskDetail: async (taskId: string): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}`);
+    },
+    createTask: async (data: any): Promise<any> => {
+      return this.request('/elearning/tasks', { method: 'POST', body: JSON.stringify(data) });
+    },
+    publishTask: async (taskId: string): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/publish`, { method: 'POST' });
+    },
+    extendDeadline: async (taskId: string, newDeadline: string, reason: string): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/extend-deadline`, {
+        method: 'POST',
+        body: JSON.stringify({ newDeadline, reason })
+      });
+    },
+    copyTask: async (taskId: string, data?: any): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/copy`, {
+        method: 'POST',
+        body: JSON.stringify(data || {})
+      });
+    },
+    submitTask: async (taskId: string, answers: Record<string, any>): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ answers })
+      });
+    },
+    getTaskSubmissions: async (taskId: string): Promise<any[]> => {
+      const res = await this.request<{ success: boolean; submissions: any[] }>(`/elearning/tasks/${encodeURIComponent(taskId)}/submissions`);
+      return res.submissions || [];
+    },
+    evaluateSubmission: async (submissionId: string, data: any): Promise<any> => {
+      return this.request(`/elearning/submissions/${encodeURIComponent(submissionId)}/evaluate`, {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+    },
+    generateAiQuestions: async (data: any): Promise<any> => {
+      return this.request('/elearning/ai/generate-questions', { method: 'POST', body: JSON.stringify(data) });
+    },
+    getAiLimits: async (): Promise<any> => {
+      return this.request('/elearning/ai-limits');
+    },
+    saveAiLimits: async (config: any): Promise<any> => {
+      return this.request('/elearning/ai-limits', { method: 'POST', body: JSON.stringify(config) });
+    },
+    getAnalytics: async (): Promise<any> => {
+      return this.request('/elearning/analytics');
+    },
+    getAuditLogs: async (): Promise<any[]> => {
+      const res = await this.request<{ success: boolean; logs: any[] }>('/elearning/audit-logs');
+      return res.logs || [];
+    }
+  };
 }
 
 export const apiService = new ApiService();

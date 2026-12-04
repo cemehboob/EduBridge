@@ -213,7 +213,7 @@ function createMysqlSqlAdapter(pool: mysql.Pool): Sql {
   return sqlTag as unknown as Sql;
 }
 
-function getSql(): Sql {
+export function getSql(): Sql {
   if (isMysql()) {
     if (!mysqlAdapterInstance) {
       const cfg = getMysqlConfig();
@@ -618,6 +618,118 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
       INDEX idx_ait_user (user_id, user_role),
       INDEX idx_ait_scope (scope_key),
       INDEX idx_ait_attempt (attempt_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_groups (
+      id VARCHAR(128) PRIMARY KEY, name VARCHAR(191) NOT NULL, code VARCHAR(64) NOT NULL,
+      description TEXT, subject VARCHAR(128) NOT NULL, owner_id VARCHAR(128) NOT NULL,
+      owner_role VARCHAR(32) NOT NULL, status VARCHAR(32) NOT NULL DEFAULT 'active',
+      start_date VARCHAR(64), end_date VARCHAR(64), created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_group_code (code), INDEX idx_el_group_owner (owner_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_members (
+      id VARCHAR(128) PRIMARY KEY, group_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'active', joined_at VARCHAR(64) NOT NULL, removed_at VARCHAR(64),
+      UNIQUE KEY uq_el_member (group_id, student_id), INDEX idx_el_member_student (student_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_join_requests (
+      id VARCHAR(128) PRIMARY KEY, group_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending', reviewed_by VARCHAR(128), reviewed_at VARCHAR(64), created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_jr_group (group_id, status), INDEX idx_el_jr_student (student_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessments (
+      id VARCHAR(128) PRIMARY KEY, title VARCHAR(255) NOT NULL, description TEXT,
+      subject VARCHAR(128) NOT NULL, topic VARCHAR(191), grade_level VARCHAR(64),
+      difficulty VARCHAR(64) NOT NULL DEFAULT 'Intermediate', category VARCHAR(64) NOT NULL DEFAULT 'sample_test',
+      owner_id VARCHAR(128) NOT NULL, owner_role VARCHAR(32) NOT NULL, current_version INT NOT NULL DEFAULT 1,
+      source_assessment_id VARCHAR(128), status VARCHAR(32) NOT NULL DEFAULT 'draft', settings_json LONGTEXT,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_assess_owner (owner_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, version_number INT NOT NULL,
+      questions_snapshot_json LONGTEXT NOT NULL, marking_scheme_json LONGTEXT, instructions TEXT,
+      duration_minutes INT NOT NULL DEFAULT 30, max_marks DOUBLE NOT NULL DEFAULT 10, passing_percentage DOUBLE NOT NULL DEFAULT 60,
+      created_by VARCHAR(128) NOT NULL, created_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_assess_ver (assessment_id, version_number)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_shares (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, owner_id VARCHAR(128) NOT NULL,
+      shared_with_teacher_id VARCHAR(128) NOT NULL, permission VARCHAR(32) NOT NULL DEFAULT 'view_only',
+      status VARCHAR(32) NOT NULL DEFAULT 'active', created_at VARCHAR(64) NOT NULL, revoked_at VARCHAR(64),
+      UNIQUE KEY uq_el_share (assessment_id, shared_with_teacher_id), INDEX idx_el_share_target (shared_with_teacher_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_tasks (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, assessment_version INT NOT NULL DEFAULT 1,
+      owner_id VARCHAR(128) NOT NULL, owner_role VARCHAR(32) NOT NULL, group_id VARCHAR(128),
+      title VARCHAR(255) NOT NULL, description TEXT, task_source VARCHAR(32) NOT NULL DEFAULT 'teacher',
+      publication_status VARCHAR(32) NOT NULL DEFAULT 'draft', lifecycle_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      start_at VARCHAR(64), published_at VARCHAR(64), deadline_at VARCHAR(64),
+      max_attempts INT NOT NULL DEFAULT 1, result_policy VARCHAR(32) NOT NULL DEFAULT 'manual_publish',
+      copied_from_task_id VARCHAR(128), created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_task_owner (owner_id, lifecycle_status), INDEX idx_el_task_group (group_id, publication_status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_assignments (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL,
+      assigned_at VARCHAR(64) NOT NULL, status VARCHAR(32) NOT NULL DEFAULT 'assigned',
+      UNIQUE KEY uq_el_task_stu (task_id, student_id), INDEX idx_el_ta_student (student_id, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_deadline_extensions (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, previous_deadline VARCHAR(64),
+      new_deadline VARCHAR(64) NOT NULL, reason TEXT NOT NULL, acting_user_id VARCHAR(128) NOT NULL,
+      created_at VARCHAR(64) NOT NULL, INDEX idx_el_ext_task (task_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_submissions (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, assessment_id VARCHAR(128) NOT NULL,
+      assessment_version INT NOT NULL DEFAULT 1, student_id VARCHAR(128) NOT NULL, attempt_number INT NOT NULL DEFAULT 1,
+      answers_snapshot_json LONGTEXT NOT NULL, marks_obtained DOUBLE NOT NULL DEFAULT 0, max_marks DOUBLE NOT NULL DEFAULT 0,
+      percentage DOUBLE NOT NULL DEFAULT 0, evaluation_status VARCHAR(32) NOT NULL DEFAULT 'pending_review',
+      evaluator_id VARCHAR(128), overall_feedback TEXT, result_published TINYINT(1) NOT NULL DEFAULT 0,
+      published_at VARCHAR(64), submitted_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_sub_attempt (task_id, student_id, attempt_number), INDEX idx_el_sub_student (student_id, submitted_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluation_history (
+      id VARCHAR(128) PRIMARY KEY, submission_id VARCHAR(128) NOT NULL, previous_marks DOUBLE NOT NULL,
+      new_marks DOUBLE NOT NULL, reason TEXT NOT NULL, evaluator_id VARCHAR(128) NOT NULL,
+      created_at VARCHAR(64) NOT NULL, INDEX idx_el_evh_sub (submission_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notifications (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128), submission_id VARCHAR(128),
+      recipient_id VARCHAR(128) NOT NULL, recipient_email VARCHAR(191) NOT NULL, type VARCHAR(64) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending', retry_count INT NOT NULL DEFAULT 0,
+      dedupe_key VARCHAR(255) NOT NULL, sent_at VARCHAR(64), created_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_notif_dedupe (dedupe_key)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_audit_logs (
+      id VARCHAR(128) PRIMARY KEY, acting_user_id VARCHAR(128) NOT NULL, acting_role VARCHAR(32) NOT NULL,
+      action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+      details_json LONGTEXT, created_at VARCHAR(64) NOT NULL, INDEX idx_el_audit_actor (acting_user_id, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 
@@ -1059,6 +1171,106 @@ export async function initializeDatabase(): Promise<void> {
   await sql`CREATE INDEX IF NOT EXISTS idx_ait_user ON ai_token_usage_logs(user_id, user_role)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_ait_scope ON ai_token_usage_logs(scope_key)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_ait_attempt ON ai_token_usage_logs(attempt_id)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_groups (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, description TEXT,
+      subject TEXT NOT NULL, owner_id TEXT NOT NULL, owner_role TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active', start_date TEXT, end_date TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_members (
+      id TEXT PRIMARY KEY, group_id TEXT NOT NULL, student_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active', joined_at TEXT NOT NULL, removed_at TEXT,
+      UNIQUE (group_id, student_id)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_group_join_requests (
+      id TEXT PRIMARY KEY, group_id TEXT NOT NULL, student_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending', reviewed_by TEXT, reviewed_at TEXT, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessments (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, subject TEXT NOT NULL,
+      topic TEXT, grade_level TEXT, difficulty TEXT NOT NULL DEFAULT 'Intermediate',
+      category TEXT NOT NULL DEFAULT 'sample_test', owner_id TEXT NOT NULL, owner_role TEXT NOT NULL,
+      current_version INTEGER NOT NULL DEFAULT 1, source_assessment_id TEXT,
+      status TEXT NOT NULL DEFAULT 'draft', settings_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_versions (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, version_number INTEGER NOT NULL,
+      questions_snapshot_json TEXT NOT NULL, marking_scheme_json TEXT, instructions TEXT,
+      duration_minutes INTEGER NOT NULL DEFAULT 30, max_marks DOUBLE PRECISION NOT NULL DEFAULT 10,
+      passing_percentage DOUBLE PRECISION NOT NULL DEFAULT 60, created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+      UNIQUE (assessment_id, version_number)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_assessment_shares (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+      shared_with_teacher_id TEXT NOT NULL, permission TEXT NOT NULL DEFAULT 'view_only',
+      status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, revoked_at TEXT,
+      UNIQUE (assessment_id, shared_with_teacher_id)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_tasks (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, assessment_version INTEGER NOT NULL DEFAULT 1,
+      owner_id TEXT NOT NULL, owner_role TEXT NOT NULL, group_id TEXT, title TEXT NOT NULL, description TEXT,
+      task_source TEXT NOT NULL DEFAULT 'teacher', publication_status TEXT NOT NULL DEFAULT 'draft',
+      lifecycle_status TEXT NOT NULL DEFAULT 'draft', start_at TEXT, published_at TEXT, deadline_at TEXT,
+      max_attempts INTEGER NOT NULL DEFAULT 1, result_policy TEXT NOT NULL DEFAULT 'manual_publish',
+      copied_from_task_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_assignments (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, student_id TEXT NOT NULL,
+      assigned_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'assigned',
+      UNIQUE (task_id, student_id)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_deadline_extensions (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, previous_deadline TEXT, new_deadline TEXT NOT NULL,
+      reason TEXT NOT NULL, acting_user_id TEXT NOT NULL, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_submissions (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, assessment_id TEXT NOT NULL,
+      assessment_version INTEGER NOT NULL DEFAULT 1, student_id TEXT NOT NULL, attempt_number INTEGER NOT NULL DEFAULT 1,
+      answers_snapshot_json TEXT NOT NULL, marks_obtained DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_marks DOUBLE PRECISION NOT NULL DEFAULT 0, percentage DOUBLE PRECISION NOT NULL DEFAULT 0,
+      evaluation_status TEXT NOT NULL DEFAULT 'pending_review', evaluator_id TEXT, overall_feedback TEXT,
+      result_published INTEGER NOT NULL DEFAULT 0, published_at TEXT, submitted_at TEXT NOT NULL,
+      UNIQUE (task_id, student_id, attempt_number)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluation_history (
+      id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, previous_marks DOUBLE PRECISION NOT NULL,
+      new_marks DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL, evaluator_id TEXT NOT NULL, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notifications (
+      id TEXT PRIMARY KEY, task_id TEXT, submission_id TEXT, recipient_id TEXT NOT NULL,
+      recipient_email TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+      retry_count INTEGER NOT NULL DEFAULT 0, dedupe_key TEXT NOT NULL UNIQUE, sent_at TEXT, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_audit_logs (
+      id TEXT PRIMARY KEY, acting_user_id TEXT NOT NULL, acting_role TEXT NOT NULL, action TEXT NOT NULL,
+      entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL
+    )
+  `;
 
   // ─── Views (First-Class Database Objects for Exams, Tests, Practice, Quizzes, Configs) ───
   await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
