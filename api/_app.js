@@ -1784,6 +1784,44 @@ var initialUserGuideArticles = [
 				steps: ["Parents monitor both Parent-assigned and Teacher-assigned tasks/results for their linked children in read-only mode.", "Administrators configure AI token limits per operation and monitor usage across roles."]
 			}
 		]
+	},
+	{
+		id: "guide_smart_assessment_builder",
+		title: "Smart Assessment Builder: CSV/Excel Import, Free AI, OCR & Camera",
+		category: "Exam Prep & Security",
+		icon: "Sparkles",
+		minRole: "teacher",
+		summary: "Create assessments manually, via CSV/Excel dynamic column mapping, free AI paragraph/question generation, or PDF/Image/Camera OCR — with full offline/AI-disabled resilience.",
+		keywords: [
+			"smart assessment builder",
+			"csv import",
+			"excel import",
+			"free ai",
+			"ocr",
+			"camera capture",
+			"huggingface",
+			"ollama",
+			"tesseract"
+		],
+		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
+		screenshotCaption: "EduBridge Smart Assessment Builder: Manual, CSV/Excel Import, Free AI, OCR & Camera Capture.",
+		contentSections: [
+			{
+				heading: "1. Manual-First & AI-Independent Design",
+				text: "Every core assessment function (manual creation, CSV/Excel import, validation, approval, assignment, submission, grading) operates normally even when all AI and OCR providers are disabled.",
+				steps: ["Configure Title, Subject, Topic, Subtopic, Grade, Age Group, Assessment Type, Difficulty, Language, Marks, Duration, and Word Limit.", "Use Manual Questions anytime at 0 AI operation cost; drafts auto-save locally to prevent data loss."]
+			},
+			{
+				heading: "2. CSV / Excel Dynamic Import & Templates",
+				text: "Upload .csv, .xlsx, or .xls files, select worksheets, map columns dynamically, save reusable mapping templates, and review valid vs. invalid rows separately before importing.",
+				steps: ["Paragraph Writing and Speaking imports do not require MCQ options.", "Listening assessments require a playable audio URL before publication."]
+			},
+			{
+				heading: "3. Free AI, PDF/Camera OCR & Admin Controls",
+				text: "Administrators configure free providers (Hugging Face, Ollama, or Free-Tier Gemini) and daily limits (default 5 AI ops and 5 OCR ops/day for Teachers and Parents) with zero automatic paid fallback.",
+				steps: ["AI-generated paragraphs and OCR-extracted text must be reviewed, edited, and explicitly approved before generating questions.", "Run Smart Educational Validation before approving and assigning assessments."]
+			}
+		]
 	}
 ];
 // src/data/activityData.ts
@@ -10334,6 +10372,86 @@ var ApiService = class {
 			},
 			getAuditLogs: async () => {
 				return (await this.request("/elearning/audit-logs")).logs || [];
+			},
+			builder: {
+				getProviderStatus: async () => {
+					return this.request("/elearning/builder/providers/public");
+				},
+				getMyUsage: async () => {
+					return this.request("/elearning/builder/usage/me");
+				},
+				getAdminConfig: async () => {
+					return this.request("/elearning/builder/admin/config");
+				},
+				saveAdminConfig: async (payload) => {
+					return this.request("/elearning/builder/admin/config", {
+						method: "PUT",
+						body: JSON.stringify(payload)
+					});
+				},
+				generateParagraph: async (payload) => {
+					return this.request("/elearning/builder/ai/generate-paragraph", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				generateQuestionsFromText: async (payload) => {
+					return this.request("/elearning/builder/ai/generate-questions-from-text", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				uploadDocument: async (payload) => {
+					return this.request("/elearning/builder/documents/upload", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				listDocuments: async () => {
+					return (await this.request("/elearning/builder/documents")).documents || [];
+				},
+				logOcrPage: async (docId, pageNumber, payload) => {
+					return this.request(`/elearning/builder/documents/${encodeURIComponent(docId)}/pages/${pageNumber}/ocr-log`, {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				approveOcrPage: async (docId, pageNumber, approvedText) => {
+					return this.request(`/elearning/builder/documents/${encodeURIComponent(docId)}/pages/${pageNumber}/approve`, {
+						method: "PUT",
+						body: JSON.stringify({ approvedText })
+					});
+				},
+				getImportTemplates: async () => {
+					return (await this.request("/elearning/builder/import/templates")).templates || [];
+				},
+				saveImportTemplate: async (payload) => {
+					return this.request("/elearning/builder/import/templates", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				deleteImportTemplate: async (id) => {
+					return this.request(`/elearning/builder/import/templates/${encodeURIComponent(id)}`, { method: "DELETE" });
+				},
+				recordImportJob: async (payload) => {
+					return this.request("/elearning/builder/import/jobs", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				saveValidation: async (assessmentId, payload) => {
+					return this.request(`/elearning/builder/assessments/${encodeURIComponent(assessmentId)}/validate`, {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				approveAssessment: async (assessmentId, approvalStatus) => {
+					return this.request(`/elearning/builder/assessments/${encodeURIComponent(assessmentId)}/approve`, {
+						method: "POST",
+						body: JSON.stringify({ approvalStatus })
+					});
+				}
 			}
 		};
 		if (typeof sessionStorage !== "undefined") try {
@@ -17022,6 +17140,93 @@ async function initializeMysqlDatabase(sql) {
       details_json LONGTEXT, created_at VARCHAR(64) NOT NULL, INDEX idx_el_audit_actor (acting_user_id, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	for (const [colName, colDef] of [
+		["subtopic", "VARCHAR(191) NULL"],
+		["age_group", "VARCHAR(64) NULL"],
+		["assessment_type", "VARCHAR(64) NOT NULL DEFAULT 'mcq'"],
+		["language", "VARCHAR(64) NOT NULL DEFAULT 'English'"],
+		["learning_objectives", "TEXT NULL"],
+		["total_marks", "DOUBLE NOT NULL DEFAULT 10"],
+		["marks_per_question", "DOUBLE NOT NULL DEFAULT 1"],
+		["word_limit", "INT NULL"],
+		["reference_material", "LONGTEXT NULL"],
+		["source_mode", "VARCHAR(32) NOT NULL DEFAULT 'manual'"],
+		["source_document_id", "VARCHAR(128) NULL"],
+		["approval_status", "VARCHAR(32) NOT NULL DEFAULT 'draft'"],
+		["approved_by", "VARCHAR(128) NULL"],
+		["approved_at", "VARCHAR(64) NULL"]
+	]) try {
+		if ((await sql`
+        SELECT 1 FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'elearning_assessments' AND COLUMN_NAME = ${colName}
+        LIMIT 1
+      `).length === 0) await sql.unsafe(`ALTER TABLE elearning_assessments ADD COLUMN ${colName} ${colDef}`);
+	} catch {}
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_documents (
+      id VARCHAR(128) PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, owner_role VARCHAR(32) NOT NULL,
+      assessment_id VARCHAR(128) NULL, original_filename VARCHAR(255) NOT NULL, sanitized_name VARCHAR(255) NOT NULL,
+      storage_path VARCHAR(512) NOT NULL, mime_type VARCHAR(128) NOT NULL, file_size_bytes BIGINT NOT NULL DEFAULT 0,
+      source_kind VARCHAR(32) NOT NULL DEFAULT 'upload', page_count INT NOT NULL DEFAULT 1,
+      retention_days INT NOT NULL DEFAULT 90, status VARCHAR(32) NOT NULL DEFAULT 'uploaded',
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_src_owner (owner_id, created_at), INDEX idx_el_src_assess (assessment_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_pages (
+      id VARCHAR(128) PRIMARY KEY, document_id VARCHAR(128) NOT NULL, page_number INT NOT NULL DEFAULT 1,
+      rotation_deg INT NOT NULL DEFAULT 0, ocr_engine VARCHAR(64) NULL, raw_ocr_text LONGTEXT NULL,
+      approved_text LONGTEXT NULL, confidence_score DOUBLE NULL, uncertain_markers TEXT NULL,
+      is_handwritten TINYINT(1) NOT NULL DEFAULT 0, is_approved TINYINT(1) NOT NULL DEFAULT 0,
+      approved_by VARCHAR(128) NULL, approved_at VARCHAR(64) NULL, created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_doc_page (document_id, page_number),
+      CONSTRAINT fk_el_page_doc FOREIGN KEY (document_id) REFERENCES elearning_source_documents(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_templates (
+      id VARCHAR(128) PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, template_name VARCHAR(191) NOT NULL,
+      assessment_type VARCHAR(64) NOT NULL DEFAULT 'mcq', mapping_json LONGTEXT NOT NULL,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_tpl_owner_name (owner_id, template_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_jobs (
+      id VARCHAR(128) PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, assessment_id VARCHAR(128) NULL,
+      filename VARCHAR(255) NOT NULL, worksheet_name VARCHAR(128) NULL, total_rows INT NOT NULL DEFAULT 0,
+      valid_rows INT NOT NULL DEFAULT 0, invalid_rows INT NOT NULL DEFAULT 0, imported_rows INT NOT NULL DEFAULT 0,
+      mapping_json LONGTEXT NULL, status VARCHAR(32) NOT NULL DEFAULT 'validated', created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_imp_owner (owner_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_errors (
+      id VARCHAR(128) PRIMARY KEY, import_job_id VARCHAR(128) NOT NULL, row_number INT NOT NULL,
+      error_reason TEXT NOT NULL, raw_row_json LONGTEXT NULL, created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_imp_err_job (import_job_id),
+      CONSTRAINT fk_el_err_job FOREIGN KEY (import_job_id) REFERENCES elearning_import_jobs(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_ai_generation_logs (
+      id VARCHAR(128) PRIMARY KEY, idempotency_key VARCHAR(191) NULL, user_id VARCHAR(128) NOT NULL,
+      user_role VARCHAR(32) NOT NULL, assessment_id VARCHAR(128) NULL, operation_type VARCHAR(64) NOT NULL,
+      provider_name VARCHAR(64) NOT NULL, model_name VARCHAR(128) NULL, status VARCHAR(32) NOT NULL DEFAULT 'success',
+      operation_units INT NOT NULL DEFAULT 1, tokens_used INT NOT NULL DEFAULT 0, duration_ms INT NOT NULL DEFAULT 0,
+      error_message TEXT NULL, created_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_ai_idemp (idempotency_key), INDEX idx_el_ai_user_op (user_id, operation_type, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_validation_results (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, question_id VARCHAR(128) NULL,
+      overall_status VARCHAR(32) NOT NULL DEFAULT 'passed', checks_json LONGTEXT NOT NULL,
+      validated_by VARCHAR(128) NOT NULL, validation_mode VARCHAR(32) NOT NULL DEFAULT 'rule_based',
+      created_at VARCHAR(64) NOT NULL, INDEX idx_el_val_assess (assessment_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
 	await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
 	await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -17510,6 +17715,76 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS elearning_audit_logs (
       id TEXT PRIMARY KEY, acting_user_id TEXT NOT NULL, acting_role TEXT NOT NULL, action TEXT NOT NULL,
       entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS subtopic TEXT`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS age_group TEXT`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS assessment_type TEXT NOT NULL DEFAULT 'mcq'`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'English'`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS learning_objectives TEXT`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS total_marks DOUBLE PRECISION NOT NULL DEFAULT 10`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS marks_per_question DOUBLE PRECISION NOT NULL DEFAULT 1`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS word_limit INTEGER`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS reference_material TEXT`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS source_mode TEXT NOT NULL DEFAULT 'manual'`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS source_document_id TEXT`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'draft'`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_by TEXT`;
+	await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_at TEXT`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_documents (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_role TEXT NOT NULL, assessment_id TEXT,
+      original_filename TEXT NOT NULL, sanitized_name TEXT NOT NULL, storage_path TEXT NOT NULL,
+      mime_type TEXT NOT NULL, file_size_bytes BIGINT NOT NULL DEFAULT 0, source_kind TEXT NOT NULL DEFAULT 'upload',
+      page_count INTEGER NOT NULL DEFAULT 1, retention_days INTEGER NOT NULL DEFAULT 90,
+      status TEXT NOT NULL DEFAULT 'uploaded', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_pages (
+      id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES elearning_source_documents(id) ON DELETE CASCADE,
+      page_number INTEGER NOT NULL DEFAULT 1, rotation_deg INTEGER NOT NULL DEFAULT 0, ocr_engine TEXT,
+      raw_ocr_text TEXT, approved_text TEXT, confidence_score DOUBLE PRECISION, uncertain_markers TEXT,
+      is_handwritten BOOLEAN NOT NULL DEFAULT false, is_approved BOOLEAN NOT NULL DEFAULT false,
+      approved_by TEXT, approved_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      UNIQUE (document_id, page_number)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_templates (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, template_name TEXT NOT NULL,
+      assessment_type TEXT NOT NULL DEFAULT 'mcq', mapping_json TEXT NOT NULL,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (owner_id, template_name)
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_jobs (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, assessment_id TEXT, filename TEXT NOT NULL,
+      worksheet_name TEXT, total_rows INTEGER NOT NULL DEFAULT 0, valid_rows INTEGER NOT NULL DEFAULT 0,
+      invalid_rows INTEGER NOT NULL DEFAULT 0, imported_rows INTEGER NOT NULL DEFAULT 0,
+      mapping_json TEXT, status TEXT NOT NULL DEFAULT 'validated', created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_errors (
+      id TEXT PRIMARY KEY, import_job_id TEXT NOT NULL REFERENCES elearning_import_jobs(id) ON DELETE CASCADE,
+      row_number INTEGER NOT NULL, error_reason TEXT NOT NULL, raw_row_json TEXT, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_ai_generation_logs (
+      id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, user_id TEXT NOT NULL, user_role TEXT NOT NULL,
+      assessment_id TEXT, operation_type TEXT NOT NULL, provider_name TEXT NOT NULL, model_name TEXT,
+      status TEXT NOT NULL DEFAULT 'success', operation_units INTEGER NOT NULL DEFAULT 1,
+      tokens_used INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_validation_results (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, question_id TEXT, overall_status TEXT NOT NULL DEFAULT 'passed',
+      checks_json TEXT NOT NULL, validated_by TEXT NOT NULL, validation_mode TEXT NOT NULL DEFAULT 'rule_based',
+      created_at TEXT NOT NULL
     )
   `;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -21358,6 +21633,1513 @@ var EmailService = class {
 		});
 	}
 };
+// server/smartBuilderStorage.ts
+var memDocs = /* @__PURE__ */ new Map();
+var memPages = /* @__PURE__ */ new Map();
+var memTemplates = /* @__PURE__ */ new Map();
+var memImportJobs = /* @__PURE__ */ new Map();
+var memImportErrors = /* @__PURE__ */ new Map();
+var memAiLogs = [];
+var memValidations = /* @__PURE__ */ new Map();
+function getDateKeyInTimezone(tz) {
+	try {
+		return new Intl.DateTimeFormat("en-CA", {
+			timeZone: tz || "UTC",
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit"
+		}).format(/* @__PURE__ */ new Date());
+	} catch {
+		return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	}
+}
+var SmartBuilderStorage = {
+	createSourceDocument: async (doc) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const record = {
+			...doc,
+			retentionDays: doc.retentionDays || 90,
+			status: "uploaded",
+			createdAt: now,
+			updatedAt: now
+		};
+		if (!isDbConfigured()) {
+			memDocs.set(record.id, record);
+			return record;
+		}
+		await getSql()`
+      INSERT INTO elearning_source_documents (
+        id, owner_id, owner_role, assessment_id, original_filename, sanitized_name,
+        storage_path, mime_type, file_size_bytes, source_kind, page_count, retention_days,
+        status, created_at, updated_at
+      ) VALUES (
+        ${record.id}, ${record.ownerId}, ${record.ownerRole}, ${record.assessmentId || null},
+        ${record.originalFilename}, ${record.sanitizedName}, ${record.storagePath},
+        ${record.mimeType}, ${record.fileSizeBytes}, ${record.sourceKind}, ${record.pageCount},
+        ${record.retentionDays}, ${record.status}, ${now}, ${now}
+      )
+    `;
+		return record;
+	},
+	upsertSourcePage: async (page) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = page.id || `sp_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		if (!isDbConfigured()) {
+			const key = `${page.documentId}:${page.pageNumber}`;
+			const existing = memPages.get(key) || {};
+			const merged = {
+				...existing,
+				id: existing.id || id,
+				documentId: page.documentId,
+				pageNumber: page.pageNumber,
+				rotationDeg: page.rotationDeg ?? existing.rotationDeg ?? 0,
+				ocrEngine: page.ocrEngine ?? existing.ocrEngine ?? null,
+				rawOcrText: page.rawOcrText ?? existing.rawOcrText ?? null,
+				approvedText: page.approvedText ?? existing.approvedText ?? null,
+				confidenceScore: page.confidenceScore ?? existing.confidenceScore ?? null,
+				uncertainMarkers: page.uncertainMarkers ?? existing.uncertainMarkers ?? null,
+				isHandwritten: page.isHandwritten ?? existing.isHandwritten ?? false,
+				isApproved: page.isApproved ?? existing.isApproved ?? false,
+				approvedBy: page.approvedBy ?? existing.approvedBy ?? null,
+				approvedAt: page.isApproved ? now : existing.approvedAt ?? null,
+				createdAt: existing.createdAt || now,
+				updatedAt: now
+			};
+			memPages.set(key, merged);
+			return merged;
+		}
+		const sql = getSql();
+		const existingRows = await sql`
+      SELECT * FROM elearning_source_pages
+      WHERE document_id = ${page.documentId} AND page_number = ${page.pageNumber}
+      LIMIT 1
+    `;
+		if (existingRows.length > 0) {
+			const ex = existingRows[0];
+			const nextApproved = page.isApproved ?? Boolean(ex.is_approved);
+			await sql`
+        UPDATE elearning_source_pages
+        SET rotation_deg = ${page.rotationDeg ?? ex.rotation_deg},
+            ocr_engine = ${page.ocrEngine ?? ex.ocr_engine},
+            raw_ocr_text = ${page.rawOcrText ?? ex.raw_ocr_text},
+            approved_text = ${page.approvedText ?? ex.approved_text},
+            confidence_score = ${page.confidenceScore ?? ex.confidence_score},
+            uncertain_markers = ${page.uncertainMarkers ?? ex.uncertain_markers},
+            is_handwritten = ${page.isHandwritten ?? Boolean(ex.is_handwritten)},
+            is_approved = ${nextApproved},
+            approved_by = ${page.approvedBy ?? ex.approved_by},
+            approved_at = ${page.isApproved ? now : ex.approved_at},
+            updated_at = ${now}
+        WHERE id = ${ex.id}
+      `;
+			return {
+				id: ex.id,
+				documentId: page.documentId,
+				pageNumber: page.pageNumber,
+				rawOcrText: page.rawOcrText ?? ex.raw_ocr_text,
+				approvedText: page.approvedText ?? ex.approved_text,
+				confidenceScore: page.confidenceScore ?? ex.confidence_score,
+				uncertainMarkers: page.uncertainMarkers ?? ex.uncertain_markers,
+				isHandwritten: page.isHandwritten ?? Boolean(ex.is_handwritten),
+				isApproved: nextApproved
+			};
+		}
+		await sql`
+      INSERT INTO elearning_source_pages (
+        id, document_id, page_number, rotation_deg, ocr_engine, raw_ocr_text,
+        approved_text, confidence_score, uncertain_markers, is_handwritten,
+        is_approved, approved_by, approved_at, created_at, updated_at
+      ) VALUES (
+        ${id}, ${page.documentId}, ${page.pageNumber}, ${page.rotationDeg ?? 0},
+        ${page.ocrEngine || null}, ${page.rawOcrText || null}, ${page.approvedText || null},
+        ${page.confidenceScore ?? null}, ${page.uncertainMarkers || null},
+        ${Boolean(page.isHandwritten)}, ${Boolean(page.isApproved)},
+        ${page.approvedBy || null}, ${page.isApproved ? now : null}, ${now}, ${now}
+      )
+    `;
+		return {
+			id,
+			documentId: page.documentId,
+			pageNumber: page.pageNumber,
+			rawOcrText: page.rawOcrText || null,
+			approvedText: page.approvedText || null,
+			confidenceScore: page.confidenceScore ?? null,
+			uncertainMarkers: page.uncertainMarkers || null,
+			isHandwritten: Boolean(page.isHandwritten),
+			isApproved: Boolean(page.isApproved)
+		};
+	},
+	getDocumentById: async (docId) => {
+		if (!isDbConfigured()) {
+			const doc = memDocs.get(docId);
+			if (!doc) return null;
+			const pages = Array.from(memPages.values()).filter((p) => p.documentId === docId);
+			return {
+				...doc,
+				pages
+			};
+		}
+		const sql = getSql();
+		const docs = await sql`SELECT * FROM elearning_source_documents WHERE id = ${docId} LIMIT 1`;
+		if (docs.length === 0) return null;
+		const d = docs[0];
+		const pages = await sql`SELECT * FROM elearning_source_pages WHERE document_id = ${docId} ORDER BY page_number ASC`;
+		return {
+			id: d.id,
+			ownerId: d.owner_id,
+			ownerRole: d.owner_role,
+			assessmentId: d.assessment_id,
+			originalFilename: d.original_filename,
+			sanitizedName: d.sanitized_name,
+			storagePath: d.storage_path,
+			mimeType: d.mime_type,
+			fileSizeBytes: Number(d.file_size_bytes || 0),
+			sourceKind: d.source_kind,
+			pageCount: Number(d.page_count || 1),
+			status: d.status,
+			createdAt: d.created_at,
+			pages: pages.map((p) => ({
+				id: p.id,
+				pageNumber: Number(p.page_number),
+				rotationDeg: Number(p.rotation_deg || 0),
+				ocrEngine: p.ocr_engine,
+				rawOcrText: p.raw_ocr_text,
+				approvedText: p.approved_text,
+				confidenceScore: p.confidence_score !== null ? Number(p.confidence_score) : null,
+				uncertainMarkers: p.uncertain_markers,
+				isHandwritten: Boolean(p.is_handwritten),
+				isApproved: Boolean(p.is_approved)
+			}))
+		};
+	},
+	listDocumentsByOwner: async (ownerId) => {
+		if (!isDbConfigured()) return Array.from(memDocs.values()).filter((d) => d.ownerId === ownerId);
+		return (await getSql()`
+      SELECT * FROM elearning_source_documents WHERE owner_id = ${ownerId} ORDER BY created_at DESC LIMIT 30
+    `).map((d) => ({
+			id: d.id,
+			ownerId: d.owner_id,
+			originalFilename: d.original_filename,
+			mimeType: d.mime_type,
+			fileSizeBytes: Number(d.file_size_bytes || 0),
+			sourceKind: d.source_kind,
+			pageCount: Number(d.page_count || 1),
+			status: d.status,
+			createdAt: d.created_at
+		}));
+	},
+	listImportTemplates: async (ownerId) => {
+		if (!isDbConfigured()) return Array.from(memTemplates.values()).filter((t) => t.ownerId === ownerId);
+		return (await getSql()`
+      SELECT * FROM elearning_import_templates WHERE owner_id = ${ownerId} ORDER BY updated_at DESC
+    `).map((r) => ({
+			id: r.id,
+			ownerId: r.owner_id,
+			templateName: r.template_name,
+			assessmentType: r.assessment_type,
+			mapping: r.mapping_json ? JSON.parse(r.mapping_json) : {},
+			updatedAt: r.updated_at
+		}));
+	},
+	saveImportTemplate: async (tpl) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = tpl.id || `imptpl_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		if (!isDbConfigured()) {
+			const rec = {
+				id,
+				...tpl,
+				createdAt: now,
+				updatedAt: now
+			};
+			memTemplates.set(id, rec);
+			return rec;
+		}
+		const sql = getSql();
+		const existing = await sql`
+      SELECT id FROM elearning_import_templates WHERE owner_id = ${tpl.ownerId} AND template_name = ${tpl.templateName} LIMIT 1
+    `;
+		if (existing.length > 0) {
+			await sql`
+        UPDATE elearning_import_templates
+        SET assessment_type = ${tpl.assessmentType}, mapping_json = ${JSON.stringify(tpl.mapping)}, updated_at = ${now}
+        WHERE id = ${existing[0].id}
+      `;
+			return {
+				id: existing[0].id,
+				...tpl,
+				updatedAt: now
+			};
+		}
+		await sql`
+      INSERT INTO elearning_import_templates (id, owner_id, template_name, assessment_type, mapping_json, created_at, updated_at)
+      VALUES (${id}, ${tpl.ownerId}, ${tpl.templateName}, ${tpl.assessmentType}, ${JSON.stringify(tpl.mapping)}, ${now}, ${now})
+    `;
+		return {
+			id,
+			...tpl,
+			createdAt: now,
+			updatedAt: now
+		};
+	},
+	deleteImportTemplate: async (id, ownerId) => {
+		if (!isDbConfigured()) {
+			const ex = memTemplates.get(id);
+			if (ex && ex.ownerId === ownerId) memTemplates.delete(id);
+			return true;
+		}
+		await getSql()`DELETE FROM elearning_import_templates WHERE id = ${id} AND owner_id = ${ownerId}`;
+		return true;
+	},
+	recordImportJob: async (job) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const jobId = `impjob_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		if (!isDbConfigured()) {
+			memImportJobs.set(jobId, {
+				id: jobId,
+				...job,
+				createdAt: now
+			});
+			memImportErrors.set(jobId, job.errors || []);
+			return {
+				id: jobId,
+				...job,
+				createdAt: now
+			};
+		}
+		const sql = getSql();
+		await sql`
+      INSERT INTO elearning_import_jobs (
+        id, owner_id, assessment_id, filename, worksheet_name, total_rows,
+        valid_rows, invalid_rows, imported_rows, mapping_json, status, created_at
+      ) VALUES (
+        ${jobId}, ${job.ownerId}, ${job.assessmentId || null}, ${job.filename}, ${job.worksheetName || null},
+        ${job.totalRows}, ${job.validRows}, ${job.invalidRows}, ${job.importedRows},
+        ${JSON.stringify(job.mapping || {})}, ${job.importedRows > 0 ? "imported" : "validated"}, ${now}
+      )
+    `;
+		for (const err of (job.errors || []).slice(0, 100)) await sql`
+        INSERT INTO elearning_import_errors (id, import_job_id, row_number, error_reason, raw_row_json, created_at)
+        VALUES (${`imperr_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`}, ${jobId}, ${err.rowNumber}, ${err.errorReason}, ${err.rawRow ? JSON.stringify(err.rawRow) : null}, ${now})
+      `;
+		return {
+			id: jobId,
+			...job,
+			createdAt: now
+		};
+	},
+	getLogByIdempotencyKey: async (key) => {
+		if (!key) return null;
+		if (!isDbConfigured()) return memAiLogs.find((l) => l.idempotencyKey === key) || null;
+		const rows = await getSql()`SELECT * FROM elearning_ai_generation_logs WHERE idempotency_key = ${key} LIMIT 1`;
+		return rows.length > 0 ? rows[0] : null;
+	},
+	countTodayOperations: async (userId, operationTypes, timezone) => {
+		const dateKey = getDateKeyInTimezone(timezone);
+		if (!isDbConfigured()) return memAiLogs.filter((l) => l.userId === userId && l.status === "success" && operationTypes.includes(l.operationType) && String(l.createdAt).startsWith(dateKey)).reduce((acc, l) => acc + Number(l.operationUnits || 1), 0);
+		return (await getSql()`
+      SELECT operation_type, operation_units, status, created_at
+      FROM elearning_ai_generation_logs
+      WHERE user_id = ${userId} AND status = 'success'
+      ORDER BY created_at DESC
+      LIMIT 250
+    `).filter((r) => {
+			if (!operationTypes.includes(r.operation_type)) return false;
+			try {
+				return new Intl.DateTimeFormat("en-CA", {
+					timeZone: timezone || "UTC",
+					year: "numeric",
+					month: "2-digit",
+					day: "2-digit"
+				}).format(new Date(r.created_at)) === dateKey;
+			} catch {
+				return String(r.created_at || "").startsWith(dateKey);
+			}
+		}).reduce((acc, r) => acc + Number(r.operation_units || 1), 0);
+	},
+	recordGenerationLog: async (entry) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = `ailog_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		const units = entry.status === "success" ? entry.operationUnits ?? 1 : 0;
+		if (!isDbConfigured()) {
+			memAiLogs.unshift({
+				id,
+				...entry,
+				operationUnits: units,
+				createdAt: now
+			});
+			return {
+				id,
+				...entry,
+				operationUnits: units,
+				createdAt: now
+			};
+		}
+		const sql = getSql();
+		try {
+			await sql`
+        INSERT INTO elearning_ai_generation_logs (
+          id, idempotency_key, user_id, user_role, assessment_id, operation_type,
+          provider_name, model_name, status, operation_units, tokens_used, duration_ms,
+          error_message, created_at
+        ) VALUES (
+          ${id}, ${entry.idempotencyKey || null}, ${entry.userId}, ${entry.userRole},
+          ${entry.assessmentId || null}, ${entry.operationType}, ${entry.providerName},
+          ${entry.modelName || null}, ${entry.status}, ${units}, ${entry.tokensUsed || 0},
+          ${entry.durationMs || 0}, ${entry.errorMessage || null}, ${now}
+        )
+      `;
+		} catch {}
+		return {
+			id,
+			...entry,
+			operationUnits: units,
+			createdAt: now
+		};
+	},
+	listRecentGenerationLogs: async (limit = 50) => {
+		if (!isDbConfigured()) return memAiLogs.slice(0, limit);
+		return (await getSql()`
+      SELECT * FROM elearning_ai_generation_logs ORDER BY created_at DESC LIMIT ${limit}
+    `).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			userRole: r.user_role,
+			assessmentId: r.assessment_id,
+			operationType: r.operation_type,
+			providerName: r.provider_name,
+			modelName: r.model_name,
+			status: r.status,
+			operationUnits: Number(r.operation_units || 0),
+			tokensUsed: Number(r.tokens_used || 0),
+			durationMs: Number(r.duration_ms || 0),
+			errorMessage: r.error_message,
+			createdAt: r.created_at
+		}));
+	},
+	saveValidationResult: async (entry) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = `val_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		if (!isDbConfigured()) {
+			const list = memValidations.get(entry.assessmentId) || [];
+			list.unshift({
+				id,
+				...entry,
+				createdAt: now
+			});
+			memValidations.set(entry.assessmentId, list);
+			return {
+				id,
+				...entry,
+				createdAt: now
+			};
+		}
+		await getSql()`
+      INSERT INTO elearning_validation_results (
+        id, assessment_id, question_id, overall_status, checks_json, validated_by, validation_mode, created_at
+      ) VALUES (
+        ${id}, ${entry.assessmentId}, ${entry.questionId || null}, ${entry.overallStatus},
+        ${JSON.stringify(entry.checks || [])}, ${entry.validatedBy}, ${entry.validationMode}, ${now}
+      )
+    `;
+		return {
+			id,
+			...entry,
+			createdAt: now
+		};
+	},
+	approveAssessment: async (assessmentId, actorId, approvalStatus) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		if (!isDbConfigured()) return {
+			assessmentId,
+			approvalStatus,
+			approvedAt: now
+		};
+		await getSql()`
+      UPDATE elearning_assessments
+      SET approval_status = ${approvalStatus},
+          status = ${approvalStatus === "published" ? "published" : "approved"},
+          approved_by = ${actorId},
+          approved_at = ${now},
+          updated_at = ${now}
+      WHERE id = ${assessmentId} AND owner_id = ${actorId}
+    `;
+		return {
+			assessmentId,
+			approvalStatus,
+			approvedAt: now
+		};
+	}
+};
+// server/aiProviderAdapter.ts
+var DEFAULT_PROVIDERS_CONFIG = {
+	aiEnabled: true,
+	ocrEnabled: true,
+	allowPaidFallback: false,
+	defaultAiProvider: "huggingface",
+	providers: {
+		huggingface: {
+			enabled: true,
+			model: "Qwen/Qwen2.5-7B-Instruct",
+			endpoint: "https://router.huggingface.co/v1/chat/completions",
+			timeoutMs: 25e3,
+			maxRetries: 1
+		},
+		ollama: {
+			enabled: false,
+			model: "llama3.2",
+			endpoint: "http://localhost:11434/api/chat",
+			timeoutMs: 3e4,
+			maxRetries: 1
+		},
+		gemini_free: {
+			enabled: false,
+			model: "gemini-2.5-flash",
+			endpoint: "https://generativelanguage.googleapis.com",
+			timeoutMs: 2e4,
+			maxRetries: 1
+		}
+	},
+	ocr: {
+		defaultEngine: "tesseract_local",
+		allowHandwritingExperimental: true,
+		maxFileSizeMb: 10,
+		allowedExtensions: [
+			"pdf",
+			"jpg",
+			"jpeg",
+			"png"
+		]
+	}
+};
+var DEFAULT_USAGE_LIMITS_CONFIG = {
+	enabled: true,
+	timezone: "UTC",
+	teacherDailyAiOps: 5,
+	parentDailyAiOps: 5,
+	teacherDailyOcrOps: 5,
+	parentDailyOcrOps: 5,
+	operationLimits: {
+		paragraph_gen: 5,
+		question_gen: 5,
+		question_regen: 5,
+		ocr_document: 5,
+		ocr_question_gen: 5,
+		ai_validation: 5
+	},
+	userOverrides: {}
+};
+async function getSmartBuilderProvidersConfig() {
+	try {
+		const saved = await DbStorage.getConfiguration("smart_builder_providers");
+		if (saved && typeof saved === "object") return {
+			...DEFAULT_PROVIDERS_CONFIG,
+			...saved,
+			allowPaidFallback: false,
+			providers: {
+				huggingface: {
+					...DEFAULT_PROVIDERS_CONFIG.providers.huggingface,
+					...saved.providers?.huggingface || {}
+				},
+				ollama: {
+					...DEFAULT_PROVIDERS_CONFIG.providers.ollama,
+					...saved.providers?.ollama || {}
+				},
+				gemini_free: {
+					...DEFAULT_PROVIDERS_CONFIG.providers.gemini_free,
+					...saved.providers?.gemini_free || {}
+				}
+			},
+			ocr: {
+				...DEFAULT_PROVIDERS_CONFIG.ocr,
+				...saved.ocr || {}
+			}
+		};
+	} catch {}
+	return DEFAULT_PROVIDERS_CONFIG;
+}
+async function getSmartBuilderUsageLimitsConfig() {
+	try {
+		const saved = await DbStorage.getConfiguration("smart_builder_usage_limits");
+		if (saved && typeof saved === "object") return {
+			...DEFAULT_USAGE_LIMITS_CONFIG,
+			...saved,
+			operationLimits: {
+				...DEFAULT_USAGE_LIMITS_CONFIG.operationLimits,
+				...saved.operationLimits || {}
+			},
+			userOverrides: saved.userOverrides || {}
+		};
+	} catch {}
+	return DEFAULT_USAGE_LIMITS_CONFIG;
+}
+async function fetchWithTimeout(url, init, timeoutMs) {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), Math.max(3e3, Math.min(6e4, timeoutMs)));
+	try {
+		return await fetch(url, {
+			...init,
+			signal: controller.signal
+		});
+	} finally {
+		clearTimeout(timer);
+	}
+}
+/**
+* Calls only the administrator-enabled free AI provider.
+* Never silently falls back to any paid service.
+*/
+async function invokeFreeAiText(prompt, systemInstruction) {
+	const started = Date.now();
+	const cfg = await getSmartBuilderProvidersConfig();
+	if (!cfg.aiEnabled) return {
+		ok: false,
+		unavailable: true,
+		providerUsed: "disabled",
+		modelUsed: "none",
+		tokensUsed: 0,
+		durationMs: Date.now() - started,
+		error: "AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel."
+	};
+	const providerName = cfg.defaultAiProvider;
+	const pCfg = cfg.providers[providerName];
+	if (!pCfg || !pCfg.enabled) return {
+		ok: false,
+		unavailable: true,
+		providerUsed: providerName,
+		modelUsed: pCfg?.model || "none",
+		tokensUsed: 0,
+		durationMs: Date.now() - started,
+		error: `Selected free AI provider "${providerName}" is disabled. Enable an approved free provider in Admin settings or continue manually.`
+	};
+	const maxAttempts = Math.min(2, Math.max(1, Number(pCfg.maxRetries || 0) + 1));
+	let lastError = "Free AI provider did not respond.";
+	for (let attempt = 1; attempt <= maxAttempts; attempt += 1) try {
+		if (providerName === "huggingface") {
+			const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || "").trim();
+			if (!hfToken) return {
+				ok: false,
+				unavailable: true,
+				providerUsed: "huggingface",
+				modelUsed: pCfg.model,
+				tokensUsed: 0,
+				durationMs: Date.now() - started,
+				error: "HF_TOKEN is not configured on the server. Add a free Hugging Face token or write/import questions manually."
+			};
+			const res = await fetchWithTimeout(pCfg.endpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${hfToken}`
+				},
+				body: JSON.stringify({
+					model: pCfg.model,
+					messages: [{
+						role: "system",
+						content: systemInstruction
+					}, {
+						role: "user",
+						content: prompt
+					}],
+					temperature: .35,
+					max_tokens: 1800
+				})
+			}, pCfg.timeoutMs);
+			if (!res.ok) {
+				lastError = `Hugging Face free inference returned HTTP ${res.status}.`;
+				continue;
+			}
+			const json = await res.json();
+			const text = json?.choices?.[0]?.message?.content || "";
+			if (!text.trim()) {
+				lastError = "Hugging Face returned an empty response.";
+				continue;
+			}
+			return {
+				ok: true,
+				data: text.trim(),
+				providerUsed: "huggingface",
+				modelUsed: pCfg.model,
+				tokensUsed: Number(json?.usage?.total_tokens || Math.ceil((prompt.length + text.length) / 4)),
+				durationMs: Date.now() - started
+			};
+		}
+		if (providerName === "ollama") {
+			const res = await fetchWithTimeout(process.env.OLLAMA_BASE_URL ? `${process.env.OLLAMA_BASE_URL.replace(/\/$/, "")}/api/chat` : pCfg.endpoint, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					model: pCfg.model,
+					stream: false,
+					messages: [{
+						role: "system",
+						content: systemInstruction
+					}, {
+						role: "user",
+						content: prompt
+					}]
+				})
+			}, pCfg.timeoutMs);
+			if (!res.ok) {
+				lastError = `Ollama endpoint returned HTTP ${res.status}.`;
+				continue;
+			}
+			const json = await res.json();
+			const text = json?.message?.content || "";
+			if (!text.trim()) {
+				lastError = "Ollama returned an empty response.";
+				continue;
+			}
+			return {
+				ok: true,
+				data: text.trim(),
+				providerUsed: "ollama",
+				modelUsed: pCfg.model,
+				tokensUsed: Number((json?.prompt_eval_count || 0) + (json?.eval_count || 0)) || Math.ceil((prompt.length + text.length) / 4),
+				durationMs: Date.now() - started
+			};
+		}
+		if (providerName === "gemini_free") {
+			const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+			if (!apiKey || apiKey === "MY_GEMINI_API_KEY") return {
+				ok: false,
+				unavailable: true,
+				providerUsed: "gemini_free",
+				modelUsed: pCfg.model,
+				tokensUsed: 0,
+				durationMs: Date.now() - started,
+				error: "GEMINI_API_KEY is not configured in server environment. Continue manually or configure Hugging Face / Ollama."
+			};
+			const res = await fetchWithTimeout(`${pCfg.endpoint.replace(/\/$/, "")}/v1beta/models/${encodeURIComponent(pCfg.model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					systemInstruction: { parts: [{ text: systemInstruction }] },
+					contents: [{ parts: [{ text: prompt }] }],
+					generationConfig: {
+						temperature: .35,
+						maxOutputTokens: 2048
+					}
+				})
+			}, pCfg.timeoutMs);
+			if (!res.ok) {
+				lastError = `Gemini free-tier returned HTTP ${res.status}.`;
+				continue;
+			}
+			const json = await res.json();
+			const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+			if (!text.trim()) {
+				lastError = "Gemini free-tier returned an empty response.";
+				continue;
+			}
+			return {
+				ok: true,
+				data: text.trim(),
+				providerUsed: "gemini_free",
+				modelUsed: pCfg.model,
+				tokensUsed: Number(json?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4)),
+				durationMs: Date.now() - started
+			};
+		}
+	} catch (err) {
+		lastError = err?.name === "AbortError" ? `Provider "${providerName}" timed out after ${pCfg.timeoutMs}ms.` : err?.message || "Network error calling free AI provider.";
+	}
+	return {
+		ok: false,
+		unavailable: true,
+		providerUsed: providerName,
+		modelUsed: pCfg.model,
+		tokensUsed: 0,
+		durationMs: Date.now() - started,
+		error: `${lastError} Your draft has been preserved — you can edit manually or retry later.`
+	};
+}
+// server/smartBuilderRoutes.ts
+var AI_OPERATION_TYPES = [
+	"paragraph_gen",
+	"question_gen",
+	"question_regen",
+	"ocr_question_gen",
+	"ai_validation"
+];
+var OCR_OPERATION_TYPES = ["ocr_document"];
+function sanitizeFilename(name) {
+	return path.basename(String(name || "document")).replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || `doc_${Date.now()}`;
+}
+function verifyMagicBytes(buffer, ext) {
+	if (buffer.length < 4) return false;
+	if (ext === "pdf") return buffer.slice(0, 4).toString("ascii") === "%PDF";
+	if (ext === "png") return buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71;
+	if (ext === "jpg" || ext === "jpeg") return buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+	return false;
+}
+function createSmartBuilderRouter(deps) {
+	const router = Router();
+	async function requireCreator(req, res) {
+		const actor = await deps.resolveActor(req);
+		if (!actor) {
+			res.status(401).json({
+				success: false,
+				error: "Authentication required."
+			});
+			return null;
+		}
+		if (![
+			"teacher",
+			"parent",
+			"admin"
+		].includes(actor.role)) {
+			res.status(403).json({
+				success: false,
+				error: "Only Teachers, Parents, or Administrators can use the Smart Assessment Builder."
+			});
+			return null;
+		}
+		return actor;
+	}
+	router.get("/providers/public", async (req, res) => {
+		try {
+			if (!await requireCreator(req, res)) return;
+			const cfg = await getSmartBuilderProvidersConfig();
+			res.json({
+				success: true,
+				aiEnabled: cfg.aiEnabled,
+				ocrEnabled: cfg.ocrEnabled,
+				allowPaidFallback: false,
+				defaultAiProvider: cfg.defaultAiProvider,
+				defaultModel: cfg.providers[cfg.defaultAiProvider]?.model || "",
+				ocr: cfg.ocr
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load provider status."
+			});
+		}
+	});
+	router.get("/usage/me", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const limits = await getSmartBuilderUsageLimitsConfig();
+			const userOverride = limits.userOverrides?.[actor.id];
+			const aiLimit = actor.role === "admin" ? 9999 : userOverride?.dailyAiOps ?? (actor.role === "parent" ? limits.parentDailyAiOps : limits.teacherDailyAiOps);
+			const ocrLimit = actor.role === "admin" ? 9999 : userOverride?.dailyOcrOps ?? (actor.role === "parent" ? limits.parentDailyOcrOps : limits.teacherDailyOcrOps);
+			const aiUsed = await SmartBuilderStorage.countTodayOperations(actor.id, AI_OPERATION_TYPES, limits.timezone);
+			const ocrUsed = await SmartBuilderStorage.countTodayOperations(actor.id, OCR_OPERATION_TYPES, limits.timezone);
+			res.json({
+				success: true,
+				enabled: limits.enabled,
+				timezone: limits.timezone,
+				ai: {
+					used: aiUsed,
+					limit: aiLimit,
+					remaining: Math.max(0, aiLimit - aiUsed)
+				},
+				ocr: {
+					used: ocrUsed,
+					limit: ocrLimit,
+					remaining: Math.max(0, ocrLimit - ocrUsed)
+				}
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load usage stats."
+			});
+		}
+	});
+	router.get("/admin/config", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin privileges required."
+				});
+				return;
+			}
+			const [providers, limits, logs] = await Promise.all([
+				getSmartBuilderProvidersConfig(),
+				getSmartBuilderUsageLimitsConfig(),
+				SmartBuilderStorage.listRecentGenerationLogs(60)
+			]);
+			res.json({
+				success: true,
+				providers,
+				limits,
+				logs
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load admin Smart Builder config."
+			});
+		}
+	});
+	router.put("/admin/config", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin privileges required."
+				});
+				return;
+			}
+			const { providers, limits } = req.body || {};
+			if (providers) {
+				const sanitizedProviders = {
+					...providers,
+					allowPaidFallback: false
+				};
+				await DbStorage.setConfiguration("smart_builder_providers", sanitizedProviders, "ai_providers", "Free AI & OCR provider configuration (no automatic paid fallback)", actor.id);
+			}
+			if (limits) await DbStorage.setConfiguration("smart_builder_usage_limits", limits, "ai_limits", "Daily AI & OCR operation limits for Smart Assessment Builder", actor.id);
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "UPDATE_SMART_BUILDER_CONFIG",
+				entityType: "configuration",
+				entityId: "smart_builder",
+				details: {
+					updatedProviders: Boolean(providers),
+					updatedLimits: Boolean(limits)
+				}
+			});
+			res.json({
+				success: true,
+				providers: await getSmartBuilderProvidersConfig(),
+				limits: await getSmartBuilderUsageLimitsConfig()
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save admin Smart Builder config."
+			});
+		}
+	});
+	router.post("/ai/generate-paragraph", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const b = req.body || {};
+			const idempotencyKey = b.idempotencyKey ? String(b.idempotencyKey).slice(0, 180) : "";
+			if (idempotencyKey) {
+				const existingLog = await SmartBuilderStorage.getLogByIdempotencyKey(idempotencyKey);
+				if (existingLog && existingLog.status === "success") {
+					res.status(409).json({
+						success: false,
+						duplicate: true,
+						error: "Duplicate generation request ignored to protect your daily allowance."
+					});
+					return;
+				}
+			}
+			const limits = await getSmartBuilderUsageLimitsConfig();
+			const userOverride = limits.userOverrides?.[actor.id];
+			const dailyLimit = actor.role === "admin" ? 9999 : userOverride?.dailyAiOps ?? (actor.role === "parent" ? limits.parentDailyAiOps : limits.teacherDailyAiOps);
+			const lockScope = `sb_ai:${actor.id}:${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`;
+			const outcome = await deps.withScopeLock(lockScope, async () => {
+				const usedToday = await SmartBuilderStorage.countTodayOperations(actor.id, AI_OPERATION_TYPES, limits.timezone);
+				if (limits.enabled && actor.role !== "admin" && usedToday >= dailyLimit) return {
+					exhausted: true,
+					usedToday,
+					dailyLimit
+				};
+				const subject = String(b.subject || "General").trim();
+				const topic = String(b.topic || "Core Concepts").trim();
+				const gradeLevel = String(b.gradeLevel || "Grade 8").trim();
+				const ageGroup = String(b.ageGroup || "13-14 years").trim();
+				const difficulty = String(b.difficulty || "Intermediate").trim();
+				const language = String(b.language || "English").trim();
+				const lengthHint = String(b.paragraphLength || "150-220 words").trim();
+				const objectives = String(b.learningObjectives || "").trim();
+				const extra = String(b.instructions || "").trim();
+				const aiRes = await invokeFreeAiText(`Write one ${lengthHint} educational reading paragraph in ${language} for Subject: "${subject}", Topic: "${topic}", Grade: "${gradeLevel}", Age Group: "${ageGroup}", Difficulty: "${difficulty}".${objectives ? ` Learning objectives: ${objectives}.` : ""}${extra ? ` Additional instructions: ${extra}.` : ""} Return ONLY the paragraph text.`, "You are an educational content author. Write accurate, age-appropriate, clear instructional paragraphs in plain prose. Do not include questions or answer keys.");
+				await SmartBuilderStorage.recordGenerationLog({
+					idempotencyKey: idempotencyKey || void 0,
+					userId: actor.id,
+					userRole: actor.role,
+					assessmentId: b.assessmentId || void 0,
+					operationType: "paragraph_gen",
+					providerName: aiRes.providerUsed,
+					modelName: aiRes.modelUsed,
+					status: aiRes.ok ? "success" : aiRes.unavailable ? "unavailable" : "failed",
+					operationUnits: aiRes.ok ? 1 : 0,
+					tokensUsed: aiRes.tokensUsed,
+					durationMs: aiRes.durationMs,
+					errorMessage: aiRes.error
+				});
+				if (!aiRes.ok) return {
+					exhausted: false,
+					unavailable: true,
+					error: aiRes.error,
+					usedToday,
+					dailyLimit
+				};
+				return {
+					exhausted: false,
+					unavailable: false,
+					paragraph: aiRes.data,
+					providerUsed: aiRes.providerUsed,
+					modelUsed: aiRes.modelUsed,
+					tokensUsed: aiRes.tokensUsed,
+					usedToday: usedToday + 1,
+					dailyLimit,
+					remaining: Math.max(0, dailyLimit - (usedToday + 1))
+				};
+			});
+			if (outcome.exhausted) {
+				res.status(429).json({
+					success: false,
+					exhausted: true,
+					error: `Daily AI allowance (${outcome.dailyLimit} operations) reached. Manual editing and CSV/Excel import remain available.`
+				});
+				return;
+			}
+			if (outcome.unavailable) {
+				res.status(503).json({
+					success: false,
+					unavailable: true,
+					error: outcome.error
+				});
+				return;
+			}
+			res.json({
+				success: true,
+				...outcome
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Paragraph generation failed."
+			});
+		}
+	});
+	router.post("/ai/generate-questions-from-text", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const b = req.body || {};
+			const approvedText = String(b.approvedText || "").trim();
+			if (!approvedText || !b.textApproved) {
+				res.status(400).json({
+					success: false,
+					error: "Source text must be reviewed and approved before generating questions."
+				});
+				return;
+			}
+			const idempotencyKey = b.idempotencyKey ? String(b.idempotencyKey).slice(0, 180) : "";
+			if (idempotencyKey) {
+				const existingLog = await SmartBuilderStorage.getLogByIdempotencyKey(idempotencyKey);
+				if (existingLog && existingLog.status === "success") {
+					res.status(409).json({
+						success: false,
+						duplicate: true,
+						error: "Duplicate question generation request ignored."
+					});
+					return;
+				}
+			}
+			const opType = b.isRegeneration ? "question_regen" : b.sourceMode === "ocr_document" ? "ocr_question_gen" : "question_gen";
+			const limits = await getSmartBuilderUsageLimitsConfig();
+			const userOverride = limits.userOverrides?.[actor.id];
+			const dailyLimit = actor.role === "admin" ? 9999 : userOverride?.dailyAiOps ?? (actor.role === "parent" ? limits.parentDailyAiOps : limits.teacherDailyAiOps);
+			const lockScope = `sb_ai:${actor.id}:${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`;
+			const outcome = await deps.withScopeLock(lockScope, async () => {
+				const usedToday = await SmartBuilderStorage.countTodayOperations(actor.id, AI_OPERATION_TYPES, limits.timezone);
+				if (limits.enabled && actor.role !== "admin" && usedToday >= dailyLimit) return {
+					exhausted: true,
+					usedToday,
+					dailyLimit
+				};
+				const count = Math.max(1, Math.min(20, Number(b.count || 5)));
+				const format = String(b.format || "mcq").trim();
+				const subject = String(b.subject || "General").trim();
+				const topic = String(b.topic || "Comprehension").trim();
+				const gradeLevel = String(b.gradeLevel || "Grade 8").trim();
+				const difficulty = String(b.difficulty || "Intermediate").trim();
+				const language = String(b.language || "English").trim();
+				const marksPerQuestion = Number(b.marksPerQuestion || 1);
+				const aiRes = await invokeFreeAiText(`Based strictly on the approved source text below, generate ${count} ${difficulty} level ${format} questions in ${language} for Subject "${subject}", Topic "${topic}", Grade "${gradeLevel}".
+Approved Source Text:
+"""
+${approvedText.slice(0, 5e3)}
+"""
+Return ONLY a JSON array of objects with fields:
+- id (string)
+- type (one of: mcq, true_false, short_answer, long_answer, reading_comprehension, vocabulary, grammar, paragraph_writing, listening, speaking)
+- questionText (string)
+- options (array of 4 plausible choices for mcq/reading_comprehension/vocabulary/grammar, ["True","False"] for true_false, or [] for open-ended/writing/speaking)
+- correctAnswer (string matching source text; for writing/speaking provide model rubric summary)
+- marks (number, default ${marksPerQuestion})
+- difficulty ("${difficulty}")
+- explanation (string citing the source text)
+- beyondSource (boolean: true if question requires external knowledge beyond the text)
+- rubric (string, required for subjective/writing/speaking questions)`, "You are an educational assessment designer. Generate questions strictly grounded in the provided approved source text. Return ONLY a valid JSON array.");
+				if (!aiRes.ok) {
+					await SmartBuilderStorage.recordGenerationLog({
+						idempotencyKey: idempotencyKey || void 0,
+						userId: actor.id,
+						userRole: actor.role,
+						assessmentId: b.assessmentId || void 0,
+						operationType: opType,
+						providerName: aiRes.providerUsed,
+						modelName: aiRes.modelUsed,
+						status: aiRes.unavailable ? "unavailable" : "failed",
+						operationUnits: 0,
+						tokensUsed: 0,
+						durationMs: aiRes.durationMs,
+						errorMessage: aiRes.error
+					});
+					return {
+						exhausted: false,
+						unavailable: true,
+						error: aiRes.error
+					};
+				}
+				let parsedQuestions = [];
+				const jsonMatch = String(aiRes.data || "").match(/\[[\s\S]*\]/);
+				if (jsonMatch) try {
+					const arr = JSON.parse(jsonMatch[0]);
+					if (Array.isArray(arr)) parsedQuestions = arr.map((q, idx) => ({
+						id: q.id || `sbq_${Date.now()}_${idx + 1}`,
+						type: q.type || (format === "mixed" ? "mcq" : format),
+						questionText: String(q.questionText || q.prompt || `Question ${idx + 1}`).trim(),
+						options: Array.isArray(q.options) ? q.options.map(String) : [],
+						correctAnswer: String(q.correctAnswer || "").trim(),
+						marks: Number(q.marks || marksPerQuestion),
+						difficulty: String(q.difficulty || difficulty),
+						explanation: String(q.explanation || "").trim(),
+						rubric: q.rubric ? String(q.rubric) : void 0,
+						beyondSource: Boolean(q.beyondSource),
+						draftApproved: false
+					}));
+				} catch {}
+				if (parsedQuestions.length === 0) {
+					await SmartBuilderStorage.recordGenerationLog({
+						idempotencyKey: idempotencyKey || void 0,
+						userId: actor.id,
+						userRole: actor.role,
+						assessmentId: b.assessmentId || void 0,
+						operationType: opType,
+						providerName: aiRes.providerUsed,
+						modelName: aiRes.modelUsed,
+						status: "failed",
+						operationUnits: 0,
+						tokensUsed: aiRes.tokensUsed,
+						durationMs: aiRes.durationMs,
+						errorMessage: "Provider returned invalid JSON question structure."
+					});
+					return {
+						exhausted: false,
+						unavailable: true,
+						error: "Free AI response could not be parsed into structured questions. Your approved text is preserved — please retry or add questions manually."
+					};
+				}
+				await SmartBuilderStorage.recordGenerationLog({
+					idempotencyKey: idempotencyKey || void 0,
+					userId: actor.id,
+					userRole: actor.role,
+					assessmentId: b.assessmentId || void 0,
+					operationType: opType,
+					providerName: aiRes.providerUsed,
+					modelName: aiRes.modelUsed,
+					status: "success",
+					operationUnits: 1,
+					tokensUsed: aiRes.tokensUsed,
+					durationMs: aiRes.durationMs
+				});
+				return {
+					exhausted: false,
+					unavailable: false,
+					questions: parsedQuestions,
+					providerUsed: aiRes.providerUsed,
+					modelUsed: aiRes.modelUsed,
+					tokensUsed: aiRes.tokensUsed,
+					usedToday: usedToday + 1,
+					dailyLimit,
+					remaining: Math.max(0, dailyLimit - (usedToday + 1))
+				};
+			});
+			if (outcome.exhausted) {
+				res.status(429).json({
+					success: false,
+					exhausted: true,
+					error: `Daily AI allowance (${outcome.dailyLimit} operations) reached. Continue manually or import CSV/Excel.`
+				});
+				return;
+			}
+			if (outcome.unavailable) {
+				res.status(503).json({
+					success: false,
+					unavailable: true,
+					error: outcome.error
+				});
+				return;
+			}
+			res.json({
+				success: true,
+				...outcome
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Question generation failed."
+			});
+		}
+	});
+	router.post("/documents/upload", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const cfg = await getSmartBuilderProvidersConfig();
+			const b = req.body || {};
+			const origName = String(b.filename || "upload.png");
+			const ext = path.extname(origName).replace(".", "").toLowerCase();
+			const allowed = cfg.ocr.allowedExtensions || [
+				"pdf",
+				"jpg",
+				"jpeg",
+				"png"
+			];
+			if (!allowed.includes(ext)) {
+				res.status(400).json({
+					success: false,
+					error: `Unsupported file extension ".${ext}". Allowed: ${allowed.join(", ")}`
+				});
+				return;
+			}
+			const rawBase64 = String(b.base64Data || "").replace(/^data:[^;]+;base64,/, "");
+			if (!rawBase64) {
+				res.status(400).json({
+					success: false,
+					error: "File content is required."
+				});
+				return;
+			}
+			const buffer = Buffer.from(rawBase64, "base64");
+			const maxBytes = Math.max(1, Number(cfg.ocr.maxFileSizeMb || 10)) * 1024 * 1024;
+			if (buffer.length > maxBytes) {
+				res.status(400).json({
+					success: false,
+					error: `File exceeds maximum allowed size of ${cfg.ocr.maxFileSizeMb} MB.`
+				});
+				return;
+			}
+			if (!verifyMagicBytes(buffer, ext)) {
+				res.status(400).json({
+					success: false,
+					error: "File content signature does not match its file extension."
+				});
+				return;
+			}
+			const docId = `doc_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+			const safeName = `${docId}_${sanitizeFilename(origName)}`;
+			const uploadDir = path.join(process.cwd(), "uploads", "elearning-sources", actor.id);
+			let storagePath = path.join("uploads", "elearning-sources", actor.id, safeName);
+			try {
+				fs.mkdirSync(uploadDir, { recursive: true });
+				fs.writeFileSync(path.join(process.cwd(), storagePath), buffer);
+			} catch {
+				storagePath = `memory://${actor.id}/${safeName}`;
+			}
+			const doc = await SmartBuilderStorage.createSourceDocument({
+				id: docId,
+				ownerId: actor.id,
+				ownerRole: actor.role,
+				assessmentId: b.assessmentId || void 0,
+				originalFilename: origName,
+				sanitizedName: safeName,
+				storagePath,
+				mimeType: String(b.mimeType || (ext === "pdf" ? "application/pdf" : `image/${ext}`)),
+				fileSizeBytes: buffer.length,
+				sourceKind: String(b.sourceKind || "upload"),
+				pageCount: Math.max(1, Number(b.pageCount || 1))
+			});
+			res.json({
+				success: true,
+				document: doc
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Document upload failed."
+			});
+		}
+	});
+	router.get("/documents", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const docs = await SmartBuilderStorage.listDocumentsByOwner(actor.id);
+			res.json({
+				success: true,
+				documents: docs
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to list documents."
+			});
+		}
+	});
+	router.post("/documents/:docId/pages/:pageNumber/ocr-log", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			if (!(await getSmartBuilderProvidersConfig()).ocrEnabled) {
+				res.status(503).json({
+					success: false,
+					unavailable: true,
+					error: "OCR processing is disabled by the administrator. You can still type or paste text manually."
+				});
+				return;
+			}
+			const doc = await SmartBuilderStorage.getDocumentById(String(req.params.docId));
+			if (!doc || doc.ownerId !== actor.id && actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Access denied to source document."
+				});
+				return;
+			}
+			const limits = await getSmartBuilderUsageLimitsConfig();
+			const userOverride = limits.userOverrides?.[actor.id];
+			const ocrLimit = actor.role === "admin" ? 9999 : userOverride?.dailyOcrOps ?? (actor.role === "parent" ? limits.parentDailyOcrOps : limits.teacherDailyOcrOps);
+			const lockScope = `sb_ocr:${actor.id}:${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`;
+			const b = req.body || {};
+			const pageNumber = Math.max(1, Number(req.params.pageNumber || 1));
+			const outcome = await deps.withScopeLock(lockScope, async () => {
+				const usedToday = await SmartBuilderStorage.countTodayOperations(actor.id, OCR_OPERATION_TYPES, limits.timezone);
+				if (limits.enabled && actor.role !== "admin" && usedToday >= ocrLimit) return {
+					exhausted: true,
+					ocrLimit
+				};
+				const page = await SmartBuilderStorage.upsertSourcePage({
+					documentId: doc.id,
+					pageNumber,
+					rotationDeg: Number(b.rotationDeg || 0),
+					ocrEngine: String(b.ocrEngine || "tesseract_local"),
+					rawOcrText: String(b.rawOcrText || ""),
+					confidenceScore: b.confidenceScore !== void 0 ? Number(b.confidenceScore) : void 0,
+					uncertainMarkers: b.uncertainMarkers ? String(b.uncertainMarkers) : void 0,
+					isHandwritten: Boolean(b.isHandwritten)
+				});
+				await SmartBuilderStorage.recordGenerationLog({
+					idempotencyKey: b.idempotencyKey || void 0,
+					userId: actor.id,
+					userRole: actor.role,
+					assessmentId: doc.assessmentId || void 0,
+					operationType: "ocr_document",
+					providerName: String(b.ocrEngine || "tesseract_local"),
+					modelName: "tesseract.js",
+					status: "success",
+					operationUnits: 1,
+					durationMs: Number(b.durationMs || 0)
+				});
+				return {
+					exhausted: false,
+					page,
+					usedToday: usedToday + 1,
+					ocrLimit,
+					remaining: Math.max(0, ocrLimit - (usedToday + 1))
+				};
+			});
+			if (outcome.exhausted) {
+				res.status(429).json({
+					success: false,
+					exhausted: true,
+					error: `Daily OCR allowance (${outcome.ocrLimit} documents) reached. You can still type or paste text manually.`
+				});
+				return;
+			}
+			res.json({
+				success: true,
+				...outcome
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to record OCR result."
+			});
+		}
+	});
+	router.put("/documents/:docId/pages/:pageNumber/approve", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const doc = await SmartBuilderStorage.getDocumentById(String(req.params.docId));
+			if (!doc || doc.ownerId !== actor.id && actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Access denied to source document."
+				});
+				return;
+			}
+			const pageNumber = Math.max(1, Number(req.params.pageNumber || 1));
+			const approvedText = String(req.body?.approvedText || "").trim();
+			if (!approvedText) {
+				res.status(400).json({
+					success: false,
+					error: "Approved text cannot be empty."
+				});
+				return;
+			}
+			const page = await SmartBuilderStorage.upsertSourcePage({
+				documentId: doc.id,
+				pageNumber,
+				approvedText,
+				isApproved: true,
+				approvedBy: actor.id
+			});
+			res.json({
+				success: true,
+				page
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to approve OCR text."
+			});
+		}
+	});
+	router.get("/import/templates", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const templates = await SmartBuilderStorage.listImportTemplates(actor.id);
+			res.json({
+				success: true,
+				templates
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load import templates."
+			});
+		}
+	});
+	router.post("/import/templates", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const { templateName, assessmentType, mapping } = req.body || {};
+			if (!templateName || !mapping) {
+				res.status(400).json({
+					success: false,
+					error: "templateName and mapping are required."
+				});
+				return;
+			}
+			const saved = await SmartBuilderStorage.saveImportTemplate({
+				ownerId: actor.id,
+				templateName: String(templateName).trim(),
+				assessmentType: String(assessmentType || "mcq"),
+				mapping
+			});
+			res.json({
+				success: true,
+				template: saved
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save import template."
+			});
+		}
+	});
+	router.delete("/import/templates/:id", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			await SmartBuilderStorage.deleteImportTemplate(String(req.params.id), actor.id);
+			res.json({ success: true });
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to delete import template."
+			});
+		}
+	});
+	router.post("/import/jobs", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const b = req.body || {};
+			const job = await SmartBuilderStorage.recordImportJob({
+				ownerId: actor.id,
+				assessmentId: b.assessmentId,
+				filename: sanitizeFilename(b.filename || "import.xlsx"),
+				worksheetName: b.worksheetName,
+				totalRows: Number(b.totalRows || 0),
+				validRows: Number(b.validRows || 0),
+				invalidRows: Number(b.invalidRows || 0),
+				importedRows: Number(b.importedRows || 0),
+				mapping: b.mapping || {},
+				errors: Array.isArray(b.errors) ? b.errors : []
+			});
+			res.json({
+				success: true,
+				job
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to log import job."
+			});
+		}
+	});
+	router.post("/assessments/:id/validate", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const saved = await SmartBuilderStorage.saveValidationResult({
+				assessmentId: String(req.params.id),
+				questionId: req.body?.questionId,
+				overallStatus: String(req.body?.overallStatus || "passed"),
+				checks: Array.isArray(req.body?.checks) ? req.body.checks : [],
+				validatedBy: actor.id,
+				validationMode: String(req.body?.validationMode || "rule_based")
+			});
+			res.json({
+				success: true,
+				validation: saved
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save validation."
+			});
+		}
+	});
+	router.post("/assessments/:id/approve", async (req, res) => {
+		try {
+			const actor = await requireCreator(req, res);
+			if (!actor) return;
+			const status = req.body?.approvalStatus || "approved";
+			const result = await SmartBuilderStorage.approveAssessment(String(req.params.id), actor.id, status);
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "APPROVE_ASSESSMENT",
+				entityType: "assessment",
+				entityId: String(req.params.id),
+				details: { approvalStatus: status }
+			});
+			res.json({
+				success: true,
+				...result
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to approve assessment."
+			});
+		}
+	});
+	return router;
+}
 // server/elearningRoutes.ts
 var DEFAULT_ELEARNING_AI_LIMITS = {
 	enabled: true,
@@ -22797,6 +24579,10 @@ function createELearningRouter(deps) {
 			});
 		}
 	}
+	router.use("/builder", createSmartBuilderRouter({
+		resolveActor: deps.resolveActor,
+		withScopeLock: deps.withScopeLock
+	}));
 	return router;
 }
 // src/services/mathSolverEngine.ts

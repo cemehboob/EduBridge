@@ -3,6 +3,7 @@ import { Shield, Sparkles, Save, RefreshCw, AlertTriangle, Plus, Trash2 } from '
 import { apiService } from '../../services/apiService';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { sound } from '../../utils/audio';
+import { AdminSmartBuilderConfigPanel } from './AdminSmartBuilderConfigPanel';
 
 export const AdminAiReviewLimitsPanel: React.FC = () => {
   const [config, setConfig] = useState<any>({
@@ -414,6 +415,8 @@ export const AdminAiReviewLimitsPanel: React.FC = () => {
           </table>
         </div>
       </div>
+      {/* Smart Assessment Builder Free AI/OCR Provider & Usage Controls */}
+      <AdminSmartBuilderConfigPanel />
     </div>
   );
 };

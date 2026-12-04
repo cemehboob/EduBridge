@@ -733,6 +733,102 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 
+  // Smart Assessment Builder Tables (MySQL)
+  const sbAssessmentCols: Array<[string, string]> = [
+    ['subtopic', 'VARCHAR(191) NULL'],
+    ['age_group', 'VARCHAR(64) NULL'],
+    ['assessment_type', "VARCHAR(64) NOT NULL DEFAULT 'mcq'"],
+    ['language', "VARCHAR(64) NOT NULL DEFAULT 'English'"],
+    ['learning_objectives', 'TEXT NULL'],
+    ['total_marks', 'DOUBLE NOT NULL DEFAULT 10'],
+    ['marks_per_question', 'DOUBLE NOT NULL DEFAULT 1'],
+    ['word_limit', 'INT NULL'],
+    ['reference_material', 'LONGTEXT NULL'],
+    ['source_mode', "VARCHAR(32) NOT NULL DEFAULT 'manual'"],
+    ['source_document_id', 'VARCHAR(128) NULL'],
+    ['approval_status', "VARCHAR(32) NOT NULL DEFAULT 'draft'"],
+    ['approved_by', 'VARCHAR(128) NULL'],
+    ['approved_at', 'VARCHAR(64) NULL']
+  ];
+  for (const [colName, colDef] of sbAssessmentCols) {
+    try {
+      const existingCol = await sql`
+        SELECT 1 FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'elearning_assessments' AND COLUMN_NAME = ${colName}
+        LIMIT 1
+      `;
+      if (existingCol.length === 0) {
+        await (sql as any).unsafe(`ALTER TABLE elearning_assessments ADD COLUMN ${colName} ${colDef}`);
+      }
+    } catch {}
+  }
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_documents (
+      id VARCHAR(128) PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, owner_role VARCHAR(32) NOT NULL,
+      assessment_id VARCHAR(128) NULL, original_filename VARCHAR(255) NOT NULL, sanitized_name VARCHAR(255) NOT NULL,
+      storage_path VARCHAR(512) NOT NULL, mime_type VARCHAR(128) NOT NULL, file_size_bytes BIGINT NOT NULL DEFAULT 0,
+      source_kind VARCHAR(32) NOT NULL DEFAULT 'upload', page_count INT NOT NULL DEFAULT 1,
+      retention_days INT NOT NULL DEFAULT 90, status VARCHAR(32) NOT NULL DEFAULT 'uploaded',
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_src_owner (owner_id, created_at), INDEX idx_el_src_assess (assessment_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_pages (
+      id VARCHAR(128) PRIMARY KEY, document_id VARCHAR(128) NOT NULL, page_number INT NOT NULL DEFAULT 1,
+      rotation_deg INT NOT NULL DEFAULT 0, ocr_engine VARCHAR(64) NULL, raw_ocr_text LONGTEXT NULL,
+      approved_text LONGTEXT NULL, confidence_score DOUBLE NULL, uncertain_markers TEXT NULL,
+      is_handwritten TINYINT(1) NOT NULL DEFAULT 0, is_approved TINYINT(1) NOT NULL DEFAULT 0,
+      approved_by VARCHAR(128) NULL, approved_at VARCHAR(64) NULL, created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_doc_page (document_id, page_number),
+      CONSTRAINT fk_el_page_doc FOREIGN KEY (document_id) REFERENCES elearning_source_documents(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_templates (
+      id VARCHAR(128) PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, template_name VARCHAR(191) NOT NULL,
+      assessment_type VARCHAR(64) NOT NULL DEFAULT 'mcq', mapping_json LONGTEXT NOT NULL,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_tpl_owner_name (owner_id, template_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_jobs (
+      id VARCHAR(128) PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, assessment_id VARCHAR(128) NULL,
+      filename VARCHAR(255) NOT NULL, worksheet_name VARCHAR(128) NULL, total_rows INT NOT NULL DEFAULT 0,
+      valid_rows INT NOT NULL DEFAULT 0, invalid_rows INT NOT NULL DEFAULT 0, imported_rows INT NOT NULL DEFAULT 0,
+      mapping_json LONGTEXT NULL, status VARCHAR(32) NOT NULL DEFAULT 'validated', created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_imp_owner (owner_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_errors (
+      id VARCHAR(128) PRIMARY KEY, import_job_id VARCHAR(128) NOT NULL, row_number INT NOT NULL,
+      error_reason TEXT NOT NULL, raw_row_json LONGTEXT NULL, created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_imp_err_job (import_job_id),
+      CONSTRAINT fk_el_err_job FOREIGN KEY (import_job_id) REFERENCES elearning_import_jobs(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_ai_generation_logs (
+      id VARCHAR(128) PRIMARY KEY, idempotency_key VARCHAR(191) NULL, user_id VARCHAR(128) NOT NULL,
+      user_role VARCHAR(32) NOT NULL, assessment_id VARCHAR(128) NULL, operation_type VARCHAR(64) NOT NULL,
+      provider_name VARCHAR(64) NOT NULL, model_name VARCHAR(128) NULL, status VARCHAR(32) NOT NULL DEFAULT 'success',
+      operation_units INT NOT NULL DEFAULT 1, tokens_used INT NOT NULL DEFAULT 0, duration_ms INT NOT NULL DEFAULT 0,
+      error_message TEXT NULL, created_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_ai_idemp (idempotency_key), INDEX idx_el_ai_user_op (user_id, operation_type, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_validation_results (
+      id VARCHAR(128) PRIMARY KEY, assessment_id VARCHAR(128) NOT NULL, question_id VARCHAR(128) NULL,
+      overall_status VARCHAR(32) NOT NULL DEFAULT 'passed', checks_json LONGTEXT NOT NULL,
+      validated_by VARCHAR(128) NOT NULL, validation_mode VARCHAR(32) NOT NULL DEFAULT 'rule_based',
+      created_at VARCHAR(64) NOT NULL, INDEX idx_el_val_assess (assessment_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
   // Views for MySQL
   await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
   await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
@@ -1269,6 +1365,79 @@ export async function initializeDatabase(): Promise<void> {
     CREATE TABLE IF NOT EXISTS elearning_audit_logs (
       id TEXT PRIMARY KEY, acting_user_id TEXT NOT NULL, acting_role TEXT NOT NULL, action TEXT NOT NULL,
       entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL
+    )
+  `;
+
+  // Smart Assessment Builder Tables (Postgres)
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS subtopic TEXT`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS age_group TEXT`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS assessment_type TEXT NOT NULL DEFAULT 'mcq'`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'English'`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS learning_objectives TEXT`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS total_marks DOUBLE PRECISION NOT NULL DEFAULT 10`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS marks_per_question DOUBLE PRECISION NOT NULL DEFAULT 1`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS word_limit INTEGER`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS reference_material TEXT`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS source_mode TEXT NOT NULL DEFAULT 'manual'`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS source_document_id TEXT`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'draft'`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_by TEXT`;
+  await sql`ALTER TABLE elearning_assessments ADD COLUMN IF NOT EXISTS approved_at TEXT`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_documents (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, owner_role TEXT NOT NULL, assessment_id TEXT,
+      original_filename TEXT NOT NULL, sanitized_name TEXT NOT NULL, storage_path TEXT NOT NULL,
+      mime_type TEXT NOT NULL, file_size_bytes BIGINT NOT NULL DEFAULT 0, source_kind TEXT NOT NULL DEFAULT 'upload',
+      page_count INTEGER NOT NULL DEFAULT 1, retention_days INTEGER NOT NULL DEFAULT 90,
+      status TEXT NOT NULL DEFAULT 'uploaded', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_source_pages (
+      id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES elearning_source_documents(id) ON DELETE CASCADE,
+      page_number INTEGER NOT NULL DEFAULT 1, rotation_deg INTEGER NOT NULL DEFAULT 0, ocr_engine TEXT,
+      raw_ocr_text TEXT, approved_text TEXT, confidence_score DOUBLE PRECISION, uncertain_markers TEXT,
+      is_handwritten BOOLEAN NOT NULL DEFAULT false, is_approved BOOLEAN NOT NULL DEFAULT false,
+      approved_by TEXT, approved_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      UNIQUE (document_id, page_number)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_templates (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, template_name TEXT NOT NULL,
+      assessment_type TEXT NOT NULL DEFAULT 'mcq', mapping_json TEXT NOT NULL,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (owner_id, template_name)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_jobs (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, assessment_id TEXT, filename TEXT NOT NULL,
+      worksheet_name TEXT, total_rows INTEGER NOT NULL DEFAULT 0, valid_rows INTEGER NOT NULL DEFAULT 0,
+      invalid_rows INTEGER NOT NULL DEFAULT 0, imported_rows INTEGER NOT NULL DEFAULT 0,
+      mapping_json TEXT, status TEXT NOT NULL DEFAULT 'validated', created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_import_errors (
+      id TEXT PRIMARY KEY, import_job_id TEXT NOT NULL REFERENCES elearning_import_jobs(id) ON DELETE CASCADE,
+      row_number INTEGER NOT NULL, error_reason TEXT NOT NULL, raw_row_json TEXT, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_ai_generation_logs (
+      id TEXT PRIMARY KEY, idempotency_key TEXT UNIQUE, user_id TEXT NOT NULL, user_role TEXT NOT NULL,
+      assessment_id TEXT, operation_type TEXT NOT NULL, provider_name TEXT NOT NULL, model_name TEXT,
+      status TEXT NOT NULL DEFAULT 'success', operation_units INTEGER NOT NULL DEFAULT 1,
+      tokens_used INTEGER NOT NULL DEFAULT 0, duration_ms INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_validation_results (
+      id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, question_id TEXT, overall_status TEXT NOT NULL DEFAULT 'passed',
+      checks_json TEXT NOT NULL, validated_by TEXT NOT NULL, validation_mode TEXT NOT NULL DEFAULT 'rule_based',
+      created_at TEXT NOT NULL
     )
   `;
 

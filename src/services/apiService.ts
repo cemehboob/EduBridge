@@ -855,6 +855,88 @@ class ApiService {
     getAuditLogs: async (): Promise<any[]> => {
       const res = await this.request<{ success: boolean; logs: any[] }>('/elearning/audit-logs');
       return res.logs || [];
+    },
+    builder: {
+      getProviderStatus: async (): Promise<any> => {
+        return this.request('/elearning/builder/providers/public');
+      },
+      getMyUsage: async (): Promise<any> => {
+        return this.request('/elearning/builder/usage/me');
+      },
+      getAdminConfig: async (): Promise<any> => {
+        return this.request('/elearning/builder/admin/config');
+      },
+      saveAdminConfig: async (payload: { providers?: any; limits?: any }): Promise<any> => {
+        return this.request('/elearning/builder/admin/config', {
+          method: 'PUT',
+          body: JSON.stringify(payload)
+        });
+      },
+      generateParagraph: async (payload: any): Promise<any> => {
+        return this.request('/elearning/builder/ai/generate-paragraph', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      generateQuestionsFromText: async (payload: any): Promise<any> => {
+        return this.request('/elearning/builder/ai/generate-questions-from-text', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      uploadDocument: async (payload: any): Promise<any> => {
+        return this.request('/elearning/builder/documents/upload', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      listDocuments: async (): Promise<any[]> => {
+        const res = await this.request<{ success: boolean; documents: any[] }>('/elearning/builder/documents');
+        return res.documents || [];
+      },
+      logOcrPage: async (docId: string, pageNumber: number, payload: any): Promise<any> => {
+        return this.request(`/elearning/builder/documents/${encodeURIComponent(docId)}/pages/${pageNumber}/ocr-log`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      approveOcrPage: async (docId: string, pageNumber: number, approvedText: string): Promise<any> => {
+        return this.request(`/elearning/builder/documents/${encodeURIComponent(docId)}/pages/${pageNumber}/approve`, {
+          method: 'PUT',
+          body: JSON.stringify({ approvedText })
+        });
+      },
+      getImportTemplates: async (): Promise<any[]> => {
+        const res = await this.request<{ success: boolean; templates: any[] }>('/elearning/builder/import/templates');
+        return res.templates || [];
+      },
+      saveImportTemplate: async (payload: any): Promise<any> => {
+        return this.request('/elearning/builder/import/templates', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      deleteImportTemplate: async (id: string): Promise<any> => {
+        return this.request(`/elearning/builder/import/templates/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      },
+      recordImportJob: async (payload: any): Promise<any> => {
+        return this.request('/elearning/builder/import/jobs', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      saveValidation: async (assessmentId: string, payload: any): Promise<any> => {
+        return this.request(`/elearning/builder/assessments/${encodeURIComponent(assessmentId)}/validate`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      approveAssessment: async (assessmentId: string, approvalStatus: 'approved' | 'published' | 'reviewed'): Promise<any> => {
+        return this.request(`/elearning/builder/assessments/${encodeURIComponent(assessmentId)}/approve`, {
+          method: 'POST',
+          body: JSON.stringify({ approvalStatus })
+        });
+      }
     }
   };
 }

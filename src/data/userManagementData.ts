@@ -1547,5 +1547,42 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'guide_smart_assessment_builder',
+    title: 'Smart Assessment Builder: CSV/Excel Import, Free AI, OCR & Camera',
+    category: 'Exam Prep & Security',
+    icon: 'Sparkles',
+    minRole: 'teacher',
+    summary: 'Create assessments manually, via CSV/Excel dynamic column mapping, free AI paragraph/question generation, or PDF/Image/Camera OCR — with full offline/AI-disabled resilience.',
+    keywords: ['smart assessment builder', 'csv import', 'excel import', 'free ai', 'ocr', 'camera capture', 'huggingface', 'ollama', 'tesseract'],
+    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
+    screenshotCaption: 'EduBridge Smart Assessment Builder: Manual, CSV/Excel Import, Free AI, OCR & Camera Capture.',
+    contentSections: [
+      {
+        heading: '1. Manual-First & AI-Independent Design',
+        text: 'Every core assessment function (manual creation, CSV/Excel import, validation, approval, assignment, submission, grading) operates normally even when all AI and OCR providers are disabled.',
+        steps: [
+          'Configure Title, Subject, Topic, Subtopic, Grade, Age Group, Assessment Type, Difficulty, Language, Marks, Duration, and Word Limit.',
+          'Use Manual Questions anytime at 0 AI operation cost; drafts auto-save locally to prevent data loss.'
+        ]
+      },
+      {
+        heading: '2. CSV / Excel Dynamic Import & Templates',
+        text: 'Upload .csv, .xlsx, or .xls files, select worksheets, map columns dynamically, save reusable mapping templates, and review valid vs. invalid rows separately before importing.',
+        steps: [
+          'Paragraph Writing and Speaking imports do not require MCQ options.',
+          'Listening assessments require a playable audio URL before publication.'
+        ]
+      },
+      {
+        heading: '3. Free AI, PDF/Camera OCR & Admin Controls',
+        text: 'Administrators configure free providers (Hugging Face, Ollama, or Free-Tier Gemini) and daily limits (default 5 AI ops and 5 OCR ops/day for Teachers and Parents) with zero automatic paid fallback.',
+        steps: [
+          'AI-generated paragraphs and OCR-extracted text must be reviewed, edited, and explicitly approved before generating questions.',
+          'Run Smart Educational Validation before approving and assigning assessments.'
+        ]
+      }
+    ]
   }
 ];

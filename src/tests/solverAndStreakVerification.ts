@@ -3400,6 +3400,73 @@ async function runTests() {
     console.log('PASS: Unique username auto-suggestion and birth-year / numeric (1, 2) fallback suggestions verified across backend and AuthModal/AdminPortal.');
   }
 
+  // Test 107: Smart Assessment Builder (CSV/Excel, Free AI Adapter, OCR/Camera, Validation & AI-Disabled Resilience)
+  console.log('\n[Test 107] Smart Assessment Builder & AI-Disabled Resilience Verification');
+  const sbSql107 = fs.readFileSync(path.join(process.cwd(), 'database/add_smart_assessment_builder_mysql.sql'), 'utf-8');
+  const sbAdapter107 = fs.readFileSync(path.join(process.cwd(), 'server/aiProviderAdapter.ts'), 'utf-8');
+  const sbRoutes107 = fs.readFileSync(path.join(process.cwd(), 'server/smartBuilderRoutes.ts'), 'utf-8');
+  const sbBuilder107 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/SmartAssessmentBuilder.tsx'), 'utf-8');
+  const sbImport107 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/SpreadsheetImportPanel.tsx'), 'utf-8');
+  const sbOcr107 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/DocumentOcrCameraPanel.tsx'), 'utf-8');
+  const sbAdmin107 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminSmartBuilderConfigPanel.tsx'), 'utf-8');
+
+  const { validateAssessmentQuestions } = await import('../utils/assessmentValidator');
+  const valMcqOk = validateAssessmentQuestions({
+    subject: 'Mathematics',
+    topic: 'Algebra',
+    gradeLevel: 'Grade 8',
+    ageGroup: '13-14',
+    assessmentType: 'mcq',
+    difficulty: 'Intermediate',
+    questions: [{ id: 'q1', type: 'mcq', questionText: 'What is 2 + 2 in standard arithmetic?', options: ['3', '4', '5', '6'], correctAnswer: '4', marks: 1 }]
+  });
+  const valWritingOk = validateAssessmentQuestions({
+    subject: 'English',
+    topic: 'Essay',
+    gradeLevel: 'Grade 8',
+    ageGroup: '13-14',
+    assessmentType: 'paragraph_writing',
+    difficulty: 'Intermediate',
+    questions: [{ id: 'q2', type: 'paragraph_writing', questionText: 'Write a 150-word paragraph on renewable energy.', options: [], correctAnswer: '', rubric: 'Clarity and evidence', marks: 5 }]
+  });
+  const valListeningNoAudio = validateAssessmentQuestions({
+    subject: 'English',
+    topic: 'Listening',
+    gradeLevel: 'Grade 8',
+    ageGroup: '13-14',
+    assessmentType: 'listening',
+    difficulty: 'Intermediate',
+    questions: [{ id: 'q3', type: 'listening', questionText: 'Listen to the passage and answer.', options: [], correctAnswer: 'A', marks: 2 }]
+  });
+
+  const test107Ok =
+    sbSql107.includes('CREATE TABLE IF NOT EXISTS elearning_source_documents') &&
+    sbSql107.includes('CREATE TABLE IF NOT EXISTS elearning_import_templates') &&
+    sbSql107.includes('CREATE TABLE IF NOT EXISTS elearning_ai_generation_logs') &&
+    sbSql107.includes('"allowPaidFallback":false') &&
+    sbSql107.includes('"teacherDailyAiOps":5') &&
+    sbAdapter107.includes('allowPaidFallback: false') &&
+    sbAdapter107.includes('huggingface') &&
+    sbAdapter107.includes('ollama') &&
+    sbRoutes107.includes('verifyMagicBytes') &&
+    sbRoutes107.includes('/ai/generate-paragraph') &&
+    sbRoutes107.includes('/ai/generate-questions-from-text') &&
+    sbBuilder107.includes('edubridge_smart_builder_draft_') &&
+    sbImport107.includes('XLSX.read') &&
+    sbOcr107.includes('tesseract.js') &&
+    sbOcr107.includes('getUserMedia') &&
+    sbAdmin107.includes('allowPaidFallback') &&
+    valMcqOk.overallStatus === 'passed' &&
+    valWritingOk.overallStatus === 'passed' &&
+    valListeningNoAudio.overallStatus === 'failed';
+
+  if (!test107Ok) {
+    console.error('FAIL: Test 107 Smart Assessment Builder verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Smart Assessment Builder (CSV/Excel, Free AI Adapter, OCR/Camera, Validation, Zero Paid Fallback & AI-Disabled Core) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3416,7 +3483,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 106 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 107 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

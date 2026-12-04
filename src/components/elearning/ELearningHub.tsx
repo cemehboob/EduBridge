@@ -24,6 +24,7 @@ import { sound } from '../../utils/audio';
 import { CentralizedTaskWidget } from './CentralizedTaskWidget';
 import { StudentTaskRunnerModal } from './StudentTaskRunnerModal';
 import { AnalyticsExportPanel } from './AnalyticsExportPanel';
+import { SmartAssessmentBuilder } from './SmartAssessmentBuilder';
 
 interface ELearningHubProps {
   currentUser: UserAccount | null;
@@ -561,132 +562,12 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
       {/* 3. ASSESSMENTS & AI BUILDER TAB */}
       {activeTab === 'assessments' && isCreator && (
         <div className="space-y-6">
-          <form onSubmit={handleSaveAssessment} className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4 text-xs">
-            <h3 className="font-black text-slate-900 text-base">Create Custom Assessment (Manual + AI Draft Approval)</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input type="text" required value={asmTitle} onChange={(e) => setAsmTitle(e.target.value)} placeholder="Assessment Title" className="px-3 py-2 rounded-xl border border-slate-300" />
-              <input type="text" required value={asmSubject} onChange={(e) => setAsmSubject(e.target.value)} placeholder="Subject" className="px-3 py-2 rounded-xl border border-slate-300" />
-              <input type="text" value={asmTopic} onChange={(e) => setAsmTopic(e.target.value)} placeholder="Topic (e.g. Algebra)" className="px-3 py-2 rounded-xl border border-slate-300" />
-              <input type="text" value={asmGrade} onChange={(e) => setAsmGrade(e.target.value)} placeholder="Class/Grade (e.g. Grade 8)" className="px-3 py-2 rounded-xl border border-slate-300" />
-              <select value={asmDifficulty} onChange={(e) => setAsmDifficulty(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
-                <option value="Beginner">Beginner</option>
-                <option value="Intermediate">Intermediate</option>
-                <option value="Advanced">Advanced</option>
-              </select>
-              <select value={asmCategory} onChange={(e) => setAsmCategory(e.target.value as any)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white">
-                <option value="quiz">Quiz</option>
-                <option value="sample_test">Sample Test</option>
-                <option value="mock_test">Mock Test</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input type="text" value={asmInstructions} onChange={(e) => setAsmInstructions(e.target.value)} placeholder="Instructions..." className="px-3 py-2 rounded-xl border border-slate-300" />
-              <input type="number" min={5} value={asmDuration} onChange={(e) => setAsmDuration(Number(e.target.value))} placeholder="Duration (min)" className="px-3 py-2 rounded-xl border border-slate-300" />
-            </div>
-
-            {/* AI Question Generator */}
-            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-black text-indigo-950 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
-                  <span>AI Question Generator (Saved as Draft for Approval)</span>
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <input type="number" min={1} max={15} value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))} className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white" title="Count" />
-                <select value={aiFormat} onChange={(e) => setAiFormat(e.target.value as any)} className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white">
-                  <option value="mcq">MCQ</option>
-                  <option value="true_false">True / False</option>
-                  <option value="written">Written / Short Answer</option>
-                </select>
-                <input type="text" value={aiLanguage} onChange={(e) => setAiLanguage(e.target.value)} placeholder="Language" className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white" />
-                <input type="text" value={aiObjectives} onChange={(e) => setAiObjectives(e.target.value)} placeholder="Learning objectives..." className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-white" />
-              </div>
-              <button
-                type="button"
-                disabled={aiGenerating}
-                onClick={handleAiGenerate}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${aiGenerating ? 'animate-spin' : ''}`} />
-                <span>{aiGenerating ? 'Generating Draft Questions...' : 'Generate AI Draft Questions'}</span>
-              </button>
-            </div>
-
-            {/* Manual Question Adder */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <span className="font-bold text-slate-800 block">Add Manual Question</span>
-              <input type="text" value={manText} onChange={(e) => setManText(e.target.value)} placeholder="Question text..." className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input type="text" value={manOpts} onChange={(e) => setManOpts(e.target.value)} placeholder="Comma-separated options" className="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-                <input type="text" value={manCorrect} onChange={(e) => setManCorrect(e.target.value)} placeholder="Correct answer" className="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!manText.trim()) return;
-                  setDraftQuestions((prev) => [
-                    ...prev,
-                    {
-                      id: `mq_${Date.now()}`,
-                      type: 'mcq',
-                      questionText: manText.trim(),
-                      options: manOpts.split(',').map((s) => s.trim()).filter(Boolean),
-                      correctAnswer: manCorrect.trim(),
-                      marks: 1,
-                      draftApproved: true
-                    }
-                  ]);
-                  setManText('');
-                }}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Question to Draft ({draftQuestions.length})</span>
-              </button>
-            </div>
-
-            {/* Draft Preview & Approval */}
-            {draftQuestions.length > 0 && (
-              <div className="space-y-2">
-                <span className="font-bold text-slate-800 block">Draft Questions Preview ({draftQuestions.length})</span>
-                {draftQuestions.map((dq, idx) => (
-                  <div key={dq.id || idx} className="p-3 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-bold text-slate-900">Q{idx + 1}. {dq.questionText}</span>
-                      <span className="text-[11px] text-emerald-700 block">Answer: {String(dq.correctAnswer)}</span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <label className="flex items-center gap-1 text-[11px] font-bold">
-                        <input
-                          type="checkbox"
-                          checked={dq.draftApproved !== false}
-                          onChange={(e) =>
-                            setDraftQuestions((prev) =>
-                              prev.map((item, i) => (i === idx ? { ...item, draftApproved: e.target.checked } : item))
-                            )
-                          }
-                        />
-                        Approve
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setDraftQuestions((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-rose-600 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <button type="submit" className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
-              Save Versioned Assessment
-            </button>
-          </form>
+          <SmartAssessmentBuilder
+            userId={currentUser?.id || 'creator'}
+            onAssessmentSaved={() => loadAll()}
+            onNotice={(msg) => setNotice(msg)}
+            onError={(msg) => setErrorMsg(msg)}
+          />
 
           {/* Owned & Shared Assessments */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

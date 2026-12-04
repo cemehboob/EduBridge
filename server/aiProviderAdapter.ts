@@ -1,0 +1,340 @@
+import { DbStorage } from './db';
+
+export type FreeAiProviderName = 'huggingface' | 'ollama' | 'gemini_free';
+
+export interface ProviderConfigEntry {
+  enabled: boolean;
+  model: string;
+  endpoint: string;
+  timeoutMs: number;
+  maxRetries: number;
+}
+
+export interface SmartBuilderProvidersConfig {
+  aiEnabled: boolean;
+  ocrEnabled: boolean;
+  allowPaidFallback: false; // Enforced false: never silently switch to paid providers
+  defaultAiProvider: FreeAiProviderName;
+  providers: Record<FreeAiProviderName, ProviderConfigEntry>;
+  ocr: {
+    defaultEngine: 'tesseract_local';
+    allowHandwritingExperimental: boolean;
+    maxFileSizeMb: number;
+    allowedExtensions: string[];
+  };
+}
+
+export interface SmartBuilderUsageLimitsConfig {
+  enabled: boolean;
+  timezone: string;
+  teacherDailyAiOps: number;
+  parentDailyAiOps: number;
+  teacherDailyOcrOps: number;
+  parentDailyOcrOps: number;
+  operationLimits: Record<string, number>;
+  userOverrides: Record<string, { dailyAiOps?: number; dailyOcrOps?: number }>;
+}
+
+export const DEFAULT_PROVIDERS_CONFIG: SmartBuilderProvidersConfig = {
+  aiEnabled: true,
+  ocrEnabled: true,
+  allowPaidFallback: false,
+  defaultAiProvider: 'huggingface',
+  providers: {
+    huggingface: {
+      enabled: true,
+      model: 'Qwen/Qwen2.5-7B-Instruct',
+      endpoint: 'https://router.huggingface.co/v1/chat/completions',
+      timeoutMs: 25000,
+      maxRetries: 1
+    },
+    ollama: {
+      enabled: false,
+      model: 'llama3.2',
+      endpoint: 'http://localhost:11434/api/chat',
+      timeoutMs: 30000,
+      maxRetries: 1
+    },
+    gemini_free: {
+      enabled: false,
+      model: 'gemini-2.5-flash',
+      endpoint: 'https://generativelanguage.googleapis.com',
+      timeoutMs: 20000,
+      maxRetries: 1
+    }
+  },
+  ocr: {
+    defaultEngine: 'tesseract_local',
+    allowHandwritingExperimental: true,
+    maxFileSizeMb: 10,
+    allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']
+  }
+};
+
+export const DEFAULT_USAGE_LIMITS_CONFIG: SmartBuilderUsageLimitsConfig = {
+  enabled: true,
+  timezone: 'UTC',
+  teacherDailyAiOps: 5,
+  parentDailyAiOps: 5,
+  teacherDailyOcrOps: 5,
+  parentDailyOcrOps: 5,
+  operationLimits: {
+    paragraph_gen: 5,
+    question_gen: 5,
+    question_regen: 5,
+    ocr_document: 5,
+    ocr_question_gen: 5,
+    ai_validation: 5
+  },
+  userOverrides: {}
+};
+
+export async function getSmartBuilderProvidersConfig(): Promise<SmartBuilderProvidersConfig> {
+  try {
+    const saved = await DbStorage.getConfiguration('smart_builder_providers');
+    if (saved && typeof saved === 'object') {
+      return {
+        ...DEFAULT_PROVIDERS_CONFIG,
+        ...saved,
+        allowPaidFallback: false,
+        providers: {
+          huggingface: { ...DEFAULT_PROVIDERS_CONFIG.providers.huggingface, ...(saved.providers?.huggingface || {}) },
+          ollama: { ...DEFAULT_PROVIDERS_CONFIG.providers.ollama, ...(saved.providers?.ollama || {}) },
+          gemini_free: { ...DEFAULT_PROVIDERS_CONFIG.providers.gemini_free, ...(saved.providers?.gemini_free || {}) }
+        },
+        ocr: { ...DEFAULT_PROVIDERS_CONFIG.ocr, ...(saved.ocr || {}) }
+      };
+    }
+  } catch {}
+  return DEFAULT_PROVIDERS_CONFIG;
+}
+
+export async function getSmartBuilderUsageLimitsConfig(): Promise<SmartBuilderUsageLimitsConfig> {
+  try {
+    const saved = await DbStorage.getConfiguration('smart_builder_usage_limits');
+    if (saved && typeof saved === 'object') {
+      return {
+        ...DEFAULT_USAGE_LIMITS_CONFIG,
+        ...saved,
+        operationLimits: { ...DEFAULT_USAGE_LIMITS_CONFIG.operationLimits, ...(saved.operationLimits || {}) },
+        userOverrides: saved.userOverrides || {}
+      };
+    }
+  } catch {}
+  return DEFAULT_USAGE_LIMITS_CONFIG;
+}
+
+export interface AiAdapterResult<T> {
+  ok: boolean;
+  data?: T;
+  providerUsed: string;
+  modelUsed: string;
+  tokensUsed: number;
+  durationMs: number;
+  unavailable?: boolean;
+  error?: string;
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(3000, Math.min(60000, timeoutMs)));
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Calls only the administrator-enabled free AI provider.
+ * Never silently falls back to any paid service.
+ */
+export async function invokeFreeAiText(prompt: string, systemInstruction: string): Promise<AiAdapterResult<string>> {
+  const started = Date.now();
+  const cfg = await getSmartBuilderProvidersConfig();
+
+  if (!cfg.aiEnabled) {
+    return {
+      ok: false,
+      unavailable: true,
+      providerUsed: 'disabled',
+      modelUsed: 'none',
+      tokensUsed: 0,
+      durationMs: Date.now() - started,
+      error: 'AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel.'
+    };
+  }
+
+  const providerName = cfg.defaultAiProvider;
+  const pCfg = cfg.providers[providerName];
+  if (!pCfg || !pCfg.enabled) {
+    return {
+      ok: false,
+      unavailable: true,
+      providerUsed: providerName,
+      modelUsed: pCfg?.model || 'none',
+      tokensUsed: 0,
+      durationMs: Date.now() - started,
+      error: `Selected free AI provider "${providerName}" is disabled. Enable an approved free provider in Admin settings or continue manually.`
+    };
+  }
+
+  const maxAttempts = Math.min(2, Math.max(1, Number(pCfg.maxRetries || 0) + 1));
+  let lastError = 'Free AI provider did not respond.';
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      if (providerName === 'huggingface') {
+        const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '').trim();
+        if (!hfToken) {
+          return {
+            ok: false,
+            unavailable: true,
+            providerUsed: 'huggingface',
+            modelUsed: pCfg.model,
+            tokensUsed: 0,
+            durationMs: Date.now() - started,
+            error: 'HF_TOKEN is not configured on the server. Add a free Hugging Face token or write/import questions manually.'
+          };
+        }
+        const res = await fetchWithTimeout(
+          pCfg.endpoint,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${hfToken}`
+            },
+            body: JSON.stringify({
+              model: pCfg.model,
+              messages: [
+                { role: 'system', content: systemInstruction },
+                { role: 'user', content: prompt }
+              ],
+              temperature: 0.35,
+              max_tokens: 1800
+            })
+          },
+          pCfg.timeoutMs
+        );
+        if (!res.ok) {
+          lastError = `Hugging Face free inference returned HTTP ${res.status}.`;
+          continue;
+        }
+        const json: any = await res.json();
+        const text = json?.choices?.[0]?.message?.content || '';
+        if (!text.trim()) {
+          lastError = 'Hugging Face returned an empty response.';
+          continue;
+        }
+        return {
+          ok: true,
+          data: text.trim(),
+          providerUsed: 'huggingface',
+          modelUsed: pCfg.model,
+          tokensUsed: Number(json?.usage?.total_tokens || Math.ceil((prompt.length + text.length) / 4)),
+          durationMs: Date.now() - started
+        };
+      }
+
+      if (providerName === 'ollama') {
+        const endpoint = (process.env.OLLAMA_BASE_URL ? `${process.env.OLLAMA_BASE_URL.replace(/\/$/, '')}/api/chat` : pCfg.endpoint);
+        const res = await fetchWithTimeout(
+          endpoint,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: pCfg.model,
+              stream: false,
+              messages: [
+                { role: 'system', content: systemInstruction },
+                { role: 'user', content: prompt }
+              ]
+            })
+          },
+          pCfg.timeoutMs
+        );
+        if (!res.ok) {
+          lastError = `Ollama endpoint returned HTTP ${res.status}.`;
+          continue;
+        }
+        const json: any = await res.json();
+        const text = json?.message?.content || '';
+        if (!text.trim()) {
+          lastError = 'Ollama returned an empty response.';
+          continue;
+        }
+        return {
+          ok: true,
+          data: text.trim(),
+          providerUsed: 'ollama',
+          modelUsed: pCfg.model,
+          tokensUsed: Number((json?.prompt_eval_count || 0) + (json?.eval_count || 0)) || Math.ceil((prompt.length + text.length) / 4),
+          durationMs: Date.now() - started
+        };
+      }
+
+      if (providerName === 'gemini_free') {
+        const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+        if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+          return {
+            ok: false,
+            unavailable: true,
+            providerUsed: 'gemini_free',
+            modelUsed: pCfg.model,
+            tokensUsed: 0,
+            durationMs: Date.now() - started,
+            error: 'GEMINI_API_KEY is not configured in server environment. Continue manually or configure Hugging Face / Ollama.'
+          };
+        }
+        const url = `${pCfg.endpoint.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(pCfg.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetchWithTimeout(
+          url,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.35, maxOutputTokens: 2048 }
+            })
+          },
+          pCfg.timeoutMs
+        );
+        if (!res.ok) {
+          lastError = `Gemini free-tier returned HTTP ${res.status}.`;
+          continue;
+        }
+        const json: any = await res.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!text.trim()) {
+          lastError = 'Gemini free-tier returned an empty response.';
+          continue;
+        }
+        return {
+          ok: true,
+          data: text.trim(),
+          providerUsed: 'gemini_free',
+          modelUsed: pCfg.model,
+          tokensUsed: Number(json?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4)),
+          durationMs: Date.now() - started
+        };
+      }
+    } catch (err: any) {
+      lastError = err?.name === 'AbortError'
+        ? `Provider "${providerName}" timed out after ${pCfg.timeoutMs}ms.`
+        : err?.message || 'Network error calling free AI provider.';
+    }
+  }
+
+  return {
+    ok: false,
+    unavailable: true,
+    providerUsed: providerName,
+    modelUsed: pCfg.model,
+    tokensUsed: 0,
+    durationMs: Date.now() - started,
+    error: `${lastError} Your draft has been preserved — you can edit manually or retry later.`
+  };
+}

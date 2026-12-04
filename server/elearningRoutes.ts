@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { DbStorage } from './db';
 import { ELearningStorage } from './elearningStorage';
 import { EmailService } from './emailService';
+import { createSmartBuilderRouter } from './smartBuilderRoutes';
 
 export interface ELearningDeps {
   resolveActor: (req: any) => Promise<{ id: string; name: string; role: string } | null>;
@@ -1208,6 +1209,8 @@ export function createELearningRouter(deps: ELearningDeps): Router {
       });
     }
   }
+
+  router.use('/builder', createSmartBuilderRouter({ resolveActor: deps.resolveActor, withScopeLock: deps.withScopeLock }));
 
   return router;
 }
