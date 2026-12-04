@@ -17,6 +17,7 @@ import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
+import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 
 interface TeacherPortalProps {
   assignments: CourseAssignment[];
@@ -212,6 +213,18 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
               </div>
             )}
           </div>
+
+          {/* Linked Students Attempted Tests & Individual Answers */}
+          {linkedStudents.map((st) => (
+            <StudentTestReviewPanel
+              key={`review_${st.id}`}
+              studentId={st.id}
+              studentName={st.name}
+              activities={st.activities || []}
+              questionAttempts={st.questionAttempts}
+              writtenResponses={st.writtenResponses}
+            />
+          ))}
         </div>
       )}
 

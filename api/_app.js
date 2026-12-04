@@ -12823,14 +12823,150 @@ function generatePracticeTestsBatch(batchIndex, executionTimestamp) {
 			sampleAnswer: "I would like to discuss open-source local language models running on edge silicon. Unlike cloud dependencies that introduce latency and data privacy risks, having a 4-bit quantized tutor running locally on my personal machine has transformed my study efficiency, providing instant Socratic feedback on calculus proofs and linguistic nuance without requiring continuous internet connectivity.",
 			explanation: "Model Band 9 speaking performance demonstrating fluency, natural discourse markers, and rich academic vocabulary.",
 			questions: buildTenPracticeTestQuestions(`pt_daily_cam_batch_${batchIndex}_05`, "Speaking", pt5Subject, "Describe a recent scientific or technological innovation that has positively impacted your daily routine.", void 0, void 0, "Model Band 9 speaking performance demonstrating fluency, discourse markers, and academic vocabulary.")
-		}
+		},
+		...buildLifeDomainPracticeTests(batchIndex, ts, dt)
 	].map((test) => ({
 		...test,
-		questions: test.questions.map((q) => ({
+		questions: (test.questions || []).map((q) => ({
 			...q,
 			options: q.options ? shuffleOptions(q.options, q.correctAnswer) : void 0
 		}))
 	}));
+}
+var ALL_FORMS_OF_LIFE_TOPICS = [
+	{
+		domain: "Economics & Small Business",
+		examStandard: "IELTS",
+		category: "IELTS Academic",
+		module: "Reading",
+		subject: "Microfinance & Community Cooperatives",
+		passage: "Neighborhood credit cooperatives empower artisans, tailors, and market vendors by pooling modest weekly savings into low-interest working capital, enabling family enterprises to stabilize inventory without predatory debt.",
+		prompt: "How do neighborhood credit cooperatives primarily strengthen local family businesses?",
+		options: [
+			"By pooling member savings into affordable, low-interest working capital",
+			"By replacing all retail shops with government-owned warehouses",
+			"By prohibiting artisans from selling goods outside their district",
+			"By requiring collateral equal to triple the loan value"
+		],
+		correctAnswer: "By pooling member savings into affordable, low-interest working capital",
+		explanation: "The passage highlights that pooling modest weekly savings provides low-interest working capital and protects vendors from predatory debt."
+	},
+	{
+		domain: "Arts, Heritage & Architecture",
+		examStandard: "PTE",
+		category: "IELTS Academic",
+		module: "Listening",
+		subject: "Courtyard Architecture & Passive Cooling",
+		passage: "Traditional Gulf and Mediterranean courtyard homes orient shaded verandas around central water basins and wind-catchers, naturally lowering indoor afternoon temperatures by several degrees without mechanical air conditioning.",
+		prompt: "What architectural feature helps traditional courtyard residences reduce indoor heat naturally?",
+		options: [
+			"Shaded verandas surrounding central water basins and wind-catchers",
+			"Sealed glass facades facing direct afternoon sunlight",
+			"Underground diesel generators powering rooftop fans",
+			"Eliminating all interior windows and doorways"
+		],
+		correctAnswer: "Shaded verandas surrounding central water basins and wind-catchers",
+		explanation: "Shaded verandas, central water basins, and wind-catchers work together to create passive evaporative cooling and cross-ventilation."
+	},
+	{
+		domain: "Healthcare & Daily Wellness",
+		examStandard: "OET",
+		category: "IELTS General Training",
+		module: "Reading",
+		subject: "Preventive Nutrition & Sleep Hygiene",
+		passage: "Consistent sleep schedules, morning daylight exposure, and balanced meals rich in fiber and micronutrients regulate circadian hormones, improving daytime concentration, cardiovascular resilience, and emotional steadiness across all age groups.",
+		prompt: "Which combination of daily habits most directly supports circadian hormone regulation?",
+		options: [
+			"Regular sleep timing, morning daylight exposure, and balanced nutrition",
+			"Skipping breakfast and working under bright screens after midnight",
+			"Replacing all water intake with caffeinated energy drinks",
+			"Sleeping only on weekends to compensate for weekday fatigue"
+		],
+		correctAnswer: "Regular sleep timing, morning daylight exposure, and balanced nutrition",
+		explanation: "Consistent sleep schedules, morning daylight, and nutrient-dense meals align circadian rhythms and support focus and resilience."
+	},
+	{
+		domain: "History, Civics & Public Life",
+		examStandard: "TOEFL",
+		category: "IELTS Academic",
+		module: "Writing",
+		subject: "Public Libraries & Civic Literacy",
+		passage: "Beyond lending books, modern municipal libraries serve as inclusive civic hubs offering adult literacy workshops, legal aid clinics, multilingual story hours, and quiet study spaces for students from every socioeconomic background.",
+		prompt: "Write a structured response evaluating why municipal libraries remain vital civic institutions in digital-first cities.",
+		options: [
+			"They provide equitable learning spaces, literacy programs, and community services for all residents",
+			"They only store archival newspapers for university historians",
+			"They restrict entry to licensed academic researchers",
+			"They charge commercial membership fees comparable to private clubs"
+		],
+		correctAnswer: "They provide equitable learning spaces, literacy programs, and community services for all residents",
+		explanation: "Strong responses address equitable access, lifelong literacy, community cohesion, and bridging the digital divide."
+	},
+	{
+		domain: "Agriculture & Culinary Culture",
+		examStandard: "DET",
+		category: "IELTS General Training",
+		module: "Speaking",
+		subject: "Seasonal Farming & Heritage Cuisine",
+		passage: "Regional culinary traditions preserve agricultural biodiversity by celebrating heirloom grains, drought-tolerant legumes, and seasonal produce passed down through family kitchens and local harvest festivals.",
+		prompt: "Describe a traditional dish or food custom from your community and explain how it brings people together.",
+		options: [
+			"Family recipes preserve local ingredients and strengthen intergenerational social bonds",
+			"Processed fast food has completely replaced all regional recipes",
+			"Seasonal cooking ignores local climate and harvest cycles",
+			"Traditional kitchens avoid sharing meals during community gatherings"
+		],
+		correctAnswer: "Family recipes preserve local ingredients and strengthen intergenerational social bonds",
+		explanation: "Band 8–9 speaking responses connect sensory food details, cultural memory, and community hospitality."
+	},
+	{
+		domain: "Psychology, Education & Sports",
+		examStandard: "Cambridge English",
+		category: "IELTS Academic",
+		module: "Reading",
+		subject: "Team Sports & Youth Resilience",
+		passage: "Participation in community athletics teaches young people how to navigate setbacks constructively, communicate under pressure, and balance individual ambition with shared team responsibility.",
+		prompt: "What key life skill does community sports participation cultivate alongside physical fitness?",
+		options: [
+			"Constructive resilience during setbacks and collaborative communication",
+			"Avoiding all teamwork in favor of isolated practice",
+			"Ignoring coaching feedback during competitive matches",
+			"Prioritizing winning over sportsmanship and health"
+		],
+		correctAnswer: "Constructive resilience during setbacks and collaborative communication",
+		explanation: "The text emphasizes navigating setbacks, communicating under pressure, and balancing personal effort with team responsibility."
+	}
+];
+function buildLifeDomainPracticeTests(batchIndex, ts, dt) {
+	const startIdx = batchIndex * 2 % ALL_FORMS_OF_LIFE_TOPICS.length;
+	return [
+		ALL_FORMS_OF_LIFE_TOPICS[startIdx],
+		ALL_FORMS_OF_LIFE_TOPICS[(startIdx + 1) % ALL_FORMS_OF_LIFE_TOPICS.length],
+		ALL_FORMS_OF_LIFE_TOPICS[(startIdx + 2) % ALL_FORMS_OF_LIFE_TOPICS.length]
+	].map((topic, idx) => {
+		const id = `pt_life_${topic.examStandard.toLowerCase().replace(/\s+/g, "_")}_b${batchIndex}_${idx + 1}`;
+		const q = buildTenPracticeTestQuestions(id, topic.module, topic.subject, topic.prompt, topic.options, topic.correctAnswer, topic.explanation);
+		return {
+			id,
+			category: topic.category,
+			module: topic.module,
+			testStandard: topic.examStandard,
+			testType: "practice",
+			title: `${topic.examStandard} ${topic.module} (${topic.domain}): ${topic.subject} #${batchIndex * 3 + idx + 1}`,
+			difficulty: idx % 2 === 0 ? "Standard" : "Advanced",
+			durationMinutes: 15,
+			questionCount: q.length,
+			timestamp: ts,
+			dateAdded: dt,
+			subject: topic.subject,
+			passage: topic.passage,
+			prompt: topic.prompt,
+			options: topic.options,
+			correctAnswer: topic.correctAnswer,
+			explanation: topic.explanation,
+			questions: q
+		};
+	});
 }
 function getInitialIngestedItemsLedger() {
 	return [
@@ -17417,6 +17553,12 @@ function rowToStandardTest(row) {
 		module: meta.module,
 		passage: meta.passage,
 		audioTranscript: meta.audioTranscript,
+		prompt: meta.prompt,
+		options: meta.options,
+		correctAnswer: meta.correctAnswer,
+		explanation: meta.explanation,
+		dateAdded: meta.dateAdded,
+		timestamp: meta.timestamp,
 		createdAt: row.created_at,
 		updatedAt: row.updated_at
 	};
@@ -18097,7 +18239,21 @@ var DbStorage = {
 		const duration = test.durationMinutes || test.totalDurationMin || 30;
 		const targetScore = test.targetScore || test.targetBandRequirement || "";
 		const sections = test.sections || [];
-		const metadata = test.metadata || {};
+		const metadata = {
+			...test.metadata || {},
+			...test.ageCohort !== void 0 ? { ageCohort: test.ageCohort } : {},
+			...test.minAge !== void 0 ? { minAge: test.minAge } : {},
+			...test.maxAge !== void 0 ? { maxAge: test.maxAge } : {},
+			...test.module !== void 0 ? { module: test.module } : {},
+			...test.passage !== void 0 ? { passage: test.passage } : {},
+			...test.audioTranscript !== void 0 ? { audioTranscript: test.audioTranscript } : {},
+			...test.prompt !== void 0 ? { prompt: test.prompt } : {},
+			...test.options !== void 0 ? { options: test.options } : {},
+			...test.correctAnswer !== void 0 ? { correctAnswer: test.correctAnswer } : {},
+			...test.explanation !== void 0 ? { explanation: test.explanation } : {},
+			...test.dateAdded !== void 0 ? { dateAdded: test.dateAdded } : {},
+			...test.timestamp !== void 0 ? { timestamp: test.timestamp } : {}
+		};
 		const now = (/* @__PURE__ */ new Date()).toISOString();
 		if (!isDbConfigured()) return {
 			...test,
@@ -18135,7 +18291,8 @@ var DbStorage = {
           updated_at = EXCLUDED.updated_at
       `;
 			return DbStorage.getStandardTestById(test.id);
-		} catch {
+		} catch (err) {
+			console.warn("[DbStorage.saveStandardTest Warning]:", err?.message || err);
 			return {
 				...test,
 				id: test.id,
@@ -18544,12 +18701,18 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 			"DET",
 			"Cambridge English"
 		];
+		const runNonce = Date.now();
 		const newMockTests = generateFivePracticeTestsBatch(batchIndex, timestamp);
 		for (let idx = 0; idx < newMockTests.length; idx++) {
 			const cohort = cohorts[idx % cohorts.length];
 			const cfg = AGE_COHORT_CONFIGS[cohort];
 			await DbStorage.saveStandardTest({
 				...newMockTests[idx],
+				id: `${newMockTests[idx].id}_${runNonce}`,
+				testType: "mock",
+				testStandard: newMockTests[idx].exam || examStandards[idx % examStandards.length],
+				dateAdded: todayStr,
+				timestamp,
 				ageCohort: newMockTests[idx].ageCohort || cohort,
 				minAge: newMockTests[idx].minAge ?? cfg.minAge,
 				maxAge: newMockTests[idx].maxAge ?? cfg.maxAge
@@ -18569,6 +18732,8 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 				await DbStorage.saveStandardTest({
 					...pickedMock,
 					id: `daily_mock_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, "_")}_${Date.now()}_${cIdx}`,
+					testType: "mock",
+					testStandard: pickedMock.exam || targetExam,
 					title: `${pickedMock.title} (Daily ${todayStr})`,
 					dateAdded: todayStr,
 					timestamp
@@ -18581,6 +18746,8 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 				await DbStorage.saveStandardTest({
 					...pickedPractice,
 					id: `daily_pt_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, "_")}_${Date.now()}_${cIdx}`,
+					testType: "practice",
+					testStandard: targetExam,
 					category: targetExam === "IELTS" ? pickedPractice.category : `${targetExam} Practice (${cfg.label})`,
 					title: `${targetExam} ${pickedPractice.module} Practice (${cfg.label}) · Daily ${todayStr}`,
 					dateAdded: todayStr,
@@ -18595,6 +18762,11 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 			const cfg = AGE_COHORT_CONFIGS[cohort];
 			await DbStorage.saveStandardTest({
 				...newPracticeTests[idx],
+				id: `${newPracticeTests[idx].id}_${runNonce}`,
+				testType: "practice",
+				testStandard: newPracticeTests[idx].testStandard || examStandards[idx % examStandards.length],
+				dateAdded: todayStr,
+				timestamp,
 				ageCohort: newPracticeTests[idx].ageCohort || cohort,
 				minAge: newPracticeTests[idx].minAge ?? cfg.minAge,
 				maxAge: newPracticeTests[idx].maxAge ?? cfg.maxAge
@@ -18700,6 +18872,39 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 			status: "idle"
 		});
 		details = `Executed scheduled job ${jobId} successfully.`;
+	}
+	try {
+		const existingLogs = await DbStorage.getConfiguration("application_job_logs") || [];
+		const logList = Array.isArray(existingLogs) ? existingLogs : [];
+		const newEntry = {
+			id: `jlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+			timestamp,
+			jobId,
+			jobName,
+			status: "SUCCESS",
+			itemsGenerated,
+			mockTestsCount,
+			practiceTestsCount,
+			quizzesCount,
+			details
+		};
+		await DbStorage.setConfiguration("application_job_logs", [newEntry, ...logList].slice(0, 100), "scheduler", "Application-level log of automated and manual scheduled job executions", "scheduler");
+		await DbStorage.saveActivity({
+			id: `act_job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+			userId: "usr_root_admin",
+			userName: "System Scheduler",
+			userRole: "admin",
+			cohort: "academy",
+			type: "system_job",
+			category: "scheduler",
+			title: `${jobName} (+${itemsGenerated} items)`,
+			details,
+			xpEarned: 0,
+			timestamp,
+			status: "completed"
+		});
+	} catch (logErr) {
+		console.warn("[Scheduler Application Log Note]:", logErr?.message);
 	}
 	return {
 		success: true,
@@ -24270,6 +24475,22 @@ async function executeServerScheduledJobs() {
 		totalItemsGenerated: summary.totalMockTests + summary.totalPracticeTests + summary.totalQuizzes
 	};
 }
+serverApp.get("/api/jobs/logs", async (_req, res) => {
+	try {
+		const raw = await DbStorage.getConfiguration("application_job_logs");
+		const logs = Array.isArray(raw) ? raw : [];
+		res.json({
+			success: true,
+			logs,
+			total: logs.length
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to read application job logs."
+		});
+	}
+});
 serverApp.get("/api/jobs/schedule", async (_req, res) => {
 	try {
 		const schedule = await getDailyJobScheduleConfig();
@@ -24633,12 +24854,16 @@ serverApp.get("/api/links/students", async (req, res) => {
 					userId: sid,
 					limit: 100
 				});
+				const questionAttempts = await DbStorage.getQuestionAttempts({ userId: sid });
+				const writtenResponses = await DbStorage.getWrittenResponses({ userId: sid });
 				students.push({
 					id: sUser.id,
 					name: sUser.name,
 					email: sUser.email,
 					cohort: sUser.cohort,
-					activities: items
+					activities: items,
+					questionAttempts,
+					writtenResponses
 				});
 			}
 		}

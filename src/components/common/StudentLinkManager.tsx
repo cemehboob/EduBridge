@@ -10,6 +10,8 @@ export interface LinkedStudentRecord {
   cohort: string;
   age?: number;
   activities: any[];
+  questionAttempts?: any[];
+  writtenResponses?: any[];
 }
 
 interface DirectoryStudent {

@@ -51,12 +51,18 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
     const examStandards = ['IELTS', 'PTE', 'TOEFL', 'OET', 'DET', 'Cambridge English'];
 
     // 1. Generate 6 multi-exam mock tests across PTE, TOEFL, OET, DET, Cambridge, IELTS (>= 10 questions each), tagged across age cohorts
+    const runNonce = Date.now();
     const newMockTests = generateFivePracticeTestsBatch(batchIndex, timestamp);
     for (let idx = 0; idx < newMockTests.length; idx++) {
       const cohort = cohorts[idx % cohorts.length];
       const cfg = AGE_COHORT_CONFIGS[cohort];
       await DbStorage.saveStandardTest({
         ...newMockTests[idx],
+        id: `${newMockTests[idx].id}_${runNonce}`,
+        testType: 'mock',
+        testStandard: newMockTests[idx].exam || examStandards[idx % examStandards.length],
+        dateAdded: todayStr,
+        timestamp,
         ageCohort: (newMockTests[idx] as any).ageCohort || cohort,
         minAge: (newMockTests[idx] as any).minAge ?? cfg.minAge,
         maxAge: (newMockTests[idx] as any).maxAge ?? cfg.maxAge
@@ -79,6 +85,8 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
         await DbStorage.saveStandardTest({
           ...pickedMock,
           id: `daily_mock_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}_${cIdx}`,
+          testType: 'mock',
+          testStandard: pickedMock.exam || targetExam,
           title: `${pickedMock.title} (Daily ${todayStr})`,
           dateAdded: todayStr,
           timestamp
@@ -92,6 +100,8 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
         await DbStorage.saveStandardTest({
           ...pickedPractice,
           id: `daily_pt_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}_${cIdx}`,
+          testType: 'practice',
+          testStandard: targetExam,
           category: targetExam === 'IELTS' ? pickedPractice.category : `${targetExam} Practice (${cfg.label})`,
           title: `${targetExam} ${pickedPractice.module} Practice (${cfg.label}) · Daily ${todayStr}`,
           dateAdded: todayStr,
@@ -101,13 +111,18 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
       }
     }
 
-    // 3. Generate 5 authentic IELTS practice tests (>= 10 questions each), tagged across age cohorts
+    // 3. Generate authentic multi-exam & all-forms-of-life practice tests (>= 10 questions each), tagged across age cohorts
     const newPracticeTests = generatePracticeTestsBatch(batchIndex, timestamp);
     for (let idx = 0; idx < newPracticeTests.length; idx++) {
       const cohort = cohorts[idx % cohorts.length];
       const cfg = AGE_COHORT_CONFIGS[cohort];
       await DbStorage.saveStandardTest({
         ...newPracticeTests[idx],
+        id: `${newPracticeTests[idx].id}_${runNonce}`,
+        testType: 'practice',
+        testStandard: (newPracticeTests[idx] as any).testStandard || examStandards[idx % examStandards.length],
+        dateAdded: todayStr,
+        timestamp,
         ageCohort: (newPracticeTests[idx] as any).ageCohort || cohort,
         minAge: (newPracticeTests[idx] as any).minAge ?? cfg.minAge,
         maxAge: (newPracticeTests[idx] as any).maxAge ?? cfg.maxAge
@@ -239,6 +254,47 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
       status: 'idle'
     });
     details = `Executed scheduled job ${jobId} successfully.`;
+  }
+
+  // Persist structured Application / Job Execution Log to database so Admin can monitor every job action
+  try {
+    const existingLogs = (await DbStorage.getConfiguration('application_job_logs')) || [];
+    const logList = Array.isArray(existingLogs) ? existingLogs : [];
+    const newEntry = {
+      id: `jlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp,
+      jobId,
+      jobName,
+      status: 'SUCCESS',
+      itemsGenerated,
+      mockTestsCount,
+      practiceTestsCount,
+      quizzesCount,
+      details
+    };
+    await DbStorage.setConfiguration(
+      'application_job_logs',
+      [newEntry, ...logList].slice(0, 100),
+      'scheduler',
+      'Application-level log of automated and manual scheduled job executions',
+      'scheduler'
+    );
+    await DbStorage.saveActivity({
+      id: `act_job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      userId: 'usr_root_admin',
+      userName: 'System Scheduler',
+      userRole: 'admin',
+      cohort: 'academy',
+      type: 'system_job' as any,
+      category: 'scheduler',
+      title: `${jobName} (+${itemsGenerated} items)`,
+      details,
+      xpEarned: 0,
+      timestamp,
+      status: 'completed'
+    });
+  } catch (logErr: any) {
+    console.warn('[Scheduler Application Log Note]:', logErr?.message);
   }
 
   return {

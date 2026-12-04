@@ -1334,13 +1334,173 @@ export function generatePracticeTestsBatch(batchIndex: number, executionTimestam
     )
   };
 
-  return [pt1, pt2, pt3, pt4, pt5].map((test) => ({
+  return [pt1, pt2, pt3, pt4, pt5, ...buildLifeDomainPracticeTests(batchIndex, ts, dt)].map((test) => ({
     ...test,
-    questions: test.questions.map((q) => ({
+    questions: (test.questions || []).map((q) => ({
       ...q,
       options: q.options ? shuffleOptions(q.options, q.correctAnswer) : undefined
     }))
   }));
+}
+
+interface LifeDomainTopic {
+  domain: string;
+  examStandard: 'IELTS' | 'PTE' | 'TOEFL' | 'OET' | 'DET' | 'Cambridge English';
+  category: 'IELTS Academic' | 'IELTS General Training';
+  module: 'Reading' | 'Listening' | 'Writing' | 'Speaking';
+  subject: string;
+  passage: string;
+  prompt: string;
+  options: string[];
+  correctAnswer: string;
+  explanation: string;
+}
+
+const ALL_FORMS_OF_LIFE_TOPICS: LifeDomainTopic[] = [
+  {
+    domain: 'Economics & Small Business',
+    examStandard: 'IELTS',
+    category: 'IELTS Academic',
+    module: 'Reading',
+    subject: 'Microfinance & Community Cooperatives',
+    passage: 'Neighborhood credit cooperatives empower artisans, tailors, and market vendors by pooling modest weekly savings into low-interest working capital, enabling family enterprises to stabilize inventory without predatory debt.',
+    prompt: 'How do neighborhood credit cooperatives primarily strengthen local family businesses?',
+    options: [
+      'By pooling member savings into affordable, low-interest working capital',
+      'By replacing all retail shops with government-owned warehouses',
+      'By prohibiting artisans from selling goods outside their district',
+      'By requiring collateral equal to triple the loan value'
+    ],
+    correctAnswer: 'By pooling member savings into affordable, low-interest working capital',
+    explanation: 'The passage highlights that pooling modest weekly savings provides low-interest working capital and protects vendors from predatory debt.'
+  },
+  {
+    domain: 'Arts, Heritage & Architecture',
+    examStandard: 'PTE',
+    category: 'IELTS Academic',
+    module: 'Listening',
+    subject: 'Courtyard Architecture & Passive Cooling',
+    passage: 'Traditional Gulf and Mediterranean courtyard homes orient shaded verandas around central water basins and wind-catchers, naturally lowering indoor afternoon temperatures by several degrees without mechanical air conditioning.',
+    prompt: 'What architectural feature helps traditional courtyard residences reduce indoor heat naturally?',
+    options: [
+      'Shaded verandas surrounding central water basins and wind-catchers',
+      'Sealed glass facades facing direct afternoon sunlight',
+      'Underground diesel generators powering rooftop fans',
+      'Eliminating all interior windows and doorways'
+    ],
+    correctAnswer: 'Shaded verandas surrounding central water basins and wind-catchers',
+    explanation: 'Shaded verandas, central water basins, and wind-catchers work together to create passive evaporative cooling and cross-ventilation.'
+  },
+  {
+    domain: 'Healthcare & Daily Wellness',
+    examStandard: 'OET',
+    category: 'IELTS General Training',
+    module: 'Reading',
+    subject: 'Preventive Nutrition & Sleep Hygiene',
+    passage: 'Consistent sleep schedules, morning daylight exposure, and balanced meals rich in fiber and micronutrients regulate circadian hormones, improving daytime concentration, cardiovascular resilience, and emotional steadiness across all age groups.',
+    prompt: 'Which combination of daily habits most directly supports circadian hormone regulation?',
+    options: [
+      'Regular sleep timing, morning daylight exposure, and balanced nutrition',
+      'Skipping breakfast and working under bright screens after midnight',
+      'Replacing all water intake with caffeinated energy drinks',
+      'Sleeping only on weekends to compensate for weekday fatigue'
+    ],
+    correctAnswer: 'Regular sleep timing, morning daylight exposure, and balanced nutrition',
+    explanation: 'Consistent sleep schedules, morning daylight, and nutrient-dense meals align circadian rhythms and support focus and resilience.'
+  },
+  {
+    domain: 'History, Civics & Public Life',
+    examStandard: 'TOEFL',
+    category: 'IELTS Academic',
+    module: 'Writing',
+    subject: 'Public Libraries & Civic Literacy',
+    passage: 'Beyond lending books, modern municipal libraries serve as inclusive civic hubs offering adult literacy workshops, legal aid clinics, multilingual story hours, and quiet study spaces for students from every socioeconomic background.',
+    prompt: 'Write a structured response evaluating why municipal libraries remain vital civic institutions in digital-first cities.',
+    options: [
+      'They provide equitable learning spaces, literacy programs, and community services for all residents',
+      'They only store archival newspapers for university historians',
+      'They restrict entry to licensed academic researchers',
+      'They charge commercial membership fees comparable to private clubs'
+    ],
+    correctAnswer: 'They provide equitable learning spaces, literacy programs, and community services for all residents',
+    explanation: 'Strong responses address equitable access, lifelong literacy, community cohesion, and bridging the digital divide.'
+  },
+  {
+    domain: 'Agriculture & Culinary Culture',
+    examStandard: 'DET',
+    category: 'IELTS General Training',
+    module: 'Speaking',
+    subject: 'Seasonal Farming & Heritage Cuisine',
+    passage: 'Regional culinary traditions preserve agricultural biodiversity by celebrating heirloom grains, drought-tolerant legumes, and seasonal produce passed down through family kitchens and local harvest festivals.',
+    prompt: 'Describe a traditional dish or food custom from your community and explain how it brings people together.',
+    options: [
+      'Family recipes preserve local ingredients and strengthen intergenerational social bonds',
+      'Processed fast food has completely replaced all regional recipes',
+      'Seasonal cooking ignores local climate and harvest cycles',
+      'Traditional kitchens avoid sharing meals during community gatherings'
+    ],
+    correctAnswer: 'Family recipes preserve local ingredients and strengthen intergenerational social bonds',
+    explanation: 'Band 8–9 speaking responses connect sensory food details, cultural memory, and community hospitality.'
+  },
+  {
+    domain: 'Psychology, Education & Sports',
+    examStandard: 'Cambridge English',
+    category: 'IELTS Academic',
+    module: 'Reading',
+    subject: 'Team Sports & Youth Resilience',
+    passage: 'Participation in community athletics teaches young people how to navigate setbacks constructively, communicate under pressure, and balance individual ambition with shared team responsibility.',
+    prompt: 'What key life skill does community sports participation cultivate alongside physical fitness?',
+    options: [
+      'Constructive resilience during setbacks and collaborative communication',
+      'Avoiding all teamwork in favor of isolated practice',
+      'Ignoring coaching feedback during competitive matches',
+      'Prioritizing winning over sportsmanship and health'
+    ],
+    correctAnswer: 'Constructive resilience during setbacks and collaborative communication',
+    explanation: 'The text emphasizes navigating setbacks, communicating under pressure, and balancing personal effort with team responsibility.'
+  }
+];
+
+function buildLifeDomainPracticeTests(batchIndex: number, ts: string, dt: string): IELTSPracticeTest[] {
+  const startIdx = (batchIndex * 2) % ALL_FORMS_OF_LIFE_TOPICS.length;
+  const picked = [
+    ALL_FORMS_OF_LIFE_TOPICS[startIdx],
+    ALL_FORMS_OF_LIFE_TOPICS[(startIdx + 1) % ALL_FORMS_OF_LIFE_TOPICS.length],
+    ALL_FORMS_OF_LIFE_TOPICS[(startIdx + 2) % ALL_FORMS_OF_LIFE_TOPICS.length]
+  ];
+
+  return picked.map((topic, idx) => {
+    const id = `pt_life_${topic.examStandard.toLowerCase().replace(/\s+/g, '_')}_b${batchIndex}_${idx + 1}`;
+    const q = buildTenPracticeTestQuestions(
+      id,
+      topic.module,
+      topic.subject,
+      topic.prompt,
+      topic.options,
+      topic.correctAnswer,
+      topic.explanation
+    );
+    return {
+      id,
+      category: topic.category,
+      module: topic.module,
+      testStandard: topic.examStandard,
+      testType: 'practice',
+      title: `${topic.examStandard} ${topic.module} (${topic.domain}): ${topic.subject} #${batchIndex * 3 + idx + 1}`,
+      difficulty: idx % 2 === 0 ? 'Standard' : 'Advanced',
+      durationMinutes: 15,
+      questionCount: q.length,
+      timestamp: ts,
+      dateAdded: dt,
+      subject: topic.subject,
+      passage: topic.passage,
+      prompt: topic.prompt,
+      options: topic.options,
+      correctAnswer: topic.correctAnswer,
+      explanation: topic.explanation,
+      questions: q
+    } as IELTSPracticeTest;
+  });
 }
 
 export function getInitialIngestedItemsLedger(): IngestedItemRecord[] {

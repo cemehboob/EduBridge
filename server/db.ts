@@ -1652,6 +1652,12 @@ function rowToStandardTest(row: any): any {
     module: meta.module,
     passage: meta.passage,
     audioTranscript: meta.audioTranscript,
+    prompt: meta.prompt,
+    options: meta.options,
+    correctAnswer: meta.correctAnswer,
+    explanation: meta.explanation,
+    dateAdded: meta.dateAdded,
+    timestamp: meta.timestamp,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -2591,7 +2597,21 @@ export const DbStorage = {
     const duration = test.durationMinutes || test.totalDurationMin || 30;
     const targetScore = test.targetScore || test.targetBandRequirement || '';
     const sections = test.sections || [];
-    const metadata = test.metadata || {};
+    const metadata = {
+      ...(test.metadata || {}),
+      ...(test.ageCohort !== undefined ? { ageCohort: test.ageCohort } : {}),
+      ...(test.minAge !== undefined ? { minAge: test.minAge } : {}),
+      ...(test.maxAge !== undefined ? { maxAge: test.maxAge } : {}),
+      ...(test.module !== undefined ? { module: test.module } : {}),
+      ...(test.passage !== undefined ? { passage: test.passage } : {}),
+      ...(test.audioTranscript !== undefined ? { audioTranscript: test.audioTranscript } : {}),
+      ...(test.prompt !== undefined ? { prompt: test.prompt } : {}),
+      ...(test.options !== undefined ? { options: test.options } : {}),
+      ...(test.correctAnswer !== undefined ? { correctAnswer: test.correctAnswer } : {}),
+      ...(test.explanation !== undefined ? { explanation: test.explanation } : {}),
+      ...(test.dateAdded !== undefined ? { dateAdded: test.dateAdded } : {}),
+      ...(test.timestamp !== undefined ? { timestamp: test.timestamp } : {})
+    };
     const now = new Date().toISOString();
 
     if (!isDbConfigured()) {
@@ -2630,7 +2650,8 @@ export const DbStorage = {
       `;
 
       return DbStorage.getStandardTestById(test.id);
-    } catch {
+    } catch (err: any) {
+      console.warn('[DbStorage.saveStandardTest Warning]:', err?.message || err);
       return { ...test, id: test.id, questions, questionCount };
     }
   },

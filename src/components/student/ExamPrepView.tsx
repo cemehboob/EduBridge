@@ -143,12 +143,35 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
   const [cueTimer, setCueTimer] = useState(60);
   const [cueNotes, setCueNotes] = useState('');
   
-  // Practice tests state (1,100+ catalog + dynamic nightly additions)
+  // Practice tests state (1,100+ catalog + dynamic nightly additions from DB & localStorage)
   const [practiceTests, setPracticeTests] = useState<IELTSPracticeTest[]>(() => {
     const base = IELTSPracticeService.getPracticeTests();
     const stored = StorageService.getPracticeTests();
     return [...stored, ...base];
   });
+
+  useEffect(() => {
+    let mounted = true;
+    apiService.tests
+      .getAll({ testType: 'practice' })
+      .then((dbPractice) => {
+        if (!mounted || !Array.isArray(dbPractice) || dbPractice.length === 0) return;
+        setPracticeTests((prev) => {
+          const map = new Map<string, IELTSPracticeTest>();
+          for (const item of dbPractice) {
+            if (item && item.id) map.set(item.id, item as IELTSPracticeTest);
+          }
+          for (const item of prev) {
+            if (item && item.id && !map.has(item.id)) map.set(item.id, item);
+          }
+          return Array.from(map.values());
+        });
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const [selectedPracticeModule, setSelectedPracticeModule] = useState<'Listening' | 'Reading' | 'Writing' | 'Speaking'>('Reading');
   const [activePracticeItem, setActivePracticeItem] = useState<IELTSPracticeTest | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);

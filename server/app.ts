@@ -1972,6 +1972,16 @@ export async function executeServerScheduledJobs(): Promise<{
 }
 
 // Get & update Daily Job Schedule Setup Time (Admin controlled)
+serverApp.get('/api/jobs/logs', async (_req: Request, res: Response) => {
+  try {
+    const raw = await DbStorage.getConfiguration('application_job_logs');
+    const logs = Array.isArray(raw) ? raw : [];
+    res.json({ success: true, logs, total: logs.length });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to read application job logs.' });
+  }
+});
+
 serverApp.get('/api/jobs/schedule', async (_req: Request, res: Response) => {
   try {
     const schedule = await getDailyJobScheduleConfig();
@@ -2366,12 +2376,16 @@ serverApp.get('/api/links/students', async (req: Request, res: Response) => {
       const sUser = await DbStorage.getUserById(sid);
       if (sUser && sUser.role === 'student') {
         const { items } = await DbStorage.getActivities({ userId: sid, limit: 100 });
+        const questionAttempts = await DbStorage.getQuestionAttempts({ userId: sid });
+        const writtenResponses = await DbStorage.getWrittenResponses({ userId: sid });
         students.push({
           id: sUser.id,
           name: sUser.name,
           email: sUser.email,
           cohort: sUser.cohort,
-          activities: items
+          activities: items,
+          questionAttempts,
+          writtenResponses
         });
       }
     }

@@ -17,6 +17,7 @@ import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
+import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 
 interface ParentPortalProps {
   progress: ChildProgress;
@@ -420,6 +421,15 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress }) => {
         </div>
 
       </div>
+
+      {/* Attempted Practice & Mock Tests with Full Answer Review */}
+      <StudentTestReviewPanel
+        studentId={activeStudent.id}
+        studentName={displayChildName}
+        activities={allActs}
+        questionAttempts={activeStudent.questionAttempts}
+        writtenResponses={activeStudent.writtenResponses}
+      />
       </>
       )}
 

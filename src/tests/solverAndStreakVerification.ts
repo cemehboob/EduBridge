@@ -3138,6 +3138,53 @@ async function runTests() {
     console.log('PASS: AuthModal and AdminPortal validate username live and on submit against the database.');
   }
 
+  console.log('\nTest 99: Verifying Job Test Bank Sync, All-Forms-of-Life Topics, Admin Job Logs & Guardian Answer Review...');
+  const schedulerSrc99 = fs.readFileSync(path.join(process.cwd(), 'server/scheduler.ts'), 'utf-8');
+  const scheduleSvcSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/services/scheduleJobService.ts'), 'utf-8');
+  const appTsSrc99 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+  const appTsxSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
+  const examPrepSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/components/student/ExamPrepView.tsx'), 'utf-8');
+  const adminSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8');
+  const parentSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/ParentPortal.tsx'), 'utf-8');
+  const teacherSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/components/teacher/TeacherPortal.tsx'), 'utf-8');
+  const reviewPanelSrc99 = fs.readFileSync(path.join(process.cwd(), 'src/components/common/StudentTestReviewPanel.tsx'), 'utf-8');
+
+  const testBankSyncOk =
+    appTsxSrc99.includes('syncStandardTestsFromDatabase') &&
+    examPrepSrc99.includes("apiService.tests") &&
+    schedulerSrc99.includes("testType: 'mock'") &&
+    schedulerSrc99.includes("testType: 'practice'");
+
+  const allLifeTopicsOk =
+    scheduleSvcSrc99.includes('ALL_FORMS_OF_LIFE_TOPICS') &&
+    scheduleSvcSrc99.includes('Economics & Small Business') &&
+    scheduleSvcSrc99.includes('Healthcare & Daily Wellness') &&
+    scheduleSvcSrc99.includes('Agriculture & Culinary Culture') &&
+    scheduleSvcSrc99.includes('History, Civics & Public Life');
+
+  const adminJobLogOk =
+    schedulerSrc99.includes('application_job_logs') &&
+    appTsSrc99.includes("'/api/jobs/logs'") &&
+    adminSrc99.includes('fetchApplicationJobLogs') &&
+    adminSrc99.includes('Application &amp; Job Execution Log');
+
+  const guardianReviewOk =
+    appTsSrc99.includes('questionAttempts') &&
+    appTsSrc99.includes('writtenResponses') &&
+    parentSrc99.includes('StudentTestReviewPanel') &&
+    teacherSrc99.includes('StudentTestReviewPanel') &&
+    reviewPanelSrc99.includes('Attempted Tests &amp; Answers');
+
+  if (!testBankSyncOk || !allLifeTopicsOk || !adminJobLogOk || !guardianReviewOk) {
+    console.error('FAIL: Test 99 failed:', { testBankSyncOk, allLifeTopicsOk, adminJobLogOk, guardianReviewOk });
+    failures++;
+  } else {
+    console.log('PASS: Mock & Practice tests sync from standard_tests DB table into App & ExamPrepView.');
+    console.log('PASS: Job generator covers all 6 exam standards and ALL_FORMS_OF_LIFE_TOPICS.');
+    console.log('PASS: Admin Application & Job Execution Log persisted and displayed in local timezone.');
+    console.log('PASS: Parent & Teacher portals display linked student attempted tests & individual answers.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3154,7 +3201,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 98 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 99 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

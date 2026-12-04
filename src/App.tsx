@@ -508,6 +508,40 @@ export default function App() {
     StorageService.saveAuditLogs(updatedLogs);
   };
 
+  const syncStandardTestsFromDatabase = async () => {
+    try {
+      const dbTests = await apiService.tests.getAll();
+      if (!Array.isArray(dbTests) || dbTests.length === 0) return;
+
+      const dbMocks = dbTests.filter((t) => (t.testType || (t.exam ? 'mock' : 'practice')) === 'mock');
+      if (dbMocks.length > 0) {
+        setMockTests((prev) => {
+          const map = new Map<string, any>();
+          for (const t of dbMocks) map.set(t.id, t);
+          for (const t of prev) {
+            if (!map.has(t.id)) map.set(t.id, t);
+          }
+          const merged = Array.from(map.values());
+          StorageService.saveMockTests(merged);
+          return merged;
+        });
+      }
+
+      const dbPractice = dbTests.filter((t) => t.testType === 'practice');
+      if (dbPractice.length > 0) {
+        const currentPractice = StorageService.getPracticeTests();
+        const pMap = new Map<string, any>();
+        for (const pt of dbPractice) pMap.set(pt.id, pt);
+        for (const pt of currentPractice) {
+          if (!pMap.has(pt.id)) pMap.set(pt.id, pt);
+        }
+        StorageService.savePracticeTests(Array.from(pMap.values()));
+      }
+    } catch {
+      // Offline/fallback mode
+    }
+  };
+
   const handleRunScheduledJob = async (jobId: string) => {
     // 1. Trigger centralized database job execution directly in Prisma Postgres
     try {
@@ -739,7 +773,8 @@ export default function App() {
       }
     };
 
-    // Execute check on application mount
+    // Execute check and DB sync on application mount
+    syncStandardTestsFromDatabase();
     checkAndAutoRunScheduledJobs();
 
     // Check periodically every 60 seconds for midnight UTC rollover

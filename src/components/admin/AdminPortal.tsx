@@ -334,6 +334,36 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [isFlushingCache, setIsFlushingCache] = useState(false);
   const [cacheStatus, setCacheStatus] = useState('Optimal (94.8% hit ratio)');
   const [executingJobId, setExecutingJobId] = useState<string | null>(null);
+  const [applicationJobLogs, setApplicationJobLogs] = useState<
+    {
+      id: string;
+      timestamp: string;
+      jobId: string;
+      jobName: string;
+      status: string;
+      itemsGenerated: number;
+      mockTestsCount: number;
+      practiceTestsCount: number;
+      quizzesCount: number;
+      details: string;
+    }[]
+  >([]);
+
+  const fetchApplicationJobLogs = async () => {
+    try {
+      const res = await fetch('/api/jobs/logs');
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && Array.isArray(data.logs)) {
+        setApplicationJobLogs(data.logs);
+      }
+    } catch {
+      // Ignore offline
+    }
+  };
+
+  useEffect(() => {
+    fetchApplicationJobLogs();
+  }, []);
 
   // User Management state
   const [userSearch, setUserSearch] = useState('');
@@ -697,6 +727,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setExecutingJobId(jobId);
     try {
       await onRunScheduledJob(jobId);
+      await fetchApplicationJobLogs();
       sound.playLevelUp();
     } finally {
       setExecutingJobId(null);
@@ -2996,7 +3027,16 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-slate-500 font-medium">Last Execution Log:</span>
-                        <span className="text-slate-600 font-mono text-[11px]">{job.lastRunTimestamp || 'Pending'}</span>
+                        <span className="text-slate-600 font-mono text-[11px]">
+                          {(() => {
+                            const raw = job.lastRunTimestamp || '';
+                            const m = raw.match(/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?/);
+                            if (m) {
+                              return `Last executed: ${formatLocalDateTime(m[0])}`;
+                            }
+                            return raw || 'Pending';
+                          })()}
+                        </span>
                       </div>
                       <div className="flex justify-between items-center pt-1 border-t border-slate-200/60">
                         <span className="text-slate-500 font-medium">Total Items Generated:</span>
@@ -3034,6 +3074,75 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </div>
               );
             })}
+          </div>
+
+          {/* Application & Job Execution Log (Server Cron + Manual Runs) */}
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block">
+                  Database Application Log · Local Timezone Display
+                </span>
+                <h4 className="text-xl font-black text-slate-900 tracking-tight">
+                  Application &amp; Job Execution Log ({applicationJobLogs.length} Runs)
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Every automated cron and manual job execution persisted in the database, showing exact mock tests, practice tests, and vocabulary/quizzes added.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  fetchApplicationJobLogs();
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh Logs</span>
+              </button>
+            </div>
+
+            {applicationJobLogs.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+                No server job runs logged yet. Trigger any job above or call <code className="font-mono text-indigo-700">/api/cron/scheduled-jobs</code> to record execution logs.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                      <th className="py-2.5 px-3">Executed At (Local)</th>
+                      <th className="py-2.5 px-3">Job</th>
+                      <th className="py-2.5 px-3">Mock</th>
+                      <th className="py-2.5 px-3">Practice</th>
+                      <th className="py-2.5 px-3">Vocab/Quiz</th>
+                      <th className="py-2.5 px-3">Action Details</th>
+                      <th className="py-2.5 px-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {applicationJobLogs.map((jlog) => (
+                      <tr key={jlog.id} className="hover:bg-slate-50/70">
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                          {formatLocalDateTime(jlog.timestamp)}
+                        </td>
+                        <td className="py-2.5 px-3 font-bold text-slate-900">{jlog.jobName}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">+{jlog.mockTestsCount}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-sky-700">+{jlog.practiceTestsCount}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-emerald-700">+{jlog.quizzesCount}</td>
+                        <td className="py-2.5 px-3 text-slate-600 max-w-md">{jlog.details}</td>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                            {jlog.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Autonomous Ingestion History & Item Timestamp Ledger */}
