@@ -29,7 +29,23 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
     setSaving(true);
     setMsg(null);
     try {
-      await apiService.elearning.builder.saveAdminConfig({ providers, limits });
+      const activeKey = providers.defaultAiProvider;
+      const normalizedProviders = {
+        ...providers,
+        providers: {
+          ...(providers.providers || {}),
+          ...(activeKey
+            ? {
+                [activeKey]: {
+                  ...(providers.providers?.[activeKey] || {}),
+                  enabled: Boolean(providers.aiEnabled)
+                }
+              }
+            : {})
+        }
+      };
+      setProviders(normalizedProviders);
+      await apiService.elearning.builder.saveAdminConfig({ providers: normalizedProviders, limits });
       setMsg('Smart Assessment Builder free AI/OCR provider settings & daily operation limits saved.');
     } catch (err: any) {
       setMsg(err?.message || 'Failed to save settings.');
@@ -89,7 +105,20 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
             <label className="font-bold text-slate-600 block mb-1">Default Free AI Provider</label>
             <select
               value={providers.defaultAiProvider}
-              onChange={(e) => setProviders((p: any) => ({ ...p, defaultAiProvider: e.target.value }))}
+              onChange={(e) => {
+                const next = e.target.value;
+                setProviders((p: any) => ({
+                  ...p,
+                  defaultAiProvider: next,
+                  providers: {
+                    ...(p.providers || {}),
+                    [next]: {
+                      ...(p.providers?.[next] || {}),
+                      enabled: true
+                    }
+                  }
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
             >
               <option value="huggingface">Hugging Face Free Inference (Open-Source)</option>
@@ -97,6 +126,48 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
               <option value="gemini_free">Gemini Free Tier (Server Key Only)</option>
             </select>
           </div>
+          {providers.providers?.[providers.defaultAiProvider] && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Model Name</label>
+                <input
+                  type="text"
+                  value={providers.providers[providers.defaultAiProvider].model || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const key = providers.defaultAiProvider;
+                    setProviders((p: any) => ({
+                      ...p,
+                      providers: {
+                        ...(p.providers || {}),
+                        [key]: { ...(p.providers?.[key] || {}), enabled: true, model: val }
+                      }
+                    }));
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Endpoint URL</label>
+                <input
+                  type="text"
+                  value={providers.providers[providers.defaultAiProvider].endpoint || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const key = providers.defaultAiProvider;
+                    setProviders((p: any) => ({
+                      ...p,
+                      providers: {
+                        ...(p.providers || {}),
+                        [key]: { ...(p.providers?.[key] || {}), enabled: true, endpoint: val }
+                      }
+                    }));
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
+                />
+              </div>
+            </div>
+          )}
           <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>Automatic paid fallback is permanently disabled (`allowPaidFallback: false`).</span>
@@ -188,6 +259,7 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
                 <th className="py-2 px-3">Provider / Model</th>
                 <th className="py-2 px-3">Status</th>
                 <th className="py-2 px-3">Units</th>
+                <th className="py-2 px-3">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -203,6 +275,9 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
                     </span>
                   </td>
                   <td className="py-1.5 px-3 font-mono font-bold">{l.operationUnits}</td>
+                  <td className="py-1.5 px-3 text-[10px] text-slate-600 max-w-[260px] truncate" title={l.errorMessage || 'OK'}>
+                    {l.errorMessage || 'OK'}
+                  </td>
                 </tr>
               ))}
             </tbody>
