@@ -10389,6 +10389,9 @@ var ApiService = class {
 						body: JSON.stringify(payload)
 					});
 				},
+				testAdminProvider: async () => {
+					return this.request("/elearning/builder/admin/test-provider", { method: "POST" });
+				},
 				generateParagraph: async (payload) => {
 					return this.request("/elearning/builder/ai/generate-paragraph", {
 						method: "POST",
@@ -22184,6 +22187,21 @@ async function fetchWithTimeout(url, init, timeoutMs) {
 		clearTimeout(timer);
 	}
 }
+async function extractHttpErrorDetail(res) {
+	try {
+		const raw = await res.text();
+		if (!raw) return "";
+		try {
+			const parsed = JSON.parse(raw);
+			const msg = parsed?.error?.message || parsed?.error || parsed?.message || "";
+			return String(msg || raw).slice(0, 180);
+		} catch {
+			return raw.slice(0, 180);
+		}
+	} catch {
+		return "";
+	}
+}
 /**
 * Calls only the administrator-enabled free AI provider.
 * Never silently falls back to any paid service.
@@ -22245,7 +22263,9 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 				})
 			}, pCfg.timeoutMs);
 			if (!res.ok) {
-				lastError = `Hugging Face free inference returned HTTP ${res.status}.`;
+				const detail = await extractHttpErrorDetail(res);
+				const hint = res.status === 403 ? " Ensure HF_TOKEN is a Fine-grained token with \"Make calls to Inference Providers\" permission." : "";
+				lastError = `Hugging Face free inference returned HTTP ${res.status}${detail ? `: ${detail}` : "."}${hint}`;
 				continue;
 			}
 			const json = await res.json();
@@ -22264,7 +22284,9 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 			};
 		}
 		if (providerName === "ollama") {
-			const res = await fetchWithTimeout(process.env.OLLAMA_BASE_URL ? `${process.env.OLLAMA_BASE_URL.replace(/\/$/, "")}/api/chat` : pCfg.endpoint, {
+			const rawEp = pCfg.endpoint && !pCfg.endpoint.includes("localhost") ? pCfg.endpoint.trim() : process.env.OLLAMA_BASE_URL ? process.env.OLLAMA_BASE_URL.trim() : pCfg.endpoint;
+			const endpoint = rawEp.endsWith("/api/chat") ? rawEp : `${rawEp.replace(/\/$/, "")}/api/chat`;
+			const res = await fetchWithTimeout(endpoint, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -22280,7 +22302,8 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 				})
 			}, pCfg.timeoutMs);
 			if (!res.ok) {
-				lastError = `Ollama endpoint returned HTTP ${res.status}.`;
+				const detail = await extractHttpErrorDetail(res);
+				lastError = `Ollama endpoint (${endpoint}) returned HTTP ${res.status}${detail ? `: ${detail}` : "."}`;
 				continue;
 			}
 			const json = await res.json();
@@ -22322,7 +22345,8 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 				})
 			}, pCfg.timeoutMs);
 			if (!res.ok) {
-				lastError = `Gemini free-tier returned HTTP ${res.status}.`;
+				const detail = await extractHttpErrorDetail(res);
+				lastError = `Gemini free-tier returned HTTP ${res.status}${detail ? `: ${detail}` : "."}`;
 				continue;
 			}
 			const json = await res.json();
@@ -22515,6 +22539,32 @@ function createSmartBuilderRouter(deps) {
 			res.status(500).json({
 				success: false,
 				error: err?.message || "Failed to save admin Smart Builder config."
+			});
+		}
+	});
+	router.post("/admin/test-provider", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin privileges required."
+				});
+				return;
+			}
+			const aiRes = await invokeFreeAiText("Reply with exactly two words: Connection OK", "You are a health check responder.");
+			res.json({
+				success: aiRes.ok,
+				providerUsed: aiRes.providerUsed,
+				modelUsed: aiRes.modelUsed,
+				durationMs: aiRes.durationMs,
+				reply: aiRes.data || "",
+				error: aiRes.error || ""
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Provider test failed."
 			});
 		}
 	});

@@ -8,6 +8,7 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
   const [limits, setLimits] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = async () => {
@@ -66,15 +67,42 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
             Free AI / OCR Provider Configuration &amp; Daily Operation Limits
           </h4>
         </div>
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-        >
-          <Save className="w-3.5 h-3.5" />
-          {saving ? 'Saving...' : 'Save Builder Config'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              setTesting(true);
+              setMsg(null);
+              try {
+                await handleSave();
+                const res = await apiService.elearning.builder.testAdminProvider();
+                if (res.success) {
+                  setMsg(`Connection OK: ${res.providerUsed} (${res.modelUsed}) responded in ${res.durationMs}ms.`);
+                } else {
+                  setMsg(`Provider Test Failed (${res.providerUsed}): ${res.error}`);
+                }
+              } catch (err: any) {
+                setMsg(err?.message || 'Provider test failed.');
+              } finally {
+                setTesting(false);
+              }
+            }}
+            disabled={testing || saving}
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
+            {testing ? 'Testing...' : 'Save & Test Provider'}
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {saving ? 'Saving...' : 'Save Builder Config'}
+          </button>
+        </div>
       </div>
 
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">{msg}</div>}

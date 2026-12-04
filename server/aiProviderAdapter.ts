@@ -145,6 +145,22 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: numbe
   }
 }
 
+async function extractHttpErrorDetail(res: Response): Promise<string> {
+  try {
+    const raw = await res.text();
+    if (!raw) return '';
+    try {
+      const parsed = JSON.parse(raw);
+      const msg = parsed?.error?.message || parsed?.error || parsed?.message || '';
+      return String(msg || raw).slice(0, 180);
+    } catch {
+      return raw.slice(0, 180);
+    }
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Calls only the administrator-enabled free AI provider.
  * Never silently falls back to any paid service.
@@ -218,7 +234,12 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
           pCfg.timeoutMs
         );
         if (!res.ok) {
-          lastError = `Hugging Face free inference returned HTTP ${res.status}.`;
+          const detail = await extractHttpErrorDetail(res);
+          const hint =
+            res.status === 403
+              ? ' Ensure HF_TOKEN is a Fine-grained token with "Make calls to Inference Providers" permission.'
+              : '';
+          lastError = `Hugging Face free inference returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}${hint}`;
           continue;
         }
         const json: any = await res.json();
@@ -238,7 +259,13 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
       }
 
       if (providerName === 'ollama') {
-        const endpoint = (process.env.OLLAMA_BASE_URL ? `${process.env.OLLAMA_BASE_URL.replace(/\/$/, '')}/api/chat` : pCfg.endpoint);
+        const rawEp =
+          pCfg.endpoint && !pCfg.endpoint.includes('localhost')
+            ? pCfg.endpoint.trim()
+            : process.env.OLLAMA_BASE_URL
+              ? process.env.OLLAMA_BASE_URL.trim()
+              : pCfg.endpoint;
+        const endpoint = rawEp.endsWith('/api/chat') ? rawEp : `${rawEp.replace(/\/$/, '')}/api/chat`;
         const res = await fetchWithTimeout(
           endpoint,
           {
@@ -256,7 +283,8 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
           pCfg.timeoutMs
         );
         if (!res.ok) {
-          lastError = `Ollama endpoint returned HTTP ${res.status}.`;
+          const detail = await extractHttpErrorDetail(res);
+          lastError = `Ollama endpoint (${endpoint}) returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}`;
           continue;
         }
         const json: any = await res.json();
@@ -303,7 +331,8 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
           pCfg.timeoutMs
         );
         if (!res.ok) {
-          lastError = `Gemini free-tier returned HTTP ${res.status}.`;
+          const detail = await extractHttpErrorDetail(res);
+          lastError = `Gemini free-tier returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}`;
           continue;
         }
         const json: any = await res.json();

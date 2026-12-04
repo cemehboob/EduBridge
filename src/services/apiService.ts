@@ -872,6 +872,11 @@ class ApiService {
           body: JSON.stringify(payload)
         });
       },
+      testAdminProvider: async (): Promise<any> => {
+        return this.request('/elearning/builder/admin/test-provider', {
+          method: 'POST'
+        });
+      },
       generateParagraph: async (payload: any): Promise<any> => {
         return this.request('/elearning/builder/ai/generate-paragraph', {
           method: 'POST',

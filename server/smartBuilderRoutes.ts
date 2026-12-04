@@ -170,6 +170,30 @@ export function createSmartBuilderRouter(deps: SmartBuilderDeps): Router {
     }
   });
 
+  router.post('/admin/test-provider', async (req: Request, res: Response) => {
+    try {
+      const actor = await deps.resolveActor(req);
+      if (!actor || actor.role !== 'admin') {
+        res.status(403).json({ success: false, error: 'Admin privileges required.' });
+        return;
+      }
+      const aiRes = await invokeFreeAiText(
+        'Reply with exactly two words: Connection OK',
+        'You are a health check responder.'
+      );
+      res.json({
+        success: aiRes.ok,
+        providerUsed: aiRes.providerUsed,
+        modelUsed: aiRes.modelUsed,
+        durationMs: aiRes.durationMs,
+        reply: aiRes.data || '',
+        error: aiRes.error || ''
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Provider test failed.' });
+    }
+  });
+
   // ── 3. Free AI Paragraph Generation (1 AI op, editable draft, never auto-published) ──
   router.post('/ai/generate-paragraph', async (req: Request, res: Response) => {
     try {
