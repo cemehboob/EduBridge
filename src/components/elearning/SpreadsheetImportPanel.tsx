@@ -79,12 +79,23 @@ export const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
     setRawRows(rows);
     setValidated(false);
 
-    // Auto-guess column mapping
+    // Auto-guess column mapping (prefer Question_Text/Description/Prompt over Question_ID)
     const auto: Record<string, string> = {};
+    const exactQText = detectedHeaders.find((h) => {
+      const low = h.toLowerCase().trim().replace(/[\s-]+/g, '_');
+      return ['question_text', 'question_description', 'question', 'prompt', 'question_prompt'].includes(low);
+    });
+    if (exactQText) {
+      auto.questionText = exactQText;
+    }
+
     for (const h of detectedHeaders) {
       const low = h.toLowerCase().trim();
-      if (!auto.questionText && (low.includes('question') || low.includes('prompt'))) auto.questionText = h;
-      else if (!auto.type && low.includes('type')) auto.type = h;
+      const norm = low.replace(/[\s-]+/g, '_');
+      const isIdOrMeta = /(^|_)(id|no|num|number|type|mark|marks|diff|difficulty|topic)($|_)/.test(norm);
+      if (!auto.questionText && !isIdOrMeta && (low.includes('question') || low.includes('prompt') || low.includes('description'))) {
+        auto.questionText = h;
+      } else if (!auto.type && low.includes('type')) auto.type = h;
       else if (!auto.optionA && (low === 'a' || low.includes('option a') || low.includes('option_a'))) auto.optionA = h;
       else if (!auto.optionB && (low === 'b' || low.includes('option b') || low.includes('option_b'))) auto.optionB = h;
       else if (!auto.optionC && (low === 'c' || low.includes('option c') || low.includes('option_c'))) auto.optionC = h;
@@ -141,10 +152,22 @@ export const SpreadsheetImportPanel: React.FC<SpreadsheetImportPanelProps> = ({
       }
       seenQuestions.add(qText.toLowerCase());
 
-      const rowType = String((mapping.type ? row[mapping.type] : '') || assessmentType || 'mcq')
+      const rawTypeVal = String((mapping.type ? row[mapping.type] : '') || assessmentType || 'mcq')
         .trim()
         .toLowerCase()
-        .replace(/\s+/g, '_');
+        .replace(/[\s/]+/g, '_');
+      const typeAliases: Record<string, string> = {
+        multiple_choice: 'mcq',
+        choice: 'mcq',
+        tf: 'true_false',
+        true_or_false: 'true_false',
+        essay: 'paragraph_writing',
+        writing: 'paragraph_writing',
+        paragraph: 'paragraph_writing',
+        short: 'short_answer',
+        long: 'long_answer'
+      };
+      const rowType = typeAliases[rawTypeVal] || rawTypeVal;
 
       if (!SUPPORTED_TYPES.has(rowType)) {
         invalids.push({ rowNumber: rowNum, reason: `Unsupported question type "${rowType}"`, raw: row });
