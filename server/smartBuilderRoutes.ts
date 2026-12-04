@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { DbStorage } from './db';
+import { DbStorage, getSql, isDbConfigured } from './db';
 import { ELearningStorage } from './elearningStorage';
 import { SmartBuilderStorage } from './smartBuilderStorage';
 import {
@@ -104,6 +104,81 @@ export function createSmartBuilderRouter(deps: SmartBuilderDeps): Router {
       });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to load usage stats.' });
+    }
+  });
+
+  // ── 1b. Historical Field Autocomplete (Type-Ahead from elearning_assessments) ──
+  router.get('/field-history', async (req: Request, res: Response) => {
+    try {
+      const actor = await requireCreator(req, res);
+      if (!actor) return;
+
+      const sets = {
+        titles: new Set<string>(),
+        subjects: new Set<string>(['Mathematics', 'English', 'Science', 'Computer Science', 'Physics', 'Chemistry', 'Biology', 'History', 'Geography']),
+        topics: new Set<string>(['Algebra', 'Reading Comprehension', 'Grammar', 'Essay Writing', 'Fractions', 'Geometry', 'Programming Basics']),
+        subtopics: new Set<string>(),
+        gradeLevels: new Set<string>(['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']),
+        ageGroups: new Set<string>(['5-8 years', '9-11 years', '12-14 years', '13-14 years', '15-18 years', 'Adult']),
+        languages: new Set<string>(['English', 'Spanish', 'French', 'Arabic', 'Urdu']),
+        learningObjectives: new Set<string>(),
+        instructions: new Set<string>(['Read each question carefully before answering.']),
+        referenceMaterials: new Set<string>()
+      };
+
+      const addVal = (set: Set<string>, v: any) => {
+        const s = String(v || '').trim();
+        if (s && s.length <= 200) set.add(s);
+      };
+
+      if (isDbConfigured()) {
+        const sql = getSql();
+        const rows = await sql`
+          SELECT a.title, a.subject, a.topic, a.grade_level, a.settings_json,
+                 v.instructions
+          FROM elearning_assessments a
+          LEFT JOIN elearning_assessment_versions v
+            ON v.assessment_id = a.id AND v.version_number = a.current_version
+          WHERE a.owner_id = ${actor.id} OR ${actor.role === 'admin'}
+          ORDER BY a.updated_at DESC
+          LIMIT 200
+        `;
+        for (const r of rows) {
+          addVal(sets.titles, r.title);
+          addVal(sets.subjects, r.subject);
+          addVal(sets.topics, r.topic);
+          addVal(sets.gradeLevels, r.grade_level);
+          addVal(sets.instructions, r.instructions);
+          if (r.settings_json) {
+            try {
+              const s = JSON.parse(String(r.settings_json));
+              addVal(sets.subtopics, s.subtopic);
+              addVal(sets.ageGroups, s.ageGroup);
+              addVal(sets.languages, s.language);
+              addVal(sets.learningObjectives, s.learningObjectives);
+              addVal(sets.referenceMaterials, s.referenceMaterial);
+            } catch {}
+          }
+        }
+      }
+
+      res.json({
+        success: true,
+        history: {
+          titles: Array.from(sets.titles),
+          subjects: Array.from(sets.subjects),
+          topics: Array.from(sets.topics),
+          subtopics: Array.from(sets.subtopics),
+          gradeLevels: Array.from(sets.gradeLevels),
+          ageGroups: Array.from(sets.ageGroups),
+          languages: Array.from(sets.languages),
+          learningObjectives: Array.from(sets.learningObjectives),
+          instructions: Array.from(sets.instructions),
+          referenceMaterials: Array.from(sets.referenceMaterials)
+        }
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load field history.' });
     }
   });
 

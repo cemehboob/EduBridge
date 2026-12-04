@@ -863,6 +863,9 @@ class ApiService {
       getMyUsage: async (): Promise<any> => {
         return this.request('/elearning/builder/usage/me');
       },
+      getFieldHistory: async (): Promise<any> => {
+        return this.request('/elearning/builder/field-history');
+      },
       getAdminConfig: async (): Promise<any> => {
         return this.request('/elearning/builder/admin/config');
       },

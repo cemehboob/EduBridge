@@ -16,6 +16,7 @@ import {
 import { apiService } from '../../services/apiService';
 import { SpreadsheetImportPanel } from './SpreadsheetImportPanel';
 import { DocumentOcrCameraPanel } from './DocumentOcrCameraPanel';
+import { PredictiveFieldInput } from './PredictiveFieldInput';
 import { validateAssessmentQuestions, AssessmentValidationReport } from '../../utils/assessmentValidator';
 import { sound } from '../../utils/audio';
 
@@ -77,6 +78,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
   // Provider & Usage Status
   const [providerStatus, setProviderStatus] = useState<any>({ aiEnabled: true, ocrEnabled: true, defaultAiProvider: 'huggingface' });
   const [usageStats, setUsageStats] = useState<any>(null);
+  const [fieldHistory, setFieldHistory] = useState<Record<string, string[]>>({});
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
 
@@ -116,10 +118,12 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
 
     Promise.all([
       apiService.elearning.builder.getProviderStatus().catch(() => null),
-      apiService.elearning.builder.getMyUsage().catch(() => null)
-    ]).then(([p, u]) => {
+      apiService.elearning.builder.getMyUsage().catch(() => null),
+      apiService.elearning.builder.getFieldHistory().catch(() => null)
+    ]).then(([p, u, h]) => {
       if (p) setProviderStatus(p);
       if (u) setUsageStats(u);
+      if (h?.history) setFieldHistory(h.history);
     });
   }, [draftStorageKey]);
 
@@ -362,6 +366,9 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
       setQuestions([]);
       setValidationReport(null);
       onNotice(approveNow ? 'Smart Assessment validated, approved, and saved for assignment!' : 'Assessment draft saved!');
+      apiService.elearning.builder.getFieldHistory().then((h) => {
+        if (h?.history) setFieldHistory(h.history);
+      }).catch(() => {});
       onAssessmentSaved();
     } catch (err: any) {
       onError(err?.message || 'Failed to save assessment.');
@@ -393,68 +400,51 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
         )}
       </div>
 
-      {/* Dynamic Assessment Configuration */}
+      {/* Dynamic Assessment Configuration with Google-style Predictive Autocomplete */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Assessment Title *</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Algebra & Reading Quiz"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
-          />
-        </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Subject</label>
-          <input
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="e.g. English, Mathematics"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Topic</label>
-          <input
-            type="text"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            placeholder="e.g. Reading Comprehension"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Subtopic (Optional)</label>
-          <input
-            type="text"
-            value={subtopic}
-            onChange={(e) => setSubtopic(e.target.value)}
-            placeholder="e.g. Inference & Main Idea"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Grade / Class Level</label>
-          <input
-            type="text"
-            value={gradeLevel}
-            onChange={(e) => setGradeLevel(e.target.value)}
-            placeholder="e.g. Grade 8"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Student Age Group</label>
-          <input
-            type="text"
-            value={ageGroup}
-            onChange={(e) => setAgeGroup(e.target.value)}
-            placeholder="e.g. 13-14 years"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
+        <PredictiveFieldInput
+          label="Assessment Title *"
+          value={title}
+          onChange={setTitle}
+          suggestions={fieldHistory.titles || []}
+          placeholder="e.g. Algebra & Reading Quiz"
+          className="font-semibold"
+        />
+        <PredictiveFieldInput
+          label="Subject"
+          value={subject}
+          onChange={setSubject}
+          suggestions={fieldHistory.subjects || []}
+          placeholder="e.g. English, Mathematics"
+        />
+        <PredictiveFieldInput
+          label="Topic"
+          value={topic}
+          onChange={setTopic}
+          suggestions={fieldHistory.topics || []}
+          placeholder="e.g. Reading Comprehension"
+        />
+        <PredictiveFieldInput
+          label="Subtopic (Optional)"
+          value={subtopic}
+          onChange={setSubtopic}
+          suggestions={fieldHistory.subtopics || []}
+          placeholder="e.g. Inference & Main Idea"
+        />
+        <PredictiveFieldInput
+          label="Grade / Class Level"
+          value={gradeLevel}
+          onChange={setGradeLevel}
+          suggestions={fieldHistory.gradeLevels || []}
+          placeholder="e.g. Grade 8"
+        />
+        <PredictiveFieldInput
+          label="Student Age Group"
+          value={ageGroup}
+          onChange={setAgeGroup}
+          suggestions={fieldHistory.ageGroups || []}
+          placeholder="e.g. 13-14 years"
+        />
         <div>
           <label className="font-bold text-slate-700 block mb-1">Assessment Type</label>
           <select
@@ -481,16 +471,13 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
             <option value="Advanced">Advanced</option>
           </select>
         </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Language</label>
-          <input
-            type="text"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            placeholder="e.g. English"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
+        <PredictiveFieldInput
+          label="Language"
+          value={language}
+          onChange={setLanguage}
+          suggestions={fieldHistory.languages || []}
+          placeholder="e.g. English"
+        />
         <div>
           <label className="font-bold text-slate-700 block mb-1">Number of Questions</label>
           <input
@@ -528,26 +515,20 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Learning Objectives</label>
-          <input
-            type="text"
-            value={learningObjectives}
-            onChange={(e) => setLearningObjectives(e.target.value)}
-            placeholder="e.g. Identify main idea and supporting details"
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
-        <div>
-          <label className="font-bold text-slate-700 block mb-1">Instructions for Students</label>
-          <input
-            type="text"
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-            placeholder="Read each question carefully before answering."
-            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-          />
-        </div>
+        <PredictiveFieldInput
+          label="Learning Objectives"
+          value={learningObjectives}
+          onChange={setLearningObjectives}
+          suggestions={fieldHistory.learningObjectives || []}
+          placeholder="e.g. Identify main idea and supporting details"
+        />
+        <PredictiveFieldInput
+          label="Instructions for Students"
+          value={instructions}
+          onChange={setInstructions}
+          suggestions={fieldHistory.instructions || []}
+          placeholder="Read each question carefully before answering."
+        />
         {isWritingOrSpeaking ? (
           <div>
             <label className="font-bold text-slate-700 block mb-1">Word Limit (Optional)</label>
@@ -560,16 +541,13 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
             />
           </div>
         ) : (
-          <div>
-            <label className="font-bold text-slate-700 block mb-1">Reference / Source Material (Optional)</label>
-            <input
-              type="text"
-              value={referenceMaterial}
-              onChange={(e) => setReferenceMaterial(e.target.value)}
-              placeholder="Book, chapter, or source link..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-300"
-            />
-          </div>
+          <PredictiveFieldInput
+            label="Reference / Source Material (Optional)"
+            value={referenceMaterial}
+            onChange={setReferenceMaterial}
+            suggestions={fieldHistory.referenceMaterials || []}
+            placeholder="Book, chapter, or source link..."
+          />
         )}
       </div>
 

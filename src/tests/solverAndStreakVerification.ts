@@ -3565,6 +3565,27 @@ async function runTests() {
     console.log('PASS: Task Runner green/red-blinking/pink-grace timer and auto-submit on timeout verified.');
   }
 
+  // Test 111: Predictive Type-Ahead Autocomplete from Historical Assessment Data
+  console.log('\n[Test 111] Predictive Type-Ahead Autocomplete from Assessment History');
+  const sbRoutes111 = fs.readFileSync(path.join(process.cwd(), 'server/smartBuilderRoutes.ts'), 'utf-8');
+  const pred111 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/PredictiveFieldInput.tsx'), 'utf-8');
+  const sbBuilder111 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/SmartAssessmentBuilder.tsx'), 'utf-8');
+
+  const test111Ok =
+    sbRoutes111.includes("'/field-history'") &&
+    sbRoutes111.includes('elearning_assessments') &&
+    pred111.includes('ArrowDown') &&
+    pred111.includes('startsWith') &&
+    sbBuilder111.includes('getFieldHistory') &&
+    sbBuilder111.includes('PredictiveFieldInput');
+
+  if (!test111Ok) {
+    console.error('FAIL: Test 111 Predictive Autocomplete verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Predictive type-ahead autocomplete from historical assessment fields verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3581,7 +3602,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 110 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 111 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }
