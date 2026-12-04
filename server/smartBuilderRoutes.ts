@@ -10,6 +10,7 @@ import {
   getSmartBuilderUsageLimitsConfig,
   invokeFreeAiText
 } from './aiProviderAdapter';
+import { QuestionSolverService } from '../src/services/questionSolverService';
 
 export interface SmartBuilderDeps {
   resolveActor: (req: any) => Promise<{ id: string; name: string; role: string } | null>;
@@ -237,12 +238,41 @@ export function createSmartBuilderRouter(deps: SmartBuilderDeps): Router {
         const lengthHint = String(b.paragraphLength || '150-220 words').trim();
         const objectives = String(b.learningObjectives || '').trim();
         const extra = String(b.instructions || '').trim();
+        const customPrompt = String(b.customPrompt || '').trim();
 
         const systemInstruction =
           'You are an educational content author. Write accurate, age-appropriate, clear instructional paragraphs in plain prose. Do not include questions or answer keys.';
-        const prompt = `Write one ${lengthHint} educational reading paragraph in ${language} for Subject: "${subject}", Topic: "${topic}", Grade: "${gradeLevel}", Age Group: "${ageGroup}", Difficulty: "${difficulty}".${objectives ? ` Learning objectives: ${objectives}.` : ''}${extra ? ` Additional instructions: ${extra}.` : ''} Return ONLY the paragraph text.`;
+        const prompt = customPrompt
+          ? `Write a ${lengthHint} educational reading paragraph in ${language} fulfilling this request: "${customPrompt}". Context — Subject: "${subject}", Topic: "${topic}", Grade: "${gradeLevel}", Age Group: "${ageGroup}", Difficulty: "${difficulty}".${objectives ? ` Learning objectives: ${objectives}.` : ''} Return ONLY the paragraph text.`
+          : `Write one ${lengthHint} educational reading paragraph in ${language} for Subject: "${subject}", Topic: "${topic}", Grade: "${gradeLevel}", Age Group: "${ageGroup}", Difficulty: "${difficulty}".${objectives ? ` Learning objectives: ${objectives}.` : ''}${extra ? ` Additional instructions: ${extra}.` : ''} Return ONLY the paragraph text.`;
 
-        const aiRes = await invokeFreeAiText(prompt, systemInstruction);
+        let aiRes = await invokeFreeAiText(prompt, systemInstruction);
+        if (!aiRes.ok) {
+          const provCfg = await getSmartBuilderProvidersConfig();
+          if (provCfg.aiEnabled) {
+            try {
+              const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+              const solverPrompt = customPrompt || `Write a ${lengthHint} educational paragraph on ${topic} (${subject}) for ${gradeLevel} (${ageGroup}).`;
+              const solved = await QuestionSolverService.solveQuestion(
+                solverPrompt,
+                'keyboard',
+                apiKey && apiKey !== 'MY_GEMINI_API_KEY' ? apiKey : undefined,
+                'en-US'
+              );
+              const text = String(solved?.finalAnswer || '').trim();
+              if (text && text.length > 40) {
+                aiRes = {
+                  ok: true,
+                  data: text,
+                  providerUsed: apiKey ? 'gemini_free_solver' : 'edubridge_local_solver',
+                  modelUsed: apiKey ? 'question-solver-gemini' : 'local-educational-synthesizer',
+                  tokensUsed: Math.ceil((solverPrompt.length + text.length) / 4),
+                  durationMs: aiRes.durationMs
+                };
+              }
+            } catch {}
+          }
+        }
         await SmartBuilderStorage.recordGenerationLog({
           idempotencyKey: idempotencyKey || undefined,
           userId: actor.id,

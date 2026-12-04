@@ -187,6 +187,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
         paragraphLength,
         learningObjectives,
         instructions,
+        customPrompt: sourceParagraph.trim() || undefined,
         idempotencyKey: `para_${userId}_${Date.now()}`
       });
       setSourceParagraph(res.paragraph || '');

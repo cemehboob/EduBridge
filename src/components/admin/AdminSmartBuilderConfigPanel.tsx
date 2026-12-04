@@ -149,9 +149,9 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
               }}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
             >
+              <option value="gemini_free">Gemini Free Tier (Same Model as AI Problem Solver)</option>
               <option value="huggingface">Hugging Face Free Inference (Open-Source)</option>
               <option value="ollama">Ollama Local / Self-Hosted</option>
-              <option value="gemini_free">Gemini Free Tier (Server Key Only)</option>
             </select>
           </div>
           {providers.providers?.[providers.defaultAiProvider] && (

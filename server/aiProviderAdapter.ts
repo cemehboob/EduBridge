@@ -39,7 +39,7 @@ export const DEFAULT_PROVIDERS_CONFIG: SmartBuilderProvidersConfig = {
   aiEnabled: true,
   ocrEnabled: true,
   allowPaidFallback: false,
-  defaultAiProvider: 'huggingface',
+  defaultAiProvider: 'gemini_free',
   providers: {
     huggingface: {
       enabled: true,
@@ -56,7 +56,7 @@ export const DEFAULT_PROVIDERS_CONFIG: SmartBuilderProvidersConfig = {
       maxRetries: 1
     },
     gemini_free: {
-      enabled: false,
+      enabled: true,
       model: 'gemini-2.5-flash',
       endpoint: 'https://generativelanguage.googleapis.com',
       timeoutMs: 20000,
@@ -316,39 +316,44 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
             error: 'GEMINI_API_KEY is not configured in server environment. Continue manually or configure Hugging Face / Ollama.'
           };
         }
-        const url = `${pCfg.endpoint.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(pCfg.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetchWithTimeout(
-          url,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.35, maxOutputTokens: 2048 }
-            })
-          },
-          pCfg.timeoutMs
+        const modelsToTry = Array.from(
+          new Set([pCfg.model, 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(Boolean))
         );
-        if (!res.ok) {
-          const detail = await extractHttpErrorDetail(res);
-          lastError = `Gemini free-tier returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}`;
-          continue;
+        for (const modelName of modelsToTry) {
+          const url = `${pCfg.endpoint.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetchWithTimeout(
+            url,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.35, maxOutputTokens: 2048 }
+              })
+            },
+            pCfg.timeoutMs
+          );
+          if (!res.ok) {
+            const detail = await extractHttpErrorDetail(res);
+            lastError = `Gemini free-tier (${modelName}) returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}`;
+            continue;
+          }
+          const json: any = await res.json();
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (!text.trim()) {
+            lastError = `Gemini free-tier (${modelName}) returned an empty response.`;
+            continue;
+          }
+          return {
+            ok: true,
+            data: text.trim(),
+            providerUsed: 'gemini_free',
+            modelUsed: modelName,
+            tokensUsed: Number(json?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4)),
+            durationMs: Date.now() - started
+          };
         }
-        const json: any = await res.json();
-        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!text.trim()) {
-          lastError = 'Gemini free-tier returned an empty response.';
-          continue;
-        }
-        return {
-          ok: true,
-          data: text.trim(),
-          providerUsed: 'gemini_free',
-          modelUsed: pCfg.model,
-          tokensUsed: Number(json?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4)),
-          durationMs: Date.now() - started
-        };
       }
     } catch (err: any) {
       lastError = err?.name === 'AbortError'
