@@ -1822,6 +1822,36 @@ var initialUserGuideArticles = [
 				steps: ["AI-generated paragraphs and OCR-extracted text must be reviewed, edited, and explicitly approved before generating questions.", "Run Smart Educational Validation before approving and assigning assessments."]
 			}
 		]
+	},
+	{
+		id: "guide_rewards_evaluation_system",
+		title: "Integrated Student Evaluation, Appreciation Rewards & Email Lifecycle",
+		category: "Exam Prep & Security",
+		icon: "Award",
+		minRole: "student",
+		summary: "Question-by-question submission review, comprehensive evaluation criteria, personalized feedback, 5 categories of appreciation rewards, surprise gifts, preview-before-publication, independent email queue & student appreciation gallery.",
+		keywords: [
+			"evaluation",
+			"rewards",
+			"appreciation",
+			"stars",
+			"medals",
+			"badges",
+			"surprise gift",
+			"email queue",
+			"student gallery"
+		],
+		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
+		screenshotCaption: "EduBridge Integrated Evaluation, Appreciation & Achievement Gallery.",
+		contentSections: [{
+			heading: "1. Question-by-Question Evaluation & Comprehensive Form",
+			text: "Teachers and Parents view submitted questions and answers directly inside Assign & Evaluate, adjust per-question marks, rate Learning & Development criteria, enter personalized feedback, and attach appreciation gifts.",
+			steps: ["Preview the complete evaluation, selected rewards, and email recipients before publishing.", "Teachers can optionally enable Parent email notifications for authorized linked Parents."]
+		}, {
+			heading: "2. Student Appreciation Gallery & Independent Email Queue",
+			text: "Published evaluations and surprise appreciation gifts appear in the Student Dashboard under My Achievements & Appreciation with age-appropriate presentation, while emails dispatch asynchronously without blocking publication.",
+			steps: ["Administrators manage reward items, criteria, grading bands, email templates, and retry failed emails from Admin Portal → AI Limits & Telemetry."]
+		}]
 	}
 ];
 // src/data/activityData.ts
@@ -10455,6 +10485,66 @@ var ApiService = class {
 						body: JSON.stringify({ approvalStatus })
 					});
 				}
+			},
+			rewardsEval: {
+				getCatalog: async (ageGroup) => {
+					const qs = ageGroup ? `?ageGroup=${encodeURIComponent(ageGroup)}` : "";
+					return this.request(`/elearning/rewards-eval/catalog${qs}`);
+				},
+				getAdminConfig: async () => {
+					return this.request("/elearning/rewards-eval/admin/config");
+				},
+				upsertCatalogItem: async (item) => {
+					return this.request("/elearning/rewards-eval/admin/catalog", {
+						method: "POST",
+						body: JSON.stringify(item)
+					});
+				},
+				saveAdminConfig: async (payload) => {
+					return this.request("/elearning/rewards-eval/admin/config", {
+						method: "PUT",
+						body: JSON.stringify(payload)
+					});
+				},
+				getLinkedParents: async (studentId) => {
+					return (await this.request(`/elearning/rewards-eval/students/${encodeURIComponent(studentId)}/linked-parents`)).parents || [];
+				},
+				getStudentHistory: async (studentId) => {
+					return this.request(`/elearning/rewards-eval/students/${encodeURIComponent(studentId)}/history`);
+				},
+				saveEvaluation: async (payload) => {
+					return this.request("/elearning/rewards-eval/evaluations", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				publishEvaluation: async (evaluationId, payload) => {
+					return this.request(`/elearning/rewards-eval/evaluations/${encodeURIComponent(evaluationId)}/publish`, {
+						method: "POST",
+						body: JSON.stringify(payload || {})
+					});
+				},
+				sendSurpriseAppreciation: async (payload) => {
+					return this.request("/elearning/rewards-eval/rewards/surprise", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				},
+				markRewardSeen: async (rewardId) => {
+					return this.request(`/elearning/rewards-eval/rewards/${encodeURIComponent(rewardId)}/seen`, { method: "POST" });
+				},
+				getNotificationQueue: async () => {
+					return (await this.request("/elearning/rewards-eval/notifications/queue")).queue || [];
+				},
+				retryNotification: async (id) => {
+					return this.request(`/elearning/rewards-eval/notifications/${encodeURIComponent(id)}/retry`, { method: "POST" });
+				},
+				draftMotivation: async (payload) => {
+					return this.request("/elearning/rewards-eval/ai/draft-motivation", {
+						method: "POST",
+						body: JSON.stringify(payload)
+					});
+				}
 			}
 		};
 		if (typeof sessionStorage !== "undefined") try {
@@ -17230,6 +17320,56 @@ async function initializeMysqlDatabase(sql) {
       created_at VARCHAR(64) NOT NULL, INDEX idx_el_val_assess (assessment_id, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_reward_catalog (
+      id VARCHAR(128) PRIMARY KEY, category_key VARCHAR(64) NOT NULL, category_label VARCHAR(128) NOT NULL,
+      name VARCHAR(128) NOT NULL, description TEXT NULL, icon_key VARCHAR(64) NOT NULL,
+      age_groups_json TEXT NOT NULL, bonus_points INT NOT NULL DEFAULT 10,
+      is_active TINYINT(1) NOT NULL DEFAULT 1, sort_order INT NOT NULL DEFAULT 0,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_rc_cat (category_key, is_active)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluations (
+      id VARCHAR(128) PRIMARY KEY, submission_id VARCHAR(128) NULL, task_id VARCHAR(128) NULL,
+      assessment_id VARCHAR(128) NULL, assessment_title VARCHAR(255) NOT NULL, subject_name VARCHAR(128) NOT NULL,
+      student_id VARCHAR(128) NOT NULL, evaluator_id VARCHAR(128) NOT NULL, evaluator_role VARCHAR(32) NOT NULL,
+      evaluator_name VARCHAR(191) NOT NULL, obtained_marks DOUBLE NULL, total_marks DOUBLE NULL,
+      percentage DOUBLE NULL, grade VARCHAR(32) NULL, is_descriptive_only TINYINT(1) NOT NULL DEFAULT 0,
+      completion_status VARCHAR(64) NOT NULL DEFAULT 'completed', criteria_ratings_json LONGTEXT NULL,
+      overall_comments TEXT NULL, strengths TEXT NULL, improvement_areas TEXT NULL,
+      recommended_activities TEXT NULL, future_suggestions TEXT NULL, motivational_message TEXT NULL,
+      previous_percentage DOUBLE NULL, status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      notify_parents TINYINT(1) NOT NULL DEFAULT 0, notified_parent_ids TEXT NULL,
+      published_by VARCHAR(128) NULL, published_at VARCHAR(64) NULL,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_eval_stu (student_id, status, published_at), INDEX idx_el_eval_sub (submission_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_student_rewards (
+      id VARCHAR(128) PRIMARY KEY, student_id VARCHAR(128) NOT NULL, issuer_id VARCHAR(128) NOT NULL,
+      issuer_role VARCHAR(32) NOT NULL, issuer_name VARCHAR(191) NOT NULL, evaluation_id VARCHAR(128) NULL,
+      submission_id VARCHAR(128) NULL, reward_item_id VARCHAR(128) NOT NULL, reward_name VARCHAR(128) NOT NULL,
+      category_key VARCHAR(64) NOT NULL, icon_key VARCHAR(64) NOT NULL, subject_name VARCHAR(128) NULL,
+      reason VARCHAR(191) NULL, message TEXT NULL, bonus_points INT NOT NULL DEFAULT 0,
+      is_surprise TINYINT(1) NOT NULL DEFAULT 0, is_progress_award TINYINT(1) NOT NULL DEFAULT 0,
+      achievement_card_json LONGTEXT NULL, is_visible_to_student TINYINT(1) NOT NULL DEFAULT 1,
+      seen_by_student TINYINT(1) NOT NULL DEFAULT 0, created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_sr_stu (student_id, is_visible_to_student, created_at), INDEX idx_el_sr_eval (evaluation_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notification_queue (
+      id VARCHAR(128) PRIMARY KEY, recipient_user_id VARCHAR(128) NOT NULL, recipient_email VARCHAR(191) NOT NULL,
+      student_id VARCHAR(128) NOT NULL, evaluation_id VARCHAR(128) NULL, reward_id VARCHAR(128) NULL,
+      notification_type VARCHAR(64) NOT NULL, subject VARCHAR(255) NOT NULL, body_html LONGTEXT NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending', retry_count INT NOT NULL DEFAULT 0, error_message TEXT NULL,
+      dedupe_key VARCHAR(191) NOT NULL, sent_at VARCHAR(64) NULL, created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_nq_dedupe (dedupe_key), INDEX idx_el_nq_status (status, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
 	await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
 	await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -17788,6 +17928,52 @@ async function initializeDatabase() {
       id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, question_id TEXT, overall_status TEXT NOT NULL DEFAULT 'passed',
       checks_json TEXT NOT NULL, validated_by TEXT NOT NULL, validation_mode TEXT NOT NULL DEFAULT 'rule_based',
       created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_reward_catalog (
+      id TEXT PRIMARY KEY, category_key TEXT NOT NULL, category_label TEXT NOT NULL,
+      name TEXT NOT NULL, description TEXT, icon_key TEXT NOT NULL,
+      age_groups_json TEXT NOT NULL, bonus_points INTEGER NOT NULL DEFAULT 10,
+      is_active BOOLEAN NOT NULL DEFAULT true, sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluations (
+      id TEXT PRIMARY KEY, submission_id TEXT, task_id TEXT, assessment_id TEXT,
+      assessment_title TEXT NOT NULL, subject_name TEXT NOT NULL, student_id TEXT NOT NULL,
+      evaluator_id TEXT NOT NULL, evaluator_role TEXT NOT NULL, evaluator_name TEXT NOT NULL,
+      obtained_marks DOUBLE PRECISION, total_marks DOUBLE PRECISION, percentage DOUBLE PRECISION,
+      grade TEXT, is_descriptive_only BOOLEAN NOT NULL DEFAULT false,
+      completion_status TEXT NOT NULL DEFAULT 'completed', criteria_ratings_json TEXT,
+      overall_comments TEXT, strengths TEXT, improvement_areas TEXT,
+      recommended_activities TEXT, future_suggestions TEXT, motivational_message TEXT,
+      previous_percentage DOUBLE PRECISION, status TEXT NOT NULL DEFAULT 'draft',
+      notify_parents BOOLEAN NOT NULL DEFAULT false, notified_parent_ids TEXT,
+      published_by TEXT, published_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_student_rewards (
+      id TEXT PRIMARY KEY, student_id TEXT NOT NULL, issuer_id TEXT NOT NULL,
+      issuer_role TEXT NOT NULL, issuer_name TEXT NOT NULL, evaluation_id TEXT,
+      submission_id TEXT, reward_item_id TEXT NOT NULL, reward_name TEXT NOT NULL,
+      category_key TEXT NOT NULL, icon_key TEXT NOT NULL, subject_name TEXT,
+      reason TEXT, message TEXT, bonus_points INTEGER NOT NULL DEFAULT 0,
+      is_surprise BOOLEAN NOT NULL DEFAULT false, is_progress_award BOOLEAN NOT NULL DEFAULT false,
+      achievement_card_json TEXT, is_visible_to_student BOOLEAN NOT NULL DEFAULT true,
+      seen_by_student BOOLEAN NOT NULL DEFAULT false, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notification_queue (
+      id TEXT PRIMARY KEY, recipient_user_id TEXT NOT NULL, recipient_email TEXT NOT NULL,
+      student_id TEXT NOT NULL, evaluation_id TEXT, reward_id TEXT,
+      notification_type TEXT NOT NULL, subject TEXT NOT NULL, body_html TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending', retry_count INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT, dedupe_key TEXT NOT NULL UNIQUE, sent_at TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     )
   `;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -20113,7 +20299,7 @@ async function executeAllDatabaseScheduledJobs() {
 	};
 }
 // server/elearningStorage.ts
-function safeParse(raw, fallback) {
+function safeParse$1(raw, fallback) {
 	if (raw === null || raw === void 0) return fallback;
 	if (typeof raw !== "string") return raw;
 	try {
@@ -20147,7 +20333,7 @@ var ELearningStorage = {
 			action: r.action,
 			entityType: r.entity_type,
 			entityId: r.entity_id,
-			details: safeParse(r.details_json, {}),
+			details: safeParse$1(r.details_json, {}),
 			createdAt: r.created_at
 		}));
 	},
@@ -20433,14 +20619,14 @@ var ELearningStorage = {
 			currentVersion: Number(a.current_version || 1),
 			sourceAssessmentId: a.source_assessment_id,
 			status: a.status,
-			settings: safeParse(a.settings_json, {}),
+			settings: safeParse$1(a.settings_json, {}),
 			createdAt: a.created_at,
 			updatedAt: a.updated_at,
 			version: v ? {
 				id: v.id,
 				versionNumber: Number(v.version_number),
-				questions: safeParse(v.questions_snapshot_json, []),
-				markingScheme: safeParse(v.marking_scheme_json, {}),
+				questions: safeParse$1(v.questions_snapshot_json, []),
+				markingScheme: safeParse$1(v.marking_scheme_json, {}),
 				instructions: v.instructions,
 				durationMinutes: Number(v.duration_minutes || 30),
 				maxMarks: Number(v.max_marks || 10),
@@ -20819,7 +21005,7 @@ var ELearningStorage = {
 			studentName: r.student_name || r.student_id,
 			studentEmail: r.student_email || "",
 			attemptNumber: Number(r.attempt_number || 1),
-			answers: safeParse(r.answers_snapshot_json, []),
+			answers: safeParse$1(r.answers_snapshot_json, []),
 			marksObtained: Number(r.marks_obtained || 0),
 			maxMarks: Number(r.max_marks || 0),
 			percentage: Number(r.percentage || 0),
@@ -23190,6 +23376,2071 @@ Return ONLY a JSON array of objects with fields:
 	});
 	return router;
 }
+// src/data/rewardCatalogSeed.ts
+var DEFAULT_EVALUATION_CONFIG = {
+	criteria: [
+		"Understanding of concepts",
+		"Problem-solving ability",
+		"Creativity and innovation",
+		"Critical thinking",
+		"Communication skills",
+		"Reading and writing skills",
+		"Practical application",
+		"Participation and engagement",
+		"Independent learning",
+		"Consistency and discipline",
+		"Completion of assigned tasks",
+		"Improvement compared with previous performance"
+	],
+	ratingScale: [
+		"Excellent",
+		"Very Good",
+		"Good",
+		"Satisfactory",
+		"Needs Improvement",
+		"Not Applicable"
+	],
+	gradingBands: [
+		{
+			minPct: 90,
+			grade: "A+",
+			label: "Outstanding"
+		},
+		{
+			minPct: 80,
+			grade: "A",
+			label: "Excellent"
+		},
+		{
+			minPct: 70,
+			grade: "B",
+			label: "Very Good"
+		},
+		{
+			minPct: 60,
+			grade: "C",
+			label: "Good"
+		},
+		{
+			minPct: 50,
+			grade: "D",
+			label: "Satisfactory"
+		},
+		{
+			minPct: 0,
+			grade: "E",
+			label: "Needs Improvement"
+		}
+	],
+	motivationalMessages: [
+		"I am proud of your hard work!",
+		"You are improving every day!",
+		"Your dedication makes us proud!",
+		"Never stop learning and believing in yourself!",
+		"Excellent effort! Keep moving forward!"
+	]
+};
+var DEFAULT_EMAIL_TEMPLATES = {
+	evaluation_student: {
+		subject: "Evaluation Published: {{ASSESSMENT_TITLE}} ({{SUBJECT_NAME}})",
+		body: "<p>Dear <strong>{{STUDENT_NAME}}</strong>,</p><p>Your evaluation for <strong>{{ASSESSMENT_TITLE}}</strong> ({{SUBJECT_NAME}}) was published on {{PUBLICATION_DATE}} by {{TEACHER_NAME}}.</p><p><strong>Score:</strong> {{OBTAINED_MARKS}} / {{TOTAL_MARKS}} ({{PERCENTAGE}}% · Grade {{GRADE}})</p><p><strong>Feedback:</strong> {{FEEDBACK_SUMMARY}}</p><p><strong>Appreciation &amp; Rewards:</strong> {{REWARD_ITEMS}}</p><p><em>{{APPRECIATION_MESSAGE}}</em></p><p><a href=\"{{APPLICATION_URL}}\">Open Full Evaluation &amp; Appreciation Gallery</a></p>"
+	},
+	evaluation_parent: {
+		subject: "Parent Update: {{STUDENT_NAME}} Evaluation Published ({{ASSESSMENT_TITLE}})",
+		body: "<p>Dear <strong>{{PARENT_NAME}}</strong>,</p><p>{{TEACHER_NAME}} published an evaluation for <strong>{{STUDENT_NAME}}</strong> on {{PUBLICATION_DATE}} for <strong>{{ASSESSMENT_TITLE}}</strong> ({{SUBJECT_NAME}}).</p><p><strong>Score:</strong> {{OBTAINED_MARKS}} / {{TOTAL_MARKS}} ({{PERCENTAGE}}% · Grade {{GRADE}})</p><p><strong>Summary:</strong> {{FEEDBACK_SUMMARY}}</p><p><strong>Rewards Awarded:</strong> {{REWARD_ITEMS}}</p><p><a href=\"{{APPLICATION_URL}}\">View in Parent Portal</a></p>"
+	},
+	achievement_appreciation: {
+		subject: "Congratulations {{STUDENT_NAME}}! New Achievement & Appreciation",
+		body: "<p>Dear <strong>{{STUDENT_NAME}}</strong>,</p><p>{{TEACHER_NAME}} awarded you: <strong>{{REWARD_ITEMS}}</strong></p><p><em>{{APPRECIATION_MESSAGE}}</em></p><p><a href=\"{{APPLICATION_URL}}\">View My Achievements &amp; Appreciation</a></p>"
+	},
+	surprise_gift: {
+		subject: "Surprise Appreciation Gift for {{STUDENT_NAME}}!",
+		body: "<p>Dear <strong>{{STUDENT_NAME}}</strong>,</p><p>{{TEACHER_NAME}} sent you a surprise appreciation gift: <strong>{{REWARD_ITEMS}}</strong></p><p><em>{{APPRECIATION_MESSAGE}}</em></p><p><a href=\"{{APPLICATION_URL}}\">Open My Appreciation Gallery</a></p>"
+	}
+};
+var SEED_REWARD_CATALOG = [
+	{
+		id: "rw_star_1",
+		categoryKey: "stars",
+		categoryLabel: "Stars & Achievement Symbols",
+		name: "Single Star",
+		description: "Great start and positive effort!",
+		iconKey: "star",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 5,
+		isActive: true,
+		sortOrder: 1
+	},
+	{
+		id: "rw_star_2",
+		categoryKey: "stars",
+		categoryLabel: "Stars & Achievement Symbols",
+		name: "Two Stars",
+		description: "Consistent progress and good focus!",
+		iconKey: "stars_2",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 2
+	},
+	{
+		id: "rw_star_3",
+		categoryKey: "stars",
+		categoryLabel: "Stars & Achievement Symbols",
+		name: "Three Stars",
+		description: "Outstanding dedication across tasks!",
+		iconKey: "stars_3",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 3
+	},
+	{
+		id: "rw_star_gold",
+		categoryKey: "stars",
+		categoryLabel: "Stars & Achievement Symbols",
+		name: "Golden Star",
+		description: "Shining bright with accuracy and care!",
+		iconKey: "golden_star",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 4
+	},
+	{
+		id: "rw_star_shine",
+		categoryKey: "stars",
+		categoryLabel: "Stars & Achievement Symbols",
+		name: "Shining Star",
+		description: "Illuminating your learning journey!",
+		iconKey: "shining_star",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 5
+	},
+	{
+		id: "rw_star_super",
+		categoryKey: "stars",
+		categoryLabel: "Stars & Achievement Symbols",
+		name: "Superstar",
+		description: "Exceptional effort and achievement!",
+		iconKey: "superstar",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 30,
+		isActive: true,
+		sortOrder: 6
+	},
+	{
+		id: "rw_medal_gold",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Gold Medal",
+		description: "Top-tier mastery and excellence!",
+		iconKey: "gold_medal",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 30,
+		isActive: true,
+		sortOrder: 10
+	},
+	{
+		id: "rw_medal_silver",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Silver Medal",
+		description: "Strong achievement and perseverance!",
+		iconKey: "silver_medal",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 11
+	},
+	{
+		id: "rw_medal_bronze",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Bronze Medal",
+		description: "Solid accomplishment and steady growth!",
+		iconKey: "bronze_medal",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 12
+	},
+	{
+		id: "rw_medal_excel",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Excellence Medal",
+		description: "Recognized for quality and precision!",
+		iconKey: "excellence_medal",
+		ageGroups: [
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 25,
+		isActive: true,
+		sortOrder: 13
+	},
+	{
+		id: "rw_medal_effort",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Best Effort Medal",
+		description: "Honouring hard work and determination!",
+		iconKey: "effort_medal",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 25,
+		isActive: true,
+		sortOrder: 14
+	},
+	{
+		id: "rw_trophy_champ",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Learning Champion Trophy",
+		description: "Champion of curiosity and growth!",
+		iconKey: "champion_trophy",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 40,
+		isActive: true,
+		sortOrder: 15
+	},
+	{
+		id: "rw_trophy_out",
+		categoryKey: "medals",
+		categoryLabel: "Medals & Trophies",
+		name: "Outstanding Achievement Trophy",
+		description: "Remarkable milestone achievement!",
+		iconKey: "outstanding_trophy",
+		ageGroups: [
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 50,
+		isActive: true,
+		sortOrder: 16
+	},
+	{
+		id: "rw_flw_single",
+		categoryKey: "flowers",
+		categoryLabel: "Flowers & Appreciation",
+		name: "Single Flower",
+		description: "A warm thank-you for your effort!",
+		iconKey: "flower",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 5,
+		isActive: true,
+		sortOrder: 20
+	},
+	{
+		id: "rw_flw_bouquet",
+		categoryKey: "flowers",
+		categoryLabel: "Flowers & Appreciation",
+		name: "Beautiful Bouquet",
+		description: "Celebrating your wonderful progress!",
+		iconKey: "bouquet",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 21
+	},
+	{
+		id: "rw_flw_rose",
+		categoryKey: "flowers",
+		categoryLabel: "Flowers & Appreciation",
+		name: "Rose",
+		description: "Appreciating your kindness and care!",
+		iconKey: "rose",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school"
+		],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 22
+	},
+	{
+		id: "rw_flw_sun",
+		categoryKey: "flowers",
+		categoryLabel: "Flowers & Appreciation",
+		name: "Sunflower",
+		description: "Bright positivity every single day!",
+		iconKey: "sunflower",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 23
+	},
+	{
+		id: "rw_flw_rainbow",
+		categoryKey: "flowers",
+		categoryLabel: "Flowers & Appreciation",
+		name: "Rainbow Flower",
+		description: "Creative and colourful thinking!",
+		iconKey: "rainbow_flower",
+		ageGroups: ["early_childhood", "primary"],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 24
+	},
+	{
+		id: "rw_flw_special",
+		categoryKey: "flowers",
+		categoryLabel: "Flowers & Appreciation",
+		name: "Special Appreciation Bouquet",
+		description: "Heartfelt appreciation for your dedication!",
+		iconKey: "special_bouquet",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 25
+	},
+	{
+		id: "rw_gift_teddy",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Teddy Bear",
+		description: "A cheerful study buddy!",
+		iconKey: "teddy",
+		ageGroups: ["early_childhood", "primary"],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 30
+	},
+	{
+		id: "rw_gift_panda",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Cute Panda",
+		description: "Calm and focused learning!",
+		iconKey: "panda",
+		ageGroups: ["early_childhood", "primary"],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 31
+	},
+	{
+		id: "rw_gift_smile",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Smiling Emoji",
+		description: "Keep smiling and learning!",
+		iconKey: "smile",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 5,
+		isActive: true,
+		sortOrder: 32
+	},
+	{
+		id: "rw_gift_heart",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Heart",
+		description: "Warm encouragement and support!",
+		iconKey: "heart",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 33
+	},
+	{
+		id: "rw_gift_butterfly",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Butterfly",
+		description: "Transforming effort into growth!",
+		iconKey: "butterfly",
+		ageGroups: ["early_childhood", "primary"],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 34
+	},
+	{
+		id: "rw_gift_rainbow",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Rainbow",
+		description: "Bright progress after every challenge!",
+		iconKey: "rainbow",
+		ageGroups: ["early_childhood", "primary"],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 35
+	},
+	{
+		id: "rw_gift_cake",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Birthday Cake",
+		description: "A sweet celebration of your milestone!",
+		iconKey: "cake",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 36
+	},
+	{
+		id: "rw_gift_wand",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Magic Wand",
+		description: "Turning curiosity into discovery!",
+		iconKey: "wand",
+		ageGroups: ["early_childhood", "primary"],
+		bonusPoints: 10,
+		isActive: true,
+		sortOrder: 37
+	},
+	{
+		id: "rw_gift_crown",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Crown",
+		description: "Royalty of hard work and focus!",
+		iconKey: "crown",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 38
+	},
+	{
+		id: "rw_gift_rocket",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Rocket",
+		description: "Launching to the next level!",
+		iconKey: "rocket",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 39
+	},
+	{
+		id: "rw_gift_box",
+		categoryKey: "gifts",
+		categoryLabel: "Friendly & Cute Virtual Gifts",
+		name: "Gift Box",
+		description: "A special surprise appreciation gift!",
+		iconKey: "gift_box",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 40
+	},
+	{
+		id: "rw_bdg_reading",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Reading Champion",
+		description: "Dedicated reading & comprehension!",
+		iconKey: "book",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 50
+	},
+	{
+		id: "rw_bdg_math",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Mathematics Star",
+		description: "Strong mathematical reasoning!",
+		iconKey: "math",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 51
+	},
+	{
+		id: "rw_bdg_science",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Science Explorer",
+		description: "Curious scientific inquiry!",
+		iconKey: "science",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 52
+	},
+	{
+		id: "rw_bdg_creative",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Creative Thinker",
+		description: "Original and imaginative ideas!",
+		iconKey: "creative",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 53
+	},
+	{
+		id: "rw_bdg_solver",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Problem Solver",
+		description: "Analytical thinking under challenge!",
+		iconKey: "solver",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 54
+	},
+	{
+		id: "rw_bdg_handwriting",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Excellent Handwriting",
+		description: "Neat, legible, careful presentation!",
+		iconKey: "pen",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 55
+	},
+	{
+		id: "rw_bdg_writer",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Best Story Writer",
+		description: "Expressive storytelling & structure!",
+		iconKey: "story",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 56
+	},
+	{
+		id: "rw_bdg_consistency",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Consistency Champion",
+		description: "Steady daily learning habits!",
+		iconKey: "consistency",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 20,
+		isActive: true,
+		sortOrder: 57
+	},
+	{
+		id: "rw_bdg_homework",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Homework Hero",
+		description: "On-time and thorough task completion!",
+		iconKey: "homework",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 58
+	},
+	{
+		id: "rw_bdg_improved",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Most Improved Student",
+		description: "Remarkable growth from previous attempts!",
+		iconKey: "improved",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 25,
+		isActive: true,
+		sortOrder: 59
+	},
+	{
+		id: "rw_bdg_attendance",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Excellent Attendance",
+		description: "Reliable presence and engagement!",
+		iconKey: "attendance",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 60
+	},
+	{
+		id: "rw_bdg_attitude",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Positive Attitude",
+		description: "Respectful, cheerful, and encouraging!",
+		iconKey: "attitude",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 15,
+		isActive: true,
+		sortOrder: 61
+	},
+	{
+		id: "rw_bdg_nevergiveup",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Never Give Up",
+		description: "Resilience and determination!",
+		iconKey: "resilience",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 25,
+		isActive: true,
+		sortOrder: 62
+	},
+	{
+		id: "rw_bdg_superlearner",
+		categoryKey: "badges",
+		categoryLabel: "Educational & Motivational Badges",
+		name: "Super Learner",
+		description: "All-around curiosity and excellence!",
+		iconKey: "super_learner",
+		ageGroups: [
+			"early_childhood",
+			"primary",
+			"middle",
+			"high_school",
+			"adult"
+		],
+		bonusPoints: 30,
+		isActive: true,
+		sortOrder: 63
+	}
+];
+function computeGradeFromPercentage(pct, bands = DEFAULT_EVALUATION_CONFIG.gradingBands) {
+	const sorted = [...bands].sort((a, b) => b.minPct - a.minPct);
+	const found = sorted.find((b) => pct >= b.minPct) || sorted[sorted.length - 1];
+	return {
+		grade: found?.grade || "C",
+		label: found?.label || "Good"
+	};
+}
+// server/rewardsEvaluationStorage.ts
+var memCatalog = new Map(SEED_REWARD_CATALOG.map((r) => [r.id, r]));
+var memEvaluations = /* @__PURE__ */ new Map();
+var memStudentRewards = [];
+var memQueue = [];
+function safeParse(raw, fallback) {
+	if (!raw) return fallback;
+	if (typeof raw === "object") return raw;
+	try {
+		return JSON.parse(String(raw));
+	} catch {
+		return fallback;
+	}
+}
+var RewardsEvaluationStorage = {
+	listCatalog: async (includeInactive = false) => {
+		if (!isDbConfigured()) {
+			const arr = Array.from(memCatalog.values()).sort((a, b) => a.sortOrder - b.sortOrder);
+			return includeInactive ? arr : arr.filter((r) => r.isActive);
+		}
+		const sql = getSql();
+		let rows = await sql`SELECT * FROM elearning_reward_catalog ORDER BY sort_order ASC, name ASC`;
+		if (rows.length === 0) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			for (const item of SEED_REWARD_CATALOG) try {
+				await sql`
+            INSERT INTO elearning_reward_catalog (
+              id, category_key, category_label, name, description, icon_key,
+              age_groups_json, bonus_points, is_active, sort_order, created_at, updated_at
+            ) VALUES (
+              ${item.id}, ${item.categoryKey}, ${item.categoryLabel}, ${item.name}, ${item.description},
+              ${item.iconKey}, ${JSON.stringify(item.ageGroups)}, ${item.bonusPoints},
+              ${item.isActive}, ${item.sortOrder}, ${now}, ${now}
+            )
+          `;
+			} catch {}
+			rows = await sql`SELECT * FROM elearning_reward_catalog ORDER BY sort_order ASC, name ASC`;
+		}
+		const mapped = rows.map((r) => ({
+			id: r.id,
+			categoryKey: r.category_key,
+			categoryLabel: r.category_label,
+			name: r.name,
+			description: r.description || "",
+			iconKey: r.icon_key,
+			ageGroups: safeParse(r.age_groups_json, [
+				"early_childhood",
+				"primary",
+				"middle",
+				"high_school",
+				"adult"
+			]),
+			bonusPoints: Number(r.bonus_points || 0),
+			isActive: Boolean(r.is_active),
+			sortOrder: Number(r.sort_order || 0)
+		}));
+		return includeInactive ? mapped : mapped.filter((r) => r.isActive);
+	},
+	upsertCatalogItem: async (item) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = item.id || `rw_custom_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`;
+		const record = {
+			id,
+			categoryKey: item.categoryKey || "badges",
+			categoryLabel: item.categoryLabel || "Educational & Motivational Badges",
+			name: String(item.name || "Custom Award").trim(),
+			description: String(item.description || "").trim(),
+			iconKey: String(item.iconKey || "star").trim(),
+			ageGroups: Array.isArray(item.ageGroups) && item.ageGroups.length > 0 ? item.ageGroups : [
+				"early_childhood",
+				"primary",
+				"middle",
+				"high_school",
+				"adult"
+			],
+			bonusPoints: Number(item.bonusPoints ?? 10),
+			isActive: item.isActive !== false,
+			sortOrder: Number(item.sortOrder ?? 100)
+		};
+		if (!isDbConfigured()) {
+			memCatalog.set(id, record);
+			return record;
+		}
+		const sql = getSql();
+		if ((await sql`SELECT id FROM elearning_reward_catalog WHERE id = ${id} LIMIT 1`).length > 0) await sql`
+        UPDATE elearning_reward_catalog
+        SET category_key = ${record.categoryKey},
+            category_label = ${record.categoryLabel},
+            name = ${record.name},
+            description = ${record.description},
+            icon_key = ${record.iconKey},
+            age_groups_json = ${JSON.stringify(record.ageGroups)},
+            bonus_points = ${record.bonusPoints},
+            is_active = ${record.isActive},
+            sort_order = ${record.sortOrder},
+            updated_at = ${now}
+        WHERE id = ${id}
+      `;
+		else await sql`
+        INSERT INTO elearning_reward_catalog (
+          id, category_key, category_label, name, description, icon_key,
+          age_groups_json, bonus_points, is_active, sort_order, created_at, updated_at
+        ) VALUES (
+          ${id}, ${record.categoryKey}, ${record.categoryLabel}, ${record.name}, ${record.description},
+          ${record.iconKey}, ${JSON.stringify(record.ageGroups)}, ${record.bonusPoints},
+          ${record.isActive}, ${record.sortOrder}, ${now}, ${now}
+        )
+      `;
+		return record;
+	},
+	saveEvaluation: async (ev) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = ev.id || `eval_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		const record = {
+			id,
+			submissionId: ev.submissionId || null,
+			taskId: ev.taskId || null,
+			assessmentId: ev.assessmentId || null,
+			assessmentTitle: String(ev.assessmentTitle || "Student Evaluation"),
+			subjectName: String(ev.subjectName || "General"),
+			studentId: ev.studentId,
+			evaluatorId: ev.evaluatorId,
+			evaluatorRole: ev.evaluatorRole,
+			evaluatorName: ev.evaluatorName,
+			obtainedMarks: ev.isDescriptiveOnly ? null : Number(ev.obtainedMarks ?? 0),
+			totalMarks: ev.isDescriptiveOnly ? null : Number(ev.totalMarks ?? 0),
+			percentage: ev.isDescriptiveOnly ? null : Number(ev.percentage ?? 0),
+			grade: ev.grade || "",
+			isDescriptiveOnly: Boolean(ev.isDescriptiveOnly),
+			completionStatus: ev.completionStatus || "completed",
+			criteriaRatings: ev.criteriaRatings || {},
+			overallComments: ev.overallComments || "",
+			strengths: ev.strengths || "",
+			improvementAreas: ev.improvementAreas || "",
+			recommendedActivities: ev.recommendedActivities || "",
+			futureSuggestions: ev.futureSuggestions || "",
+			motivationalMessage: ev.motivationalMessage || "",
+			previousPercentage: ev.previousPercentage ?? null,
+			status: ev.status || "draft",
+			notifyParents: Boolean(ev.notifyParents),
+			notifiedParentIds: Array.isArray(ev.notifiedParentIds) ? ev.notifiedParentIds : [],
+			publishedBy: ev.publishedBy || null,
+			publishedAt: ev.publishedAt || null,
+			createdAt: ev.createdAt || now,
+			updatedAt: now
+		};
+		if (!isDbConfigured()) {
+			memEvaluations.set(id, record);
+			return record;
+		}
+		const sql = getSql();
+		const existing = await sql`SELECT id, created_at FROM elearning_evaluations WHERE id = ${id} LIMIT 1`;
+		if (existing.length > 0) {
+			await sql`
+        UPDATE elearning_evaluations
+        SET assessment_title = ${record.assessmentTitle},
+            subject_name = ${record.subjectName},
+            obtained_marks = ${record.obtainedMarks},
+            total_marks = ${record.totalMarks},
+            percentage = ${record.percentage},
+            grade = ${record.grade},
+            is_descriptive_only = ${record.isDescriptiveOnly},
+            completion_status = ${record.completionStatus},
+            criteria_ratings_json = ${JSON.stringify(record.criteriaRatings)},
+            overall_comments = ${record.overallComments},
+            strengths = ${record.strengths},
+            improvement_areas = ${record.improvementAreas},
+            recommended_activities = ${record.recommendedActivities},
+            future_suggestions = ${record.futureSuggestions},
+            motivational_message = ${record.motivationalMessage},
+            previous_percentage = ${record.previousPercentage},
+            status = ${record.status},
+            notify_parents = ${record.notifyParents},
+            notified_parent_ids = ${JSON.stringify(record.notifiedParentIds)},
+            published_by = ${record.publishedBy},
+            published_at = ${record.publishedAt},
+            updated_at = ${now}
+        WHERE id = ${id}
+      `;
+			return {
+				...record,
+				createdAt: existing[0].created_at
+			};
+		}
+		await sql`
+      INSERT INTO elearning_evaluations (
+        id, submission_id, task_id, assessment_id, assessment_title, subject_name,
+        student_id, evaluator_id, evaluator_role, evaluator_name,
+        obtained_marks, total_marks, percentage, grade, is_descriptive_only,
+        completion_status, criteria_ratings_json, overall_comments, strengths,
+        improvement_areas, recommended_activities, future_suggestions, motivational_message,
+        previous_percentage, status, notify_parents, notified_parent_ids,
+        published_by, published_at, created_at, updated_at
+      ) VALUES (
+        ${id}, ${record.submissionId}, ${record.taskId}, ${record.assessmentId},
+        ${record.assessmentTitle}, ${record.subjectName}, ${record.studentId},
+        ${record.evaluatorId}, ${record.evaluatorRole}, ${record.evaluatorName},
+        ${record.obtainedMarks}, ${record.totalMarks}, ${record.percentage}, ${record.grade},
+        ${record.isDescriptiveOnly}, ${record.completionStatus}, ${JSON.stringify(record.criteriaRatings)},
+        ${record.overallComments}, ${record.strengths}, ${record.improvementAreas},
+        ${record.recommendedActivities}, ${record.futureSuggestions}, ${record.motivationalMessage},
+        ${record.previousPercentage}, ${record.status}, ${record.notifyParents},
+        ${JSON.stringify(record.notifiedParentIds)}, ${record.publishedBy}, ${record.publishedAt},
+        ${now}, ${now}
+      )
+    `;
+		return record;
+	},
+	getEvaluationById: async (id) => {
+		if (!isDbConfigured()) return memEvaluations.get(id) || null;
+		const rows = await getSql()`SELECT * FROM elearning_evaluations WHERE id = ${id} LIMIT 1`;
+		if (rows.length === 0) return null;
+		const r = rows[0];
+		return {
+			id: r.id,
+			submissionId: r.submission_id,
+			taskId: r.task_id,
+			assessmentId: r.assessment_id,
+			assessmentTitle: r.assessment_title,
+			subjectName: r.subject_name,
+			studentId: r.student_id,
+			evaluatorId: r.evaluator_id,
+			evaluatorRole: r.evaluator_role,
+			evaluatorName: r.evaluator_name,
+			obtainedMarks: r.obtained_marks !== null ? Number(r.obtained_marks) : null,
+			totalMarks: r.total_marks !== null ? Number(r.total_marks) : null,
+			percentage: r.percentage !== null ? Number(r.percentage) : null,
+			grade: r.grade,
+			isDescriptiveOnly: Boolean(r.is_descriptive_only),
+			completionStatus: r.completion_status,
+			criteriaRatings: safeParse(r.criteria_ratings_json, {}),
+			overallComments: r.overall_comments,
+			strengths: r.strengths,
+			improvementAreas: r.improvement_areas,
+			recommendedActivities: r.recommended_activities,
+			futureSuggestions: r.future_suggestions,
+			motivationalMessage: r.motivational_message,
+			previousPercentage: r.previous_percentage !== null ? Number(r.previous_percentage) : null,
+			status: r.status,
+			notifyParents: Boolean(r.notify_parents),
+			notifiedParentIds: safeParse(r.notified_parent_ids, []),
+			publishedBy: r.published_by,
+			publishedAt: r.published_at,
+			createdAt: r.created_at,
+			updatedAt: r.updated_at
+		};
+	},
+	listEvaluationsForStudent: async (studentId, publishedOnly = true) => {
+		if (!isDbConfigured()) return Array.from(memEvaluations.values()).filter((e) => e.studentId === studentId && (!publishedOnly || e.status === "published")).sort((a, b) => String(b.publishedAt || b.updatedAt).localeCompare(String(a.publishedAt || a.updatedAt)));
+		const sql = getSql();
+		return (publishedOnly ? await sql`SELECT * FROM elearning_evaluations WHERE student_id = ${studentId} AND status = 'published' ORDER BY published_at DESC, updated_at DESC` : await sql`SELECT * FROM elearning_evaluations WHERE student_id = ${studentId} ORDER BY updated_at DESC`).map((r) => ({
+			id: r.id,
+			submissionId: r.submission_id,
+			taskId: r.task_id,
+			assessmentId: r.assessment_id,
+			assessmentTitle: r.assessment_title,
+			subjectName: r.subject_name,
+			studentId: r.student_id,
+			evaluatorId: r.evaluator_id,
+			evaluatorRole: r.evaluator_role,
+			evaluatorName: r.evaluator_name,
+			obtainedMarks: r.obtained_marks !== null ? Number(r.obtained_marks) : null,
+			totalMarks: r.total_marks !== null ? Number(r.total_marks) : null,
+			percentage: r.percentage !== null ? Number(r.percentage) : null,
+			grade: r.grade,
+			isDescriptiveOnly: Boolean(r.is_descriptive_only),
+			completionStatus: r.completion_status,
+			criteriaRatings: safeParse(r.criteria_ratings_json, {}),
+			overallComments: r.overall_comments,
+			strengths: r.strengths,
+			improvementAreas: r.improvement_areas,
+			recommendedActivities: r.recommended_activities,
+			futureSuggestions: r.future_suggestions,
+			motivationalMessage: r.motivational_message,
+			previousPercentage: r.previous_percentage !== null ? Number(r.previous_percentage) : null,
+			status: r.status,
+			publishedAt: r.published_at,
+			createdAt: r.created_at
+		}));
+	},
+	issueStudentReward: async (rw) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = `srw_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		const record = {
+			id,
+			studentId: rw.studentId,
+			issuerId: rw.issuerId,
+			issuerRole: rw.issuerRole,
+			issuerName: rw.issuerName,
+			evaluationId: rw.evaluationId || null,
+			submissionId: rw.submissionId || null,
+			rewardItemId: rw.rewardItemId,
+			rewardName: rw.rewardName,
+			categoryKey: rw.categoryKey,
+			iconKey: rw.iconKey,
+			subjectName: rw.subjectName || null,
+			reason: rw.reason || null,
+			message: rw.message || "",
+			bonusPoints: Number(rw.bonusPoints || 0),
+			isSurprise: Boolean(rw.isSurprise),
+			isProgressAward: Boolean(rw.isProgressAward),
+			achievementCard: rw.achievementCard || null,
+			isVisibleToStudent: rw.isVisibleToStudent !== false,
+			seenByStudent: false,
+			createdAt: now
+		};
+		if (!isDbConfigured()) {
+			memStudentRewards.unshift(record);
+			return record;
+		}
+		await getSql()`
+      INSERT INTO elearning_student_rewards (
+        id, student_id, issuer_id, issuer_role, issuer_name, evaluation_id, submission_id,
+        reward_item_id, reward_name, category_key, icon_key, subject_name, reason, message,
+        bonus_points, is_surprise, is_progress_award, achievement_card_json,
+        is_visible_to_student, seen_by_student, created_at
+      ) VALUES (
+        ${id}, ${record.studentId}, ${record.issuerId}, ${record.issuerRole}, ${record.issuerName},
+        ${record.evaluationId}, ${record.submissionId}, ${record.rewardItemId}, ${record.rewardName},
+        ${record.categoryKey}, ${record.iconKey}, ${record.subjectName}, ${record.reason},
+        ${record.message}, ${record.bonusPoints}, ${record.isSurprise}, ${record.isProgressAward},
+        ${record.achievementCard ? JSON.stringify(record.achievementCard) : null},
+        ${record.isVisibleToStudent}, ${false}, ${now}
+      )
+    `;
+		return record;
+	},
+	makeEvaluationRewardsVisible: async (evaluationId) => {
+		if (!isDbConfigured()) {
+			memStudentRewards.forEach((r) => {
+				if (r.evaluationId === evaluationId) r.isVisibleToStudent = true;
+			});
+			return;
+		}
+		await getSql()`UPDATE elearning_student_rewards SET is_visible_to_student = true WHERE evaluation_id = ${evaluationId}`;
+	},
+	listRewardsForStudent: async (studentId, visibleOnly = true) => {
+		if (!isDbConfigured()) return memStudentRewards.filter((r) => r.studentId === studentId && (!visibleOnly || r.isVisibleToStudent));
+		const sql = getSql();
+		return (visibleOnly ? await sql`SELECT * FROM elearning_student_rewards WHERE student_id = ${studentId} AND is_visible_to_student = true ORDER BY created_at DESC` : await sql`SELECT * FROM elearning_student_rewards WHERE student_id = ${studentId} ORDER BY created_at DESC`).map((r) => ({
+			id: r.id,
+			studentId: r.student_id,
+			issuerId: r.issuer_id,
+			issuerRole: r.issuer_role,
+			issuerName: r.issuer_name,
+			evaluationId: r.evaluation_id,
+			submissionId: r.submission_id,
+			rewardItemId: r.reward_item_id,
+			rewardName: r.reward_name,
+			categoryKey: r.category_key,
+			iconKey: r.icon_key,
+			subjectName: r.subject_name,
+			reason: r.reason,
+			message: r.message,
+			bonusPoints: Number(r.bonus_points || 0),
+			isSurprise: Boolean(r.is_surprise),
+			isProgressAward: Boolean(r.is_progress_award),
+			achievementCard: safeParse(r.achievement_card_json, null),
+			isVisibleToStudent: Boolean(r.is_visible_to_student),
+			seenByStudent: Boolean(r.seen_by_student),
+			createdAt: r.created_at
+		}));
+	},
+	markRewardSeen: async (rewardId, studentId) => {
+		if (!isDbConfigured()) {
+			const found = memStudentRewards.find((r) => r.id === rewardId && r.studentId === studentId);
+			if (found) found.seenByStudent = true;
+			return;
+		}
+		await getSql()`UPDATE elearning_student_rewards SET seen_by_student = true WHERE id = ${rewardId} AND student_id = ${studentId}`;
+	},
+	enqueueNotification: async (n) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = `nq_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		if (!isDbConfigured()) {
+			if (memQueue.some((q) => q.dedupeKey === n.dedupeKey)) return null;
+			const rec = {
+				id,
+				...n,
+				status: "pending",
+				retryCount: 0,
+				errorMessage: null,
+				sentAt: null,
+				createdAt: now,
+				updatedAt: now
+			};
+			memQueue.unshift(rec);
+			return rec;
+		}
+		const sql = getSql();
+		if ((await sql`SELECT id FROM elearning_notification_queue WHERE dedupe_key = ${n.dedupeKey} LIMIT 1`).length > 0) return null;
+		await sql`
+      INSERT INTO elearning_notification_queue (
+        id, recipient_user_id, recipient_email, student_id, evaluation_id, reward_id,
+        notification_type, subject, body_html, status, retry_count, dedupe_key, created_at, updated_at
+      ) VALUES (
+        ${id}, ${n.recipientUserId}, ${n.recipientEmail}, ${n.studentId},
+        ${n.evaluationId || null}, ${n.rewardId || null}, ${n.notificationType},
+        ${n.subject}, ${n.bodyHtml}, 'pending', 0, ${n.dedupeKey}, ${now}, ${now}
+      )
+    `;
+		return {
+			id,
+			...n,
+			status: "pending",
+			retryCount: 0,
+			createdAt: now
+		};
+	},
+	updateNotificationStatus: async (id, status, errorMessage) => {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		if (!isDbConfigured()) {
+			const q = memQueue.find((x) => x.id === id);
+			if (q) {
+				q.status = status;
+				q.errorMessage = errorMessage || null;
+				if (status === "sent") q.sentAt = now;
+				else q.retryCount = Number(q.retryCount || 0) + 1;
+				q.updatedAt = now;
+			}
+			return q;
+		}
+		const sql = getSql();
+		if (status === "sent") await sql`
+        UPDATE elearning_notification_queue
+        SET status = 'sent', sent_at = ${now}, error_message = NULL, updated_at = ${now}
+        WHERE id = ${id}
+      `;
+		else await sql`
+        UPDATE elearning_notification_queue
+        SET status = 'failed', retry_count = retry_count + 1, error_message = ${errorMessage || "SMTP failure"}, updated_at = ${now}
+        WHERE id = ${id}
+      `;
+		return {
+			id,
+			status,
+			errorMessage
+		};
+	},
+	getNotificationById: async (id) => {
+		if (!isDbConfigured()) return memQueue.find((q) => q.id === id) || null;
+		const rows = await getSql()`SELECT * FROM elearning_notification_queue WHERE id = ${id} LIMIT 1`;
+		if (rows.length === 0) return null;
+		const r = rows[0];
+		return {
+			id: r.id,
+			recipientUserId: r.recipient_user_id,
+			recipientEmail: r.recipient_email,
+			studentId: r.student_id,
+			evaluationId: r.evaluation_id,
+			rewardId: r.reward_id,
+			notificationType: r.notification_type,
+			subject: r.subject,
+			bodyHtml: r.body_html,
+			status: r.status,
+			retryCount: Number(r.retry_count || 0),
+			errorMessage: r.error_message,
+			sentAt: r.sent_at,
+			createdAt: r.created_at
+		};
+	},
+	listNotificationQueue: async (limit = 60) => {
+		if (!isDbConfigured()) return memQueue.slice(0, limit);
+		return (await getSql()`SELECT * FROM elearning_notification_queue ORDER BY created_at DESC LIMIT ${limit}`).map((r) => ({
+			id: r.id,
+			recipientUserId: r.recipient_user_id,
+			recipientEmail: r.recipient_email,
+			studentId: r.student_id,
+			evaluationId: r.evaluation_id,
+			rewardId: r.reward_id,
+			notificationType: r.notification_type,
+			subject: r.subject,
+			status: r.status,
+			retryCount: Number(r.retry_count || 0),
+			errorMessage: r.error_message,
+			sentAt: r.sent_at,
+			createdAt: r.created_at
+		}));
+	}
+};
+// server/rewardsEvaluationRoutes.ts
+function renderEmailPlaceholders(template, vars) {
+	let out = String(template || "");
+	for (const [k, v] of Object.entries(vars)) out = out.split(`{{${k}}}`).join(String(v ?? ""));
+	return out;
+}
+async function getEvaluationConfig() {
+	try {
+		const saved = await DbStorage.getConfiguration("evaluation_criteria_config");
+		if (saved && typeof saved === "object") return {
+			...DEFAULT_EVALUATION_CONFIG,
+			...saved
+		};
+	} catch {}
+	return DEFAULT_EVALUATION_CONFIG;
+}
+async function getEmailTemplates() {
+	try {
+		const saved = await DbStorage.getConfiguration("evaluation_email_templates");
+		if (saved && typeof saved === "object") return {
+			...DEFAULT_EMAIL_TEMPLATES,
+			...saved
+		};
+	} catch {}
+	return DEFAULT_EMAIL_TEMPLATES;
+}
+async function processQueuedEmailAsync(item) {
+	try {
+		const res = await EmailService.sendMail({
+			to: item.recipientEmail,
+			subject: item.subject,
+			html: item.bodyHtml,
+			text: item.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+			type: "GENERAL"
+		});
+		if (res.success) await RewardsEvaluationStorage.updateNotificationStatus(item.id, "sent");
+		else await RewardsEvaluationStorage.updateNotificationStatus(item.id, "failed", res.info || "SMTP dispatch failed");
+	} catch (err) {
+		await RewardsEvaluationStorage.updateNotificationStatus(item.id, "failed", err?.message || "Unexpected email error");
+	}
+}
+function createRewardsEvaluationRouter(deps) {
+	const router = Router();
+	async function canAccessStudent(actor, studentId) {
+		if (actor.role === "admin") return true;
+		if (actor.role === "student") return actor.id === studentId;
+		const links = await deps.getLinksMap();
+		if ((Array.isArray(links[actor.id]) ? links[actor.id] : []).includes(studentId)) return true;
+		if (actor.role === "teacher") return (await ELearningStorage.listGroupsForActor(actor.id, "teacher")).some((g) => (g.members || []).some((m) => m.studentId === studentId && m.status === "active"));
+		return false;
+	}
+	router.get("/catalog", async (req, res) => {
+		try {
+			if (!await deps.resolveActor(req)) {
+				res.status(401).json({
+					success: false,
+					error: "Authentication required."
+				});
+				return;
+			}
+			const rawAgeGroup = String(req.query.ageGroup || "").trim();
+			const ageGroup = {
+				early: "early_childhood",
+				junior: "primary",
+				academy: "middle",
+				pro: "high_school",
+				senior: "adult"
+			}[rawAgeGroup] || rawAgeGroup;
+			const [catalog, evalConfig] = await Promise.all([RewardsEvaluationStorage.listCatalog(false), getEvaluationConfig()]);
+			const filtered = ageGroup ? catalog.filter((c) => !c.ageGroups?.length || c.ageGroups.includes(ageGroup)) : catalog;
+			res.json({
+				success: true,
+				catalog: filtered,
+				evalConfig
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load reward catalog."
+			});
+		}
+	});
+	router.get("/admin/config", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin privileges required."
+				});
+				return;
+			}
+			const [catalog, evalConfig, emailTemplates, queue] = await Promise.all([
+				RewardsEvaluationStorage.listCatalog(true),
+				getEvaluationConfig(),
+				getEmailTemplates(),
+				RewardsEvaluationStorage.listNotificationQueue(80)
+			]);
+			res.json({
+				success: true,
+				catalog,
+				evalConfig,
+				emailTemplates,
+				queue
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load admin rewards config."
+			});
+		}
+	});
+	router.post("/admin/catalog", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin privileges required."
+				});
+				return;
+			}
+			const item = await RewardsEvaluationStorage.upsertCatalogItem(req.body || {});
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "UPSERT_REWARD_CATALOG_ITEM",
+				entityType: "reward_catalog",
+				entityId: item.id,
+				details: {
+					name: item.name,
+					categoryKey: item.categoryKey,
+					isActive: item.isActive
+				}
+			});
+			res.json({
+				success: true,
+				item
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save reward item."
+			});
+		}
+	});
+	router.put("/admin/config", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || actor.role !== "admin") {
+				res.status(403).json({
+					success: false,
+					error: "Admin privileges required."
+				});
+				return;
+			}
+			const { evalConfig, emailTemplates } = req.body || {};
+			if (evalConfig) await DbStorage.setConfiguration("evaluation_criteria_config", evalConfig, "evaluation", "Configurable evaluation criteria, rating scales & grading bands", actor.id);
+			if (emailTemplates) await DbStorage.setConfiguration("evaluation_email_templates", emailTemplates, "email_templates", "Configurable evaluation & appreciation email templates", actor.id);
+			res.json({
+				success: true,
+				evalConfig: await getEvaluationConfig(),
+				emailTemplates: await getEmailTemplates()
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save evaluation config."
+			});
+		}
+	});
+	router.get("/students/:studentId/linked-parents", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || ![
+				"teacher",
+				"admin",
+				"parent"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized."
+				});
+				return;
+			}
+			const studentId = String(req.params.studentId);
+			if (!await canAccessStudent(actor, studentId)) {
+				res.status(403).json({
+					success: false,
+					error: "You are not assigned to this student."
+				});
+				return;
+			}
+			const links = await deps.getLinksMap();
+			const allUsers = await DbStorage.getUsers();
+			const parentIds = Object.entries(links).filter(([uid, kids]) => Array.isArray(kids) && kids.includes(studentId) && uid !== actor.id).map(([uid]) => uid);
+			if (actor.role === "parent") {
+				res.json({
+					success: true,
+					parents: []
+				});
+				return;
+			}
+			const parents = allUsers.filter((u) => u.role === "parent" && parentIds.includes(u.id) && Boolean(u.email)).map((u) => ({
+				id: u.id,
+				name: u.name,
+				email: u.email
+			}));
+			res.json({
+				success: true,
+				parents
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to resolve linked parents."
+			});
+		}
+	});
+	router.get("/students/:studentId/history", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor) {
+				res.status(401).json({
+					success: false,
+					error: "Authentication required."
+				});
+				return;
+			}
+			const studentId = String(req.params.studentId);
+			if (!await canAccessStudent(actor, studentId)) {
+				res.status(403).json({
+					success: false,
+					error: "Access denied to student evaluation history."
+				});
+				return;
+			}
+			const publishedOnly = actor.role === "student" || actor.role === "parent";
+			const [evaluations, rewards, users] = await Promise.all([
+				RewardsEvaluationStorage.listEvaluationsForStudent(studentId, publishedOnly),
+				RewardsEvaluationStorage.listRewardsForStudent(studentId, publishedOnly),
+				DbStorage.getUsers()
+			]);
+			const studentUser = users.find((u) => u.id === studentId);
+			const latestPublished = evaluations.find((e) => e.status === "published" && e.percentage !== null);
+			res.json({
+				success: true,
+				student: studentUser ? {
+					id: studentUser.id,
+					name: studentUser.name,
+					email: studentUser.email,
+					dateOfBirth: studentUser.dateOfBirth
+				} : { id: studentId },
+				previousPercentage: latestPublished ? Number(latestPublished.percentage) : null,
+				evaluations,
+				rewards
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load student evaluation & reward history."
+			});
+		}
+	});
+	router.post("/evaluations", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || ![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Only Teachers, Parents, or Admins can create evaluations."
+				});
+				return;
+			}
+			const b = req.body || {};
+			const studentId = String(b.studentId || "").trim();
+			if (!studentId || !await canAccessStudent(actor, studentId)) {
+				res.status(403).json({
+					success: false,
+					error: "You are not authorized to evaluate this student."
+				});
+				return;
+			}
+			const evalConfig = await getEvaluationConfig();
+			const isDesc = Boolean(b.isDescriptiveOnly);
+			const totalMarks = isDesc ? null : Math.max(1, Number(b.totalMarks || 10));
+			const obtainedMarks = isDesc ? null : Math.max(0, Number(b.obtainedMarks ?? 0));
+			const pct = isDesc || totalMarks === null || obtainedMarks === null ? null : Math.round(obtainedMarks / totalMarks * 1e3) / 10;
+			const gradeInfo = pct !== null ? computeGradeFromPercentage(pct, evalConfig.gradingBands) : {
+				grade: "Descriptive",
+				label: "Descriptive"
+			};
+			const saved = await RewardsEvaluationStorage.saveEvaluation({
+				id: b.id,
+				submissionId: b.submissionId || null,
+				taskId: b.taskId || null,
+				assessmentId: b.assessmentId || null,
+				assessmentTitle: b.assessmentTitle || "Student Evaluation",
+				subjectName: b.subjectName || "General",
+				studentId,
+				evaluatorId: actor.id,
+				evaluatorRole: actor.role,
+				evaluatorName: actor.name,
+				obtainedMarks,
+				totalMarks,
+				percentage: pct,
+				grade: b.grade || gradeInfo.grade,
+				isDescriptiveOnly: isDesc,
+				completionStatus: b.completionStatus || "completed",
+				criteriaRatings: b.criteriaRatings || {},
+				overallComments: b.overallComments || "",
+				strengths: b.strengths || "",
+				improvementAreas: b.improvementAreas || "",
+				recommendedActivities: b.recommendedActivities || "",
+				futureSuggestions: b.futureSuggestions || "",
+				motivationalMessage: b.motivationalMessage || "",
+				previousPercentage: b.previousPercentage ?? null,
+				status: b.status === "pending_publication" ? "pending_publication" : "draft",
+				notifyParents: Boolean(b.notifyParents),
+				notifiedParentIds: Array.isArray(b.selectedParentIds) ? b.selectedParentIds : []
+			});
+			const attachedRewards = [];
+			if (Array.isArray(b.rewards)) for (const rw of b.rewards) {
+				const item = await RewardsEvaluationStorage.issueStudentReward({
+					studentId,
+					issuerId: actor.id,
+					issuerRole: actor.role,
+					issuerName: actor.name,
+					evaluationId: saved.id,
+					submissionId: b.submissionId || void 0,
+					rewardItemId: rw.id || rw.rewardItemId,
+					rewardName: rw.name || rw.rewardName,
+					categoryKey: rw.categoryKey || "stars",
+					iconKey: rw.iconKey || "star",
+					subjectName: saved.subjectName,
+					reason: rw.reason || "Completion of an assessment",
+					message: rw.message || saved.motivationalMessage || "",
+					bonusPoints: Number(rw.bonusPoints || 0),
+					isSurprise: false,
+					isProgressAward: Boolean(rw.isProgressAward || rw.id === "rw_bdg_improved"),
+					achievementCard: {
+						title: rw.name || rw.rewardName,
+						message: rw.message || saved.motivationalMessage || "Great work!",
+						issuerName: actor.name,
+						issuerRole: actor.role,
+						subjectName: saved.subjectName,
+						issuedAt: (/* @__PURE__ */ new Date()).toISOString()
+					},
+					isVisibleToStudent: false
+				});
+				attachedRewards.push(item);
+			}
+			if (b.submissionId) try {
+				const sub = await ELearningStorage.getSubmissionById(String(b.submissionId));
+				if (sub) await ELearningStorage.evaluateSubmission(sub.id, actor.id, {
+					answers: Array.isArray(b.answers) ? b.answers : sub.answers,
+					marksObtained: obtainedMarks ?? sub.marksObtained,
+					maxMarks: totalMarks ?? sub.maxMarks,
+					overallFeedback: saved.overallComments,
+					publishResult: false
+				});
+			} catch {}
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "SAVE_EVALUATION_DRAFT",
+				entityType: "evaluation",
+				entityId: saved.id,
+				details: {
+					studentId,
+					rewardCount: attachedRewards.length
+				}
+			});
+			res.json({
+				success: true,
+				evaluation: saved,
+				rewards: attachedRewards
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to save evaluation draft."
+			});
+		}
+	});
+	router.post("/evaluations/:id/publish", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || ![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized to publish evaluation."
+				});
+				return;
+			}
+			const ev = await RewardsEvaluationStorage.getEvaluationById(String(req.params.id));
+			if (!ev) {
+				res.status(404).json({
+					success: false,
+					error: "Evaluation not found."
+				});
+				return;
+			}
+			if (actor.role !== "admin" && ev.evaluatorId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Only the evaluating Teacher or Parent can publish this evaluation."
+				});
+				return;
+			}
+			if (ev.status === "published") {
+				res.json({
+					success: true,
+					alreadyPublished: true,
+					evaluation: ev
+				});
+				return;
+			}
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const notifyParents = Boolean(req.body?.notifyParents ?? ev.notifyParents);
+			const selectedParentIds = Array.isArray(req.body?.selectedParentIds) ? req.body.selectedParentIds : ev.notifiedParentIds || [];
+			const published = await RewardsEvaluationStorage.saveEvaluation({
+				...ev,
+				status: "published",
+				notifyParents,
+				notifiedParentIds: selectedParentIds,
+				publishedBy: actor.id,
+				publishedAt: now
+			});
+			await RewardsEvaluationStorage.makeEvaluationRewardsVisible(ev.id);
+			if (ev.submissionId) try {
+				const sub = await ELearningStorage.getSubmissionById(ev.submissionId);
+				if (sub) await ELearningStorage.evaluateSubmission(sub.id, actor.id, {
+					answers: Array.isArray(req.body?.answers) ? req.body.answers : sub.answers,
+					marksObtained: ev.obtainedMarks ?? sub.marksObtained,
+					maxMarks: ev.totalMarks ?? sub.maxMarks,
+					overallFeedback: ev.overallComments,
+					publishResult: true
+				});
+			} catch {}
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "PUBLISH_EVALUATION",
+				entityType: "evaluation",
+				entityId: ev.id,
+				details: {
+					studentId: ev.studentId,
+					notifyParents
+				}
+			});
+			const allUsers = await DbStorage.getUsers();
+			const student = allUsers.find((u) => u.id === ev.studentId);
+			const templates = await getEmailTemplates();
+			const rewards = (await RewardsEvaluationStorage.listRewardsForStudent(ev.studentId, true)).filter((r) => r.evaluationId === ev.id);
+			const rewardSummary = rewards.length > 0 ? rewards.map((r) => r.rewardName).join(", ") : "None";
+			const origin = `${req.protocol}://${req.get("host")}`;
+			const varsBase = {
+				STUDENT_NAME: student?.name || "Student",
+				PARENT_NAME: "Parent",
+				TEACHER_NAME: actor.name,
+				ASSESSMENT_TITLE: ev.assessmentTitle,
+				SUBJECT_NAME: ev.subjectName,
+				OBTAINED_MARKS: ev.isDescriptiveOnly ? "Descriptive" : String(ev.obtainedMarks ?? 0),
+				TOTAL_MARKS: ev.isDescriptiveOnly ? "-" : String(ev.totalMarks ?? 0),
+				PERCENTAGE: ev.isDescriptiveOnly ? "N/A" : String(ev.percentage ?? 0),
+				GRADE: ev.grade || "N/A",
+				EVALUATION_DATE: (ev.createdAt || now).slice(0, 10),
+				PUBLICATION_DATE: now.slice(0, 10),
+				FEEDBACK_SUMMARY: ev.overallComments || ev.strengths || "See full report in dashboard.",
+				APPRECIATION_MESSAGE: ev.motivationalMessage || "Keep up the great effort!",
+				REWARD_ITEMS: rewardSummary,
+				APPLICATION_URL: `${origin}/?tab=achievements`
+			};
+			const queuedJobs = [];
+			if (student?.email) {
+				const stuSubj = renderEmailPlaceholders(templates.evaluation_student.subject, varsBase);
+				const stuBody = renderEmailPlaceholders(templates.evaluation_student.body, varsBase);
+				const q = await RewardsEvaluationStorage.enqueueNotification({
+					recipientUserId: student.id,
+					recipientEmail: student.email,
+					studentId: student.id,
+					evaluationId: ev.id,
+					notificationType: "EVALUATION_STUDENT",
+					subject: stuSubj,
+					bodyHtml: stuBody,
+					dedupeKey: `eval_stu_${ev.id}_${student.id}`
+				});
+				if (q) queuedJobs.push(q);
+			}
+			if (notifyParents && selectedParentIds.length > 0) {
+				const links = await deps.getLinksMap();
+				for (const pid of selectedParentIds) {
+					if (!(Array.isArray(links[pid]) ? links[pid] : []).includes(ev.studentId)) continue;
+					const parentUser = allUsers.find((u) => u.id === pid && u.role === "parent" && u.email);
+					if (!parentUser) continue;
+					const pVars = {
+						...varsBase,
+						PARENT_NAME: parentUser.name
+					};
+					const pSubj = renderEmailPlaceholders(templates.evaluation_parent.subject, pVars);
+					const pBody = renderEmailPlaceholders(templates.evaluation_parent.body, pVars);
+					const pq = await RewardsEvaluationStorage.enqueueNotification({
+						recipientUserId: parentUser.id,
+						recipientEmail: parentUser.email,
+						studentId: ev.studentId,
+						evaluationId: ev.id,
+						notificationType: "EVALUATION_PARENT",
+						subject: pSubj,
+						bodyHtml: pBody,
+						dedupeKey: `eval_par_${ev.id}_${parentUser.id}`
+					});
+					if (pq) queuedJobs.push(pq);
+				}
+			}
+			setTimeout(() => {
+				Promise.allSettled(queuedJobs.map((job) => processQueuedEmailAsync(job))).catch(() => {});
+			}, 10);
+			res.json({
+				success: true,
+				evaluation: published,
+				queuedNotifications: queuedJobs.length
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to publish evaluation."
+			});
+		}
+	});
+	router.post("/rewards/surprise", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || ![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized to award appreciation."
+				});
+				return;
+			}
+			const b = req.body || {};
+			const studentId = String(b.studentId || "").trim();
+			if (!studentId || !await canAccessStudent(actor, studentId)) {
+				res.status(403).json({
+					success: false,
+					error: "You are not authorized to reward this student."
+				});
+				return;
+			}
+			const rewardsInput = Array.isArray(b.rewards) ? b.rewards : [];
+			if (rewardsInput.length === 0) {
+				res.status(400).json({
+					success: false,
+					error: "Select at least one appreciation reward."
+				});
+				return;
+			}
+			const issued = [];
+			for (const rw of rewardsInput) {
+				const item = await RewardsEvaluationStorage.issueStudentReward({
+					studentId,
+					issuerId: actor.id,
+					issuerRole: actor.role,
+					issuerName: actor.name,
+					rewardItemId: rw.id || rw.rewardItemId,
+					rewardName: rw.name || rw.rewardName,
+					categoryKey: rw.categoryKey || "gifts",
+					iconKey: rw.iconKey || "gift_box",
+					subjectName: b.subjectName || "General Appreciation",
+					reason: rw.reason || b.reason || "Exceptional effort",
+					message: rw.message || b.message || "I am proud of your hard work!",
+					bonusPoints: Number(rw.bonusPoints || 0),
+					isSurprise: true,
+					isProgressAward: Boolean(b.isProgressAward || rw.id === "rw_bdg_improved"),
+					achievementCard: {
+						title: rw.name || rw.rewardName,
+						message: rw.message || b.message || "I am proud of your hard work!",
+						issuerName: actor.name,
+						issuerRole: actor.role,
+						subjectName: b.subjectName || "General Appreciation",
+						issuedAt: (/* @__PURE__ */ new Date()).toISOString()
+					},
+					isVisibleToStudent: true
+				});
+				issued.push(item);
+			}
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: "ISSUE_SURPRISE_APPRECIATION",
+				entityType: "student_reward",
+				entityId: issued[0]?.id || studentId,
+				details: {
+					studentId,
+					count: issued.length
+				}
+			});
+			if (b.sendEmail) {
+				const student = (await DbStorage.getUsers()).find((u) => u.id === studentId);
+				if (student?.email) {
+					const templates = await getEmailTemplates();
+					const origin = `${req.protocol}://${req.get("host")}`;
+					const vars = {
+						STUDENT_NAME: student.name,
+						TEACHER_NAME: actor.name,
+						REWARD_ITEMS: issued.map((i) => i.rewardName).join(", "),
+						APPRECIATION_MESSAGE: b.message || "I am proud of your hard work!",
+						APPLICATION_URL: `${origin}/?tab=achievements`
+					};
+					const q = await RewardsEvaluationStorage.enqueueNotification({
+						recipientUserId: student.id,
+						recipientEmail: student.email,
+						studentId: student.id,
+						rewardId: issued[0]?.id,
+						notificationType: "SURPRISE_GIFT",
+						subject: renderEmailPlaceholders(templates.surprise_gift.subject, vars),
+						bodyHtml: renderEmailPlaceholders(templates.surprise_gift.body, vars),
+						dedupeKey: `surprise_${issued[0]?.id}_${student.id}`
+					});
+					if (q) setTimeout(() => {
+						processQueuedEmailAsync(q).catch(() => {});
+					}, 10);
+				}
+			}
+			res.json({
+				success: true,
+				rewards: issued
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to send appreciation."
+			});
+		}
+	});
+	router.post("/rewards/:id/seen", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor) {
+				res.status(401).json({
+					success: false,
+					error: "Authentication required."
+				});
+				return;
+			}
+			await RewardsEvaluationStorage.markRewardSeen(String(req.params.id), actor.id);
+			res.json({ success: true });
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to mark reward seen."
+			});
+		}
+	});
+	router.get("/notifications/queue", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || !["teacher", "admin"].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Teachers or Admins only."
+				});
+				return;
+			}
+			const queue = await RewardsEvaluationStorage.listNotificationQueue(60);
+			res.json({
+				success: true,
+				queue
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load notification queue."
+			});
+		}
+	});
+	router.post("/notifications/:id/retry", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || !["teacher", "admin"].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Teachers or Admins only."
+				});
+				return;
+			}
+			const item = await RewardsEvaluationStorage.getNotificationById(String(req.params.id));
+			if (!item) {
+				res.status(404).json({
+					success: false,
+					error: "Notification record not found."
+				});
+				return;
+			}
+			await processQueuedEmailAsync(item);
+			const updated = await RewardsEvaluationStorage.getNotificationById(item.id);
+			res.json({
+				success: true,
+				notification: updated
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Retry failed."
+			});
+		}
+	});
+	router.post("/ai/draft-motivation", async (req, res) => {
+		try {
+			const actor = await deps.resolveActor(req);
+			if (!actor || ![
+				"teacher",
+				"parent",
+				"admin"
+			].includes(actor.role)) {
+				res.status(403).json({
+					success: false,
+					error: "Unauthorized."
+				});
+				return;
+			}
+			const b = req.body || {};
+			const aiRes = await invokeFreeAiText(`Write one warm, encouraging, age-appropriate 2-sentence motivational appreciation message for student "${b.studentName || "Student"}" in "${b.subjectName || "their studies"}" (${b.percentage !== void 0 ? `${b.percentage}%` : "great effort"}). Never mention grades negatively.`, "You are a supportive educator writing positive encouragement.");
+			if (aiRes.ok && aiRes.data) {
+				res.json({
+					success: true,
+					message: aiRes.data,
+					source: aiRes.providerUsed
+				});
+				return;
+			}
+			const fallback = DEFAULT_EVALUATION_CONFIG.motivationalMessages[Math.floor(Math.random() * DEFAULT_EVALUATION_CONFIG.motivationalMessages.length)];
+			res.json({
+				success: true,
+				message: fallback,
+				source: "template_fallback"
+			});
+		} catch {
+			res.json({
+				success: true,
+				message: DEFAULT_EVALUATION_CONFIG.motivationalMessages[0],
+				source: "template_fallback"
+			});
+		}
+	});
+	return router;
+}
 // server/elearningRoutes.ts
 var DEFAULT_ELEARNING_AI_LIMITS = {
 	enabled: true,
@@ -24632,6 +26883,10 @@ function createELearningRouter(deps) {
 	router.use("/builder", createSmartBuilderRouter({
 		resolveActor: deps.resolveActor,
 		withScopeLock: deps.withScopeLock
+	}));
+	router.use("/rewards-eval", createRewardsEvaluationRouter({
+		resolveActor: deps.resolveActor,
+		getLinksMap: deps.getLinksMap
 	}));
 	return router;
 }

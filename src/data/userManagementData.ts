@@ -1584,5 +1584,33 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'guide_rewards_evaluation_system',
+    title: 'Integrated Student Evaluation, Appreciation Rewards & Email Lifecycle',
+    category: 'Exam Prep & Security',
+    icon: 'Award',
+    minRole: 'student',
+    summary: 'Question-by-question submission review, comprehensive evaluation criteria, personalized feedback, 5 categories of appreciation rewards, surprise gifts, preview-before-publication, independent email queue & student appreciation gallery.',
+    keywords: ['evaluation', 'rewards', 'appreciation', 'stars', 'medals', 'badges', 'surprise gift', 'email queue', 'student gallery'],
+    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
+    screenshotCaption: 'EduBridge Integrated Evaluation, Appreciation & Achievement Gallery.',
+    contentSections: [
+      {
+        heading: '1. Question-by-Question Evaluation & Comprehensive Form',
+        text: 'Teachers and Parents view submitted questions and answers directly inside Assign & Evaluate, adjust per-question marks, rate Learning & Development criteria, enter personalized feedback, and attach appreciation gifts.',
+        steps: [
+          'Preview the complete evaluation, selected rewards, and email recipients before publishing.',
+          'Teachers can optionally enable Parent email notifications for authorized linked Parents.'
+        ]
+      },
+      {
+        heading: '2. Student Appreciation Gallery & Independent Email Queue',
+        text: 'Published evaluations and surprise appreciation gifts appear in the Student Dashboard under My Achievements & Appreciation with age-appropriate presentation, while emails dispatch asynchronously without blocking publication.',
+        steps: [
+          'Administrators manage reward items, criteria, grading bands, email templates, and retry failed emails from Admin Portal → AI Limits & Telemetry.'
+        ]
+      }
+    ]
   }
 ];

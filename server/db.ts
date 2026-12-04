@@ -829,6 +829,58 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 
+  // Integrated Evaluation, Appreciation, Rewards & Email Queue (MySQL)
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_reward_catalog (
+      id VARCHAR(128) PRIMARY KEY, category_key VARCHAR(64) NOT NULL, category_label VARCHAR(128) NOT NULL,
+      name VARCHAR(128) NOT NULL, description TEXT NULL, icon_key VARCHAR(64) NOT NULL,
+      age_groups_json TEXT NOT NULL, bonus_points INT NOT NULL DEFAULT 10,
+      is_active TINYINT(1) NOT NULL DEFAULT 1, sort_order INT NOT NULL DEFAULT 0,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_rc_cat (category_key, is_active)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluations (
+      id VARCHAR(128) PRIMARY KEY, submission_id VARCHAR(128) NULL, task_id VARCHAR(128) NULL,
+      assessment_id VARCHAR(128) NULL, assessment_title VARCHAR(255) NOT NULL, subject_name VARCHAR(128) NOT NULL,
+      student_id VARCHAR(128) NOT NULL, evaluator_id VARCHAR(128) NOT NULL, evaluator_role VARCHAR(32) NOT NULL,
+      evaluator_name VARCHAR(191) NOT NULL, obtained_marks DOUBLE NULL, total_marks DOUBLE NULL,
+      percentage DOUBLE NULL, grade VARCHAR(32) NULL, is_descriptive_only TINYINT(1) NOT NULL DEFAULT 0,
+      completion_status VARCHAR(64) NOT NULL DEFAULT 'completed', criteria_ratings_json LONGTEXT NULL,
+      overall_comments TEXT NULL, strengths TEXT NULL, improvement_areas TEXT NULL,
+      recommended_activities TEXT NULL, future_suggestions TEXT NULL, motivational_message TEXT NULL,
+      previous_percentage DOUBLE NULL, status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      notify_parents TINYINT(1) NOT NULL DEFAULT 0, notified_parent_ids TEXT NULL,
+      published_by VARCHAR(128) NULL, published_at VARCHAR(64) NULL,
+      created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_eval_stu (student_id, status, published_at), INDEX idx_el_eval_sub (submission_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_student_rewards (
+      id VARCHAR(128) PRIMARY KEY, student_id VARCHAR(128) NOT NULL, issuer_id VARCHAR(128) NOT NULL,
+      issuer_role VARCHAR(32) NOT NULL, issuer_name VARCHAR(191) NOT NULL, evaluation_id VARCHAR(128) NULL,
+      submission_id VARCHAR(128) NULL, reward_item_id VARCHAR(128) NOT NULL, reward_name VARCHAR(128) NOT NULL,
+      category_key VARCHAR(64) NOT NULL, icon_key VARCHAR(64) NOT NULL, subject_name VARCHAR(128) NULL,
+      reason VARCHAR(191) NULL, message TEXT NULL, bonus_points INT NOT NULL DEFAULT 0,
+      is_surprise TINYINT(1) NOT NULL DEFAULT 0, is_progress_award TINYINT(1) NOT NULL DEFAULT 0,
+      achievement_card_json LONGTEXT NULL, is_visible_to_student TINYINT(1) NOT NULL DEFAULT 1,
+      seen_by_student TINYINT(1) NOT NULL DEFAULT 0, created_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_sr_stu (student_id, is_visible_to_student, created_at), INDEX idx_el_sr_eval (evaluation_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notification_queue (
+      id VARCHAR(128) PRIMARY KEY, recipient_user_id VARCHAR(128) NOT NULL, recipient_email VARCHAR(191) NOT NULL,
+      student_id VARCHAR(128) NOT NULL, evaluation_id VARCHAR(128) NULL, reward_id VARCHAR(128) NULL,
+      notification_type VARCHAR(64) NOT NULL, subject VARCHAR(255) NOT NULL, body_html LONGTEXT NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'pending', retry_count INT NOT NULL DEFAULT 0, error_message TEXT NULL,
+      dedupe_key VARCHAR(191) NOT NULL, sent_at VARCHAR(64) NULL, created_at VARCHAR(64) NOT NULL, updated_at VARCHAR(64) NOT NULL,
+      UNIQUE KEY uq_el_nq_dedupe (dedupe_key), INDEX idx_el_nq_status (status, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
   // Views for MySQL
   await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
   await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
@@ -1438,6 +1490,54 @@ export async function initializeDatabase(): Promise<void> {
       id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, question_id TEXT, overall_status TEXT NOT NULL DEFAULT 'passed',
       checks_json TEXT NOT NULL, validated_by TEXT NOT NULL, validation_mode TEXT NOT NULL DEFAULT 'rule_based',
       created_at TEXT NOT NULL
+    )
+  `;
+
+  // Integrated Evaluation, Appreciation, Rewards & Email Queue (Postgres)
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_reward_catalog (
+      id TEXT PRIMARY KEY, category_key TEXT NOT NULL, category_label TEXT NOT NULL,
+      name TEXT NOT NULL, description TEXT, icon_key TEXT NOT NULL,
+      age_groups_json TEXT NOT NULL, bonus_points INTEGER NOT NULL DEFAULT 10,
+      is_active BOOLEAN NOT NULL DEFAULT true, sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_evaluations (
+      id TEXT PRIMARY KEY, submission_id TEXT, task_id TEXT, assessment_id TEXT,
+      assessment_title TEXT NOT NULL, subject_name TEXT NOT NULL, student_id TEXT NOT NULL,
+      evaluator_id TEXT NOT NULL, evaluator_role TEXT NOT NULL, evaluator_name TEXT NOT NULL,
+      obtained_marks DOUBLE PRECISION, total_marks DOUBLE PRECISION, percentage DOUBLE PRECISION,
+      grade TEXT, is_descriptive_only BOOLEAN NOT NULL DEFAULT false,
+      completion_status TEXT NOT NULL DEFAULT 'completed', criteria_ratings_json TEXT,
+      overall_comments TEXT, strengths TEXT, improvement_areas TEXT,
+      recommended_activities TEXT, future_suggestions TEXT, motivational_message TEXT,
+      previous_percentage DOUBLE PRECISION, status TEXT NOT NULL DEFAULT 'draft',
+      notify_parents BOOLEAN NOT NULL DEFAULT false, notified_parent_ids TEXT,
+      published_by TEXT, published_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_student_rewards (
+      id TEXT PRIMARY KEY, student_id TEXT NOT NULL, issuer_id TEXT NOT NULL,
+      issuer_role TEXT NOT NULL, issuer_name TEXT NOT NULL, evaluation_id TEXT,
+      submission_id TEXT, reward_item_id TEXT NOT NULL, reward_name TEXT NOT NULL,
+      category_key TEXT NOT NULL, icon_key TEXT NOT NULL, subject_name TEXT,
+      reason TEXT, message TEXT, bonus_points INTEGER NOT NULL DEFAULT 0,
+      is_surprise BOOLEAN NOT NULL DEFAULT false, is_progress_award BOOLEAN NOT NULL DEFAULT false,
+      achievement_card_json TEXT, is_visible_to_student BOOLEAN NOT NULL DEFAULT true,
+      seen_by_student BOOLEAN NOT NULL DEFAULT false, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_notification_queue (
+      id TEXT PRIMARY KEY, recipient_user_id TEXT NOT NULL, recipient_email TEXT NOT NULL,
+      student_id TEXT NOT NULL, evaluation_id TEXT, reward_id TEXT,
+      notification_type TEXT NOT NULL, subject TEXT NOT NULL, body_html TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending', retry_count INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT, dedupe_key TEXT NOT NULL UNIQUE, sent_at TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     )
   `;
 

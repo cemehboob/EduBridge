@@ -942,6 +942,74 @@ class ApiService {
           body: JSON.stringify({ approvalStatus })
         });
       }
+    },
+    rewardsEval: {
+      getCatalog: async (ageGroup?: string): Promise<any> => {
+        const qs = ageGroup ? `?ageGroup=${encodeURIComponent(ageGroup)}` : '';
+        return this.request(`/elearning/rewards-eval/catalog${qs}`);
+      },
+      getAdminConfig: async (): Promise<any> => {
+        return this.request('/elearning/rewards-eval/admin/config');
+      },
+      upsertCatalogItem: async (item: any): Promise<any> => {
+        return this.request('/elearning/rewards-eval/admin/catalog', {
+          method: 'POST',
+          body: JSON.stringify(item)
+        });
+      },
+      saveAdminConfig: async (payload: { evalConfig?: any; emailTemplates?: any }): Promise<any> => {
+        return this.request('/elearning/rewards-eval/admin/config', {
+          method: 'PUT',
+          body: JSON.stringify(payload)
+        });
+      },
+      getLinkedParents: async (studentId: string): Promise<any[]> => {
+        const res = await this.request<{ success: boolean; parents: any[] }>(
+          `/elearning/rewards-eval/students/${encodeURIComponent(studentId)}/linked-parents`
+        );
+        return res.parents || [];
+      },
+      getStudentHistory: async (studentId: string): Promise<any> => {
+        return this.request(`/elearning/rewards-eval/students/${encodeURIComponent(studentId)}/history`);
+      },
+      saveEvaluation: async (payload: any): Promise<any> => {
+        return this.request('/elearning/rewards-eval/evaluations', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      publishEvaluation: async (evaluationId: string, payload?: any): Promise<any> => {
+        return this.request(`/elearning/rewards-eval/evaluations/${encodeURIComponent(evaluationId)}/publish`, {
+          method: 'POST',
+          body: JSON.stringify(payload || {})
+        });
+      },
+      sendSurpriseAppreciation: async (payload: any): Promise<any> => {
+        return this.request('/elearning/rewards-eval/rewards/surprise', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      },
+      markRewardSeen: async (rewardId: string): Promise<any> => {
+        return this.request(`/elearning/rewards-eval/rewards/${encodeURIComponent(rewardId)}/seen`, {
+          method: 'POST'
+        });
+      },
+      getNotificationQueue: async (): Promise<any[]> => {
+        const res = await this.request<{ success: boolean; queue: any[] }>('/elearning/rewards-eval/notifications/queue');
+        return res.queue || [];
+      },
+      retryNotification: async (id: string): Promise<any> => {
+        return this.request(`/elearning/rewards-eval/notifications/${encodeURIComponent(id)}/retry`, {
+          method: 'POST'
+        });
+      },
+      draftMotivation: async (payload: any): Promise<any> => {
+        return this.request('/elearning/rewards-eval/ai/draft-motivation', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+      }
     }
   };
 }

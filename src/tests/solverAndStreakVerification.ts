@@ -3467,6 +3467,53 @@ async function runTests() {
     console.log('PASS: Smart Assessment Builder (CSV/Excel, Free AI Adapter, OCR/Camera, Validation, Zero Paid Fallback & AI-Disabled Core) verified.');
   }
 
+  // Test 108: Integrated Evaluation, Question Review, Appreciation Rewards & Independent Email Queue
+  console.log('\n[Test 108] Integrated Evaluation, Question Review, Rewards & Email Lifecycle');
+  const rwSql108 = fs.readFileSync(path.join(process.cwd(), 'database/add_evaluation_rewards_mysql.sql'), 'utf-8');
+  const rwRoutes108 = fs.readFileSync(path.join(process.cwd(), 'server/rewardsEvaluationRoutes.ts'), 'utf-8');
+  const hubSrc108 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+  const evalModal108 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ComprehensiveEvaluationModal.tsx'), 'utf-8');
+  const gallery108 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/StudentAchievementsGallery.tsx'), 'utf-8');
+  const adminRw108 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminRewardsEvaluationPanel.tsx'), 'utf-8');
+
+  const { SEED_REWARD_CATALOG, computeGradeFromPercentage } = await import('../data/rewardCatalogSeed');
+  const { renderEmailPlaceholders } = await import('../../server/rewardsEvaluationRoutes');
+  const gradeCheck108 = computeGradeFromPercentage(86);
+  const renderedEmail108 = renderEmailPlaceholders('Hello {{STUDENT_NAME}} - {{ASSESSMENT_TITLE}} ({{REWARD_ITEMS}})', {
+    STUDENT_NAME: 'Zain Ejaz',
+    ASSESSMENT_TITLE: 'AssessmentNo1',
+    REWARD_ITEMS: 'Golden Star'
+  });
+
+  const hasAll5Cats = ['stars', 'medals', 'flowers', 'gifts', 'badges'].every((c) =>
+    SEED_REWARD_CATALOG.some((item) => item.categoryKey === c)
+  );
+
+  const test108Ok =
+    rwSql108.includes('CREATE TABLE IF NOT EXISTS elearning_reward_catalog') &&
+    rwSql108.includes('CREATE TABLE IF NOT EXISTS elearning_evaluations') &&
+    rwSql108.includes('CREATE TABLE IF NOT EXISTS elearning_student_rewards') &&
+    rwSql108.includes('CREATE TABLE IF NOT EXISTS elearning_notification_queue') &&
+    rwRoutes108.includes('processQueuedEmailAsync') &&
+    rwRoutes108.includes('/rewards/surprise') &&
+    rwRoutes108.includes('/evaluations/:id/publish') &&
+    hubSrc108.includes('Submitted Questions &amp; Answers') &&
+    hubSrc108.includes('Full Evaluate &amp; Reward') &&
+    evalModal108.includes('Preview Evaluation Before Publishing') &&
+    evalModal108.includes('Also notify associated Parent(s) by email') &&
+    gallery108.includes('Appreciation Gallery') &&
+    adminRw108.includes('Email Delivery Queue') &&
+    hasAll5Cats &&
+    gradeCheck108.grade === 'A' &&
+    renderedEmail108 === 'Hello Zain Ejaz - AssessmentNo1 (Golden Star)';
+
+  if (!test108Ok) {
+    console.error('FAIL: Test 108 Integrated Evaluation & Rewards verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Question-by-question evaluation, 5 reward categories, preview-before-publish, independent email queue & student gallery verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3483,7 +3530,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 107 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 108 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

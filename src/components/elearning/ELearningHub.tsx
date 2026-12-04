@@ -25,6 +25,9 @@ import { CentralizedTaskWidget } from './CentralizedTaskWidget';
 import { StudentTaskRunnerModal } from './StudentTaskRunnerModal';
 import { AnalyticsExportPanel } from './AnalyticsExportPanel';
 import { SmartAssessmentBuilder } from './SmartAssessmentBuilder';
+import { ComprehensiveEvaluationModal } from './ComprehensiveEvaluationModal';
+import { SurpriseAppreciationModal } from './SurpriseAppreciationModal';
+import { StudentAchievementsGallery } from './StudentAchievementsGallery';
 
 interface ELearningHubProps {
   currentUser: UserAccount | null;
@@ -35,7 +38,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
   const role = currentUser?.role || 'student';
   const isCreator = ['teacher', 'parent', 'admin'].includes(role);
 
-  const [activeTab, setActiveTab] = useState<'tasks' | 'classrooms' | 'assessments' | 'evaluation' | 'analytics' | 'audit'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'classrooms' | 'assessments' | 'evaluation' | 'achievements' | 'analytics' | 'audit'>('tasks');
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -100,6 +103,10 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
 
   // Audit Logs
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+
+  // Comprehensive Evaluation & Surprise Appreciation Modals
+  const [evaluatingSub, setEvaluatingSub] = useState<any>(null);
+  const [surpriseOpen, setSurpriseOpen] = useState(false);
 
   const loadAll = async () => {
     setErrorMsg(null);
@@ -324,7 +331,10 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                   { id: 'analytics', label: 'Analytics & Export', icon: BarChart3 },
                   { id: 'audit', label: 'Audit Trail', icon: ShieldCheck }
                 ]
-              : [{ id: 'analytics', label: 'My Analytics', icon: BarChart3 }])
+              : [
+                  { id: 'achievements', label: 'My Achievements & Appreciation', icon: Sparkles },
+                  { id: 'analytics', label: 'My Analytics', icon: BarChart3 }
+                ])
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -785,10 +795,44 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
 
               {taskSubmissions.map((s) => (
                 <div key={s.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="flex justify-between font-bold text-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-900">
                     <span>{s.studentName} ({s.studentEmail}) · Attempt #{s.attemptNumber}</span>
                     <span>{s.marksObtained}/{s.maxMarks} ({s.percentage}%) · {s.resultPublished ? 'PUBLISHED' : 'DRAFT'}</span>
                   </div>
+
+                  {/* Question-by-Question Answers Preview for Teacher / Parent Evaluation */}
+                  {Array.isArray(s.answers) && s.answers.length > 0 && (
+                    <div className="space-y-1.5 bg-white p-3 rounded-xl border border-slate-200 max-h-60 overflow-y-auto">
+                      <div className="text-[11px] font-black text-slate-700 uppercase">
+                        Submitted Questions &amp; Answers ({s.answers.length})
+                      </div>
+                      {s.answers.map((ans: any, qIdx: number) => (
+                        <div key={ans.questionId || qIdx} className="p-2 rounded-lg bg-slate-50 border border-slate-100 text-[11px] space-y-0.5">
+                          <div className="font-bold text-slate-900">
+                            Q{qIdx + 1}. {ans.questionText || `Question ${qIdx + 1}`}
+                          </div>
+                          <div className="flex flex-wrap gap-3">
+                            <span>
+                              <strong>Student:</strong>{' '}
+                              <span className={ans.isCorrect ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
+                                {String(ans.studentAnswer ?? ans.selectedAnswer ?? 'Unanswered')}
+                              </span>
+                            </span>
+                            {ans.correctAnswer && (
+                              <span>
+                                <strong>Correct:</strong>{' '}
+                                <span className="text-emerald-700 font-semibold">{String(ans.correctAnswer)}</span>
+                              </span>
+                            )}
+                            <span className="font-mono text-slate-600">
+                              Marks: {ans.marksObtained ?? 0}/{ans.maxMarks ?? 1}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {selectedTaskForEval.ownerId === currentUser?.id && (
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -801,9 +845,16 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                         type="text"
                         value={evalFeedback[s.id] ?? ''}
                         onChange={(e) => setEvalFeedback((p) => ({ ...p, [s.id]: e.target.value }))}
-                        placeholder="Teacher feedback..."
+                        placeholder="Teacher/Parent feedback..."
                         className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-white"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setEvaluatingSub(s)}
+                        className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
+                      >
+                        Full Evaluate &amp; Reward
+                      </button>
                       <button
                         type="button"
                         onClick={async () => {
@@ -838,9 +889,61 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                   )}
                 </div>
               ))}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSurpriseOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold cursor-pointer"
+                >
+                  Send Surprise Appreciation Gift
+                </button>
+              </div>
             </div>
           )}
+
+          {evaluatingSub && selectedTaskForEval && (
+            <ComprehensiveEvaluationModal
+              isOpen={Boolean(evaluatingSub)}
+              onClose={() => setEvaluatingSub(null)}
+              submission={evaluatingSub}
+              task={selectedTaskForEval}
+              studentId={evaluatingSub.studentId}
+              studentName={evaluatingSub.studentName}
+              studentEmail={evaluatingSub.studentEmail}
+              viewerRole={role}
+              onPublishedOrSaved={(msg) => {
+                setNotice(msg);
+                openTaskEvaluation(selectedTaskForEval);
+              }}
+            />
+          )}
+
+          {surpriseOpen && (
+            <SurpriseAppreciationModal
+              isOpen={surpriseOpen}
+              onClose={() => setSurpriseOpen(false)}
+              students={Array.from(
+                new Map(
+                  groups
+                    .flatMap((g) => g.members || [])
+                    .filter((m: any) => m.status === 'active')
+                    .map((m: any) => [m.studentId, { id: m.studentId, name: m.studentName || m.studentId, email: m.studentEmail }])
+                ).values()
+              )}
+              onSent={(msg) => setNotice(msg)}
+            />
+          )}
         </div>
+      )}
+
+      {/* 4b. STUDENT ACHIEVEMENTS & APPRECIATION GALLERY */}
+      {activeTab === 'achievements' && currentUser && (
+        <StudentAchievementsGallery
+          studentId={currentUser.id}
+          studentName={currentUser.name}
+          studentDob={currentUser.dateOfBirth}
+        />
       )}
 
       {/* 5. ANALYTICS & EXPORTS TAB */}

@@ -4,6 +4,7 @@ import { apiService } from '../../services/apiService';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { sound } from '../../utils/audio';
 import { AdminSmartBuilderConfigPanel } from './AdminSmartBuilderConfigPanel';
+import { AdminRewardsEvaluationPanel } from './AdminRewardsEvaluationPanel';
 
 export const AdminAiReviewLimitsPanel: React.FC = () => {
   const [config, setConfig] = useState<any>({
@@ -417,6 +418,9 @@ export const AdminAiReviewLimitsPanel: React.FC = () => {
       </div>
       {/* Smart Assessment Builder Free AI/OCR Provider & Usage Controls */}
       <AdminSmartBuilderConfigPanel />
+
+      {/* Integrated Rewards, Evaluation Criteria & Email Queue */}
+      <AdminRewardsEvaluationPanel />
     </div>
   );
 };
