@@ -394,133 +394,181 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
 
       {/* Dynamic Assessment Configuration */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Assessment Title *"
-          className="px-3 py-2.5 rounded-xl border border-slate-300 font-semibold"
-        />
-        <input
-          type="text"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          placeholder="Subject"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="text"
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-          placeholder="Topic"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="text"
-          value={subtopic}
-          onChange={(e) => setSubtopic(e.target.value)}
-          placeholder="Subtopic (Optional)"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="text"
-          value={gradeLevel}
-          onChange={(e) => setGradeLevel(e.target.value)}
-          placeholder="Grade / Class Level"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="text"
-          value={ageGroup}
-          onChange={(e) => setAgeGroup(e.target.value)}
-          placeholder="Student Age Group"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <select
-          value={assessmentType}
-          onChange={(e) => setAssessmentType(e.target.value)}
-          className="px-3 py-2.5 rounded-xl border border-slate-300 font-semibold"
-        >
-          {ASSESSMENT_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={difficulty}
-          onChange={(e) => setDifficulty(e.target.value)}
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        >
-          <option value="Beginner">Beginner</option>
-          <option value="Intermediate">Intermediate</option>
-          <option value="Advanced">Advanced</option>
-        </select>
-        <input
-          type="text"
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-          placeholder="Language"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="number"
-          min={1}
-          max={50}
-          value={questionCount}
-          onChange={(e) => setQuestionCount(Number(e.target.value || 5))}
-          placeholder="Target Questions"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="number"
-          min={1}
-          value={marksPerQuestion}
-          onChange={(e) => setMarksPerQuestion(Number(e.target.value || 1))}
-          placeholder="Marks / Question"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="number"
-          min={5}
-          value={duration}
-          onChange={(e) => setDuration(Number(e.target.value || 30))}
-          placeholder="Duration (min)"
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Assessment Title *</label>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Algebra & Reading Quiz"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Subject</label>
+          <input
+            type="text"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="e.g. English, Mathematics"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Topic</label>
+          <input
+            type="text"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder="e.g. Reading Comprehension"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Subtopic (Optional)</label>
+          <input
+            type="text"
+            value={subtopic}
+            onChange={(e) => setSubtopic(e.target.value)}
+            placeholder="e.g. Inference & Main Idea"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Grade / Class Level</label>
+          <input
+            type="text"
+            value={gradeLevel}
+            onChange={(e) => setGradeLevel(e.target.value)}
+            placeholder="e.g. Grade 8"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Student Age Group</label>
+          <input
+            type="text"
+            value={ageGroup}
+            onChange={(e) => setAgeGroup(e.target.value)}
+            placeholder="e.g. 13-14 years"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Assessment Type</label>
+          <select
+            value={assessmentType}
+            onChange={(e) => setAssessmentType(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white"
+          >
+            {ASSESSMENT_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Difficulty Level</label>
+          <select
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+          >
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Language</label>
+          <input
+            type="text"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            placeholder="e.g. English"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Number of Questions</label>
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={questionCount}
+            onChange={(e) => setQuestionCount(Number(e.target.value || 5))}
+            placeholder="5"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Marks per Question</label>
+          <input
+            type="number"
+            min={1}
+            value={marksPerQuestion}
+            onChange={(e) => setMarksPerQuestion(Number(e.target.value || 1))}
+            placeholder="1"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Time Duration (Minutes)</label>
+          <input
+            type="number"
+            min={5}
+            value={duration}
+            onChange={(e) => setDuration(Number(e.target.value || 30))}
+            placeholder="30"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <input
-          type="text"
-          value={learningObjectives}
-          onChange={(e) => setLearningObjectives(e.target.value)}
-          placeholder="Learning objectives..."
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        <input
-          type="text"
-          value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
-          placeholder="Instructions..."
-          className="px-3 py-2.5 rounded-xl border border-slate-300"
-        />
-        {isWritingOrSpeaking ? (
-          <input
-            type="number"
-            value={wordLimit}
-            onChange={(e) => setWordLimit(e.target.value)}
-            placeholder="Word Limit (e.g. 250)"
-            className="px-3 py-2.5 rounded-xl border border-slate-300"
-          />
-        ) : (
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Learning Objectives</label>
           <input
             type="text"
-            value={referenceMaterial}
-            onChange={(e) => setReferenceMaterial(e.target.value)}
-            placeholder="Optional Reference / Source..."
-            className="px-3 py-2.5 rounded-xl border border-slate-300"
+            value={learningObjectives}
+            onChange={(e) => setLearningObjectives(e.target.value)}
+            placeholder="e.g. Identify main idea and supporting details"
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
           />
+        </div>
+        <div>
+          <label className="font-bold text-slate-700 block mb-1">Instructions for Students</label>
+          <input
+            type="text"
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            placeholder="Read each question carefully before answering."
+            className="w-full px-3 py-2 rounded-xl border border-slate-300"
+          />
+        </div>
+        {isWritingOrSpeaking ? (
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Word Limit (Optional)</label>
+            <input
+              type="number"
+              value={wordLimit}
+              onChange={(e) => setWordLimit(e.target.value)}
+              placeholder="e.g. 250"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300"
+            />
+          </div>
+        ) : (
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Reference / Source Material (Optional)</label>
+            <input
+              type="text"
+              value={referenceMaterial}
+              onChange={(e) => setReferenceMaterial(e.target.value)}
+              placeholder="Book, chapter, or source link..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300"
+            />
+          </div>
         )}
       </div>
 
