@@ -937,7 +937,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </button>
             )}
             <span className="text-slate-400">|</span>
-            <span className="text-slate-400 font-normal">© 2026 EduBridge Systems. All rights reserved.</span>
+            <span className="text-slate-400 font-normal">© 2026 Help&amp;Educate. All rights reserved.</span>
           </div>
         </div>
       </footer>

@@ -74,6 +74,9 @@ export function validateAssessmentQuestions(params: {
       } else if (options.length === 0 && qType === 'mcq') {
         status = 'failed';
         reasons.push('MCQ has missing options.');
+      } else if (new Set(options.map((o) => o.toLowerCase())).size < options.length) {
+        status = 'needs_correction';
+        reasons.push('MCQ contains duplicate answer options.');
       } else if (options.length >= 2 && correct && !options.some((o) => o.toLowerCase() === correct.toLowerCase())) {
         status = 'needs_correction';
         reasons.push('Correct answer does not match any of the provided MCQ options.');
@@ -86,8 +89,16 @@ export function validateAssessmentQuestions(params: {
         status = 'needs_correction';
         reasons.push('True/False question must specify "True" or "False" as the correct answer.');
       }
+    } else if (qType === 'fill_in_blank') {
+      if (!correct) {
+        status = 'failed';
+        reasons.push('Fill in the Blank question requires a correct answer.');
+      }
     } else if (['paragraph_writing', 'speaking', 'long_answer', 'short_answer'].includes(qType)) {
-      if (!q.rubric && !q.explanation && !correct) {
+      if (q.requiresManualAnswer && !correct) {
+        status = 'failed';
+        reasons.push('Teacher/Parent manual answer is required before publishing this assessment.');
+      } else if (!q.rubric && !q.explanation && !correct) {
         if (status === 'passed') status = 'warning';
         reasons.push('Subjective/writing/speaking question has no evaluation rubric or model answer.');
       }
@@ -96,6 +107,11 @@ export function validateAssessmentQuestions(params: {
         status = 'failed';
         reasons.push('Listening assessment must contain playable audio or approved TTS audio script before publication.');
       }
+    }
+
+    if (q.requiresManualAnswer && !correct && status !== 'failed') {
+      status = 'failed';
+      reasons.push('Teacher/Parent manual answer is required before publishing this assessment.');
     }
 
     if (q.beyondSource) {

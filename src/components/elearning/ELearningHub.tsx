@@ -15,7 +15,8 @@ import {
   XCircle,
   Plus,
   Trash2,
-  RefreshCw
+  RefreshCw,
+  Edit3
 } from 'lucide-react';
 import { UserAccount } from '../../types';
 import { apiService } from '../../services/apiService';
@@ -85,6 +86,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
   const [shareTeacherResults, setShareTeacherResults] = useState<any[]>([]);
   const [sharePermission, setSharePermission] = useState<'view_only' | 'copy_use' | 'copy_modify'>('copy_use');
   const [sharingAsmId, setSharingAsmId] = useState<string>('');
+  const [editingAssessment, setEditingAssessment] = useState<any | null>(null);
 
   // Task Assignment & Evaluation state
   const [tasks, setTasks] = useState<any[]>([]);
@@ -660,9 +662,11 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
 
       {/* 3. ASSESSMENTS & AI BUILDER TAB */}
       {activeTab === 'assessments' && isCreator && (
-        <div className="space-y-6">
+        <div id="smart-assessment-builder-top" className="space-y-6">
           <SmartAssessmentBuilder
             userId={currentUser?.id || 'creator'}
+            editingAssessment={editingAssessment}
+            onCancelEdit={() => setEditingAssessment(null)}
             onAssessmentSaved={() => loadAll()}
             onNotice={(msg) => setNotice(msg)}
             onError={(msg) => setErrorMsg(msg)}
@@ -672,13 +676,48 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
               <h4 className="font-black text-slate-900 text-sm">My Assessments ({ownedAssessments.length})</h4>
-              {ownedAssessments.map((a) => (
+              {ownedAssessments.map((a) => {
+                const statusStr = String(a.status || 'draft').toLowerCase();
+                const statusBadgeCls =
+                  statusStr === 'published'
+                    ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                    : statusStr === 'approved'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : 'bg-amber-100 text-amber-900 border-amber-200';
+                return (
                 <div key={a.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div className="flex justify-between font-bold">
-                    <span>{a.title} (v{a.currentVersion})</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{a.title} (v{a.currentVersion})</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${statusBadgeCls}`}>
+                        {statusStr}
+                      </span>
+                    </div>
                     <span className="text-indigo-700">{a.version?.questions?.length || 0} Qs</span>
                   </div>
+                  <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5">
+                    {a.subject && (
+                      <span>{a.subject}{a.topic ? ` · ${a.topic}` : ''}</span>
+                    )}
+                    {a.createdAt && (
+                      <span className="font-mono">Created: {formatLocalDateTime(a.createdAt)}</span>
+                    )}
+                    {a.updatedAt && a.updatedAt !== a.createdAt && (
+                      <span className="font-mono">Updated: {formatLocalDateTime(a.updatedAt)}</span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAssessment(a);
+                        document.getElementById('smart-assessment-builder-top')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      <span>{statusStr === 'draft' ? 'Edit Draft' : 'Edit / Update'}</span>
+                    </button>
                     {role === 'teacher' && (
                       <button
                         type="button"
@@ -694,6 +733,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                       onClick={() => {
                         setAssignAsmId(a.id);
                         setAssignTitle(a.title);
+                        setAssignAdditionalTimePercent(Math.max(0, Math.min(100, Number(a.version?.additionalTimePercent ?? 0))));
                         setActiveTab('evaluation');
                       }}
                       className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold cursor-pointer"
@@ -741,18 +781,29 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
               <h4 className="font-black text-slate-900 text-sm">Shared With Me ({sharedAssessments.length})</h4>
               {sharedAssessments.map((sa) => (
                 <div key={sa.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div className="flex justify-between font-bold">
-                    <span>{sa.title}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                    <div className="flex items-center gap-1.5">
+                      <span>{sa.title}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-200 text-slate-700">
+                        {(sa.status || 'draft').toUpperCase()}
+                      </span>
+                    </div>
                     <span className="text-[10px] uppercase text-indigo-600">{sa.sharePermission}</span>
                   </div>
-                  <span className="text-[11px] text-slate-500 block">Shared by: {sa.sharedByName}</span>
+                  <div className="text-[11px] text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>Shared by: {sa.sharedByName}</span>
+                    {sa.createdAt && (
+                      <span className="font-mono">Created: {formatLocalDateTime(sa.createdAt)}</span>
+                    )}
+                  </div>
                   {['copy_use', 'copy_modify'].includes(sa.sharePermission) && (
                     <button
                       type="button"

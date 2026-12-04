@@ -20798,6 +20798,11 @@ var ELearningStorage = {
       UPDATE elearning_assessments
       SET title = ${updates.title || cur.title},
           description = ${updates.description ?? cur.description},
+          subject = ${updates.subject ?? cur.subject},
+          topic = ${updates.topic ?? cur.topic},
+          grade_level = ${updates.gradeLevel ?? cur.grade_level},
+          difficulty = ${updates.difficulty ?? cur.difficulty},
+          category = ${updates.category ?? cur.category},
           status = ${updates.status || cur.status},
           settings_json = ${updates.settings ? JSON.stringify(updates.settings) : cur.settings_json},
           current_version = ${nextVer},

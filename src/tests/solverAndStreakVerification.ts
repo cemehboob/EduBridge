@@ -3716,6 +3716,114 @@ async function runTests() {
     console.log('PASS: Inactive users and their tasks, groups, links, and submissions excluded across backend and frontend.');
   }
 
+  // Test 117: Zero-AI Local Question Generation from Existing Text & Draft Editing + Metadata Display
+  console.log('\n[Test 117] Local Text Question Generator, Draft Edit & Creation Date/Status Display');
+  const { generateQuestionsFromExistingText } = await import('../utils/localTextQuestionGenerator');
+
+  const emptyLocal = generateQuestionsFromExistingText({
+    text: '   ',
+    count: 5,
+    assessmentType: 'mcq',
+    marksPerQuestion: 1,
+    difficulty: 'Intermediate'
+  });
+  const shortLocal = generateQuestionsFromExistingText({
+    text: 'Hello world.',
+    count: 5,
+    assessmentType: 'mcq',
+    marksPerQuestion: 1,
+    difficulty: 'Intermediate'
+  });
+  const excelPassage =
+    'All Excel formulas must begin with an equals sign (=). ' +
+    'The COUNT function counts only the cells in a range that contain numbers. ' +
+    'The COUNTA function counts all non-empty cells in a selected range. ' +
+    'The SUM function adds numeric values in specified cells. ' +
+    'Users should always save workbooks carefully when collaborating in spreadsheets.';
+
+  const excelMcq = generateQuestionsFromExistingText({
+    text: excelPassage,
+    count: 4,
+    assessmentType: 'mcq',
+    marksPerQuestion: 2,
+    difficulty: 'Intermediate'
+  });
+  const excelTf = generateQuestionsFromExistingText({
+    text: excelPassage,
+    count: 3,
+    assessmentType: 'true_false',
+    marksPerQuestion: 1,
+    difficulty: 'Intermediate'
+  });
+  const excelBlank = generateQuestionsFromExistingText({
+    text: excelPassage,
+    count: 3,
+    assessmentType: 'fill_in_blank',
+    marksPerQuestion: 1,
+    difficulty: 'Intermediate'
+  });
+  const excelShort = generateQuestionsFromExistingText({
+    text: excelPassage,
+    count: 3,
+    assessmentType: 'short_answer',
+    marksPerQuestion: 2,
+    difficulty: 'Intermediate'
+  });
+  const missingManualPasted = generateQuestionsFromExistingText({
+    text: '1. What was the main reason for the historical reform?\n2. Which key saves workbooks?\nA) Ctrl+S\nB) Ctrl+W\nC) Esc\nD) F1\nAnswer: Ctrl+S',
+    count: 5,
+    assessmentType: 'mcq',
+    marksPerQuestion: 1,
+    difficulty: 'Intermediate'
+  });
+  const valMissingManual = validateAssessmentQuestions({
+    subject: 'History',
+    topic: 'Reform',
+    gradeLevel: 'Grade 8',
+    ageGroup: '13-14',
+    assessmentType: 'short_answer',
+    difficulty: 'Intermediate',
+    questions: missingManualPasted.questions
+  });
+
+  const formulaQ = excelMcq.questions.find((q) => /begin with/i.test(q.questionText));
+  const countQ = excelMcq.questions.find((q) => /cells in a range that contain numbers/i.test(q.questionText));
+  const builder117 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/SmartAssessmentBuilder.tsx'), 'utf-8');
+  const hub117 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+  const storage117 = fs.readFileSync(path.join(process.cwd(), 'server/elearningStorage.ts'), 'utf-8');
+
+  const test117Ok =
+    !emptyLocal.ok &&
+    emptyLocal.errorCode === 'empty' &&
+    !shortLocal.ok &&
+    shortLocal.errorCode === 'insufficient' &&
+    excelMcq.ok &&
+    formulaQ?.correctAnswer === '=' &&
+    countQ?.correctAnswer === 'COUNT' &&
+    excelTf.ok &&
+    excelTf.questions.some((q) => q.type === 'true_false' && (q.correctAnswer === 'True' || q.correctAnswer === 'False')) &&
+    excelBlank.ok &&
+    excelBlank.questions.some((q) => q.type === 'fill_in_blank' && q.questionText.includes('_____') && Boolean(q.correctAnswer)) &&
+    excelShort.ok &&
+    excelShort.questions.some((q) => q.type === 'short_answer') &&
+    missingManualPasted.ok &&
+    missingManualPasted.manualRequiredCount >= 1 &&
+    valMissingManual.overallStatus === 'failed' &&
+    builder117.includes('Create Questions from Existing Text') &&
+    builder117.includes('editingAssessment') &&
+    builder117.includes('createRevision(') &&
+    builder117.includes('ArrowUp') &&
+    hub117.includes('formatLocalDateTime(a.createdAt)') &&
+    hub117.includes('Edit Draft') &&
+    storage117.includes('subject = ${updates.subject ?? cur.subject}');
+
+  if (!test117Ok) {
+    console.error('FAIL: Test 117 Local text question generator & draft edit verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Zero-AI local question generation (MCQ, T/F, Blank, Short Answer, Manual Required), draft editing, creation date & status display verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3732,7 +3840,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 116 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 117 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

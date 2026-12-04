@@ -11,17 +11,24 @@ import {
   ShieldCheck,
   RefreshCw,
   Eye,
-  Save
+  Save,
+  ArrowUp,
+  ArrowDown,
+  FileText
 } from 'lucide-react';
 import { apiService } from '../../services/apiService';
 import { SpreadsheetImportPanel } from './SpreadsheetImportPanel';
 import { DocumentOcrCameraPanel } from './DocumentOcrCameraPanel';
 import { PredictiveFieldInput } from './PredictiveFieldInput';
 import { validateAssessmentQuestions, AssessmentValidationReport } from '../../utils/assessmentValidator';
+import { generateQuestionsFromExistingText } from '../../utils/localTextQuestionGenerator';
+import { formatLocalDateTime } from '../../utils/dateTime';
 import { sound } from '../../utils/audio';
 
 interface SmartAssessmentBuilderProps {
   userId: string;
+  editingAssessment?: any | null;
+  onCancelEdit?: () => void;
   onAssessmentSaved: () => void;
   onNotice: (msg: string) => void;
   onError: (msg: string) => void;
@@ -30,6 +37,7 @@ interface SmartAssessmentBuilderProps {
 const ASSESSMENT_TYPES = [
   { value: 'mcq', label: 'MCQ (Multiple Choice)' },
   { value: 'true_false', label: 'True / False' },
+  { value: 'fill_in_blank', label: 'Fill in the Blanks' },
   { value: 'short_answer', label: 'Short Answer' },
   { value: 'long_answer', label: 'Long Answer' },
   { value: 'paragraph_writing', label: 'Paragraph Writing' },
@@ -43,6 +51,8 @@ const ASSESSMENT_TYPES = [
 
 export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
   userId,
+  editingAssessment,
+  onCancelEdit,
   onAssessmentSaved,
   onNotice,
   onError
@@ -95,29 +105,31 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Restore saved draft on mount
+  // Restore saved draft on mount (skipped if actively editing a saved assessment)
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const d = JSON.parse(raw);
-        if (d.title) setTitle(d.title);
-        if (d.subject) setSubject(d.subject);
-        if (d.topic) setTopic(d.topic);
-        if (d.subtopic) setSubtopic(d.subtopic);
-        if (d.gradeLevel) setGradeLevel(d.gradeLevel);
-        if (d.ageGroup) setAgeGroup(d.ageGroup);
-        if (d.assessmentType) setAssessmentType(d.assessmentType);
-        if (d.difficulty) setDifficulty(d.difficulty);
-        if (d.language) setLanguage(d.language);
-        if (d.learningObjectives) setLearningObjectives(d.learningObjectives);
-        if (d.duration !== undefined) setDuration(Math.max(5, Number(d.duration || 30)));
-        if (d.additionalTimePercent !== undefined) setAdditionalTimePercent(Math.max(0, Math.min(100, Number(d.additionalTimePercent || 0))));
-        if (Array.isArray(d.questions)) setQuestions(d.questions);
-        if (d.sourceParagraph) setSourceParagraph(d.sourceParagraph);
-        if (typeof d.sourceApproved === 'boolean') setSourceApproved(d.sourceApproved);
-      }
-    } catch {}
+    if (!editingAssessment) {
+      try {
+        const raw = localStorage.getItem(draftStorageKey);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d.title) setTitle(d.title);
+          if (d.subject) setSubject(d.subject);
+          if (d.topic) setTopic(d.topic);
+          if (d.subtopic) setSubtopic(d.subtopic);
+          if (d.gradeLevel) setGradeLevel(d.gradeLevel);
+          if (d.ageGroup) setAgeGroup(d.ageGroup);
+          if (d.assessmentType) setAssessmentType(d.assessmentType);
+          if (d.difficulty) setDifficulty(d.difficulty);
+          if (d.language) setLanguage(d.language);
+          if (d.learningObjectives) setLearningObjectives(d.learningObjectives);
+          if (d.duration !== undefined) setDuration(Math.max(5, Number(d.duration || 30)));
+          if (d.additionalTimePercent !== undefined) setAdditionalTimePercent(Math.max(0, Math.min(100, Number(d.additionalTimePercent || 0))));
+          if (Array.isArray(d.questions)) setQuestions(d.questions);
+          if (d.sourceParagraph) setSourceParagraph(d.sourceParagraph);
+          if (typeof d.sourceApproved === 'boolean') setSourceApproved(d.sourceApproved);
+        }
+      } catch {}
+    }
 
     Promise.all([
       apiService.elearning.builder.getProviderStatus().catch(() => null),
@@ -128,7 +140,34 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
       if (u) setUsageStats(u);
       if (h?.history) setFieldHistory(h.history);
     });
-  }, [draftStorageKey]);
+  }, [draftStorageKey, editingAssessment]);
+
+  // Populate builder state when editing an existing draft/assessment
+  useEffect(() => {
+    if (!editingAssessment) return;
+    const s = editingAssessment.settings || {};
+    const v = editingAssessment.version || {};
+    setTitle(editingAssessment.title || '');
+    setSubject(editingAssessment.subject || 'Mathematics');
+    setTopic(editingAssessment.topic || '');
+    setSubtopic(s.subtopic || '');
+    setGradeLevel(editingAssessment.gradeLevel || 'Grade 8');
+    setAgeGroup(s.ageGroup || '13-14 years');
+    setAssessmentType(s.assessmentType || (editingAssessment.category === 'quiz' ? 'mcq' : 'short_answer'));
+    setDifficulty(editingAssessment.difficulty || 'Intermediate');
+    setLanguage(s.language || 'English');
+    setLearningObjectives(s.learningObjectives || '');
+    setDuration(Math.max(5, Number(v.durationMinutes || 30)));
+    setAdditionalTimePercent(Math.max(0, Math.min(100, Number(v.additionalTimePercent || 0))));
+    setInstructions(v.instructions || 'Read each question carefully before answering.');
+    setWordLimit(s.wordLimit ? String(s.wordLimit) : '');
+    setReferenceMaterial(s.referenceMaterial || '');
+    setSourceParagraph(s.referenceMaterial || '');
+    setSourceApproved(Boolean(s.referenceMaterial));
+    setQuestions(Array.isArray(v.questions) ? v.questions : []);
+    setValidationReport(null);
+    setAiNotice(null);
+  }, [editingAssessment]);
 
   // Persist draft automatically on changes (AI-independent draft recovery)
   useEffect(() => {
@@ -245,6 +284,33 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
     }
   };
 
+  const handleCreateQuestionsFromExistingText = () => {
+    setAiNotice(null);
+    const res = generateQuestionsFromExistingText({
+      text: sourceParagraph,
+      count: questionCount,
+      assessmentType,
+      marksPerQuestion,
+      difficulty,
+      subject,
+      topic
+    });
+    if (!res.ok) {
+      setAiNotice(res.errorMessage || 'Unable to generate questions from existing text.');
+      onError(res.errorMessage || 'Unable to generate questions from existing text.');
+      return;
+    }
+    setQuestions((prev) => [...prev, ...res.questions]);
+    setValidationReport(null);
+    sound.playSuccess();
+    const feedbackMsg =
+      res.manualRequiredCount > 0
+        ? 'Questions have been successfully prepared from your supplied text. Some questions require manual answers. Please complete the missing answers before publishing the assessment.'
+        : 'Questions have been successfully prepared from your supplied text. Please review the questions and answers before saving the assessment.';
+    setAiNotice(feedbackMsg);
+    onNotice(feedbackMsg);
+  };
+
   const handleRegenerateSingleQuestion = async (idx: number) => {
     if (!sourceParagraph.trim()) {
       setAiNotice('Provide or approve a source paragraph/text to regenerate a question with AI, or edit it manually.');
@@ -324,6 +390,13 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
       onError('Assessment Title is required.');
       return;
     }
+    const hasMissingManualAnswer = questions.some(
+      (q) => q.requiresManualAnswer && !String(q.correctAnswer || '').trim()
+    );
+    if (approveNow && hasMissingManualAnswer) {
+      onError('Some questions require manual answers. Please complete the missing answers before publishing the assessment.');
+      return;
+    }
     const report = handleRunValidation();
     if (approveNow && report.failedCount > 0) {
       onError(`Cannot approve assessment: ${report.failedCount} question(s) failed validation. Fix highlighted issues first.`);
@@ -333,38 +406,71 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
     setSaving(true);
     try {
       const category = assessmentType === 'mcq' ? 'quiz' : 'sample_test';
-      const created = await apiService.elearning.createAssessment({
-        title: title.trim(),
-        subject,
-        topic,
+      const settingsPayload = {
         subtopic,
-        gradeLevel,
         ageGroup,
         assessmentType,
-        difficulty,
         language,
         learningObjectives,
-        category,
-        durationMinutes: duration,
-        additionalTimePercent,
-        instructions,
         wordLimit: wordLimit ? Number(wordLimit) : undefined,
         referenceMaterial: referenceMaterial || sourceParagraph || undefined,
-        sourceMode,
-        sourceDocumentId: sourceDocId,
-        maxMarks: totalMarks,
-        questions
-      });
+        sourceMode
+      };
 
-      const newId = created?.assessment?.id;
-      if (newId) {
-        await apiService.elearning.builder.saveValidation(newId, {
+      let targetAssessmentId = editingAssessment?.id;
+      if (targetAssessmentId) {
+        const updated = await apiService.elearning.createRevision(targetAssessmentId, {
+          title: title.trim(),
+          subject,
+          topic,
+          gradeLevel,
+          difficulty,
+          category,
+          status: approveNow ? 'approved' : (editingAssessment.status || 'draft'),
+          settings: settingsPayload,
+          durationMinutes: duration,
+          additionalTimePercent,
+          instructions,
+          maxMarks: totalMarks,
+          questions
+        });
+        targetAssessmentId = updated?.assessment?.id || targetAssessmentId;
+      } else {
+        const created = await apiService.elearning.createAssessment({
+          title: title.trim(),
+          subject,
+          topic,
+          subtopic,
+          gradeLevel,
+          ageGroup,
+          assessmentType,
+          difficulty,
+          language,
+          learningObjectives,
+          category,
+          status: approveNow ? 'approved' : 'draft',
+          settings: settingsPayload,
+          durationMinutes: duration,
+          additionalTimePercent,
+          instructions,
+          wordLimit: wordLimit ? Number(wordLimit) : undefined,
+          referenceMaterial: referenceMaterial || sourceParagraph || undefined,
+          sourceMode,
+          sourceDocumentId: sourceDocId,
+          maxMarks: totalMarks,
+          questions
+        });
+        targetAssessmentId = created?.assessment?.id;
+      }
+
+      if (targetAssessmentId) {
+        await apiService.elearning.builder.saveValidation(targetAssessmentId, {
           overallStatus: report.overallStatus,
           checks: report.results,
           validationMode: 'rule_based'
         });
         if (approveNow) {
-          await apiService.elearning.builder.approveAssessment(newId, 'approved');
+          await apiService.elearning.builder.approveAssessment(targetAssessmentId, 'approved');
         }
       }
 
@@ -374,7 +480,18 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
       setAdditionalTimePercent(0);
       setQuestions([]);
       setValidationReport(null);
-      onNotice(approveNow ? 'Smart Assessment validated, approved, and saved for assignment!' : 'Assessment draft saved!');
+      if (editingAssessment && onCancelEdit) {
+        onCancelEdit();
+      }
+      onNotice(
+        editingAssessment
+          ? approveNow
+            ? 'Assessment updated, validated, and approved!'
+            : 'Assessment draft updated (new revision saved)!'
+          : approveNow
+            ? 'Smart Assessment validated, approved, and saved for assignment!'
+            : 'Assessment draft saved!'
+      );
       apiService.elearning.builder.getFieldHistory().then((h) => {
         if (h?.history) setFieldHistory(h.history);
       }).catch(() => {});
@@ -388,6 +505,35 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-5">
+      {editingAssessment && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <span className="font-black text-amber-950 block">
+              Editing Assessment: {editingAssessment.title} (v{editingAssessment.currentVersion}) · Status: {(editingAssessment.status || 'draft').toUpperCase()}
+            </span>
+            {editingAssessment.createdAt && (
+              <span className="text-[11px] text-amber-800">
+                Created: {formatLocalDateTime(editingAssessment.createdAt)}
+                {editingAssessment.updatedAt ? ` · Last Updated: ${formatLocalDateTime(editingAssessment.updatedAt)}` : ''}
+              </span>
+            )}
+          </div>
+          {onCancelEdit && (
+            <button
+              type="button"
+              onClick={() => {
+                onCancelEdit();
+                setTitle('');
+                setQuestions([]);
+                setValidationReport(null);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold cursor-pointer"
+            >
+              Cancel Edit / Create New
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-black text-slate-900 text-base">
@@ -673,12 +819,23 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
 
             <button
               type="button"
+              disabled={!sourceParagraph.trim()}
+              onClick={handleCreateQuestionsFromExistingText}
+              title="Extract questions directly from the text above without calling any AI API (0 AI ops)"
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Create Questions from Existing Text
+            </button>
+
+            <button
+              type="button"
               disabled={!sourceApproved || aiBusy || !providerStatus.aiEnabled}
               onClick={() => handleGenerateQuestionsFromApproved('ai_paragraph')}
               className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Generate {questionCount} Questions from Approved Paragraph
+              Generate {questionCount} Questions from Approved Paragraph (AI)
             </button>
           </div>
         </div>
@@ -813,14 +970,68 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
             </div>
           )}
 
-          <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+          <div className="space-y-3 max-h-[34rem] overflow-y-auto pr-1">
             {questions.map((q, idx) => {
               const vRes = validationReport?.results.find((r) => r.questionIndex === idx);
+              const qTypeStr = String(q.type || 'mcq').toLowerCase();
+              const isMcqLike = ['mcq', 'reading_comprehension', 'vocabulary', 'grammar', 'true_false'].includes(qTypeStr);
+              const opts: string[] = Array.isArray(q.options) ? q.options : [];
+              const missingManual = q.requiresManualAnswer && !String(q.correctAnswer || '').trim();
               return (
-                <div key={q.id || idx} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-black text-slate-700">Q{idx + 1} [{q.type}]</span>
+                <div key={q.id || idx} className={`p-3.5 rounded-2xl border space-y-2.5 text-xs ${missingManual ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-black text-slate-800">Q{idx + 1}</span>
+                      <select
+                        value={q.type || 'mcq'}
+                        onChange={(e) => {
+                          const nextType = e.target.value;
+                          setQuestions((prev) =>
+                            prev.map((item, i) => {
+                              if (i !== idx) return item;
+                              if (nextType === 'true_false') {
+                                return { ...item, type: nextType, options: ['True', 'False'], correctAnswer: ['True', 'False'].includes(item.correctAnswer) ? item.correctAnswer : 'True' };
+                              }
+                              if (['fill_in_blank', 'short_answer', 'long_answer', 'paragraph_writing', 'speaking'].includes(nextType)) {
+                                return { ...item, type: nextType, options: [] };
+                              }
+                              return {
+                                ...item,
+                                type: nextType,
+                                options: Array.isArray(item.options) && item.options.length >= 2 ? item.options : ['Option A', 'Option B', 'Option C', 'Option D']
+                              };
+                            })
+                          );
+                        }}
+                        className="px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-[11px]"
+                      >
+                        {ASSESSMENT_TYPES.filter((t) => t.value !== 'mixed').map((t) => (
+                          <option key={t.value} value={t.value}>{t.label}</option>
+                        ))}
+                      </select>
+                      <label className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600">
+                        Marks:
+                        <input
+                          type="number"
+                          min={1}
+                          value={q.marks ?? 1}
+                          onChange={(e) =>
+                            setQuestions((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, marks: Math.max(1, Number(e.target.value || 1)) } : item))
+                            )
+                          }
+                          className="w-12 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-center"
+                        />
+                      </label>
+                      {missingManual ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-200 text-amber-950">
+                          [Teacher/Parent input required]
+                        </span>
+                      ) : q.answerSource === 'extracted' ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                          Extracted from source text
+                        </span>
+                      ) : null}
                       {vRes && (
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase inline-flex items-center gap-1 ${
@@ -838,7 +1049,43 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        title="Move question up"
+                        onClick={() =>
+                          setQuestions((prev) => {
+                            if (idx <= 0) return prev;
+                            const copy = [...prev];
+                            const tmp = copy[idx - 1];
+                            copy[idx - 1] = copy[idx];
+                            copy[idx] = tmp;
+                            return copy;
+                          })
+                        }
+                        className="p-1 rounded bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === questions.length - 1}
+                        title="Move question down"
+                        onClick={() =>
+                          setQuestions((prev) => {
+                            if (idx >= prev.length - 1) return prev;
+                            const copy = [...prev];
+                            const tmp = copy[idx + 1];
+                            copy[idx + 1] = copy[idx];
+                            copy[idx] = tmp;
+                            return copy;
+                          })
+                        }
+                        className="p-1 rounded bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                      </button>
                       {providerStatus.aiEnabled && sourceParagraph && (
                         <button
                           type="button"
@@ -857,14 +1104,112 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
                       </button>
                     </div>
                   </div>
+
                   <input
                     type="text"
                     value={q.questionText}
                     onChange={(e) =>
                       setQuestions((prev) => prev.map((item, i) => (i === idx ? { ...item, questionText: e.target.value } : item)))
                     }
+                    placeholder="Question text..."
                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"
                   />
+
+                  {isMcqLike && opts.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {opts.map((opt, oIdx) => {
+                        const letter = String.fromCharCode(65 + oIdx);
+                        return (
+                          <div key={oIdx} className="flex items-center gap-1.5">
+                            <span className="font-black text-slate-500 w-5">{letter})</span>
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                const newVal = e.target.value;
+                                setQuestions((prev) =>
+                                  prev.map((item, i) => {
+                                    if (i !== idx) return item;
+                                    const nextOpts = [...(item.options || [])];
+                                    const oldVal = nextOpts[oIdx];
+                                    nextOpts[oIdx] = newVal;
+                                    const nextCorrect = item.correctAnswer === oldVal ? newVal : item.correctAnswer;
+                                    return { ...item, options: nextOpts, correctAnswer: nextCorrect };
+                                  })
+                                );
+                              }}
+                              className="flex-1 px-2 py-1 rounded-lg border border-slate-300 bg-white"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                        Correct / Reference Answer {missingManual ? '(Required before publishing)' : ''}
+                      </label>
+                      {isMcqLike && opts.length > 0 ? (
+                        <select
+                          value={q.correctAnswer || ''}
+                          onChange={(e) =>
+                            setQuestions((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, correctAnswer: e.target.value, requiresManualAnswer: !e.target.value } : item
+                              )
+                            )
+                          }
+                          className={`w-full px-2.5 py-1.5 rounded-lg border bg-white font-semibold ${missingManual ? 'border-amber-400' : 'border-slate-300'}`}
+                        >
+                          <option value="">-- Select Correct Answer --</option>
+                          {opts.map((o, oIdx) => (
+                            <option key={oIdx} value={o}>
+                              {String.fromCharCode(65 + oIdx)}) {o}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={q.correctAnswer || ''}
+                          onChange={(e) =>
+                            setQuestions((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, correctAnswer: e.target.value, requiresManualAnswer: !e.target.value.trim() } : item
+                              )
+                            )
+                          }
+                          placeholder={missingManual ? '[Teacher/Parent input required]' : 'Enter expected/model answer...'}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border bg-white ${missingManual ? 'border-amber-400' : 'border-slate-300'}`}
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                        Explanation / Feedback / Source Note
+                      </label>
+                      <input
+                        type="text"
+                        value={q.explanation || ''}
+                        onChange={(e) =>
+                          setQuestions((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, explanation: e.target.value } : item))
+                          )
+                        }
+                        placeholder="Supporting source sentence or teacher explanation..."
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {q.sourceSentence && (
+                    <div className="text-[11px] text-slate-500 italic bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                      Source Reference: &ldquo;{q.sourceSentence}&rdquo;
+                    </div>
+                  )}
+
                   {vRes && vRes.reasons.length > 0 && (
                     <div className="text-[11px] text-rose-700 font-semibold">
                       {vRes.reasons.join(' · ')}
@@ -874,6 +1219,37 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
               );
             })}
           </div>
+
+          {previewOpen && (
+            <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-2.5 text-xs">
+              <div className="font-black text-indigo-950">Formatted Questions Preview</div>
+              {questions.map((q, idx) => (
+                <div key={q.id || idx} className="p-2.5 rounded-xl bg-white border border-indigo-100 space-y-1">
+                  <div className="font-bold text-slate-900">
+                    {idx + 1}. {q.questionText} <span className="text-slate-400 font-normal">({q.marks || 1} mark)</span>
+                  </div>
+                  {Array.isArray(q.options) && q.options.length > 0 && (
+                    <ul className="pl-4 space-y-0.5 text-slate-700">
+                      {q.options.map((opt: string, oIdx: number) => (
+                        <li key={oIdx}>
+                          <strong>{String.fromCharCode(65 + oIdx)})</strong> {opt}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="text-[11px] font-bold text-emerald-700">
+                    Correct Answer:{' '}
+                    {q.correctAnswer
+                      ? (() => {
+                          const oIdx = Array.isArray(q.options) ? q.options.findIndex((o: string) => o === q.correctAnswer) : -1;
+                          return oIdx >= 0 ? `${String.fromCharCode(65 + oIdx)}) ${q.correctAnswer}` : q.correctAnswer;
+                        })()
+                      : '[Teacher/Parent input required]'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -885,7 +1261,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
           onClick={() => handleSaveAndApprove(false)}
           className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
-          <Save className="w-3.5 h-3.5" /> Save Draft
+          <Save className="w-3.5 h-3.5" /> {editingAssessment ? 'Update Draft' : 'Save Draft'}
         </button>
         <button
           type="button"
@@ -893,7 +1269,8 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
           onClick={() => handleSaveAndApprove(true)}
           className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
-          <CheckCircle2 className="w-3.5 h-3.5" /> Validate, Approve & Save Assessment
+          <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+          {editingAssessment ? 'Validate, Approve & Update Assessment' : 'Validate, Approve & Save Assessment'}
         </button>
       </div>
     </div>
