@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Activity,
   Calendar,
@@ -31,6 +31,7 @@ import { UserActivityRecord, UserProfile, UserAccount, QuestionAttemptRecord } f
 import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { ShowAttemptModal } from '../common/ShowAttemptModal';
+import { PaginationBar } from '../common/PaginationBar';
 import { getActivityQuestionStats } from '../../utils/activityStats';
 import { formatLocalDateTime, getLocalDateKey, parseUtcAwareDate } from '../../utils/dateTime';
 
@@ -64,7 +65,13 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
   } | null>(null);
   const [isTableHighlighted, setIsTableHighlighted] = useState<boolean>(false);
   const [selectedAttemptForModal, setSelectedAttemptForModal] = useState<UserActivityRecord | null>(null);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
   const activityTableRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterType, searchQuery, selectedDateFilter, viewMode]);
 
   const handleGraphBarClick = (dateStr: string, dayLabel: string) => {
     sound.playClick();
@@ -113,18 +120,20 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
     ? allQuestionAttempts
     : StorageService.getQuestionAttempts(); // fallback to global ledger if fresh user
 
-  const filteredQuestionAttempts = targetUserAttempts.filter((q) => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return true;
-    return (
-      q.questionPrompt.toLowerCase().includes(query) ||
-      q.testTitle.toLowerCase().includes(query) ||
-      q.moduleOrSubject.toLowerCase().includes(query) ||
-      q.userAnswer.toLowerCase().includes(query) ||
-      (q.correctAnswer && q.correctAnswer.toLowerCase().includes(query)) ||
-      q.timestamp.includes(query)
-    );
-  });
+  const filteredQuestionAttempts = targetUserAttempts
+    .filter((q) => {
+      const query = searchQuery.toLowerCase().trim();
+      if (!query) return true;
+      return (
+        q.questionPrompt.toLowerCase().includes(query) ||
+        q.testTitle.toLowerCase().includes(query) ||
+        q.moduleOrSubject.toLowerCase().includes(query) ||
+        q.userAnswer.toLowerCase().includes(query) ||
+        (q.correctAnswer && q.correctAnswer.toLowerCase().includes(query)) ||
+        q.timestamp.includes(query)
+      );
+    })
+    .sort((a, b) => (parseUtcAwareDate(b.timestamp)?.getTime() || 0) - (parseUtcAwareDate(a.timestamp)?.getTime() || 0));
 
   // Filter activities for this active user with robust identity matching
   const rawFiltered = activities.filter((a) => {
@@ -142,28 +151,36 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
 
   const userActivities = rawFiltered.length > 0 ? rawFiltered : activities;
 
-  const filteredActivities = userActivities.filter((act) => {
-    const matchesType =
-      filterType === 'all' ||
-      (filterType === 'lesson' && act.type === 'lesson') ||
-      (filterType === 'mock_test' && act.type === 'mock_test') ||
-      (filterType === 'solver' && act.type === 'solver') ||
-      (filterType === 'stem_game' && act.type === 'stem_game') ||
-      (filterType === 'vocab_quiz' && act.type === 'vocab_quiz') ||
-      (filterType === 'planner' && (act.type === 'study_task' || act.type === 'daily_schedule' || act.type === 'career_cv'));
+  const filteredActivities = userActivities
+    .filter((act) => {
+      const matchesType =
+        filterType === 'all' ||
+        (filterType === 'lesson' && act.type === 'lesson') ||
+        (filterType === 'mock_test' && act.type === 'mock_test') ||
+        (filterType === 'solver' && act.type === 'solver') ||
+        (filterType === 'stem_game' && act.type === 'stem_game') ||
+        (filterType === 'vocab_quiz' && act.type === 'vocab_quiz') ||
+        (filterType === 'planner' && (act.type === 'study_task' || act.type === 'daily_schedule' || act.type === 'career_cv'));
 
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      act.title.toLowerCase().includes(q) ||
-      act.category.toLowerCase().includes(q) ||
-      act.details.toLowerCase().includes(q) ||
-      act.timestamp.toLowerCase().includes(q);
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        act.title.toLowerCase().includes(q) ||
+        act.category.toLowerCase().includes(q) ||
+        act.details.toLowerCase().includes(q) ||
+        act.timestamp.toLowerCase().includes(q);
 
-    const matchesDate = !selectedDateFilter || (act.timestamp && getLocalDateKey(act.timestamp) === selectedDateFilter);
+      const matchesDate = !selectedDateFilter || (act.timestamp && getLocalDateKey(act.timestamp) === selectedDateFilter);
 
-    return matchesType && matchesSearch && matchesDate;
-  });
+      return matchesType && matchesSearch && matchesDate;
+    })
+    .sort((a, b) => (parseUtcAwareDate(b.timestamp)?.getTime() || 0) - (parseUtcAwareDate(a.timestamp)?.getTime() || 0));
+
+  const safeActivityPage = Math.min(currentPage, Math.max(1, Math.ceil(filteredActivities.length / pageSize)));
+  const paginatedActivities = filteredActivities.slice((safeActivityPage - 1) * pageSize, safeActivityPage * pageSize);
+
+  const safeQuestionPage = Math.min(currentPage, Math.max(1, Math.ceil(filteredQuestionAttempts.length / pageSize)));
+  const paginatedQuestionAttempts = filteredQuestionAttempts.slice((safeQuestionPage - 1) * pageSize, safeQuestionPage * pageSize);
 
   const getIconForType = (type: string) => {
     switch (type) {
@@ -1063,7 +1080,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredQuestionAttempts.map((q) => (
+                    {paginatedQuestionAttempts.map((q) => (
                       <tr key={q.id} className="hover:bg-indigo-50/40 transition-colors">
                         <td className="py-2.5 px-4 font-mono text-[11px] text-slate-600 whitespace-nowrap align-top">
                           <div className="flex items-center gap-1.5 font-bold">
@@ -1136,6 +1153,13 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                   </tbody>
                 </table>
               </div>
+              <PaginationBar
+                totalItems={filteredQuestionAttempts.length}
+                currentPage={safeQuestionPage}
+                pageSize={pageSize}
+                onPageChange={(p) => { sound.playClick(); setCurrentPage(p); }}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           ) : (
             <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-3">
@@ -1166,7 +1190,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredActivities.map((act) => (
+                    {paginatedActivities.map((act) => (
                       <tr
                         key={act.id}
                         className="hover:bg-indigo-50/40 transition-colors group"
@@ -1291,11 +1315,19 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                   </tbody>
                 </table>
               </div>
+              <PaginationBar
+                totalItems={filteredActivities.length}
+                currentPage={safeActivityPage}
+                pageSize={pageSize}
+                onPageChange={(p) => { sound.playClick(); setCurrentPage(p); }}
+                onPageSizeChange={setPageSize}
+              />
             </div>
           ) : (
             /* Card View */
+            <div className="space-y-3">
             <div className="grid grid-cols-1 gap-2.5">
-              {filteredActivities.map((act) => (
+              {paginatedActivities.map((act) => (
                 <div
                   key={act.id}
                   className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-3"
@@ -1400,6 +1432,16 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                   </div>
                 </div>
               ))}
+            </div>
+            <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+              <PaginationBar
+                totalItems={filteredActivities.length}
+                currentPage={safeActivityPage}
+                pageSize={pageSize}
+                onPageChange={(p) => { sound.playClick(); setCurrentPage(p); }}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
             </div>
           )
         ) : (

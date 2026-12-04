@@ -58,7 +58,8 @@ import {
   EmailLogEntryView
 } from '../../types';
 import { sound } from '../../utils/audio';
-import { formatLocalDateTime } from '../../utils/dateTime';
+import { formatLocalDateTime, parseUtcAwareDate } from '../../utils/dateTime';
+import { PaginationBar } from '../common/PaginationBar';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
@@ -334,6 +335,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [isFlushingCache, setIsFlushingCache] = useState(false);
   const [cacheStatus, setCacheStatus] = useState('Optimal (94.8% hit ratio)');
   const [executingJobId, setExecutingJobId] = useState<string | null>(null);
+  const [adminActivityPage, setAdminActivityPage] = useState<number>(1);
+  const [adminActivityPageSize, setAdminActivityPageSize] = useState<number>(10);
   const [applicationJobLogs, setApplicationJobLogs] = useState<
     {
       id: string;
@@ -2108,27 +2111,38 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         const userRoleMap = new Map<string, UserRole>();
         users.forEach((u) => userRoleMap.set(u.id, u.role));
 
-        const filteredAll = allActivities.filter((act) => {
-          const q = activitySearch.toLowerCase().trim();
-          const matchesSearch =
-            !q ||
-            act.title.toLowerCase().includes(q) ||
-            act.category.toLowerCase().includes(q) ||
-            act.details.toLowerCase().includes(q) ||
-            act.userName?.toLowerCase().includes(q) ||
-            act.timestamp.toLowerCase().includes(q);
+        const filteredAll = allActivities
+          .filter((act) => {
+            const q = activitySearch.toLowerCase().trim();
+            const matchesSearch =
+              !q ||
+              act.title.toLowerCase().includes(q) ||
+              act.category.toLowerCase().includes(q) ||
+              act.details.toLowerCase().includes(q) ||
+              act.userName?.toLowerCase().includes(q) ||
+              act.timestamp.toLowerCase().includes(q);
 
-          const matchesCat =
-            activityCategoryFilter === 'all' ||
-            act.type === activityCategoryFilter ||
-            (act.category && act.category.toLowerCase().includes(activityCategoryFilter.toLowerCase())) ||
-            (activityCategoryFilter === 'auth' && (act.type === 'auth' || act.category === 'auth' || act.title.toLowerCase().includes('log')));
+            const matchesCat =
+              activityCategoryFilter === 'all' ||
+              act.type === activityCategoryFilter ||
+              (act.category && act.category.toLowerCase().includes(activityCategoryFilter.toLowerCase())) ||
+              (activityCategoryFilter === 'auth' && (act.type === 'auth' || act.category === 'auth' || act.title.toLowerCase().includes('log')));
 
-          const actRole = userRoleMap.get(act.userId) || act.userRole || (act.type === 'admin_action' ? 'admin' : 'student');
-          const matchesRole = activityRoleFilter === 'all' || actRole === activityRoleFilter;
+            const actRole = userRoleMap.get(act.userId) || act.userRole || (act.type === 'admin_action' ? 'admin' : 'student');
+            const matchesRole = activityRoleFilter === 'all' || actRole === activityRoleFilter;
 
-          return matchesSearch && matchesCat && matchesRole;
-        });
+            return matchesSearch && matchesCat && matchesRole;
+          })
+          .sort((a, b) => (parseUtcAwareDate(b.timestamp)?.getTime() || 0) - (parseUtcAwareDate(a.timestamp)?.getTime() || 0));
+
+        const safeAdminActPage = Math.min(
+          adminActivityPage,
+          Math.max(1, Math.ceil(filteredAll.length / adminActivityPageSize))
+        );
+        const paginatedAll = filteredAll.slice(
+          (safeAdminActPage - 1) * adminActivityPageSize,
+          safeAdminActPage * adminActivityPageSize
+        );
 
         return (
           <div className="space-y-6">
@@ -2226,7 +2240,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredAll.map((act) => {
+                    {paginatedAll.map((act) => {
                       const isAdmin = act.userId === 'usr_admin_04' || act.type === 'admin_action';
                       const isAuth = act.type === 'auth' || act.category === 'auth';
                       return (
@@ -2315,6 +2329,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     })}
                   </tbody>
                 </table>
+                <PaginationBar
+                  totalItems={filteredAll.length}
+                  currentPage={safeAdminActPage}
+                  pageSize={adminActivityPageSize}
+                  onPageChange={(p) => { sound.playClick(); setAdminActivityPage(p); }}
+                  onPageSizeChange={setAdminActivityPageSize}
+                />
               </div>
             </div>
           </div>

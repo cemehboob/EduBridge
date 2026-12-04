@@ -3226,6 +3226,27 @@ async function runTests() {
     console.log('PASS: ParentPortal & TeacherPortal receive currentUser prop so Add/Link Student is always visible.');
   }
 
+  console.log('\nTest 102: Verifying Activities Log Descending Order & Pagination...');
+  const actBoardSrc102 = fs.readFileSync(path.join(process.cwd(), 'src/components/student/ActivityBoardView.tsx'), 'utf-8');
+  const adminPortalSrc102 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8');
+  const paginationSrc102 = fs.readFileSync(path.join(process.cwd(), 'src/components/common/PaginationBar.tsx'), 'utf-8');
+
+  const paginationOk =
+    paginationSrc102.includes('export const PaginationBar') &&
+    actBoardSrc102.includes('parseUtcAwareDate(b.timestamp)?.getTime() || 0) - (parseUtcAwareDate(a.timestamp)?.getTime() || 0)') &&
+    actBoardSrc102.includes('paginatedActivities') &&
+    actBoardSrc102.includes('<PaginationBar') &&
+    adminPortalSrc102.includes('parseUtcAwareDate(b.timestamp)?.getTime() || 0) - (parseUtcAwareDate(a.timestamp)?.getTime() || 0)') &&
+    adminPortalSrc102.includes('paginatedAll') &&
+    adminPortalSrc102.includes('<PaginationBar');
+
+  if (!paginationOk) {
+    console.error('FAIL: Test 102 Activities Log pagination/sorting failed');
+    failures++;
+  } else {
+    console.log('PASS: ActivityBoardView & AdminPortal sort activities descending (latest first) with multi-page PaginationBar.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3242,7 +3263,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 101 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 102 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }
