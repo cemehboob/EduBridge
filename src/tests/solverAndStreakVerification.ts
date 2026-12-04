@@ -3613,6 +3613,28 @@ async function runTests() {
     console.log('PASS: Additional Grace Time (%) DB column, Smart Assessment Builder input, and ELearningHub inheritance verified.');
   }
 
+  // Test 113: Hugging Face OCR-Only + AI Solver Model for Generative AI Text
+  console.log('\n[Test 113] Hugging Face OCR-Only & AI Solver Model for Generative Text');
+  const adapter113 = fs.readFileSync(path.join(process.cwd(), 'server/aiProviderAdapter.ts'), 'utf-8');
+  const routes113 = fs.readFileSync(path.join(process.cwd(), 'server/smartBuilderRoutes.ts'), 'utf-8');
+  const ocrPanel113 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/DocumentOcrCameraPanel.tsx'), 'utf-8');
+
+  const test113Ok =
+    adapter113.includes('export async function invokeAiSolverText') &&
+    adapter113.includes('export async function invokeHuggingFaceOcr') &&
+    adapter113.includes("cfg.defaultAiProvider === 'huggingface' ? 'gemini_free'") &&
+    routes113.includes('invokeAiSolverText(prompt, systemInstruction)') &&
+    routes113.includes("router.post('/ocr/recognize'") &&
+    routes113.includes('invokeHuggingFaceOcr(') &&
+    ocrPanel113.includes('recognizeWithHuggingFace(');
+
+  if (!test113Ok) {
+    console.error('FAIL: Test 113 Hugging Face OCR-only & AI Solver text routing verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Hugging Face restricted to OCR and Smart Assessment Builder text generation routed to AI Solver model.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3629,7 +3651,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 112 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 113 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

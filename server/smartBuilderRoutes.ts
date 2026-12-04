@@ -8,7 +8,9 @@ import { SmartBuilderStorage } from './smartBuilderStorage';
 import {
   getSmartBuilderProvidersConfig,
   getSmartBuilderUsageLimitsConfig,
-  invokeFreeAiText
+  invokeAiSolverText,
+  invokeFreeAiText,
+  invokeHuggingFaceOcr
 } from './aiProviderAdapter';
 import { QuestionSolverService } from '../src/services/questionSolverService';
 
@@ -253,7 +255,7 @@ export function createSmartBuilderRouter(deps: SmartBuilderDeps): Router {
         res.status(403).json({ success: false, error: 'Admin privileges required.' });
         return;
       }
-      const aiRes = await invokeFreeAiText(
+      const aiRes = await invokeAiSolverText(
         'Reply with exactly two words: Connection OK',
         'You are a health check responder.'
       );
@@ -321,7 +323,7 @@ export function createSmartBuilderRouter(deps: SmartBuilderDeps): Router {
           ? `Write a ${lengthHint} educational reading paragraph in ${language} fulfilling this request: "${customPrompt}". Context — Subject: "${subject}", Topic: "${topic}", Grade: "${gradeLevel}", Age Group: "${ageGroup}", Difficulty: "${difficulty}".${objectives ? ` Learning objectives: ${objectives}.` : ''} Return ONLY the paragraph text.`
           : `Write one ${lengthHint} educational reading paragraph in ${language} for Subject: "${subject}", Topic: "${topic}", Grade: "${gradeLevel}", Age Group: "${ageGroup}", Difficulty: "${difficulty}".${objectives ? ` Learning objectives: ${objectives}.` : ''}${extra ? ` Additional instructions: ${extra}.` : ''} Return ONLY the paragraph text.`;
 
-        let aiRes = await invokeFreeAiText(prompt, systemInstruction);
+        let aiRes = await invokeAiSolverText(prompt, systemInstruction);
         if (!aiRes.ok) {
           const provCfg = await getSmartBuilderProvidersConfig();
           if (provCfg.aiEnabled) {
@@ -485,7 +487,32 @@ Return ONLY a JSON array of objects with fields:
 - beyondSource (boolean: true if question requires external knowledge beyond the text)
 - rubric (string, required for subjective/writing/speaking questions)`;
 
-        const aiRes = await invokeFreeAiText(prompt, systemInstruction);
+        let aiRes = await invokeAiSolverText(prompt, systemInstruction);
+        if (!aiRes.ok) {
+          const provCfg = await getSmartBuilderProvidersConfig();
+          if (provCfg.aiEnabled) {
+            try {
+              const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+              const solved = await QuestionSolverService.solveQuestion(
+                prompt,
+                'keyboard',
+                apiKey && apiKey !== 'MY_GEMINI_API_KEY' ? apiKey : undefined,
+                'en-US'
+              );
+              const candidateText = String(solved?.finalAnswer || '').trim();
+              if (candidateText && candidateText.includes('[') && candidateText.includes(']')) {
+                aiRes = {
+                  ok: true,
+                  data: candidateText,
+                  providerUsed: apiKey ? 'ai_solver' : 'ai_solver_local',
+                  modelUsed: apiKey ? 'question-solver-gemini' : 'local-educational-synthesizer',
+                  tokensUsed: Math.ceil((prompt.length + candidateText.length) / 4),
+                  durationMs: aiRes.durationMs
+                };
+              }
+            } catch {}
+          }
+        }
         if (!aiRes.ok) {
           await SmartBuilderStorage.recordGenerationLog({
             idempotencyKey: idempotencyKey || undefined,
@@ -665,6 +692,42 @@ Return ONLY a JSON array of objects with fields:
       res.json({ success: true, documents: docs });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to list documents.' });
+    }
+  });
+
+  router.post('/ocr/recognize', async (req: Request, res: Response) => {
+    try {
+      const actor = await requireCreator(req, res);
+      if (!actor) return;
+      const { imageDataUrl, mode } = req.body || {};
+      if (!imageDataUrl || typeof imageDataUrl !== 'string') {
+        res.status(400).json({ success: false, error: 'imageDataUrl is required.' });
+        return;
+      }
+      const hfRes = await invokeHuggingFaceOcr(
+        imageDataUrl,
+        mode === 'handwriting' || mode === 'camera' ? mode : 'image'
+      );
+      if (!hfRes.ok) {
+        res.json({
+          success: false,
+          unavailable: hfRes.unavailable,
+          text: '',
+          providerUsed: hfRes.providerUsed,
+          modelUsed: hfRes.modelUsed,
+          error: hfRes.error
+        });
+        return;
+      }
+      res.json({
+        success: true,
+        text: hfRes.data || '',
+        providerUsed: hfRes.providerUsed,
+        modelUsed: hfRes.modelUsed,
+        durationMs: hfRes.durationMs
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Hugging Face OCR failed.' });
     }
   });
 

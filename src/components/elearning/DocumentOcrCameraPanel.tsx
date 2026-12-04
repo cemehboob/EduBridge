@@ -227,32 +227,34 @@ export const DocumentOcrCameraPanel: React.FC<DocumentOcrCameraPanelProps> = ({
     }
 
     setRunningOcr(true);
-    setStatusMsg('Running free local Tesseract.js OCR...');
+    setStatusMsg('Running Hugging Face OCR...');
     const started = Date.now();
     try {
       const rotated = await rotateDataUrl(active.dataUrl, active.rotation);
       const prepped = await OCRService.preprocessImageForOcr(rotated, enhanceContrast);
-      const Tesseract = await import('tesseract.js');
-      const result = await Tesseract.recognize(prepped, 'eng');
-      let text = String(result?.data?.text || '').trim();
-      let conf = Number(result?.data?.confidence || 0);
-      let ocrEngine = 'tesseract_local';
+      let text = '';
+      let conf = 0;
+      let ocrEngine = 'huggingface_ocr';
 
-      if (!text || conf < 25) {
-        setStatusMsg('Local OCR returned low/empty text — trying AI Vision OCR fallback...');
-        try {
-          const visionRes = await OCRService.recognizeWithFreeModel(
-            rotated,
-            isHandwritten ? 'handwriting' : 'image',
-            undefined,
-            { enhanceContrast: true }
-          );
-          if (visionRes?.text && visionRes.text.trim().length > 0) {
-            text = visionRes.text.trim();
-            conf = Math.round(Number(visionRes.confidence || 0.9) * 100);
-            ocrEngine = visionRes.modelUsed || visionRes.source || 'gemini_vision';
-          }
-        } catch {}
+      try {
+        const hfRes = await apiService.elearning.builder.recognizeWithHuggingFace(
+          prepped,
+          isHandwritten ? 'handwriting' : 'image'
+        );
+        if (hfRes?.success && hfRes?.text && String(hfRes.text).trim().length > 0) {
+          text = String(hfRes.text).trim();
+          conf = 92;
+          ocrEngine = hfRes.modelUsed || 'huggingface_ocr';
+        }
+      } catch {}
+
+      if (!text) {
+        setStatusMsg('Hugging Face OCR unavailable or returned empty — running local Tesseract.js OCR...');
+        const Tesseract = await import('tesseract.js');
+        const result = await Tesseract.recognize(prepped, 'eng');
+        text = String(result?.data?.text || '').trim();
+        conf = Number(result?.data?.confidence || 0);
+        ocrEngine = 'tesseract_local';
       }
 
       if (!text) {

@@ -181,7 +181,7 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
     };
   }
 
-  const providerName = cfg.defaultAiProvider;
+  const providerName = (cfg.defaultAiProvider === 'huggingface' ? 'gemini_free' : cfg.defaultAiProvider) as FreeAiProviderName;
   const pCfg = cfg.providers[providerName];
   if (!pCfg || !pCfg.enabled) {
     return {
@@ -370,5 +370,214 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
     tokensUsed: 0,
     durationMs: Date.now() - started,
     error: `${lastError} Your draft has been preserved — you can edit manually or retry later.`
+  };
+}
+
+/**
+ * Dedicated AI Solver text-generation adapter (matches Interactive Digital Classroom & Problem Solver).
+ * Uses Gemini free-tier models (gemini-3.5-flash-lite / 3.8-flash / 2.5-flash / 2.0-flash) and NEVER Hugging Face.
+ */
+export async function invokeAiSolverText(
+  prompt: string,
+  systemInstruction: string
+): Promise<AiAdapterResult<string>> {
+  const started = Date.now();
+  const cfg = await getSmartBuilderProvidersConfig();
+  if (!cfg.aiEnabled) {
+    return {
+      ok: false,
+      unavailable: true,
+      providerUsed: 'disabled',
+      modelUsed: 'none',
+      tokensUsed: 0,
+      durationMs: Date.now() - started,
+      error: 'AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel.'
+    };
+  }
+
+  const gCfg = cfg.providers.gemini_free;
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return {
+      ok: false,
+      unavailable: true,
+      providerUsed: 'ai_solver_local',
+      modelUsed: 'question-solver-local',
+      tokensUsed: 0,
+      durationMs: Date.now() - started,
+      error: 'GEMINI_API_KEY is not configured in server environment.'
+    };
+  }
+
+  const modelsToTry = Array.from(
+    new Set(['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', gCfg?.model].filter(Boolean))
+  );
+  let lastError = 'AI Solver model did not respond.';
+  for (const modelName of modelsToTry) {
+    try {
+      const endpoint = (gCfg?.endpoint || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+      const url = `${endpoint}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.35, maxOutputTokens: 2048 }
+          })
+        },
+        gCfg?.timeoutMs || 20000
+      );
+      if (!res.ok) {
+        const detail = await extractHttpErrorDetail(res);
+        lastError = `AI Solver (${modelName}) returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}`;
+        continue;
+      }
+      const json: any = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (!text.trim()) {
+        lastError = `AI Solver (${modelName}) returned an empty response.`;
+        continue;
+      }
+      return {
+        ok: true,
+        data: text.trim(),
+        providerUsed: 'ai_solver',
+        modelUsed: modelName,
+        tokensUsed: Number(json?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4)),
+        durationMs: Date.now() - started
+      };
+    } catch (err: any) {
+      lastError = err?.message || 'Network error calling AI Solver model.';
+    }
+  }
+
+  return {
+    ok: false,
+    unavailable: true,
+    providerUsed: 'ai_solver',
+    modelUsed: modelsToTry[0] || 'gemini-2.5-flash',
+    tokensUsed: 0,
+    durationMs: Date.now() - started,
+    error: lastError
+  };
+}
+
+/**
+ * Dedicated Hugging Face OCR Vision adapter (Hugging Face is used ONLY for OCR, never generative text).
+ */
+export async function invokeHuggingFaceOcr(
+  imageDataUrl: string,
+  mode: 'image' | 'handwriting' | 'camera' = 'image'
+): Promise<AiAdapterResult<string>> {
+  const started = Date.now();
+  const cfg = await getSmartBuilderProvidersConfig();
+  if (!cfg.ocrEnabled) {
+    return {
+      ok: false,
+      unavailable: true,
+      providerUsed: 'disabled',
+      modelUsed: 'none',
+      tokensUsed: 0,
+      durationMs: Date.now() - started,
+      error: 'OCR is currently disabled by the administrator.'
+    };
+  }
+
+  const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '').trim();
+  if (!hfToken) {
+    return {
+      ok: false,
+      unavailable: true,
+      providerUsed: 'huggingface_ocr',
+      modelUsed: 'Qwen/Qwen2.5-VL-7B-Instruct',
+      tokensUsed: 0,
+      durationMs: Date.now() - started,
+      error: 'HF_TOKEN is not configured on the server for Hugging Face OCR.'
+    };
+  }
+
+  const hfCfg = cfg.providers.huggingface;
+  const endpoint = hfCfg?.endpoint || 'https://router.huggingface.co/v1/chat/completions';
+  const configuredVlModel =
+    hfCfg?.model && /vl|vision|ocr/i.test(hfCfg.model) ? hfCfg.model : '';
+  const modelsToTry = Array.from(
+    new Set(
+      [
+        process.env.HF_OCR_MODEL,
+        configuredVlModel,
+        'Qwen/Qwen2.5-VL-7B-Instruct',
+        'meta-llama/Llama-3.2-11B-Vision-Instruct'
+      ].filter(Boolean) as string[]
+    )
+  );
+
+  const ocrPrompt =
+    mode === 'handwriting'
+      ? 'Transcribe all handwritten and printed text, questions, options, and answers from this image verbatim. Preserve line breaks and question numbering. Return ONLY the extracted text.'
+      : 'Extract and transcribe all text, questions, multiple-choice options (A/B/C/D), and answer keys visible in this image verbatim. Preserve line breaks and numbering. Return ONLY the extracted text.';
+
+  let lastError = 'Hugging Face OCR did not respond.';
+  for (const modelName of modelsToTry) {
+    try {
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${hfToken}`
+          },
+          body: JSON.stringify({
+            model: modelName,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: ocrPrompt },
+                  { type: 'image_url', image_url: { url: imageDataUrl } }
+                ]
+              }
+            ],
+            temperature: 0.1,
+            max_tokens: 2048
+          })
+        },
+        hfCfg?.timeoutMs || 25000
+      );
+      if (!res.ok) {
+        const detail = await extractHttpErrorDetail(res);
+        lastError = `Hugging Face OCR (${modelName}) returned HTTP ${res.status}${detail ? `: ${detail}` : '.'}`;
+        continue;
+      }
+      const json: any = await res.json();
+      const text = json?.choices?.[0]?.message?.content || '';
+      if (!String(text).trim()) {
+        lastError = `Hugging Face OCR (${modelName}) returned empty text.`;
+        continue;
+      }
+      return {
+        ok: true,
+        data: String(text).trim(),
+        providerUsed: 'huggingface_ocr',
+        modelUsed: modelName,
+        tokensUsed: Number(json?.usage?.total_tokens || Math.ceil(String(text).length / 4)),
+        durationMs: Date.now() - started
+      };
+    } catch (err: any) {
+      lastError = err?.message || 'Network error calling Hugging Face OCR.';
+    }
+  }
+
+  return {
+    ok: false,
+    unavailable: true,
+    providerUsed: 'huggingface_ocr',
+    modelUsed: modelsToTry[0] || 'Qwen/Qwen2.5-VL-7B-Instruct',
+    tokensUsed: 0,
+    durationMs: Date.now() - started,
+    error: lastError
   };
 }

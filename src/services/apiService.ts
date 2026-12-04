@@ -908,6 +908,12 @@ class ApiService {
           body: JSON.stringify(payload)
         });
       },
+      recognizeWithHuggingFace: async (imageDataUrl: string, mode: 'image' | 'handwriting' | 'camera' = 'image'): Promise<any> => {
+        return this.request('/elearning/builder/ocr/recognize', {
+          method: 'POST',
+          body: JSON.stringify({ imageDataUrl, mode })
+        });
+      },
       approveOcrPage: async (docId: string, pageNumber: number, approvedText: string): Promise<any> => {
         return this.request(`/elearning/builder/documents/${encodeURIComponent(docId)}/pages/${pageNumber}/approve`, {
           method: 'PUT',

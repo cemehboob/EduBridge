@@ -150,9 +150,12 @@ export const AdminSmartBuilderConfigPanel: React.FC = () => {
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
             >
               <option value="gemini_free">Gemini Free Tier (Same Model as AI Problem Solver)</option>
-              <option value="huggingface">Hugging Face Free Inference (Open-Source)</option>
+              <option value="huggingface">Hugging Face Free Inference (OCR Only — Vision)</option>
               <option value="ollama">Ollama Local / Self-Hosted</option>
             </select>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Generative AI text &amp; questions use the AI Solver model; Hugging Face is used exclusively for OCR.
+            </p>
           </div>
           {providers.providers?.[providers.defaultAiProvider] && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
