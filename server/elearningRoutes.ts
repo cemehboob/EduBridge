@@ -503,7 +503,14 @@ export function createELearningRouter(deps: ELearningDeps): Router {
           };
         }
       }
-      res.json({ success: true, task, assessment: safeAssessment });
+      let additionalTimePercent = 0;
+      try {
+        const timeMap = await DbStorage.getConfiguration('task_additional_time_map');
+        if (timeMap && typeof timeMap === 'object') {
+          additionalTimePercent = Math.max(0, Number(timeMap[task.id] || 0));
+        }
+      } catch {}
+      res.json({ success: true, task: { ...task, additionalTimePercent }, assessment: safeAssessment });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to load task.' });
     }
@@ -540,6 +547,20 @@ export function createELearningRouter(deps: ELearningDeps): Router {
         studentIds: Array.isArray(b.studentIds) ? b.studentIds : []
       });
 
+      const additionalTimePercent = Math.max(0, Math.min(100, Number(b.additionalTimePercent || 0)));
+      if (additionalTimePercent > 0) {
+        try {
+          const existingMap = (await DbStorage.getConfiguration('task_additional_time_map')) || {};
+          await DbStorage.setConfiguration(
+            'task_additional_time_map',
+            { ...existingMap, [task.id]: additionalTimePercent },
+            'elearning_tasks',
+            'Additional grace time percentage configured by Teacher/Parent per task',
+            actor.id
+          );
+        } catch {}
+      }
+
       if (b.publishNow) {
         await dispatchTaskPublishedNotifications(task, assessment, req.headers.origin || 'https://helpandeducate.com');
       }
@@ -550,10 +571,10 @@ export function createELearningRouter(deps: ELearningDeps): Router {
         action: b.publishNow ? 'TASK_PUBLISHED' : 'TASK_CREATED',
         entityType: 'elearning_task',
         entityId: task.id,
-        details: { title: task.title, groupId: task.groupId, deadlineAt: task.deadlineAt }
+        details: { title: task.title, groupId: task.groupId, deadlineAt: task.deadlineAt, additionalTimePercent }
       });
 
-      res.status(201).json({ success: true, task });
+      res.status(201).json({ success: true, task: { ...task, additionalTimePercent } });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'Failed to create task.' });
     }

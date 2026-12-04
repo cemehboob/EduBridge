@@ -29025,9 +29025,17 @@ function createELearningRouter(deps) {
 					}
 				};
 			}
+			let additionalTimePercent = 0;
+			try {
+				const timeMap = await DbStorage.getConfiguration("task_additional_time_map");
+				if (timeMap && typeof timeMap === "object") additionalTimePercent = Math.max(0, Number(timeMap[task.id] || 0));
+			} catch {}
 			res.json({
 				success: true,
-				task,
+				task: {
+					...task,
+					additionalTimePercent
+				},
 				assessment: safeAssessment
 			});
 		} catch (err) {
@@ -29073,6 +29081,14 @@ function createELearningRouter(deps) {
 				resultPolicy: b.resultPolicy,
 				studentIds: Array.isArray(b.studentIds) ? b.studentIds : []
 			});
+			const additionalTimePercent = Math.max(0, Math.min(100, Number(b.additionalTimePercent || 0)));
+			if (additionalTimePercent > 0) try {
+				const existingMap = await DbStorage.getConfiguration("task_additional_time_map") || {};
+				await DbStorage.setConfiguration("task_additional_time_map", {
+					...existingMap,
+					[task.id]: additionalTimePercent
+				}, "elearning_tasks", "Additional grace time percentage configured by Teacher/Parent per task", actor.id);
+			} catch {}
 			if (b.publishNow) await dispatchTaskPublishedNotifications(task, assessment, req.headers.origin || "https://helpandeducate.com");
 			await ELearningStorage.logAudit({
 				actingUserId: actor.id,
@@ -29083,12 +29099,16 @@ function createELearningRouter(deps) {
 				details: {
 					title: task.title,
 					groupId: task.groupId,
-					deadlineAt: task.deadlineAt
+					deadlineAt: task.deadlineAt,
+					additionalTimePercent
 				}
 			});
 			res.status(201).json({
 				success: true,
-				task
+				task: {
+					...task,
+					additionalTimePercent
+				}
 			});
 		} catch (err) {
 			res.status(400).json({

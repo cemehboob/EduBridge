@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Clock, Send, CheckCircle2, Volume2 } from 'lucide-react';
 import { apiService } from '../../services/apiService';
 import { formatLocalDateTime } from '../../utils/dateTime';
@@ -26,6 +26,13 @@ export const StudentTaskRunnerModal: React.FC<StudentTaskRunnerModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedResult, setSubmittedResult] = useState<any>(null);
 
+  // Timed assessment countdown state
+  const [timerPhase, setTimerPhase] = useState<'main' | 'grace' | 'expired'>('main');
+  const [remainingSec, setRemainingSec] = useState<number | null>(null);
+  const [totalMainSec, setTotalMainSec] = useState<number>(1800);
+  const answersRef = useRef<Record<string, any>>({});
+  const autoSubmittedRef = useRef<boolean>(false);
+
   const draftKey = `edubridge_el_draft_${taskId}_${studentId}`;
 
   useEffect(() => {
@@ -41,9 +48,19 @@ export const StudentTaskRunnerModal: React.FC<StudentTaskRunnerModalProps> = ({
         setTask(detail.task);
         setAssessment(detail.assessment);
         setSubmissions(subs || []);
+        const durMin = Math.max(1, Number(detail.assessment?.version?.durationMinutes || 30));
+        const mainSecs = durMin * 60;
+        setTotalMainSec(mainSecs);
+        setRemainingSec(mainSecs);
+        setTimerPhase('main');
+        autoSubmittedRef.current = false;
         try {
           const saved = localStorage.getItem(draftKey);
-          if (saved) setAnswers(JSON.parse(saved));
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            setAnswers(parsed);
+            answersRef.current = parsed;
+          }
         } catch {}
       } catch (err: any) {
         if (active) setErrorMsg(err?.message || 'Unable to load task.');
@@ -59,6 +76,7 @@ export const StudentTaskRunnerModal: React.FC<StudentTaskRunnerModalProps> = ({
   const updateAnswer = (qKey: string, val: any) => {
     setAnswers((prev) => {
       const next = { ...prev, [qKey]: val };
+      answersRef.current = next;
       try {
         localStorage.setItem(draftKey, JSON.stringify(next));
       } catch {}
@@ -106,6 +124,59 @@ export const StudentTaskRunnerModal: React.FC<StudentTaskRunnerModalProps> = ({
 
   const questions: any[] = assessment?.version?.questions || [];
   const attemptsLeft = task ? Math.max(0, Number(task.maxAttempts || 1) - submissions.length) : 0;
+  const durationMinutes = Math.max(1, Number(assessment?.version?.durationMinutes || 30));
+  const additionalTimePercent = Math.max(0, Number(task?.additionalTimePercent || 0));
+
+  useEffect(() => {
+    if (loading || !task || !assessment || submittedResult || attemptsLeft <= 0 || remainingSec === null) return;
+    if (timerPhase === 'expired') return;
+
+    const timer = setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev === null) return null;
+        if (prev > 1) return prev - 1;
+
+        // Timer reached 0
+        if (timerPhase === 'main' && additionalTimePercent > 0) {
+          const graceSecs = Math.max(1, Math.round(totalMainSec * (additionalTimePercent / 100)));
+          setTimerPhase('grace');
+          sound.playError();
+          return graceSecs;
+        }
+
+        // Time fully expired (no grace left) -> auto-save, submit & close session
+        setTimerPhase('expired');
+        if (!autoSubmittedRef.current) {
+          autoSubmittedRef.current = true;
+          apiService.elearning
+            .submitTask(taskId, answersRef.current)
+            .then(() => {
+              try {
+                localStorage.removeItem(draftKey);
+              } catch {}
+              if (onSubmitted) onSubmitted();
+              onClose();
+            })
+            .catch(() => {
+              onClose();
+            });
+        }
+        return 0;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [loading, task, assessment, submittedResult, attemptsLeft, timerPhase, additionalTimePercent, totalMainSec, taskId]);
+
+  const formatTimer = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  const isLowTimeRed =
+    timerPhase === 'main' && remainingSec !== null && remainingSec > 0 && remainingSec <= Math.ceil(totalMainSec * 0.1);
+  const isPinkGrace = timerPhase === 'grace';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -123,14 +194,48 @@ export const StudentTaskRunnerModal: React.FC<StudentTaskRunnerModalProps> = ({
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {!loading && task && !submittedResult && attemptsLeft > 0 && remainingSec !== null && (
+              <div
+                className={`px-3.5 py-2 rounded-2xl border font-mono text-xs font-black flex items-center gap-2 transition-colors ${
+                  isPinkGrace
+                    ? 'bg-pink-500 border-pink-600 text-white'
+                    : isLowTimeRed
+                      ? 'bg-rose-600 border-rose-700 text-white animate-pulse'
+                      : 'bg-emerald-100 border-emerald-400 text-emerald-900'
+                }`}
+                title="Assessment countdown timer"
+              >
+                <Clock className="w-4 h-4 shrink-0" />
+                <span>
+                  {isPinkGrace
+                    ? `Grace (+${additionalTimePercent}%): ${formatTimer(remainingSec)}`
+                    : isLowTimeRed
+                      ? `≤10% Left: ${formatTimer(remainingSec)}`
+                      : `Time Left: ${formatTimer(remainingSec)}`}
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
+
+        {!loading && task && !submittedResult && attemptsLeft > 0 && (
+          <div className="px-5 py-2.5 bg-indigo-50 border-b border-indigo-200 text-[11px] font-bold text-indigo-900 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              ⏱️ Time Limit Notice: Please complete this task within <strong>{durationMinutes} minute(s)</strong>.
+              {additionalTimePercent > 0
+                ? ` (${additionalTimePercent}% additional grace time is configured by your Teacher/Parent before auto-submit.)`
+                : ' When time expires, your answers will be automatically saved and submitted.'}
+            </span>
+          </div>
+        )}
 
         <div className="p-5 overflow-y-auto space-y-4 flex-1">
           {loading ? (

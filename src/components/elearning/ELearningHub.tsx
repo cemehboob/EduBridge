@@ -93,6 +93,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
   const [assignTitle, setAssignTitle] = useState('');
   const [assignDeadline, setAssignDeadline] = useState('2026-12-31T23:59');
   const [assignMaxAttempts, setAssignMaxAttempts] = useState(1);
+  const [assignAdditionalTimePercent, setAssignAdditionalTimePercent] = useState(0);
   const [assignPublishNow, setAssignPublishNow] = useState(true);
 
   const [selectedTaskForEval, setSelectedTaskForEval] = useState<any>(null);
@@ -285,6 +286,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
         title: assignTitle || undefined,
         deadlineAt: assignDeadline ? new Date(assignDeadline).toISOString() : undefined,
         maxAttempts: assignMaxAttempts,
+        additionalTimePercent: assignAdditionalTimePercent,
         publishNow: assignPublishNow
       });
       sound.playSuccess();
@@ -783,7 +785,23 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
               </select>
               <input type="text" value={assignTitle} onChange={(e) => setAssignTitle(e.target.value)} placeholder="Task Title (optional)" className="px-3 py-2 rounded-xl border border-slate-300" />
               <input type="datetime-local" value={assignDeadline} onChange={(e) => setAssignDeadline(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300" />
-              <input type="number" min={1} max={10} value={assignMaxAttempts} onChange={(e) => setAssignMaxAttempts(Number(e.target.value))} placeholder="Max Attempts" className="px-3 py-2 rounded-xl border border-slate-300" />
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Max Attempts</label>
+                <input type="number" min={1} max={10} value={assignMaxAttempts} onChange={(e) => setAssignMaxAttempts(Number(e.target.value))} placeholder="Max Attempts" className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Additional Grace Time (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={assignAdditionalTimePercent}
+                  onChange={(e) => setAssignAdditionalTimePercent(Math.max(0, Math.min(100, Number(e.target.value || 0))))}
+                  placeholder="e.g. 0 or 5"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                  title="Extra grace time % (pink timer) before auto-submit"
+                />
+              </div>
               <label className="flex items-center gap-2 font-bold text-slate-700 px-2">
                 <input type="checkbox" checked={assignPublishNow} onChange={(e) => setAssignPublishNow(e.target.checked)} />
                 Publish &amp; Email Students Immediately

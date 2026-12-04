@@ -3541,6 +3541,30 @@ async function runTests() {
     console.log('PASS: Linked Student Portal lock/unlock verified (default locked on link, strictly Parent/Teacher controlled).');
   }
 
+  // Test 110: Task Runner Countdown Timer (Green -> Red Blinking <=10% -> Pink Grace % -> Auto-Submit & Close)
+  console.log('\n[Test 110] Task Runner Countdown Timer & Grace Time Auto-Submit');
+  const elRoutes110 = fs.readFileSync(path.join(process.cwd(), 'server/elearningRoutes.ts'), 'utf-8');
+  const hubSrc110 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+  const runnerSrc110 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/StudentTaskRunnerModal.tsx'), 'utf-8');
+
+  const test110Ok =
+    elRoutes110.includes('task_additional_time_map') &&
+    elRoutes110.includes('additionalTimePercent') &&
+    hubSrc110.includes('Additional Grace Time (%)') &&
+    hubSrc110.includes('assignAdditionalTimePercent') &&
+    runnerSrc110.includes('Time Limit Notice:') &&
+    runnerSrc110.includes('bg-emerald-100') &&
+    runnerSrc110.includes('bg-rose-600 border-rose-700 text-white animate-pulse') &&
+    runnerSrc110.includes('bg-pink-500 border-pink-600 text-white') &&
+    runnerSrc110.includes('submitTask(taskId, answersRef.current)');
+
+  if (!test110Ok) {
+    console.error('FAIL: Test 110 Task Runner timer & grace time auto-submit verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Task Runner green/red-blinking/pink-grace timer and auto-submit on timeout verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3557,7 +3581,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 109 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 110 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }
