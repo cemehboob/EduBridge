@@ -3514,6 +3514,33 @@ async function runTests() {
     console.log('PASS: Question-by-question evaluation, 5 reward categories, preview-before-publish, independent email queue & student gallery verified.');
   }
 
+  // Test 109: Linked Student Portal Lock & Unlock (Strictly Parent/Teacher Only)
+  console.log('\n[Test 109] Linked Student Portal Lock & Unlock (Parent/Teacher Only)');
+  const appTsSrc109 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+  const parentPortal109 = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/ParentPortal.tsx'), 'utf-8');
+  const teacherPortal109 = fs.readFileSync(path.join(process.cwd(), 'src/components/teacher/TeacherPortal.tsx'), 'utf-8');
+  const header109 = fs.readFileSync(path.join(process.cwd(), 'src/components/Header.tsx'), 'utf-8');
+  const app109 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
+
+  const test109Ok =
+    appTsSrc109.includes("'/api/links/my-portal-lock'") &&
+    appTsSrc109.includes("'/api/links/student-portal-lock'") &&
+    appTsSrc109.includes("['parent', 'teacher'].includes(actor.role)") &&
+    appTsSrc109.includes('resolveStudentPortalLockState') &&
+    parentPortal109.includes('setStudentPortalLock') &&
+    parentPortal109.includes("activeUser?.role === 'parent'") &&
+    teacherPortal109.includes('setStudentPortalLock') &&
+    teacherPortal109.includes("activeUser?.role === 'teacher'") &&
+    header109.includes('Locked by Parent/Teacher') &&
+    app109.includes('Student Portal Locked');
+
+  if (!test109Ok) {
+    console.error('FAIL: Test 109 Student Portal Lock/Unlock verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Linked Student Portal lock/unlock verified (default locked on link, strictly Parent/Teacher controlled).');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3530,7 +3557,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 108 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 109 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

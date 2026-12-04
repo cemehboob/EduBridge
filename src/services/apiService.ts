@@ -1012,6 +1012,24 @@ class ApiService {
       }
     }
   };
+
+  public links = {
+    getMyPortalLock: async (): Promise<{
+      success: boolean;
+      hasGuardianLink: boolean;
+      portalLocked: boolean;
+      updatedByName?: string | null;
+      updatedByRole?: string | null;
+    }> => {
+      return this.request('/links/my-portal-lock');
+    },
+    setStudentPortalLock: async (studentId: string, locked: boolean): Promise<any> => {
+      return this.request('/links/student-portal-lock', {
+        method: 'POST',
+        body: JSON.stringify({ studentId, locked })
+      });
+    }
+  };
 }
 
 export const apiService = new ApiService();

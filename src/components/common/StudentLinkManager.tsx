@@ -9,6 +9,8 @@ export interface LinkedStudentRecord {
   email: string;
   cohort: string;
   age?: number;
+  portalLocked?: boolean;
+  portalLockUpdatedBy?: string | null;
   activities: any[];
   questionAttempts?: any[];
   writtenResponses?: any[];

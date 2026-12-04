@@ -2448,11 +2448,14 @@ serverApp.get('/api/links/students', async (req: Request, res: Response) => {
         const { items } = await DbStorage.getActivities({ userId: sid, limit: 100 });
         const questionAttempts = await DbStorage.getQuestionAttempts({ userId: sid });
         const writtenResponses = await DbStorage.getWrittenResponses({ userId: sid });
+        const lockState = await resolveStudentPortalLockState(sid, linksMap);
         students.push({
           id: sUser.id,
           name: sUser.name,
           email: sUser.email,
           cohort: sUser.cohort,
+          portalLocked: lockState.portalLocked,
+          portalLockUpdatedBy: lockState.updatedByName || null,
           activities: items,
           questionAttempts,
           writtenResponses
@@ -2590,6 +2593,122 @@ serverApp.post('/api/links/unmap', async (req: Request, res: Response) => {
     res.json({ success: true, message: 'Relationship unmapped.' });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to unmap relationship.' });
+  }
+});
+
+async function getStudentPortalLocksMap(): Promise<Record<string, any>> {
+  try {
+    const saved = await DbStorage.getConfiguration('student_portal_locks');
+    if (saved && typeof saved === 'object') return saved;
+  } catch {}
+  return {};
+}
+
+async function resolveStudentPortalLockState(studentId: string, existingLinksMap?: Record<string, string[]>) {
+  const linksMap = existingLinksMap || (await getUserStudentLinksMap());
+  const hasGuardianLink = Object.values(linksMap).some(
+    (kids) => Array.isArray(kids) && kids.includes(studentId)
+  );
+  if (!hasGuardianLink) {
+    return { hasGuardianLink: false, portalLocked: false, updatedByName: null, updatedByRole: null, updatedAt: null };
+  }
+  const locksMap = await getStudentPortalLocksMap();
+  const entry = locksMap[studentId];
+  if (entry && typeof entry.locked === 'boolean') {
+    return {
+      hasGuardianLink: true,
+      portalLocked: entry.locked,
+      updatedByName: entry.updatedByName || 'Parent / Teacher',
+      updatedByRole: entry.updatedByRole || 'guardian',
+      updatedAt: entry.updatedAt || null
+    };
+  }
+  // Default when associated with a Parent or Teacher: Student Portal is locked until unlocked by Parent/Teacher
+  return {
+    hasGuardianLink: true,
+    portalLocked: true,
+    updatedByName: 'Linked Parent / Teacher',
+    updatedByRole: 'guardian',
+    updatedAt: null
+  };
+}
+
+// 8. Get Student Portal lock status for current student
+serverApp.get('/api/links/my-portal-lock', async (req: Request, res: Response) => {
+  try {
+    const requester = await resolveOcrRequestUser(req);
+    const targetId = String(req.query.studentId || requester.userId || '').trim();
+    if (!targetId || targetId === 'guest_browser') {
+      res.json({ success: true, hasGuardianLink: false, portalLocked: false });
+      return;
+    }
+    const state = await resolveStudentPortalLockState(targetId);
+    res.json({ success: true, ...state });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to check portal lock status.' });
+  }
+});
+
+// 9. Lock or Unlock a linked student's Student Portal (STRICTLY Parent or Teacher ONLY)
+serverApp.post('/api/links/student-portal-lock', async (req: Request, res: Response) => {
+  try {
+    const requester = await resolveOcrRequestUser(req);
+    const actor = requester.userId && requester.userId !== 'guest_browser'
+      ? await DbStorage.getUserById(requester.userId)
+      : null;
+
+    if (!actor || !['parent', 'teacher'].includes(actor.role)) {
+      res.status(403).json({
+        success: false,
+        error: 'Only a linked Parent or Teacher can lock or unlock a student portal.'
+      });
+      return;
+    }
+
+    const { studentId, locked } = req.body || {};
+    if (!studentId || typeof locked !== 'boolean') {
+      res.status(400).json({ success: false, error: 'studentId and boolean locked are required.' });
+      return;
+    }
+
+    const linksMap = await getUserStudentLinksMap();
+    const myStudents = Array.isArray(linksMap[actor.id]) ? linksMap[actor.id] : [];
+    if (!myStudents.includes(String(studentId))) {
+      res.status(403).json({
+        success: false,
+        error: 'You can only lock or unlock students linked to your Parent or Teacher account.'
+      });
+      return;
+    }
+
+    const locksMap = await getStudentPortalLocksMap();
+    const now = new Date().toISOString();
+    locksMap[String(studentId)] = {
+      locked,
+      updatedBy: actor.id,
+      updatedByName: actor.name,
+      updatedByRole: actor.role,
+      updatedAt: now
+    };
+
+    await DbStorage.setConfiguration(
+      'student_portal_locks',
+      locksMap,
+      'privacy_links',
+      'Parent/Teacher lock and unlock controls for linked student portals',
+      actor.id
+    );
+
+    res.json({
+      success: true,
+      studentId: String(studentId),
+      portalLocked: locked,
+      updatedByName: actor.name,
+      updatedByRole: actor.role,
+      updatedAt: now
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to update student portal lock.' });
   }
 });
 

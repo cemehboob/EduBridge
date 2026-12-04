@@ -181,6 +181,37 @@ export default function App() {
   const [studentTab, setStudentTab] = useState<StudentTab>('dashboard');
   const [homeResetKey, setHomeResetKey] = useState<number>(0);
   const [isELearningView, setIsELearningView] = useState<boolean>(false);
+  const [studentPortalLock, setStudentPortalLock] = useState<{
+    hasGuardianLink: boolean;
+    portalLocked: boolean;
+    updatedByName?: string | null;
+  }>({ hasGuardianLink: false, portalLocked: false });
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'student') {
+      setStudentPortalLock({ hasGuardianLink: false, portalLocked: false });
+      return;
+    }
+    let cancelled = false;
+    apiService.links
+      .getMyPortalLock()
+      .then((res) => {
+        if (cancelled) return;
+        const locked = Boolean(res?.portalLocked);
+        setStudentPortalLock({
+          hasGuardianLink: Boolean(res?.hasGuardianLink),
+          portalLocked: locked,
+          updatedByName: res?.updatedByName || null
+        });
+        if (locked) {
+          setIsELearningView(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, currentUser?.role]);
   const [pendingDeepTaskId] = useState<string | null>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -1212,6 +1243,13 @@ export default function App() {
         }}
         isELearningActive={isELearningView}
         onOpenELearning={() => setIsELearningView(true)}
+        studentPortalLocked={studentPortalLock.portalLocked}
+        onOpenStudentPortal={() => {
+          if (!studentPortalLock.portalLocked) {
+            setIsELearningView(false);
+            setActiveRole('student');
+          }
+        }}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
         isOnline={isOnline}
@@ -1271,6 +1309,26 @@ export default function App() {
             {isELearningView ? (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <ELearningHub currentUser={currentUser} initialTaskId={pendingDeepTaskId} />
+              </main>
+            ) : effectiveRole === 'student' && studentPortalLock.portalLocked ? (
+              <main className="max-w-2xl mx-auto px-4 py-12">
+                <div className="bg-white rounded-3xl p-8 border border-amber-200 shadow-sm text-center space-y-4">
+                  <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-black text-xl">
+                    🔒
+                  </div>
+                  <h2 className="text-xl font-black text-slate-900">Student Portal Locked</h2>
+                  <p className="text-sm text-slate-600">
+                    Your general Student Portal is currently locked by your linked Parent or Teacher
+                    {studentPortalLock.updatedByName ? ` (${studentPortalLock.updatedByName})` : ''}. You can still access your assigned classrooms, tasks, and achievements in eLearning.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsELearningView(true)}
+                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold cursor-pointer"
+                  >
+                    Open eLearning Hub
+                  </button>
+                </div>
               </main>
             ) : effectiveRole === 'student' && (
               <StudentView

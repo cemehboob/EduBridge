@@ -11,11 +11,14 @@ import {
   CheckCircle2,
   Sparkles,
   Layers,
-  RefreshCw
+  RefreshCw,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { CourseAssignment, QuestionBankItem, UserAccount } from '../../types';
 import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
+import { apiService } from '../../services/apiService';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
@@ -234,14 +237,43 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
                   : linkedStudents.filter((s) => s.id === selectedStudentId)
                 ).map((st) => (
                   <div key={st.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <div>
                         <span className="text-sm font-black text-slate-900 block">{st.name}</span>
                         <span className="text-[11px] text-slate-500 font-mono">{st.email} · {st.cohort}</span>
                       </div>
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                        {st.activities?.length || 0} Activities
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {activeUser?.role === 'teacher' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              sound.playClick();
+                              const nextLocked = st.portalLocked === false;
+                              try {
+                                const res = await apiService.links.setStudentPortalLock(st.id, nextLocked);
+                                setLinkedStudents((prev) =>
+                                  prev.map((s) =>
+                                    s.id === st.id
+                                      ? { ...s, portalLocked: res.portalLocked, portalLockUpdatedBy: res.updatedByName }
+                                      : s
+                                  )
+                                );
+                              } catch {}
+                            }}
+                            className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 ${
+                              st.portalLocked === false
+                                ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
+                                : 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
+                            }`}
+                          >
+                            {st.portalLocked === false ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                            <span>{st.portalLocked === false ? 'Lock Portal' : 'Unlock Portal'}</span>
+                          </button>
+                        )}
+                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                          {st.activities?.length || 0} Activities
+                        </span>
+                      </div>
                     </div>
                     <div className="space-y-1.5 max-h-40 overflow-y-auto">
                       {(st.activities || []).slice(0, 4).map((act: any, idx: number) => (

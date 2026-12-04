@@ -54,6 +54,8 @@ interface HeaderProps {
   onOpenRegister?: () => void;
   isELearningActive?: boolean;
   onOpenELearning?: () => void;
+  studentPortalLocked?: boolean;
+  onOpenStudentPortal?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -82,7 +84,9 @@ export const Header: React.FC<HeaderProps> = ({
   onSwitchUser,
   onOpenRegister,
   isELearningActive,
-  onOpenELearning
+  onOpenELearning,
+  studentPortalLocked = false,
+  onOpenStudentPortal
 }) => {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -222,15 +226,39 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>{currentUser.role === 'parent' ? 'Parent Monitor' : 'Teacher Studio'}</span>
                 </button>
               </div>
-            ) : (
-              // Student view: single authorized portal indicator with strict RBAC badge
-              <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700">
-                <Lock className="w-3.5 h-3.5 text-indigo-500" />
-                <span className="font-bold text-slate-900 capitalize">{currentUser?.role || 'Learner'} Portal</span>
-                <span className="hidden lg:inline text-[10px] text-slate-400 font-normal border-l border-slate-300 pl-2">
-                  Role-Scoped View
+            ) : studentPortalLocked ? (
+              // Student view locked by linked Parent or Teacher
+              <div
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl"
+                title="Student Portal is locked by your linked Parent or Teacher. Use eLearning for assigned tasks."
+              >
+                <Lock className="w-3.5 h-3.5 text-amber-600" />
+                <span className="font-bold">Student Portal</span>
+                <span className="hidden lg:inline text-[10px] text-amber-700 font-bold border-l border-amber-300 pl-2">
+                  Locked by Parent/Teacher
                 </span>
               </div>
+            ) : (
+              // Unlocked / unlinked Student view: clickable switch back to Student Portal
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  if (onOpenStudentPortal) onOpenStudentPortal();
+                  else onRoleChange('student');
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                  !isELearningActive
+                    ? 'bg-white text-indigo-700 border-indigo-200 shadow-2xs'
+                    : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200/70'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5 text-indigo-500" />
+                <span className="font-bold capitalize">{currentUser?.role || 'Learner'} Portal</span>
+                <span className="hidden lg:inline text-[10px] text-slate-400 font-normal border-l border-slate-300 pl-2">
+                  Unlocked
+                </span>
+              </button>
             )}
             {currentUser && onOpenELearning && (
               <button

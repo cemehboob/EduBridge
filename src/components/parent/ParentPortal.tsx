@@ -11,11 +11,14 @@ import {
   ShieldCheck,
   Sparkles,
   Send,
-  RefreshCw
+  RefreshCw,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { ChildProgress, UserAccount } from '../../types';
 import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
+import { apiService } from '../../services/apiService';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
@@ -176,6 +179,38 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
             <RefreshCw className={`w-3.5 h-3.5 ${loadingLinks ? 'animate-spin' : ''}`} />
             <span>{loadingLinks ? 'Refreshing...' : 'Refresh from Database'}</span>
           </button>
+          {activeUser?.role === 'parent' && activeStudent && (
+            <button
+              type="button"
+              onClick={async () => {
+                sound.playClick();
+                const nextLocked = activeStudent.portalLocked === false;
+                try {
+                  const res = await apiService.links.setStudentPortalLock(activeStudent.id, nextLocked);
+                  setLinkedStudents((prev) =>
+                    prev.map((s) =>
+                      s.id === activeStudent.id
+                        ? { ...s, portalLocked: res.portalLocked, portalLockUpdatedBy: res.updatedByName }
+                        : s
+                    )
+                  );
+                } catch {}
+              }}
+              className={`px-3.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                activeStudent.portalLocked === false
+                  ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
+                  : 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+              title={
+                activeStudent.portalLocked === false
+                  ? 'Student Portal is Unlocked — Click to Lock'
+                  : 'Student Portal is Locked — Click to Unlock'
+              }
+            >
+              {activeStudent.portalLocked === false ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              <span>{activeStudent.portalLocked === false ? 'Lock Student Portal' : 'Unlock Student Portal'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => { sound.playClick(); setShowLinkForm(!showLinkForm); }}
