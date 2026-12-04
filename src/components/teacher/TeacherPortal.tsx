@@ -12,7 +12,7 @@ import {
   Sparkles,
   Layers
 } from 'lucide-react';
-import { CourseAssignment, QuestionBankItem } from '../../types';
+import { CourseAssignment, QuestionBankItem, UserAccount } from '../../types';
 import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { formatLocalDateTime } from '../../utils/dateTime';
@@ -22,6 +22,7 @@ import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 interface TeacherPortalProps {
   assignments: CourseAssignment[];
   questionBank: QuestionBankItem[];
+  currentUser?: UserAccount | null;
   onAddQuestion: (q: QuestionBankItem) => void;
   onAddAssignment: (a: CourseAssignment) => void;
 }
@@ -29,13 +30,14 @@ interface TeacherPortalProps {
 export const TeacherPortal: React.FC<TeacherPortalProps> = ({
   assignments,
   questionBank,
+  currentUser,
   onAddQuestion,
   onAddAssignment
 }) => {
   const [activeTab, setActiveTab] = useState<'students' | 'assignments' | 'question-bank' | 'analytics'>('students');
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudentRecord[]>([]);
   const [loadingLinks, setLoadingLinks] = useState(true);
-  const activeUser = StorageService.getActiveUser();
+  const activeUser = currentUser || StorageService.getActiveUser();
 
   const fetchLinkedStudents = async () => {
     if (!activeUser?.id) {

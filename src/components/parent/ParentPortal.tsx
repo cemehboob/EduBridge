@@ -12,7 +12,7 @@ import {
   Sparkles,
   Send
 } from 'lucide-react';
-import { ChildProgress } from '../../types';
+import { ChildProgress, UserAccount } from '../../types';
 import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { formatLocalDateTime } from '../../utils/dateTime';
@@ -21,10 +21,11 @@ import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 
 interface ParentPortalProps {
   progress: ChildProgress;
+  currentUser?: UserAccount | null;
   onSendEncouragement?: (msg: string) => void;
 }
 
-export const ParentPortal: React.FC<ParentPortalProps> = ({ progress }) => {
+export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUser }) => {
   const [encouragementNote, setEncouragementNote] = useState('');
   const [isSent, setIsSent] = useState(false);
   const [dailyTimeLimit, setDailyTimeLimit] = useState(3.5);
@@ -33,7 +34,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress }) => {
   const [loadingLinks, setLoadingLinks] = useState<boolean>(true);
   const [showLinkForm, setShowLinkForm] = useState<boolean>(false);
 
-  const activeUser = StorageService.getActiveUser();
+  const activeUser = currentUser || StorageService.getActiveUser();
 
   const fetchLinkedStudents = async () => {
     if (!activeUser?.id) {

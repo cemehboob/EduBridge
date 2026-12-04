@@ -1299,7 +1299,7 @@ export default function App() {
 
             {effectiveRole === 'parent' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
-                <ParentPortal progress={childProgress} />
+                <ParentPortal progress={childProgress} currentUser={currentUser} />
               </main>
             )}
 
@@ -1308,6 +1308,7 @@ export default function App() {
                 <TeacherPortal
                   assignments={assignments}
                   questionBank={questionBank}
+                  currentUser={currentUser}
                   onAddQuestion={handleAddQuestion}
                   onAddAssignment={handleAddAssignment}
                 />

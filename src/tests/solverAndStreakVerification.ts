@@ -3212,6 +3212,20 @@ async function runTests() {
     console.log('PASS: 10 Subtle / Soft / Gentle beep tones verified in audio engine and ProfileSetupModal.');
   }
 
+  console.log('\nTest 101: Verifying ParentPortal & TeacherPortal Receive currentUser for StudentLinkManager...');
+  const appSrc101 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
+  const teacherSrc101 = fs.readFileSync(path.join(process.cwd(), 'src/components/teacher/TeacherPortal.tsx'), 'utf-8');
+  const linkVisibleOk =
+    appSrc101.includes('<ParentPortal progress={childProgress} currentUser={currentUser} />') &&
+    parentPortalSrc100.includes('currentUser || StorageService.getActiveUser()') &&
+    teacherSrc101.includes('currentUser || StorageService.getActiveUser()');
+  if (!linkVisibleOk) {
+    console.error('FAIL: Test 101 failed:', { linkVisibleOk });
+    failures++;
+  } else {
+    console.log('PASS: ParentPortal & TeacherPortal receive currentUser prop so Add/Link Student is always visible.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3228,7 +3242,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 100 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 101 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }
