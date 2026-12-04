@@ -58,6 +58,12 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
   const [fontScale, setFontScale] = useState<FontScale>(
     user.preferences.fontScale || 'standard'
   );
+
+  useEffect(() => {
+    if (isOpen) {
+      setFontScale(user.preferences.fontScale || StorageService.getFontScale() || 'standard');
+    }
+  }, [isOpen, user.preferences.fontScale]);
   const [simplifiedInterface, setSimplifiedInterface] = useState<boolean>(
     user.preferences.simplifiedInterface !== undefined
       ? user.preferences.simplifiedInterface

@@ -85,10 +85,13 @@ export default function App() {
     }
   }, [fontScale]);
 
-  // Apply User Color Scheme & Theme Template (Accessibility & Customization)
+  // Apply User Color Scheme, Theme Template & Font Scale (Accessibility & Customization)
   useEffect(() => {
     const activeScheme = currentUser?.preferences.colorScheme || StorageService.getColorScheme();
     applyThemeToDom(activeScheme);
+    if (currentUser?.preferences?.fontScale) {
+      setFontScale(currentUser.preferences.fontScale);
+    }
   }, [currentUser]);
 
   // Central Server Cross-Device Synchronization & Persistent Session Establishment
@@ -976,6 +979,22 @@ export default function App() {
       applyThemeToDom(updatedUser.preferences.colorScheme);
       StorageService.saveColorScheme(updatedUser.preferences.colorScheme);
     }
+    apiService.users.update(updatedUser.id, { preferences: updatedUser.preferences }).catch(() => {});
+  };
+
+  const handleFontScaleChange = (newScale: FontScale) => {
+    setFontScale(newScale);
+    StorageService.saveFontScale(newScale);
+    if (currentUser) {
+      const updatedUser: UserAccount = {
+        ...currentUser,
+        preferences: {
+          ...currentUser.preferences,
+          fontScale: newScale
+        }
+      };
+      handleUpdateCurrentUser(updatedUser);
+    }
   };
 
   const handleToggleSimplifiedInterface = (simplified: boolean) => {
@@ -1263,7 +1282,7 @@ export default function App() {
         onOpenGuideModal={() => setIsGuideModalOpen(true)}
         onOpenResourceVault={() => setIsResourceVaultOpen(true)}
         fontScale={fontScale}
-        onFontScaleChange={setFontScale}
+        onFontScaleChange={handleFontScaleChange}
         onLogout={handleLogout}
         isKidMode={currentUser?.preferences.simplifiedInterface ?? (profile.ageCohort === 'early')}
         onToggleKidMode={() => handleToggleSimplifiedInterface(!(currentUser?.preferences.simplifiedInterface ?? (profile.ageCohort === 'early')))}
