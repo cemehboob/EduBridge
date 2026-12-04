@@ -10,7 +10,8 @@ import {
   Users,
   CheckCircle2,
   Sparkles,
-  Layers
+  Layers,
+  RefreshCw
 } from 'lucide-react';
 import { CourseAssignment, QuestionBankItem, UserAccount } from '../../types';
 import { sound } from '../../utils/audio';
@@ -36,6 +37,7 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'students' | 'assignments' | 'question-bank' | 'analytics'>('students');
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudentRecord[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('all');
   const [loadingLinks, setLoadingLinks] = useState(true);
   const activeUser = currentUser || StorageService.getActiveUser();
 
@@ -50,7 +52,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
       const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
       const headers: Record<string, string> = { 'X-User-Id': activeUser.id };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/links/students?userId=${encodeURIComponent(activeUser.id)}`, { headers });
+      const res = await fetch(`/api/links/students?userId=${encodeURIComponent(activeUser.id)}&_t=${Date.now()}`, {
+        headers,
+        cache: 'no-store'
+      });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data.success && Array.isArray(data.students)) {
         setLinkedStudents(data.students);
@@ -169,14 +174,48 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           )}
 
           <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-900 text-base">
-                Students Associated With You ({linkedStudents.length})
-              </h3>
-              <span className="text-[11px] font-bold text-indigo-600">OTP-Verified Monitoring</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-base">
+                  Students Associated With You ({linkedStudents.length})
+                </h3>
+                <span className="text-[11px] font-bold text-indigo-600">OTP-Verified Monitoring</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {linkedStudents.length > 0 && (
+                  <select
+                    id="teacher-student-select"
+                    value={selectedStudentId}
+                    onChange={(e) => {
+                      sound.playClick();
+                      setSelectedStudentId(e.target.value);
+                    }}
+                    className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="all">All Linked Students ({linkedStudents.length})</option>
+                    {linkedStudents.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} ({st.email}) — {st.cohort}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  disabled={loadingLinks}
+                  onClick={() => {
+                    sound.playClick();
+                    fetchLinkedStudents();
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingLinks ? 'animate-spin' : ''}`} />
+                  <span>{loadingLinks ? 'Refreshing...' : 'Refresh from Database'}</span>
+                </button>
+              </div>
             </div>
 
-            {loadingLinks ? (
+            {loadingLinks && linkedStudents.length === 0 ? (
               <p className="text-xs text-slate-500">Loading linked students...</p>
             ) : linkedStudents.length === 0 ? (
               <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-1">
@@ -185,7 +224,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {linkedStudents.map((st) => (
+                {(selectedStudentId === 'all'
+                  ? linkedStudents
+                  : linkedStudents.filter((s) => s.id === selectedStudentId)
+                ).map((st) => (
                   <div key={st.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
@@ -217,7 +259,10 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
           </div>
 
           {/* Linked Students Attempted Tests & Individual Answers */}
-          {linkedStudents.map((st) => (
+          {(selectedStudentId === 'all'
+            ? linkedStudents
+            : linkedStudents.filter((s) => s.id === selectedStudentId)
+          ).map((st) => (
             <StudentTestReviewPanel
               key={`review_${st.id}`}
               studentId={st.id}

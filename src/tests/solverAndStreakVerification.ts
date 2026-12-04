@@ -3247,6 +3247,30 @@ async function runTests() {
     console.log('PASS: ActivityBoardView & AdminPortal sort activities descending (latest first) with multi-page PaginationBar.');
   }
 
+  console.log('\nTest 103: Verifying Parent & Teacher Multi-Student Selector, DB Refresh & All Test/Quiz Attempts Display...');
+  const parentSrc103 = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/ParentPortal.tsx'), 'utf-8');
+  const teacherSrc103 = fs.readFileSync(path.join(process.cwd(), 'src/components/teacher/TeacherPortal.tsx'), 'utf-8');
+  const reviewSrc103 = fs.readFileSync(path.join(process.cwd(), 'src/components/common/StudentTestReviewPanel.tsx'), 'utf-8');
+
+  const guardianMultiStudentOk =
+    parentSrc103.includes('id="parent-student-select"') &&
+    parentSrc103.includes('Refresh from Database') &&
+    parentSrc103.includes("cache: 'no-store'") &&
+    teacherSrc103.includes('id="teacher-student-select"') &&
+    teacherSrc103.includes('Refresh from Database') &&
+    teacherSrc103.includes("cache: 'no-store'") &&
+    reviewSrc103.includes('Completed Mock Tests, Practice Tests &amp; Quizzes') &&
+    reviewSrc103.includes("a.type === 'vocab_quiz'") &&
+    reviewSrc103.includes("a.type === 'practice_test'") &&
+    reviewSrc103.includes("a.type === 'mock_test'");
+
+  if (!guardianMultiStudentOk) {
+    console.error('FAIL: Test 103 Parent/Teacher multi-student selector & attempts review failed');
+    failures++;
+  } else {
+    console.log('PASS: ParentPortal & TeacherPortal provide student selector list, Refresh from Database button, and all mock/practice/quiz attempts.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3263,7 +3287,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 102 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 103 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

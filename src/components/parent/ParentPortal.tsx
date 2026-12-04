@@ -10,7 +10,8 @@ import {
   Shield,
   ShieldCheck,
   Sparkles,
-  Send
+  Send,
+  RefreshCw
 } from 'lucide-react';
 import { ChildProgress, UserAccount } from '../../types';
 import { sound } from '../../utils/audio';
@@ -47,7 +48,10 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
       const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
       const headers: Record<string, string> = { 'X-User-Id': activeUser.id };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/links/students?userId=${encodeURIComponent(activeUser.id)}`, { headers });
+      const res = await fetch(`/api/links/students?userId=${encodeURIComponent(activeUser.id)}&_t=${Date.now()}`, {
+        headers,
+        cache: 'no-store'
+      });
       const data: any = await res.json().catch(() => ({}));
       if (res.ok && data.success && Array.isArray(data.students)) {
         setLinkedStudents(data.students);
@@ -135,30 +139,47 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
       <>
       {/* Linked Student Switcher & Link Another Student */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-slate-600">Monitoring Student:</span>
-          {linkedStudents.map((st) => (
-            <button
-              key={st.id}
-              type="button"
-              onClick={() => { sound.playClick(); setSelectedStudentId(st.id); }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeStudent?.id === st.id
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {st.name} ({st.email})
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label htmlFor="parent-student-select" className="text-xs font-bold text-slate-600">
+            Select Linked Student ({linkedStudents.length}):
+          </label>
+          <select
+            id="parent-student-select"
+            value={activeStudent?.id || ''}
+            onChange={(e) => {
+              sound.playClick();
+              setSelectedStudentId(e.target.value);
+            }}
+            className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            {linkedStudents.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name} ({st.email}) — {st.cohort}
+              </option>
+            ))}
+          </select>
         </div>
-        <button
-          type="button"
-          onClick={() => { sound.playClick(); setShowLinkForm(!showLinkForm); }}
-          className="px-3.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer"
-        >
-          {showLinkForm ? 'Hide Link Form' : '+ Link Another Student (OTP)'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={loadingLinks}
+            onClick={() => {
+              sound.playClick();
+              fetchLinkedStudents();
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100 disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingLinks ? 'animate-spin' : ''}`} />
+            <span>{loadingLinks ? 'Refreshing...' : 'Refresh from Database'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { sound.playClick(); setShowLinkForm(!showLinkForm); }}
+            className="px-3.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 cursor-pointer"
+          >
+            {showLinkForm ? 'Hide Link Form' : '+ Link Another Student (OTP)'}
+          </button>
+        </div>
       </div>
 
       {showLinkForm && activeUser && (

@@ -19,6 +19,7 @@ export const StudentTestReviewPanel: React.FC<StudentTestReviewPanelProps> = ({
   writtenResponses
 }) => {
   const [expandedTestKey, setExpandedTestKey] = useState<string | null>(null);
+  const [attemptFilter, setAttemptFilter] = useState<'all' | 'mock_test' | 'practice_test' | 'quiz'>('all');
 
   const attempts =
     questionAttempts && questionAttempts.length > 0
@@ -30,14 +31,25 @@ export const StudentTestReviewPanel: React.FC<StudentTestReviewPanelProps> = ({
       ? writtenResponses
       : StorageService.getWrittenResponses(studentId);
 
-  const testActivities = activities.filter(
-    (a) =>
-      a.type === 'mock_test' ||
-      a.type === 'practice_test' ||
-      a.type === 'quiz' ||
-      String(a.category || '').toLowerCase().includes('exam') ||
-      String(a.category || '').toLowerCase().includes('practice')
-  );
+  const testActivities = activities
+    .filter((a) => {
+      const cat = String(a.category || '').toLowerCase();
+      return (
+        a.type === 'mock_test' ||
+        a.type === 'practice_test' ||
+        a.type === 'quiz' ||
+        a.type === 'vocab_quiz' ||
+        cat.includes('exam') ||
+        cat.includes('mock') ||
+        cat.includes('practice') ||
+        cat.includes('quiz')
+      );
+    })
+    .filter((a) => {
+      if (attemptFilter === 'all') return true;
+      if (attemptFilter === 'quiz') return a.type === 'quiz' || a.type === 'vocab_quiz' || String(a.category || '').toLowerCase().includes('quiz');
+      return a.type === attemptFilter;
+    });
 
   // Group question attempts by testTitle / testId
   const groupedAttempts = attempts.reduce<Record<string, any[]>>((acc, item) => {
@@ -64,15 +76,73 @@ export const StudentTestReviewPanel: React.FC<StudentTestReviewPanelProps> = ({
             Review attempted practice tests, mock exams, individual question answers, and written responses to guide {studentName} effectively.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'mock_test', label: 'Mock Tests' },
+              { id: 'practice_test', label: 'Practice Tests' },
+              { id: 'quiz', label: 'Quizzes' }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setAttemptFilter(f.id as any)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                  attemptFilter === f.id
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-200/70'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           <span className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200">
-            {testActivities.length} Tests
+            {testActivities.length} Tests &amp; Quizzes
           </span>
           <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
             {attempts.length} Question Answers
           </span>
         </div>
       </div>
+
+      {/* Attempted Mock Tests, Practice Tests & Quizzes Summary */}
+      {testActivities.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+            Completed Mock Tests, Practice Tests &amp; Quizzes ({testActivities.length})
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            {testActivities.map((act: any, idx: number) => (
+              <div
+                key={act.id || idx}
+                className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-black uppercase">
+                      {act.type === 'mock_test'
+                        ? 'Mock Test'
+                        : act.type === 'practice_test'
+                          ? 'Practice Test'
+                          : 'Quiz'}
+                    </span>
+                    <span className="font-bold text-slate-900 truncate">{act.title}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 line-clamp-2">{act.details || act.category}</p>
+                  <span className="text-[10px] text-slate-400 font-mono block">
+                    🕒 {formatLocalDateTime(act.timestamp)}
+                  </span>
+                </div>
+                <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-black text-[11px] shrink-0">
+                  {act.score || act.status || 'Completed'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Attempted Question Sets & Individual Answers */}
       {testGroups.length === 0 && testActivities.length === 0 && written.length === 0 ? (
