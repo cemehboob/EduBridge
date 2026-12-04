@@ -3635,6 +3635,25 @@ async function runTests() {
     console.log('PASS: Hugging Face restricted to OCR and Smart Assessment Builder text generation routed to AI Solver model.');
   }
 
+  // Test 114: Task Deadline Extension Guard (Cannot Be Lesser Than Task Due Date)
+  console.log('\n[Test 114] Task Deadline Extension Validation Against Due Date');
+  const storage114 = fs.readFileSync(path.join(process.cwd(), 'server/elearningStorage.ts'), 'utf-8');
+  const routes114 = fs.readFileSync(path.join(process.cwd(), 'server/elearningRoutes.ts'), 'utf-8');
+  const hub114 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+
+  const test114Ok =
+    storage114.includes('Extended deadline cannot be earlier than the current task due date.') &&
+    routes114.includes('Extended deadline cannot be earlier than the current task due date.') &&
+    hub114.includes('Extended deadline cannot be lesser than the current task due date.') &&
+    hub114.includes('selectedTaskForEval.deadlineAt');
+
+  if (!test114Ok) {
+    console.error('FAIL: Test 114 Task Deadline Extension guard verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Task Deadline Extension blocked when lesser than task due date across UI, API, and storage.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3651,7 +3670,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 113 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 114 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

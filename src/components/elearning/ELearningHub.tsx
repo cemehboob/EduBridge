@@ -883,15 +883,53 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                 </h4>
                 {selectedTaskForEval.ownerId === currentUser?.id && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <input type="datetime-local" value={extendDeadlineVal} onChange={(e) => setExtendDeadlineVal(e.target.value)} className="px-2 py-1 rounded-lg border border-slate-300" />
+                    <input
+                      type="datetime-local"
+                      value={extendDeadlineVal}
+                      min={(() => {
+                        if (!selectedTaskForEval.deadlineAt) return undefined;
+                        const d = new Date(selectedTaskForEval.deadlineAt);
+                        if (Number.isNaN(d.getTime())) return undefined;
+                        const pad = (n: number) => String(n).padStart(2, '0');
+                        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                      })()}
+                      onChange={(e) => setExtendDeadlineVal(e.target.value)}
+                      className="px-2 py-1 rounded-lg border border-slate-300"
+                    />
                     <input type="text" value={extendReason} onChange={(e) => setExtendReason(e.target.value)} placeholder="Extension reason..." className="px-2 py-1 rounded-lg border border-slate-300" />
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!extendDeadlineVal || !extendReason.trim()) return;
-                        await apiService.elearning.extendDeadline(selectedTaskForEval.id, new Date(extendDeadlineVal).toISOString(), extendReason);
-                        setNotice('Deadline extended and logged in audit trail.');
-                        loadAll();
+                        setErrorMsg(null);
+                        if (!extendDeadlineVal) {
+                          setErrorMsg('Please select a new extended deadline date & time.');
+                          return;
+                        }
+                        if (!extendReason.trim()) {
+                          setErrorMsg('Please enter an extension reason.');
+                          return;
+                        }
+                        const nextTs = new Date(extendDeadlineVal).getTime();
+                        if (Number.isNaN(nextTs)) {
+                          setErrorMsg('Invalid extended deadline date.');
+                          return;
+                        }
+                        if (selectedTaskForEval.deadlineAt) {
+                          const dueTs = new Date(selectedTaskForEval.deadlineAt).getTime();
+                          if (!Number.isNaN(dueTs) && nextTs < dueTs) {
+                            setErrorMsg('Extended deadline cannot be lesser than the current task due date.');
+                            return;
+                          }
+                        }
+                        try {
+                          await apiService.elearning.extendDeadline(selectedTaskForEval.id, new Date(extendDeadlineVal).toISOString(), extendReason);
+                          setExtendDeadlineVal('');
+                          setExtendReason('');
+                          setNotice('Deadline extended and logged in audit trail.');
+                          loadAll();
+                        } catch (err: any) {
+                          setErrorMsg(err?.message || 'Failed to extend deadline.');
+                        }
                       }}
                       className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold cursor-pointer"
                     >

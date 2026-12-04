@@ -791,6 +791,14 @@ export const ELearningStorage = {
     const sql = getSql();
     const cur = await ELearningStorage.getTaskById(taskId);
     if (!cur) throw new Error('Task not found.');
+    const nextTs = new Date(newDeadline).getTime();
+    if (Number.isNaN(nextTs)) throw new Error('Invalid extended deadline date.');
+    if (cur.deadlineAt) {
+      const prevTs = new Date(cur.deadlineAt).getTime();
+      if (!Number.isNaN(prevTs) && nextTs < prevTs) {
+        throw new Error('Extended deadline cannot be earlier than the current task due date.');
+      }
+    }
     const extId = `elext_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
     const now = new Date().toISOString();
     await sql`

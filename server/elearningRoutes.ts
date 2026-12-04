@@ -623,6 +623,21 @@ export function createELearningRouter(deps: ELearningDeps): Router {
         res.status(400).json({ success: false, error: 'New deadline and extension reason are required.' });
         return;
       }
+      const nextTs = new Date(String(newDeadline)).getTime();
+      if (Number.isNaN(nextTs)) {
+        res.status(400).json({ success: false, error: 'Invalid extended deadline date.' });
+        return;
+      }
+      if (task.deadlineAt) {
+        const prevTs = new Date(String(task.deadlineAt)).getTime();
+        if (!Number.isNaN(prevTs) && nextTs < prevTs) {
+          res.status(400).json({
+            success: false,
+            error: 'Extended deadline cannot be earlier than the current task due date.'
+          });
+          return;
+        }
+      }
       const updated = await ELearningStorage.extendTaskDeadline(task.id, String(newDeadline), String(reason), actor.id);
       await ELearningStorage.logAudit({
         actingUserId: actor.id,
