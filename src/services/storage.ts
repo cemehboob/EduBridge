@@ -562,6 +562,9 @@ export const StorageService = {
     const deduplicated: UserAccount[] = [];
 
     for (const u of raw) {
+      if (String(u.status || 'active').toLowerCase() === 'inactive') {
+        continue;
+      }
       const cleanName = (u.name || '').trim().toLowerCase();
       const cleanEmail = (u.email || '').trim().toLowerCase();
       const cleanUsername = (u.username || u.email.split('@')[0] || '').trim().toLowerCase();

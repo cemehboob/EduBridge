@@ -14295,6 +14295,7 @@ var StorageService = {
 		const seenIds = /* @__PURE__ */ new Set();
 		const deduplicated = [];
 		for (const u of raw) {
+			if (String(u.status || "active").toLowerCase() === "inactive") continue;
 			const cleanName = (u.name || "").trim().toLowerCase();
 			const cleanEmail = (u.email || "").trim().toLowerCase();
 			const cleanUsername = (u.username || u.email.split("@")[0] || "").trim().toLowerCase();
@@ -20586,14 +20587,27 @@ var ELearningStorage = {
 		if (!isDbConfigured()) return [];
 		const sql = getSql();
 		let rows = [];
-		if (actorRole === "admin") rows = await sql`SELECT * FROM elearning_groups ORDER BY created_at DESC`;
-		else if (actorRole === "student") rows = await sql`
+		if (actorRole === "admin") rows = await sql`
         SELECT g.* FROM elearning_groups g
-        INNER JOIN elearning_group_members m ON m.group_id = g.id
-        WHERE m.student_id = ${actorId} AND m.status = 'active'
+        INNER JOIN users u ON u.id = g.owner_id
+        WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
         ORDER BY g.created_at DESC
       `;
-		else rows = await sql`SELECT * FROM elearning_groups WHERE owner_id = ${actorId} ORDER BY created_at DESC`;
+		else if (actorRole === "student") rows = await sql`
+        SELECT g.* FROM elearning_groups g
+        INNER JOIN users u ON u.id = g.owner_id
+        INNER JOIN elearning_group_members m ON m.group_id = g.id
+        WHERE m.student_id = ${actorId} AND m.status = 'active'
+          AND LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY g.created_at DESC
+      `;
+		else rows = await sql`
+        SELECT g.* FROM elearning_groups g
+        INNER JOIN users u ON u.id = g.owner_id
+        WHERE g.owner_id = ${actorId}
+          AND LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY g.created_at DESC
+      `;
 		const result = [];
 		for (const r of rows) {
 			const members = await ELearningStorage.getGroupMembers(r.id);
@@ -20622,8 +20636,9 @@ var ELearningStorage = {
 		return (await getSql()`
       SELECT m.*, u.name AS student_name, u.email AS student_email, u.username AS student_username
       FROM elearning_group_members m
-      LEFT JOIN users u ON u.id = m.student_id
+      INNER JOIN users u ON u.id = m.student_id
       WHERE m.group_id = ${groupId}
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
       ORDER BY m.joined_at DESC
     `).map((r) => ({
 			id: r.id,
@@ -20686,8 +20701,9 @@ var ELearningStorage = {
 		return (await getSql()`
       SELECT r.*, u.name AS student_name, u.email AS student_email
       FROM elearning_group_join_requests r
-      LEFT JOIN users u ON u.id = r.student_id
+      INNER JOIN users u ON u.id = r.student_id
       WHERE r.group_id = ${groupId}
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
       ORDER BY r.created_at DESC
     `).map((r) => ({
 			id: r.id,
@@ -20855,8 +20871,9 @@ var ELearningStorage = {
       SELECT s.*, a.title AS assess_title, u.name AS owner_name
       FROM elearning_assessment_shares s
       INNER JOIN elearning_assessments a ON a.id = s.assessment_id
-      LEFT JOIN users u ON u.id = s.owner_id
+      INNER JOIN users u ON u.id = s.owner_id
       WHERE s.shared_with_teacher_id = ${ownerId} AND s.status = 'active'
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
       ORDER BY s.created_at DESC
     `;
 		const sharedWithMe = [];
@@ -20963,7 +20980,7 @@ var ELearningStorage = {
 		if (!isDbConfigured()) return null;
 		const sql = getSql();
 		const rows = await sql`
-      SELECT t.*, u.name AS owner_name, g.name AS group_name, a.subject AS assessment_subject, a.category AS assessment_category
+      SELECT t.*, u.name AS owner_name, u.status AS owner_status, g.name AS group_name, a.subject AS assessment_subject, a.category AS assessment_category
       FROM elearning_tasks t
       LEFT JOIN users u ON u.id = t.owner_id
       LEFT JOIN elearning_groups g ON g.id = t.group_id
@@ -20973,6 +20990,7 @@ var ELearningStorage = {
     `;
 		if (!rows.length) return null;
 		const r = rows[0];
+		if (r.owner_status && String(r.owner_status).toLowerCase() !== "active") return null;
 		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
 		let lifecycleStatus = r.lifecycle_status;
 		if (r.publication_status === "published" && r.deadline_at && nowIso > r.deadline_at && ![
@@ -20983,7 +21001,13 @@ var ELearningStorage = {
 			lifecycleStatus = "expired";
 			await sql`UPDATE elearning_tasks SET lifecycle_status = 'expired', updated_at = ${nowIso} WHERE id = ${taskId}`;
 		}
-		const assignRows = await sql`SELECT student_id FROM elearning_task_assignments WHERE task_id = ${taskId}`;
+		const assignRows = await sql`
+      SELECT ta.student_id
+      FROM elearning_task_assignments ta
+      INNER JOIN users u ON u.id = ta.student_id
+      WHERE ta.task_id = ${taskId}
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
+    `;
 		const extRows = await sql`SELECT * FROM elearning_deadline_extensions WHERE task_id = ${taskId} ORDER BY created_at DESC`;
 		return {
 			id: r.id,
@@ -21032,33 +21056,50 @@ var ELearningStorage = {
 		};
 		const sql = getSql();
 		let taskRows = [];
-		if (params.actorRole === "admin") taskRows = await sql`SELECT id FROM elearning_tasks ORDER BY COALESCE(published_at, created_at) DESC`;
+		if (params.actorRole === "admin") taskRows = await sql`
+        SELECT t.id FROM elearning_tasks t
+        INNER JOIN users u ON u.id = t.owner_id
+        WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY COALESCE(t.published_at, t.created_at) DESC
+      `;
 		else if (params.actorRole === "student") taskRows = await sql`
         SELECT DISTINCT t.id, COALESCE(t.published_at, t.created_at) AS sort_ts
         FROM elearning_tasks t
+        INNER JOIN users u ON u.id = t.owner_id
         LEFT JOIN elearning_task_assignments ta ON ta.task_id = t.id AND ta.student_id = ${params.actorId}
-        WHERE (t.publication_status = 'published' AND ta.student_id = ${params.actorId})
-           OR (t.owner_id = ${params.actorId} AND t.task_source = 'student_self')
+        WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+          AND ((t.publication_status = 'published' AND ta.student_id = ${params.actorId})
+           OR (t.owner_id = ${params.actorId} AND t.task_source = 'student_self'))
         ORDER BY sort_ts DESC
       `;
 		else if (params.actorRole === "parent") {
 			const kids = params.linkedStudentIds || [];
-			if (kids.length > 0) {
-				let orKids = sql`ta.student_id = ${kids[0]}`;
-				for (let i = 1; i < kids.length; i++) orKids = sql`${orKids} OR ta.student_id = ${kids[i]}`;
+			const activeKids = [];
+			for (const kid of kids) if ((await sql`SELECT id FROM users WHERE id = ${kid} AND LOWER(COALESCE(status, 'active')) = 'active' LIMIT 1`).length > 0) activeKids.push(kid);
+			if (activeKids.length > 0) {
+				let orKids = sql`ta.student_id = ${activeKids[0]}`;
+				for (let i = 1; i < activeKids.length; i++) orKids = sql`${orKids} OR ta.student_id = ${activeKids[i]}`;
 				taskRows = await sql`
           SELECT DISTINCT t.id, COALESCE(t.published_at, t.created_at) AS sort_ts
           FROM elearning_tasks t
+          INNER JOIN users u ON u.id = t.owner_id
           LEFT JOIN elearning_task_assignments ta ON ta.task_id = t.id
-          WHERE t.owner_id = ${params.actorId}
-             OR (t.publication_status = 'published' AND (${orKids}))
+          WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+            AND (t.owner_id = ${params.actorId}
+             OR (t.publication_status = 'published' AND (${orKids})))
           ORDER BY sort_ts DESC
         `;
 			} else taskRows = await sql`
-          SELECT id FROM elearning_tasks WHERE owner_id = ${params.actorId} ORDER BY COALESCE(published_at, created_at) DESC
+          SELECT t.id FROM elearning_tasks t
+          INNER JOIN users u ON u.id = t.owner_id
+          WHERE t.owner_id = ${params.actorId} AND LOWER(COALESCE(u.status, 'active')) = 'active'
+          ORDER BY COALESCE(t.published_at, t.created_at) DESC
         `;
 		} else taskRows = await sql`
-        SELECT id FROM elearning_tasks WHERE owner_id = ${params.actorId} ORDER BY COALESCE(published_at, created_at) DESC
+        SELECT t.id FROM elearning_tasks t
+        INNER JOIN users u ON u.id = t.owner_id
+        WHERE t.owner_id = ${params.actorId} AND LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY COALESCE(t.published_at, t.created_at) DESC
       `;
 		const hydrated = [];
 		for (const tr of taskRows) {
@@ -21255,7 +21296,19 @@ var ELearningStorage = {
 	listSubmissionsForTask: async (taskId, studentId) => {
 		if (!isDbConfigured()) return [];
 		const sql = getSql();
-		const rows = studentId ? await sql`SELECT id FROM elearning_submissions WHERE task_id = ${taskId} AND student_id = ${studentId} ORDER BY submitted_at DESC` : await sql`SELECT id FROM elearning_submissions WHERE task_id = ${taskId} ORDER BY submitted_at DESC`;
+		const rows = studentId ? await sql`
+          SELECT s.id FROM elearning_submissions s
+          INNER JOIN users u ON u.id = s.student_id
+          WHERE s.task_id = ${taskId} AND s.student_id = ${studentId}
+            AND LOWER(COALESCE(u.status, 'active')) = 'active'
+          ORDER BY s.submitted_at DESC
+        ` : await sql`
+          SELECT s.id FROM elearning_submissions s
+          INNER JOIN users u ON u.id = s.student_id
+          WHERE s.task_id = ${taskId}
+            AND LOWER(COALESCE(u.status, 'active')) = 'active'
+          ORDER BY s.submitted_at DESC
+        `;
 		const list = [];
 		for (const r of rows) {
 			const s = await ELearningStorage.getSubmissionById(r.id);
@@ -30935,6 +30988,7 @@ async function createSessionToken(user) {
 function hashOtp(otp) {
 	return crypto.createHash("sha256").update(otp.trim()).digest("hex");
 }
+var isUserActive = (user) => Boolean(user && String(user.status || "active").toLowerCase() === "active");
 var authenticateToken = async (req, res, next) => {
 	const authHeader = req.headers["authorization"] || req.headers["x-auth-token"];
 	let token;
@@ -30956,7 +31010,7 @@ var authenticateToken = async (req, res, next) => {
 		} catch {}
 		if (session && Date.now() <= session.expiresAt) try {
 			const user = await DbStorage.getUserById(session.userId);
-			if (user && user.status !== "disabled") {
+			if (isUserActive(user)) {
 				req.user = user;
 				return next();
 			}
@@ -30967,7 +31021,7 @@ var authenticateToken = async (req, res, next) => {
 		const cleanId = userIdHeader.trim();
 		try {
 			const user = await DbStorage.getUserById(cleanId) || await DbStorage.getUserByIdentifier(cleanId);
-			if (user && user.status !== "disabled") {
+			if (isUserActive(user)) {
 				req.user = user;
 				return next();
 			}
@@ -31006,7 +31060,7 @@ var authenticateTokenOptional = async (req, _res, next) => {
 		} catch {}
 		if (session && Date.now() <= session.expiresAt) try {
 			const user = await DbStorage.getUserById(session.userId);
-			if (user && user.status !== "disabled") {
+			if (isUserActive(user)) {
 				req.user = user;
 				return next();
 			}
@@ -31017,7 +31071,7 @@ var authenticateTokenOptional = async (req, _res, next) => {
 		const cleanId = userIdHeader.trim();
 		try {
 			const user = await DbStorage.getUserById(cleanId) || await DbStorage.getUserByIdentifier(cleanId);
-			if (user && user.status !== "disabled") {
+			if (isUserActive(user)) {
 				req.user = user;
 				return next();
 			}
@@ -31333,10 +31387,10 @@ serverApp.post("/api/auth/login", async (req, res) => {
 			});
 			return;
 		}
-		if (user.status === "disabled") {
+		if (!isUserActive(user)) {
 			res.status(403).json({
 				success: false,
-				error: "This account has been disabled by the system administrator."
+				error: String(user.status || "").toLowerCase() === "inactive" ? "This account is inactive and cannot sign in." : "This account has been disabled by the system administrator."
 			});
 			return;
 		}
@@ -31439,10 +31493,10 @@ serverApp.post("/api/auth/session-sync", async (req, res) => {
 			});
 			return;
 		}
-		if (user.status === "disabled") {
+		if (!isUserActive(user)) {
 			res.status(403).json({
 				success: false,
-				error: "User account has been disabled."
+				error: String(user.status || "").toLowerCase() === "inactive" ? "User account is inactive." : "User account has been disabled."
 			});
 			return;
 		}
@@ -31915,7 +31969,7 @@ serverApp.post("/api/auth/password-reset/verify-otp", async (req, res) => {
 });
 serverApp.get("/api/users", authenticateToken, requireAdmin, async (_req, res) => {
 	try {
-		const users = await DbStorage.getUsers();
+		const users = (await DbStorage.getUsers()).filter(isUserActive);
 		const decorated = await Promise.all(users.map(async (u) => {
 			const [activitiesResult, qAttempts] = await Promise.all([DbStorage.getActivities({ userId: u.id }), DbStorage.getQuestionAttempts({ userId: u.id })]);
 			const activities = activitiesResult.items;
@@ -33180,7 +33234,7 @@ serverApp.post("/api/links/verify-otp", async (req, res) => {
 		const linkedStudents = [];
 		for (const sid of metaIds) {
 			const sUser = await DbStorage.getUserById(sid);
-			if (sUser && sUser.role === "student") {
+			if (sUser && isUserActive(sUser) && sUser.role === "student") {
 				if (!currentList.includes(sUser.id)) currentList.push(sUser.id);
 				linkedStudents.push({
 					id: sUser.id,
@@ -33223,7 +33277,7 @@ serverApp.get("/api/links/students", async (req, res) => {
 		const students = [];
 		for (const sid of studentIds) {
 			const sUser = await DbStorage.getUserById(sid);
-			if (sUser && sUser.role === "student") {
+			if (sUser && isUserActive(sUser) && sUser.role === "student") {
 				const { items } = await DbStorage.getActivities({
 					userId: sid,
 					limit: 100
@@ -33259,7 +33313,7 @@ serverApp.get("/api/links/directory", async (req, res) => {
 	try {
 		const roleFilter = String(req.query.role || "guardian").trim().toLowerCase();
 		const q = String(req.query.q || "").trim().toLowerCase();
-		const filtered = (await DbStorage.getUsers()).filter((u) => {
+		const filtered = (await DbStorage.getUsers()).filter(isUserActive).filter((u) => {
 			if (roleFilter === "guardian") return u.role === "parent" || u.role === "teacher";
 			if (roleFilter === "parent" || roleFilter === "teacher" || roleFilter === "student") return u.role === roleFilter;
 			return u.role !== "admin";
@@ -33298,7 +33352,7 @@ serverApp.get("/api/links/guardians", async (req, res) => {
 		const guardians = [];
 		for (const gid of guardianIds) {
 			const gUser = await DbStorage.getUserById(gid);
-			if (gUser && (gUser.role === "parent" || gUser.role === "teacher")) guardians.push({
+			if (gUser && isUserActive(gUser) && (gUser.role === "parent" || gUser.role === "teacher")) guardians.push({
 				id: gUser.id,
 				name: gUser.name,
 				email: gUser.email,
@@ -34124,19 +34178,25 @@ async function withScopeLock(scopeKey, fn) {
 	}
 }
 async function resolveReviewActor(req) {
-	if (req.user) return {
-		id: req.user.id,
-		name: req.user.name,
-		role: req.user.role
-	};
+	if (req.user) {
+		if (!isUserActive(req.user)) return null;
+		return {
+			id: req.user.id,
+			name: req.user.name,
+			role: req.user.role
+		};
+	}
 	const resolved = await resolveOcrRequestUser(req);
 	if (resolved.userId && resolved.userId !== "guest_browser") {
 		const dbUser = await DbStorage.getUserById(resolved.userId);
-		if (dbUser) return {
-			id: dbUser.id,
-			name: dbUser.name,
-			role: dbUser.role
-		};
+		if (dbUser) {
+			if (!isUserActive(dbUser)) return null;
+			return {
+				id: dbUser.id,
+				name: dbUser.name,
+				role: dbUser.role
+			};
+		}
 		return {
 			id: resolved.userId,
 			name: resolved.userName,

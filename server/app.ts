@@ -196,6 +196,9 @@ export interface AuthenticatedRequest extends Request {
   user?: UserAccount;
 }
 
+const isUserActive = (user: { status?: string } | null | undefined): boolean =>
+  Boolean(user && String(user.status || 'active').toLowerCase() === 'active');
+
 const authenticateToken = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers['authorization'] || req.headers['x-auth-token'];
   let token: string | undefined;
@@ -224,8 +227,8 @@ const authenticateToken = async (req: AuthenticatedRequest, res: Response, next:
     if (session && Date.now() <= session.expiresAt) {
       try {
         const user = await DbStorage.getUserById(session.userId);
-        if (user && user.status !== 'disabled') {
-          req.user = user;
+        if (isUserActive(user)) {
+          req.user = user!;
           return next();
         }
       } catch {}
@@ -238,8 +241,8 @@ const authenticateToken = async (req: AuthenticatedRequest, res: Response, next:
     const cleanId = userIdHeader.trim();
     try {
       const user = await DbStorage.getUserById(cleanId) || await DbStorage.getUserByIdentifier(cleanId);
-      if (user && user.status !== 'disabled') {
-        req.user = user;
+      if (isUserActive(user)) {
+        req.user = user!;
         return next();
       }
     } catch {}
@@ -282,8 +285,8 @@ const authenticateTokenOptional = async (req: AuthenticatedRequest, _res: Respon
     if (session && Date.now() <= session.expiresAt) {
       try {
         const user = await DbStorage.getUserById(session.userId);
-        if (user && user.status !== 'disabled') {
-          req.user = user;
+        if (isUserActive(user)) {
+          req.user = user!;
           return next();
         }
       } catch {}
@@ -296,8 +299,8 @@ const authenticateTokenOptional = async (req: AuthenticatedRequest, _res: Respon
     const cleanId = userIdHeader.trim();
     try {
       const user = await DbStorage.getUserById(cleanId) || await DbStorage.getUserByIdentifier(cleanId);
-      if (user && user.status !== 'disabled') {
-        req.user = user;
+      if (isUserActive(user)) {
+        req.user = user!;
         return next();
       }
     } catch {}
@@ -624,8 +627,14 @@ serverApp.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    if (user.status === 'disabled') {
-      res.status(403).json({ success: false, error: 'This account has been disabled by the system administrator.' });
+    if (!isUserActive(user)) {
+      res.status(403).json({
+        success: false,
+        error:
+          String(user.status || '').toLowerCase() === 'inactive'
+            ? 'This account is inactive and cannot sign in.'
+            : 'This account has been disabled by the system administrator.'
+      });
       return;
     }
 
@@ -737,8 +746,11 @@ serverApp.post('/api/auth/session-sync', async (req: Request, res: Response) => 
       return;
     }
 
-    if (user.status === 'disabled') {
-      res.status(403).json({ success: false, error: 'User account has been disabled.' });
+    if (!isUserActive(user)) {
+      res.status(403).json({
+        success: false,
+        error: String(user.status || '').toLowerCase() === 'inactive' ? 'User account is inactive.' : 'User account has been disabled.'
+      });
       return;
     }
 
@@ -1226,7 +1238,7 @@ serverApp.post('/api/auth/password-reset/verify-otp', async (req: Request, res: 
 // ==================== USER MANAGEMENT ====================
 serverApp.get('/api/users', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
   try {
-    const users = await DbStorage.getUsers();
+    const users = (await DbStorage.getUsers()).filter(isUserActive);
     const decorated = await Promise.all(users.map(async (u) => {
       const [activitiesResult, qAttempts] = await Promise.all([
         DbStorage.getActivities({ userId: u.id }),
@@ -2395,7 +2407,7 @@ serverApp.post('/api/links/verify-otp', async (req: Request, res: Response) => {
 
     for (const sid of metaIds) {
       const sUser = await DbStorage.getUserById(sid);
-      if (sUser && sUser.role === 'student') {
+      if (sUser && isUserActive(sUser) && sUser.role === 'student') {
         if (!currentList.includes(sUser.id)) currentList.push(sUser.id);
         linkedStudents.push({
           id: sUser.id,
@@ -2444,7 +2456,7 @@ serverApp.get('/api/links/students', async (req: Request, res: Response) => {
 
     for (const sid of studentIds) {
       const sUser = await DbStorage.getUserById(sid);
-      if (sUser && sUser.role === 'student') {
+      if (sUser && isUserActive(sUser) && sUser.role === 'student') {
         const { items } = await DbStorage.getActivities({ userId: sid, limit: 100 });
         const questionAttempts = await DbStorage.getQuestionAttempts({ userId: sid });
         const writtenResponses = await DbStorage.getWrittenResponses({ userId: sid });
@@ -2474,7 +2486,7 @@ serverApp.get('/api/links/directory', async (req: Request, res: Response) => {
   try {
     const roleFilter = String(req.query.role || 'guardian').trim().toLowerCase();
     const q = String(req.query.q || '').trim().toLowerCase();
-    const allUsers = await DbStorage.getUsers();
+    const allUsers = (await DbStorage.getUsers()).filter(isUserActive);
     const filtered = allUsers
       .filter((u) => {
         if (roleFilter === 'guardian') return u.role === 'parent' || u.role === 'teacher';
@@ -2521,7 +2533,7 @@ serverApp.get('/api/links/guardians', async (req: Request, res: Response) => {
     const guardians: any[] = [];
     for (const gid of guardianIds) {
       const gUser = await DbStorage.getUserById(gid);
-      if (gUser && (gUser.role === 'parent' || gUser.role === 'teacher')) {
+      if (gUser && isUserActive(gUser) && (gUser.role === 'parent' || gUser.role === 'teacher')) {
         guardians.push({ id: gUser.id, name: gUser.name, email: gUser.email, role: gUser.role });
       }
     }
@@ -3353,12 +3365,14 @@ async function withScopeLock<T>(scopeKey: string, fn: () => Promise<T>): Promise
 
 async function resolveReviewActor(req: AuthenticatedRequest): Promise<{ id: string; name: string; role: string } | null> {
   if (req.user) {
+    if (!isUserActive(req.user)) return null;
     return { id: req.user.id, name: req.user.name, role: req.user.role };
   }
   const resolved = await resolveOcrRequestUser(req);
   if (resolved.userId && resolved.userId !== 'guest_browser') {
     const dbUser = await DbStorage.getUserById(resolved.userId);
     if (dbUser) {
+      if (!isUserActive(dbUser)) return null;
       return { id: dbUser.id, name: dbUser.name, role: dbUser.role };
     }
     return { id: resolved.userId, name: resolved.userName, role: resolved.userRole };

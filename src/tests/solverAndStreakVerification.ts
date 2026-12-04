@@ -3694,6 +3694,28 @@ async function runTests() {
     console.log('PASS: Server-authoritative timer, window-switch monitoring, autosave, Student/Parent/Teacher/Admin terminology & updated User Guide verified.');
   }
 
+  // Test 116: Inactive Users & Their Tasks Strictly Hidden Across Application
+  console.log('\n[Test 116] Inactive Users & Tasks Excluded Everywhere');
+  const app116 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+  const elStorage116 = fs.readFileSync(path.join(process.cwd(), 'server/elearningStorage.ts'), 'utf-8');
+  const clientStorage116 = fs.readFileSync(path.join(process.cwd(), 'src/services/storage.ts'), 'utf-8');
+
+  const test116Ok =
+    app116.includes('const isUserActive =') &&
+    app116.includes('(await DbStorage.getUsers()).filter(isUserActive)') &&
+    app116.includes('sUser && isUserActive(sUser)') &&
+    app116.includes('gUser && isUserActive(gUser)') &&
+    elStorage116.includes("LOWER(COALESCE(u.status, 'active')) = 'active'") &&
+    elStorage116.includes("String(r.owner_status).toLowerCase() !== 'active'") &&
+    clientStorage116.includes("String(u.status || 'active').toLowerCase() === 'inactive'");
+
+  if (!test116Ok) {
+    console.error('FAIL: Test 116 Inactive user & task filtering verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Inactive users and their tasks, groups, links, and submissions excluded across backend and frontend.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3710,7 +3732,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 115 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 116 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

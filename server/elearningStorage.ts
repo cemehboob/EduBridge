@@ -128,16 +128,29 @@ export const ELearningStorage = {
     const sql = getSql();
     let rows: any[] = [];
     if (actorRole === 'admin') {
-      rows = await sql`SELECT * FROM elearning_groups ORDER BY created_at DESC`;
+      rows = await sql`
+        SELECT g.* FROM elearning_groups g
+        INNER JOIN users u ON u.id = g.owner_id
+        WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY g.created_at DESC
+      `;
     } else if (actorRole === 'student') {
       rows = await sql`
         SELECT g.* FROM elearning_groups g
+        INNER JOIN users u ON u.id = g.owner_id
         INNER JOIN elearning_group_members m ON m.group_id = g.id
         WHERE m.student_id = ${actorId} AND m.status = 'active'
+          AND LOWER(COALESCE(u.status, 'active')) = 'active'
         ORDER BY g.created_at DESC
       `;
     } else {
-      rows = await sql`SELECT * FROM elearning_groups WHERE owner_id = ${actorId} ORDER BY created_at DESC`;
+      rows = await sql`
+        SELECT g.* FROM elearning_groups g
+        INNER JOIN users u ON u.id = g.owner_id
+        WHERE g.owner_id = ${actorId}
+          AND LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY g.created_at DESC
+      `;
     }
     const result: any[] = [];
     for (const r of rows) {
@@ -169,8 +182,9 @@ export const ELearningStorage = {
     const rows = await sql`
       SELECT m.*, u.name AS student_name, u.email AS student_email, u.username AS student_username
       FROM elearning_group_members m
-      LEFT JOIN users u ON u.id = m.student_id
+      INNER JOIN users u ON u.id = m.student_id
       WHERE m.group_id = ${groupId}
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
       ORDER BY m.joined_at DESC
     `;
     return rows.map((r: any) => ({
@@ -244,8 +258,9 @@ export const ELearningStorage = {
     const rows = await sql`
       SELECT r.*, u.name AS student_name, u.email AS student_email
       FROM elearning_group_join_requests r
-      LEFT JOIN users u ON u.id = r.student_id
+      INNER JOIN users u ON u.id = r.student_id
       WHERE r.group_id = ${groupId}
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
       ORDER BY r.created_at DESC
     `;
     return rows.map((r: any) => ({
@@ -466,8 +481,9 @@ export const ELearningStorage = {
       SELECT s.*, a.title AS assess_title, u.name AS owner_name
       FROM elearning_assessment_shares s
       INNER JOIN elearning_assessments a ON a.id = s.assessment_id
-      LEFT JOIN users u ON u.id = s.owner_id
+      INNER JOIN users u ON u.id = s.owner_id
       WHERE s.shared_with_teacher_id = ${ownerId} AND s.status = 'active'
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
       ORDER BY s.created_at DESC
     `;
     const sharedWithMe: any[] = [];
@@ -610,7 +626,7 @@ export const ELearningStorage = {
     if (!isDbConfigured()) return null;
     const sql = getSql();
     const rows = await sql`
-      SELECT t.*, u.name AS owner_name, g.name AS group_name, a.subject AS assessment_subject, a.category AS assessment_category
+      SELECT t.*, u.name AS owner_name, u.status AS owner_status, g.name AS group_name, a.subject AS assessment_subject, a.category AS assessment_category
       FROM elearning_tasks t
       LEFT JOIN users u ON u.id = t.owner_id
       LEFT JOIN elearning_groups g ON g.id = t.group_id
@@ -620,13 +636,20 @@ export const ELearningStorage = {
     `;
     if (!rows.length) return null;
     const r = rows[0];
+    if (r.owner_status && String(r.owner_status).toLowerCase() !== 'active') return null;
     const nowIso = new Date().toISOString();
     let lifecycleStatus = r.lifecycle_status;
     if (r.publication_status === 'published' && r.deadline_at && nowIso > r.deadline_at && !['completed', 'expired', 'archived'].includes(lifecycleStatus)) {
       lifecycleStatus = 'expired';
       await sql`UPDATE elearning_tasks SET lifecycle_status = 'expired', updated_at = ${nowIso} WHERE id = ${taskId}`;
     }
-    const assignRows = await sql`SELECT student_id FROM elearning_task_assignments WHERE task_id = ${taskId}`;
+    const assignRows = await sql`
+      SELECT ta.student_id
+      FROM elearning_task_assignments ta
+      INNER JOIN users u ON u.id = ta.student_id
+      WHERE ta.task_id = ${taskId}
+        AND LOWER(COALESCE(u.status, 'active')) = 'active'
+    `;
     const extRows = await sql`SELECT * FROM elearning_deadline_extensions WHERE task_id = ${taskId} ORDER BY created_at DESC`;
     return {
       id: r.id,
@@ -679,38 +702,58 @@ export const ELearningStorage = {
 
     let taskRows: any[] = [];
     if (params.actorRole === 'admin') {
-      taskRows = await sql`SELECT id FROM elearning_tasks ORDER BY COALESCE(published_at, created_at) DESC`;
+      taskRows = await sql`
+        SELECT t.id FROM elearning_tasks t
+        INNER JOIN users u ON u.id = t.owner_id
+        WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY COALESCE(t.published_at, t.created_at) DESC
+      `;
     } else if (params.actorRole === 'student') {
       taskRows = await sql`
         SELECT DISTINCT t.id, COALESCE(t.published_at, t.created_at) AS sort_ts
         FROM elearning_tasks t
+        INNER JOIN users u ON u.id = t.owner_id
         LEFT JOIN elearning_task_assignments ta ON ta.task_id = t.id AND ta.student_id = ${params.actorId}
-        WHERE (t.publication_status = 'published' AND ta.student_id = ${params.actorId})
-           OR (t.owner_id = ${params.actorId} AND t.task_source = 'student_self')
+        WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+          AND ((t.publication_status = 'published' AND ta.student_id = ${params.actorId})
+           OR (t.owner_id = ${params.actorId} AND t.task_source = 'student_self'))
         ORDER BY sort_ts DESC
       `;
     } else if (params.actorRole === 'parent') {
       const kids = params.linkedStudentIds || [];
-      if (kids.length > 0) {
-        let orKids = sql`ta.student_id = ${kids[0]}`;
-        for (let i = 1; i < kids.length; i++) orKids = sql`${orKids} OR ta.student_id = ${kids[i]}`;
+      const activeKids: string[] = [];
+      for (const kid of kids) {
+        const kr = await sql`SELECT id FROM users WHERE id = ${kid} AND LOWER(COALESCE(status, 'active')) = 'active' LIMIT 1`;
+        if (kr.length > 0) activeKids.push(kid);
+      }
+      if (activeKids.length > 0) {
+        let orKids = sql`ta.student_id = ${activeKids[0]}`;
+        for (let i = 1; i < activeKids.length; i++) orKids = sql`${orKids} OR ta.student_id = ${activeKids[i]}`;
         taskRows = await sql`
           SELECT DISTINCT t.id, COALESCE(t.published_at, t.created_at) AS sort_ts
           FROM elearning_tasks t
+          INNER JOIN users u ON u.id = t.owner_id
           LEFT JOIN elearning_task_assignments ta ON ta.task_id = t.id
-          WHERE t.owner_id = ${params.actorId}
-             OR (t.publication_status = 'published' AND (${orKids}))
+          WHERE LOWER(COALESCE(u.status, 'active')) = 'active'
+            AND (t.owner_id = ${params.actorId}
+             OR (t.publication_status = 'published' AND (${orKids})))
           ORDER BY sort_ts DESC
         `;
       } else {
         taskRows = await sql`
-          SELECT id FROM elearning_tasks WHERE owner_id = ${params.actorId} ORDER BY COALESCE(published_at, created_at) DESC
+          SELECT t.id FROM elearning_tasks t
+          INNER JOIN users u ON u.id = t.owner_id
+          WHERE t.owner_id = ${params.actorId} AND LOWER(COALESCE(u.status, 'active')) = 'active'
+          ORDER BY COALESCE(t.published_at, t.created_at) DESC
         `;
       }
     } else {
       // Teacher
       taskRows = await sql`
-        SELECT id FROM elearning_tasks WHERE owner_id = ${params.actorId} ORDER BY COALESCE(published_at, created_at) DESC
+        SELECT t.id FROM elearning_tasks t
+        INNER JOIN users u ON u.id = t.owner_id
+        WHERE t.owner_id = ${params.actorId} AND LOWER(COALESCE(u.status, 'active')) = 'active'
+        ORDER BY COALESCE(t.published_at, t.created_at) DESC
       `;
     }
 
@@ -936,8 +979,20 @@ export const ELearningStorage = {
     if (!isDbConfigured()) return [];
     const sql = getSql();
     const rows = studentId
-      ? await sql`SELECT id FROM elearning_submissions WHERE task_id = ${taskId} AND student_id = ${studentId} ORDER BY submitted_at DESC`
-      : await sql`SELECT id FROM elearning_submissions WHERE task_id = ${taskId} ORDER BY submitted_at DESC`;
+      ? await sql`
+          SELECT s.id FROM elearning_submissions s
+          INNER JOIN users u ON u.id = s.student_id
+          WHERE s.task_id = ${taskId} AND s.student_id = ${studentId}
+            AND LOWER(COALESCE(u.status, 'active')) = 'active'
+          ORDER BY s.submitted_at DESC
+        `
+      : await sql`
+          SELECT s.id FROM elearning_submissions s
+          INNER JOIN users u ON u.id = s.student_id
+          WHERE s.task_id = ${taskId}
+            AND LOWER(COALESCE(u.status, 'active')) = 'active'
+          ORDER BY s.submitted_at DESC
+        `;
     const list: any[] = [];
     for (const r of rows) {
       const s = await ELearningStorage.getSubmissionById(r.id);
