@@ -97,8 +97,13 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress }) => {
 
   return (
     <div className="w-full space-y-8 pb-12">
-      {/* If no linked students yet, show private OTP linking workflow instead of another user's profile */}
-      {!loadingLinks && !activeStudent ? (
+      {loadingLinks && !activeStudent ? (
+        <div className="bg-white rounded-3xl p-8 border border-slate-200/90 shadow-xs text-center space-y-2">
+          <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin mx-auto" />
+          <p className="text-sm font-bold text-slate-700">Loading linked student accounts...</p>
+          <p className="text-xs text-slate-500">Checking your authorized student monitoring links.</p>
+        </div>
+      ) : !activeStudent ? (
         <div className="space-y-6">
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600">
@@ -423,13 +428,15 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress }) => {
       </div>
 
       {/* Attempted Practice & Mock Tests with Full Answer Review */}
-      <StudentTestReviewPanel
-        studentId={activeStudent.id}
-        studentName={displayChildName}
-        activities={allActs}
-        questionAttempts={activeStudent.questionAttempts}
-        writtenResponses={activeStudent.writtenResponses}
-      />
+      {activeStudent && (
+        <StudentTestReviewPanel
+          studentId={activeStudent.id}
+          studentName={displayChildName}
+          activities={allActs}
+          questionAttempts={activeStudent.questionAttempts}
+          writtenResponses={activeStudent.writtenResponses}
+        />
+      )}
       </>
       )}
 

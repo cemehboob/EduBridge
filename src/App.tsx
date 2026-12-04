@@ -826,6 +826,9 @@ export default function App() {
     const soundPref = updatedUser.preferences.soundEnabled ?? true;
     setSoundEnabled(soundPref);
     sound.enabled = soundPref;
+    if (updatedUser.preferences.beepTone) {
+      sound.setBeepTone(updatedUser.preferences.beepTone);
+    }
 
     // Close Auth modal
     setIsAuthModalOpen(false);

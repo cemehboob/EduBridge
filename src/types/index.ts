@@ -570,6 +570,17 @@ export interface UserAccount {
     targetCareer?: string;
     theme: 'light' | 'dark' | 'system';
     soundEnabled: boolean;
+    beepTone?:
+      | 'silk_tap'
+      | 'raindrop'
+      | 'cloud_whisper'
+      | 'dew_chime'
+      | 'velvet_pulse'
+      | 'bamboo_drop'
+      | 'feather_touch'
+      | 'pebble_ripple'
+      | 'moonlight_hum'
+      | 'crystal_breath';
     emailNotifications: boolean;
     ageCohort?: AgeCohortId;
     educationLevel?: string;

@@ -18,10 +18,11 @@ import {
   Sliders,
   Check,
   Layout,
-  Users
+  Users,
+  Volume2
 } from 'lucide-react';
 import { UserAccount, AgeCohortId, FontScale, VisibleModulesConfig, VoicePersona, ColorSchemeConfig } from '../../types';
-import { sound } from '../../utils/audio';
+import { sound, GENTLE_BEEP_PRESETS, BeepToneId } from '../../utils/audio';
 import { calculateAge, calculateCohortFromDob, calculateEducationLevel } from '../../utils/userProfile';
 import { VoicePersonaSelector } from '../common/VoicePersonaSelector';
 import { ColorSchemeSelector } from '../common/ColorSchemeSelector';
@@ -90,6 +91,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
   const [targetCareer, setTargetCareer] = useState(user.preferences.targetCareer || 'AI & Machine Learning Engineer');
   const [dailyGoalXp, setDailyGoalXp] = useState(user.preferences.dailyGoalXp);
   const [personaVoice, setPersonaVoice] = useState<VoicePersona>(user.preferences.personaVoice || 'woman');
+  const [beepTone, setBeepTone] = useState<BeepToneId>(user.preferences.beepTone || sound.beepTone || 'silk_tap');
   const [colorScheme, setColorScheme] = useState<ColorSchemeConfig>(
     user.preferences.colorScheme || StorageService.getColorScheme()
   );
@@ -211,6 +213,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
         simplifiedInterface,
         visibleModules,
         personaVoice,
+        beepTone,
         colorScheme,
         enableQuickUserSwitch
       }
@@ -468,6 +471,49 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
                 showPreviewButton={true}
                 onPersonaChange={(p) => setPersonaVoice(p)}
               />
+            </div>
+
+            {/* Subtle / Soft / Gentle UI Beep Tone Selector (10 Presets) */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                  <Volume2 className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Gentle UI Beep Preference (10 Calm Tones)</span>
+                </span>
+                <span className="text-[10px] font-semibold text-slate-400">Click to preview &amp; select</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {GENTLE_BEEP_PRESETS.map((preset) => {
+                  const selected = beepTone === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setBeepTone(preset.id);
+                        sound.setBeepTone(preset.id);
+                        sound.playClick(preset.id);
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                        selected
+                          ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-500/20'
+                          : 'bg-white border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-xs text-slate-900 truncate">{preset.label}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold uppercase">
+                            {preset.feel}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-slate-500 block truncate">{preset.description}</span>
+                      </div>
+                      {selected && <Check className="w-4 h-4 text-indigo-600 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Color Scheme & Theme Template Selection */}

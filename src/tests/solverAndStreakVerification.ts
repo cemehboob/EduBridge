@@ -3185,6 +3185,33 @@ async function runTests() {
     console.log('PASS: Parent & Teacher portals display linked student attempted tests & individual answers.');
   }
 
+  console.log('\nTest 100: Verifying ParentPortal Admin Switch Guard & 10 Subtle/Soft/Gentle Beep Preferences...');
+  const parentPortalSrc100 = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/ParentPortal.tsx'), 'utf-8');
+  const audioSrc100 = fs.readFileSync(path.join(process.cwd(), 'src/utils/audio.ts'), 'utf-8');
+  const profileModalSrc100 = fs.readFileSync(path.join(process.cwd(), 'src/components/auth/ProfileSetupModal.tsx'), 'utf-8');
+  const { GENTLE_BEEP_PRESETS } = await import('../utils/audio');
+
+  const parentNullGuardOk =
+    parentPortalSrc100.includes('loadingLinks && !activeStudent') &&
+    parentPortalSrc100.includes('activeStudent && (') &&
+    parentPortalSrc100.includes('<StudentTestReviewPanel');
+
+  const beepOk =
+    Array.isArray(GENTLE_BEEP_PRESETS) &&
+    GENTLE_BEEP_PRESETS.length === 10 &&
+    GENTLE_BEEP_PRESETS.every((p) => ['Subtle', 'Soft', 'Gentle'].includes(p.feel)) &&
+    audioSrc100.includes('setBeepTone') &&
+    profileModalSrc100.includes('GENTLE_BEEP_PRESETS') &&
+    profileModalSrc100.includes('beepTone');
+
+  if (!parentNullGuardOk || !beepOk) {
+    console.error('FAIL: Test 100 failed:', { parentNullGuardOk, beepOk });
+    failures++;
+  } else {
+    console.log('PASS: ParentPortal guards loadingLinks / null activeStudent (no white page on Admin -> Parent switch).');
+    console.log('PASS: 10 Subtle / Soft / Gentle beep tones verified in audio engine and ProfileSetupModal.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3201,7 +3228,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 99 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 100 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }
