@@ -473,46 +473,37 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
               />
             </div>
 
-            {/* Subtle / Soft / Gentle UI Beep Tone Selector (10 Presets) */}
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                  <Volume2 className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Gentle UI Beep Preference (10 Calm Tones)</span>
-                </span>
-                <span className="text-[10px] font-semibold text-slate-400">Click to preview &amp; select</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {GENTLE_BEEP_PRESETS.map((preset) => {
-                  const selected = beepTone === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setBeepTone(preset.id);
-                        sound.setBeepTone(preset.id);
-                        sound.playClick(preset.id);
-                      }}
-                      className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                        selected
-                          ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-500/20'
-                          : 'bg-white border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-xs text-slate-900 truncate">{preset.label}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold uppercase">
-                            {preset.feel}
-                          </span>
-                        </div>
-                        <span className="text-[10px] text-slate-500 block truncate">{preset.description}</span>
-                      </div>
-                      {selected && <Check className="w-4 h-4 text-indigo-600 shrink-0" />}
-                    </button>
-                  );
-                })}
+            {/* Subtle / Soft / Gentle UI Beep Tone Selector (10 Presets in Compact List) */}
+            <div className="pt-3 border-t border-slate-100 space-y-1.5">
+              <label htmlFor="beep-tone-select" className="font-bold text-slate-700 flex items-center gap-1.5">
+                <Volume2 className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Gentle UI Beep Preference (10 Calm Tones)</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  id="beep-tone-select"
+                  value={beepTone}
+                  onChange={(e) => {
+                    const nextTone = e.target.value as BeepToneId;
+                    setBeepTone(nextTone);
+                    sound.setBeepTone(nextTone);
+                    sound.playClick(nextTone);
+                  }}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {GENTLE_BEEP_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label} ({preset.feel}) — {preset.description}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => sound.playClick(beepTone)}
+                  className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  Preview
+                </button>
               </div>
             </div>
 
