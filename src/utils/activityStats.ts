@@ -2,6 +2,14 @@ import { UserActivityRecord } from '../types';
 import { StorageService } from '../services/storage';
 
 export const getActivityQuestionStats = (act: UserActivityRecord) => {
+  const nonAssessmentTypes = ['auth', 'admin_action', 'system_job', 'study_task', 'daily_schedule', 'career_cv'];
+  if (
+    nonAssessmentTypes.includes(String(act.type || '').toLowerCase()) ||
+    String(act.category || '').toLowerCase() === 'auth'
+  ) {
+    return { total: 0, attempted: 0, correct: 0, wrong: 0 };
+  }
+
   if (
     act.totalQuestions !== undefined &&
     act.attemptedQuestions !== undefined &&

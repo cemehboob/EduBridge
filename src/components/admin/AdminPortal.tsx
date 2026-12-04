@@ -60,6 +60,7 @@ import {
 import { sound } from '../../utils/audio';
 import { formatLocalDateTime, parseUtcAwareDate } from '../../utils/dateTime';
 import { PaginationBar } from '../common/PaginationBar';
+import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
@@ -1993,20 +1994,22 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                                     <td className="py-2.5 px-3">
                                       <div className="font-bold text-slate-900">{act.title}</div>
                                       <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1 max-w-sm">{act.details}</div>
-                                      <div className="flex flex-wrap items-center gap-1 mt-1">
-                                        <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold">
-                                          Total: {qStats.total} Qs
-                                        </span>
-                                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-bold">
-                                          Answers: {qStats.attempted}
-                                        </span>
-                                        <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">
-                                          Correct: {qStats.correct}
-                                        </span>
-                                        <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold">
-                                          Wrong: {qStats.wrong}
-                                        </span>
-                                      </div>
+                                      {qStats.total > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1 mt-1">
+                                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold">
+                                            Total: {qStats.total} Qs
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-bold">
+                                            Answers: {qStats.attempted}
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">
+                                            Correct: {qStats.correct}
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[9px] font-bold">
+                                            Wrong: {qStats.wrong}
+                                          </span>
+                                        </div>
+                                      )}
                                     </td>
                                     <td className="py-2.5 px-3 text-slate-600 align-top">{act.category}</td>
                                     <td className="py-2.5 px-3 font-semibold text-emerald-700 align-top">{act.score || 'Completed'}</td>
@@ -2285,6 +2288,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                             <div className="line-clamp-2 leading-relaxed">{act.details}</div>
                             {!isAuth && (() => {
                               const qStats = getActivityQuestionStats(act);
+                              if (qStats.total <= 0) return null;
                               return (
                                 <div className="flex flex-wrap items-center gap-1 mt-1.5">
                                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[9px] font-bold">
@@ -3516,6 +3520,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </div>
             ))}
           </div>
+
+          <AdminAiReviewLimitsPanel />
         </div>
       )}
 

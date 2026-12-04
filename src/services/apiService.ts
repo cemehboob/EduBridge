@@ -632,6 +632,107 @@ class ApiService {
       });
     }
   };
+
+  // --- Test Attempt History, Snapshot Review & AI Token Limits APIs ---
+  public review = {
+    saveAttempt: async (payload: any): Promise<{ success: boolean; attemptId: string }> => {
+      return this.request('/review/attempts', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+
+    getAttempts: async (params: {
+      studentId?: string;
+      category?: string;
+      page?: number;
+      pageSize?: number;
+    }): Promise<{
+      success: boolean;
+      items: any[];
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+    }> => {
+      const qs = new URLSearchParams();
+      if (params.studentId) qs.set('studentId', params.studentId);
+      if (params.category) qs.set('category', params.category);
+      qs.set('page', String(params.page || 1));
+      qs.set('pageSize', String(params.pageSize || 5));
+      return this.request(`/review/attempts?${qs.toString()}`);
+    },
+
+    getAttemptDetail: async (attemptId: string): Promise<{ success: boolean; attempt: any; questions: any[] }> => {
+      return this.request(`/review/attempts/${encodeURIComponent(attemptId)}`);
+    },
+
+    getTokenAllowance: async (params: {
+      category: string;
+      testId: string;
+      attemptId: string;
+    }): Promise<{
+      success: boolean;
+      enabled: boolean;
+      scope: string;
+      usedTokens: number;
+      tokenLimit: number;
+      remainingTokens: number;
+      exhausted: boolean;
+    }> => {
+      const qs = new URLSearchParams({
+        category: params.category,
+        testId: params.testId,
+        attemptId: params.attemptId
+      });
+      return this.request(`/review/token-allowance?${qs.toString()}`);
+    },
+
+    aiExplain: async (payload: {
+      attemptId: string;
+      attemptQuestionId: string;
+      followUpPrompt?: string;
+    }): Promise<any> => {
+      return this.request('/review/ai-explain', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+
+    adminGetLimits: async (): Promise<{ success: boolean; config: any }> => {
+      return this.request('/admin/ai-review-limits');
+    },
+
+    adminSaveLimits: async (config: any): Promise<{ success: boolean; config: any }> => {
+      return this.request('/admin/ai-review-limits', {
+        method: 'POST',
+        body: JSON.stringify(config)
+      });
+    },
+
+    adminGetTokenUsage: async (filter?: {
+      userId?: string;
+      userRole?: string;
+      assessmentCategory?: string;
+      testId?: string;
+      attemptId?: string;
+    }): Promise<{
+      success: boolean;
+      logs: any[];
+      scopes: any[];
+      exhaustedScopes: any[];
+      totalTokensConsumed: number;
+    }> => {
+      const qs = new URLSearchParams();
+      if (filter?.userId) qs.set('userId', filter.userId);
+      if (filter?.userRole) qs.set('userRole', filter.userRole);
+      if (filter?.assessmentCategory) qs.set('assessmentCategory', filter.assessmentCategory);
+      if (filter?.testId) qs.set('testId', filter.testId);
+      if (filter?.attemptId) qs.set('attemptId', filter.attemptId);
+      const qStr = qs.toString() ? `?${qs.toString()}` : '';
+      return this.request(`/admin/ai-token-usage${qStr}`);
+    }
+  };
 }
 
 export const apiService = new ApiService();

@@ -550,6 +550,77 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS test_attempts (
+      id                      VARCHAR(128) PRIMARY KEY,
+      user_id                 VARCHAR(128) NOT NULL,
+      user_name               VARCHAR(191) NOT NULL,
+      test_id                 VARCHAR(128) NOT NULL,
+      test_name               VARCHAR(255) NOT NULL,
+      assessment_category     VARCHAR(64) NOT NULL,
+      exam_standard           VARCHAR(64) DEFAULT 'IELTS',
+      attempt_timestamp       VARCHAR(64) NOT NULL,
+      total_questions         INT NOT NULL DEFAULT 0,
+      correct_answers         INT NOT NULL DEFAULT 0,
+      incorrect_answers       INT NOT NULL DEFAULT 0,
+      unanswered_questions    INT NOT NULL DEFAULT 0,
+      marks_obtained          DOUBLE NOT NULL DEFAULT 0,
+      max_marks               DOUBLE NOT NULL DEFAULT 0,
+      percentage              DOUBLE NOT NULL DEFAULT 0,
+      final_result            VARCHAR(64) NOT NULL,
+      completion_status       VARCHAR(64) NOT NULL DEFAULT 'completed',
+      test_settings_snapshot  LONGTEXT,
+      created_at              VARCHAR(64),
+      INDEX idx_ta_user_ts (user_id, attempt_timestamp),
+      INDEX idx_ta_cat (assessment_category)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS test_attempt_questions (
+      id                  VARCHAR(128) PRIMARY KEY,
+      attempt_id          VARCHAR(128) NOT NULL,
+      user_id             VARCHAR(128) NOT NULL,
+      question_index      INT NOT NULL DEFAULT 0,
+      question_id         VARCHAR(128),
+      question_text       LONGTEXT NOT NULL,
+      question_type       VARCHAR(64) NOT NULL DEFAULT 'mcq',
+      options_snapshot    LONGTEXT,
+      student_answer      LONGTEXT,
+      correct_answer      LONGTEXT,
+      result_status       VARCHAR(32) NOT NULL DEFAULT 'unanswered',
+      marks_obtained      DOUBLE NOT NULL DEFAULT 0,
+      max_marks           DOUBLE NOT NULL DEFAULT 1,
+      explanation         LONGTEXT,
+      ai_explanation      LONGTEXT,
+      created_at          VARCHAR(64),
+      INDEX idx_taq_attempt (attempt_id, question_index),
+      INDEX idx_taq_user (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS ai_token_usage_logs (
+      id                    VARCHAR(128) PRIMARY KEY,
+      user_id               VARCHAR(128) NOT NULL,
+      user_name             VARCHAR(191) NOT NULL,
+      user_role             VARCHAR(64) NOT NULL,
+      attempt_id            VARCHAR(128) NOT NULL,
+      attempt_question_id   VARCHAR(128) NOT NULL,
+      test_id               VARCHAR(128) NOT NULL,
+      assessment_category   VARCHAR(64) NOT NULL,
+      prompt_tokens         INT NOT NULL DEFAULT 0,
+      completion_tokens     INT NOT NULL DEFAULT 0,
+      total_tokens          INT NOT NULL DEFAULT 0,
+      provider_model        VARCHAR(128),
+      scope_key             VARCHAR(255) NOT NULL,
+      created_at            VARCHAR(64) NOT NULL,
+      INDEX idx_ait_user (user_id, user_role),
+      INDEX idx_ait_scope (scope_key),
+      INDEX idx_ait_attempt (attempt_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+
   // Views for MySQL
   await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
   await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
@@ -917,6 +988,77 @@ export async function initializeDatabase(): Promise<void> {
 
   await sql`CREATE INDEX IF NOT EXISTS idx_rv_cohort ON resource_vault_items(cohort)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_rv_category ON resource_vault_items(category)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS test_attempts (
+      id                      TEXT PRIMARY KEY,
+      user_id                 TEXT NOT NULL,
+      user_name               TEXT NOT NULL,
+      test_id                 TEXT NOT NULL,
+      test_name               TEXT NOT NULL,
+      assessment_category     TEXT NOT NULL,
+      exam_standard           TEXT DEFAULT 'IELTS',
+      attempt_timestamp       TEXT NOT NULL,
+      total_questions         INTEGER NOT NULL DEFAULT 0,
+      correct_answers         INTEGER NOT NULL DEFAULT 0,
+      incorrect_answers       INTEGER NOT NULL DEFAULT 0,
+      unanswered_questions    INTEGER NOT NULL DEFAULT 0,
+      marks_obtained          DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_marks               DOUBLE PRECISION NOT NULL DEFAULT 0,
+      percentage              DOUBLE PRECISION NOT NULL DEFAULT 0,
+      final_result            TEXT NOT NULL,
+      completion_status       TEXT NOT NULL DEFAULT 'completed',
+      test_settings_snapshot  TEXT,
+      created_at              TEXT
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_ta_user_ts ON test_attempts(user_id, attempt_timestamp DESC)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_ta_cat ON test_attempts(assessment_category)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS test_attempt_questions (
+      id                  TEXT PRIMARY KEY,
+      attempt_id          TEXT NOT NULL,
+      user_id             TEXT NOT NULL,
+      question_index      INTEGER NOT NULL DEFAULT 0,
+      question_id         TEXT,
+      question_text       TEXT NOT NULL,
+      question_type       TEXT NOT NULL DEFAULT 'mcq',
+      options_snapshot    TEXT,
+      student_answer      TEXT,
+      correct_answer      TEXT,
+      result_status       TEXT NOT NULL DEFAULT 'unanswered',
+      marks_obtained      DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_marks           DOUBLE PRECISION NOT NULL DEFAULT 1,
+      explanation         TEXT,
+      ai_explanation      TEXT,
+      created_at          TEXT
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_taq_attempt ON test_attempt_questions(attempt_id, question_index)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_taq_user ON test_attempt_questions(user_id)`;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS ai_token_usage_logs (
+      id                    TEXT PRIMARY KEY,
+      user_id               TEXT NOT NULL,
+      user_name             TEXT NOT NULL,
+      user_role             TEXT NOT NULL,
+      attempt_id            TEXT NOT NULL,
+      attempt_question_id   TEXT NOT NULL,
+      test_id               TEXT NOT NULL,
+      assessment_category   TEXT NOT NULL,
+      prompt_tokens         INTEGER NOT NULL DEFAULT 0,
+      completion_tokens     INTEGER NOT NULL DEFAULT 0,
+      total_tokens          INTEGER NOT NULL DEFAULT 0,
+      provider_model        TEXT,
+      scope_key             TEXT NOT NULL,
+      created_at            TEXT NOT NULL
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_ait_user ON ai_token_usage_logs(user_id, user_role)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_ait_scope ON ai_token_usage_logs(scope_key)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_ait_attempt ON ai_token_usage_logs(attempt_id)`;
 
   // ─── Views (First-Class Database Objects for Exams, Tests, Practice, Quizzes, Configs) ───
   await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -3109,5 +3251,310 @@ export const DbStorage = {
     if (!isDbConfigured()) return;
     const sql = getSql();
     await sql`DELETE FROM resource_vault_items WHERE id = ${id}`;
+  },
+
+  // --- Historical Test Attempt Snapshots & AI Token Accounting ---
+  saveTestAttemptSnapshot: async (
+    attempt: {
+      id: string;
+      userId: string;
+      userName: string;
+      testId: string;
+      testName: string;
+      assessmentCategory: 'quiz' | 'sample_test' | 'mock_test';
+      examStandard?: string;
+      attemptTimestamp: string;
+      totalQuestions: number;
+      correctAnswers: number;
+      incorrectAnswers: number;
+      unansweredQuestions: number;
+      marksObtained: number;
+      maxMarks: number;
+      percentage: number;
+      finalResult: string;
+      completionStatus: string;
+      testSettingsSnapshot?: any;
+    },
+    questions: {
+      id: string;
+      questionIndex: number;
+      questionId?: string;
+      questionText: string;
+      questionType: 'mcq' | 'multi_mcq' | 'written' | 'speaking';
+      optionsSnapshot?: string[];
+      studentAnswer?: string | string[] | null;
+      correctAnswer?: string | string[] | null;
+      resultStatus: 'correct' | 'incorrect' | 'unanswered';
+      marksObtained: number;
+      maxMarks: number;
+      explanation?: string;
+    }[]
+  ): Promise<void> => {
+    if (!isDbConfigured()) return;
+    const sql = getSql();
+    const nowIso = new Date().toISOString();
+    await sql`
+      INSERT INTO test_attempts (
+        id, user_id, user_name, test_id, test_name, assessment_category, exam_standard,
+        attempt_timestamp, total_questions, correct_answers, incorrect_answers, unanswered_questions,
+        marks_obtained, max_marks, percentage, final_result, completion_status, test_settings_snapshot, created_at
+      )
+      VALUES (
+        ${attempt.id}, ${attempt.userId}, ${attempt.userName}, ${attempt.testId}, ${attempt.testName},
+        ${attempt.assessmentCategory}, ${attempt.examStandard || 'IELTS'}, ${attempt.attemptTimestamp},
+        ${attempt.totalQuestions}, ${attempt.correctAnswers}, ${attempt.incorrectAnswers}, ${attempt.unansweredQuestions},
+        ${attempt.marksObtained}, ${attempt.maxMarks}, ${attempt.percentage}, ${attempt.finalResult},
+        ${attempt.completionStatus || 'completed'}, ${JSON.stringify(attempt.testSettingsSnapshot || {})}, ${nowIso}
+      )
+      ON CONFLICT (id) DO NOTHING
+    `;
+
+    for (const q of questions) {
+      const stuAnsStr = Array.isArray(q.studentAnswer)
+        ? JSON.stringify(q.studentAnswer)
+        : (q.studentAnswer ?? '');
+      const corAnsStr = Array.isArray(q.correctAnswer)
+        ? JSON.stringify(q.correctAnswer)
+        : (q.correctAnswer ?? '');
+      await sql`
+        INSERT INTO test_attempt_questions (
+          id, attempt_id, user_id, question_index, question_id, question_text, question_type,
+          options_snapshot, student_answer, correct_answer, result_status,
+          marks_obtained, max_marks, explanation, created_at
+        )
+        VALUES (
+          ${q.id}, ${attempt.id}, ${attempt.userId}, ${q.questionIndex}, ${q.questionId || ''},
+          ${q.questionText}, ${q.questionType || 'mcq'}, ${JSON.stringify(q.optionsSnapshot || [])},
+          ${stuAnsStr}, ${corAnsStr}, ${q.resultStatus},
+          ${q.marksObtained}, ${q.maxMarks}, ${q.explanation || ''}, ${nowIso}
+        )
+        ON CONFLICT (id) DO NOTHING
+      `;
+    }
+  },
+
+  getTestAttemptsPaginated: async (params: {
+    userId?: string;
+    userIds?: string[];
+    category?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{ items: any[]; total: number; page: number; pageSize: number; totalPages: number }> => {
+    const page = Math.max(1, Number(params.page || 1));
+    const pageSize = Math.max(1, Math.min(50, Number(params.pageSize || 5)));
+    if (!isDbConfigured()) {
+      return { items: [], total: 0, page, pageSize, totalPages: 1 };
+    }
+    const sql = getSql();
+    let whereFrag = sql`WHERE 1=1`;
+    if (params.userId) {
+      whereFrag = sql`${whereFrag} AND user_id = ${params.userId}`;
+    } else if (Array.isArray(params.userIds) && params.userIds.length > 0) {
+      const ids = params.userIds;
+      let orFrag = sql`user_id = ${ids[0]}`;
+      for (let i = 1; i < ids.length; i++) {
+        orFrag = sql`${orFrag} OR user_id = ${ids[i]}`;
+      }
+      whereFrag = sql`${whereFrag} AND (${orFrag})`;
+    } else if (Array.isArray(params.userIds) && params.userIds.length === 0) {
+      return { items: [], total: 0, page, pageSize, totalPages: 1 };
+    }
+
+    if (params.category && params.category !== 'all') {
+      whereFrag = sql`${whereFrag} AND assessment_category = ${params.category}`;
+    }
+
+    const countRows = await sql`SELECT COUNT(*) AS cnt FROM test_attempts ${whereFrag}`;
+    const total = Number(countRows[0]?.cnt || 0);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const offset = (safePage - 1) * pageSize;
+
+    const rows = await sql`
+      SELECT * FROM test_attempts
+      ${whereFrag}
+      ORDER BY attempt_timestamp DESC, created_at DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    `;
+
+    const items = rows.map((r: any) => ({
+      id: r.id,
+      userId: r.user_id,
+      userName: r.user_name,
+      testId: r.test_id,
+      testName: r.test_name,
+      assessmentCategory: r.assessment_category,
+      examStandard: r.exam_standard,
+      attemptTimestamp: r.attempt_timestamp,
+      totalQuestions: Number(r.total_questions || 0),
+      correctAnswers: Number(r.correct_answers || 0),
+      incorrectAnswers: Number(r.incorrect_answers || 0),
+      unansweredQuestions: Number(r.unanswered_questions || 0),
+      marksObtained: Number(r.marks_obtained || 0),
+      maxMarks: Number(r.max_marks || 0),
+      percentage: Number(r.percentage || 0),
+      finalResult: r.final_result,
+      completionStatus: r.completion_status,
+      testSettingsSnapshot: safeJsonParse(r.test_settings_snapshot, {}),
+      createdAt: r.created_at
+    }));
+
+    return { items, total, page: safePage, pageSize, totalPages };
+  },
+
+  getTestAttemptById: async (attemptId: string): Promise<{ attempt: any; questions: any[] } | null> => {
+    if (!isDbConfigured()) return null;
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM test_attempts WHERE id = ${attemptId} LIMIT 1`;
+    if (!rows.length) return null;
+    const r = rows[0];
+    const qRows = await sql`
+      SELECT * FROM test_attempt_questions
+      WHERE attempt_id = ${attemptId}
+      ORDER BY question_index ASC
+    `;
+    const parseAns = (val: any) => {
+      if (typeof val !== 'string') return val;
+      if (val.startsWith('[') && val.endsWith(']')) {
+        return safeJsonParse(val, val);
+      }
+      return val;
+    };
+    return {
+      attempt: {
+        id: r.id,
+        userId: r.user_id,
+        userName: r.user_name,
+        testId: r.test_id,
+        testName: r.test_name,
+        assessmentCategory: r.assessment_category,
+        examStandard: r.exam_standard,
+        attemptTimestamp: r.attempt_timestamp,
+        totalQuestions: Number(r.total_questions || 0),
+        correctAnswers: Number(r.correct_answers || 0),
+        incorrectAnswers: Number(r.incorrect_answers || 0),
+        unansweredQuestions: Number(r.unanswered_questions || 0),
+        marksObtained: Number(r.marks_obtained || 0),
+        maxMarks: Number(r.max_marks || 0),
+        percentage: Number(r.percentage || 0),
+        finalResult: r.final_result,
+        completionStatus: r.completion_status,
+        testSettingsSnapshot: safeJsonParse(r.test_settings_snapshot, {}),
+        createdAt: r.created_at
+      },
+      questions: qRows.map((q: any) => ({
+        id: q.id,
+        attemptId: q.attempt_id,
+        userId: q.user_id,
+        questionIndex: Number(q.question_index || 0),
+        questionId: q.question_id,
+        questionText: q.question_text,
+        questionType: q.question_type || 'mcq',
+        optionsSnapshot: safeJsonParse(q.options_snapshot, []),
+        studentAnswer: parseAns(q.student_answer),
+        correctAnswer: parseAns(q.correct_answer),
+        resultStatus: q.result_status,
+        marksObtained: Number(q.marks_obtained || 0),
+        maxMarks: Number(q.max_marks || 1),
+        explanation: q.explanation,
+        aiExplanation: q.ai_explanation ? safeJsonParse(q.ai_explanation, q.ai_explanation) : null,
+        createdAt: q.created_at
+      }))
+    };
+  },
+
+  saveAttemptQuestionAiExplanation: async (attemptQuestionId: string, aiExplanation: any): Promise<void> => {
+    if (!isDbConfigured()) return;
+    const sql = getSql();
+    await sql`
+      UPDATE test_attempt_questions
+      SET ai_explanation = ${typeof aiExplanation === 'string' ? aiExplanation : JSON.stringify(aiExplanation)}
+      WHERE id = ${attemptQuestionId}
+    `;
+  },
+
+  recordAiTokenUsage: async (entry: {
+    id: string;
+    userId: string;
+    userName: string;
+    userRole: string;
+    attemptId: string;
+    attemptQuestionId: string;
+    testId: string;
+    assessmentCategory: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    providerModel: string;
+    scopeKey: string;
+  }): Promise<void> => {
+    if (!isDbConfigured()) return;
+    const sql = getSql();
+    const nowIso = new Date().toISOString();
+    await sql`
+      INSERT INTO ai_token_usage_logs (
+        id, user_id, user_name, user_role, attempt_id, attempt_question_id,
+        test_id, assessment_category, prompt_tokens, completion_tokens,
+        total_tokens, provider_model, scope_key, created_at
+      )
+      VALUES (
+        ${entry.id}, ${entry.userId}, ${entry.userName}, ${entry.userRole}, ${entry.attemptId},
+        ${entry.attemptQuestionId}, ${entry.testId}, ${entry.assessmentCategory},
+        ${entry.promptTokens}, ${entry.completionTokens}, ${entry.totalTokens},
+        ${entry.providerModel}, ${entry.scopeKey}, ${nowIso}
+      )
+    `;
+  },
+
+  getAiTokenUsageSum: async (scopeKey: string): Promise<number> => {
+    if (!isDbConfigured()) return 0;
+    const sql = getSql();
+    const rows = await sql`
+      SELECT COALESCE(SUM(total_tokens), 0) AS used
+      FROM ai_token_usage_logs
+      WHERE scope_key = ${scopeKey}
+    `;
+    return Number(rows[0]?.used || 0);
+  },
+
+  getAiTokenUsageLogs: async (filter?: {
+    userId?: string;
+    userRole?: string;
+    assessmentCategory?: string;
+    testId?: string;
+    attemptId?: string;
+    limit?: number;
+  }): Promise<any[]> => {
+    if (!isDbConfigured()) return [];
+    const sql = getSql();
+    let whereFrag = sql`WHERE 1=1`;
+    if (filter?.userId) whereFrag = sql`${whereFrag} AND user_id = ${filter.userId}`;
+    if (filter?.userRole) whereFrag = sql`${whereFrag} AND user_role = ${filter.userRole}`;
+    if (filter?.assessmentCategory) whereFrag = sql`${whereFrag} AND assessment_category = ${filter.assessmentCategory}`;
+    if (filter?.testId) whereFrag = sql`${whereFrag} AND test_id = ${filter.testId}`;
+    if (filter?.attemptId) whereFrag = sql`${whereFrag} AND attempt_id = ${filter.attemptId}`;
+    const lim = Math.max(1, Math.min(500, Number(filter?.limit || 200)));
+    const rows = await sql`
+      SELECT * FROM ai_token_usage_logs
+      ${whereFrag}
+      ORDER BY created_at DESC
+      LIMIT ${lim}
+    `;
+    return rows.map((r: any) => ({
+      id: r.id,
+      userId: r.user_id,
+      userName: r.user_name,
+      userRole: r.user_role,
+      attemptId: r.attempt_id,
+      attemptQuestionId: r.attempt_question_id,
+      testId: r.test_id,
+      assessmentCategory: r.assessment_category,
+      promptTokens: Number(r.prompt_tokens || 0),
+      completionTokens: Number(r.completion_tokens || 0),
+      totalTokens: Number(r.total_tokens || 0),
+      providerModel: r.provider_model,
+      scopeKey: r.scope_key,
+      createdAt: r.created_at
+    }));
   }
 };

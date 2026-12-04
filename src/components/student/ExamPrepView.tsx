@@ -825,6 +825,52 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
     });
     StorageService.recordBatchQuestionAttempts(questionAttempts);
 
+    // Save full historical snapshot to test_attempts + test_attempt_questions
+    const snapQuestions = questions.map((q, idx) => {
+      const rawAns = practiceAnswers[idx] || (idx === 0 ? practiceUserAnswer : '');
+      const hasAns = isWriting ? Boolean(writtenText.trim()) : Boolean(String(rawAns || '').trim());
+      const isCorr = isWriting
+        ? true
+        : !!(hasAns && q.correctAnswer && String(rawAns).trim().toLowerCase() === q.correctAnswer.trim().toLowerCase());
+      return {
+        questionIndex: idx + 1,
+        questionId: q.id || `pq_${idx + 1}`,
+        questionText: q.prompt,
+        questionType: isWriting ? 'written' : 'mcq',
+        optionsSnapshot: q.options || [],
+        studentAnswer: isWriting ? writtenText : (hasAns ? rawAns : ''),
+        correctAnswer: isWriting ? 'Band 9.0 Benchmark' : (q.correctAnswer || 'Authentic Rubric'),
+        resultStatus: !hasAns ? 'unanswered' : isCorr ? 'correct' : 'incorrect',
+        marksObtained: isCorr ? 1 : 0,
+        maxMarks: 1,
+        explanation: q.explanation || 'Evaluated against official exam syllabus.'
+      };
+    });
+    const unansweredCnt = snapQuestions.filter((q) => q.resultStatus === 'unanswered').length;
+    const correctSnapCnt = snapQuestions.filter((q) => q.resultStatus === 'correct').length;
+    const incorrectSnapCnt = snapQuestions.filter((q) => q.resultStatus === 'incorrect').length;
+    apiService.review
+      .saveAttempt({
+        userId: currentUser?.id || profile?.id || 'usr_student_01',
+        userName: currentUser?.name || profile?.name || 'Student',
+        testId: testItem.id,
+        testName: titleDisplay,
+        assessmentCategory: 'sample_test',
+        examStandard: selectedExam,
+        attemptTimestamp: currentTimestamp,
+        totalQuestions: snapQuestions.length,
+        correctAnswers: correctSnapCnt,
+        incorrectAnswers: incorrectSnapCnt,
+        unansweredQuestions: unansweredCnt,
+        marksObtained: correctSnapCnt,
+        maxMarks: Math.max(1, snapQuestions.length),
+        percentage: snapQuestions.length > 0 ? Math.round((correctSnapCnt / snapQuestions.length) * 100) : percentage,
+        finalResult: scoreDisplay,
+        completionStatus: 'completed',
+        questions: snapQuestions
+      })
+      .catch(() => {});
+
     // Move attempted practice test to end of bank so user selects a new test next time
     setPracticeTests((prev) => StorageService.movePracticeTestToEnd(testItem.id, prev));
   };
@@ -1130,6 +1176,55 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
       };
     });
     StorageService.recordBatchQuestionAttempts(mockQuestionAttempts);
+
+    // Save full historical mock exam snapshot to test_attempts + test_attempt_questions
+    const mockSnapQuestions = currentTest.questions.map((q, idx) => {
+      let rawAns = userAnswers[q.id] || '';
+      if (q.section === 'Writing') rawAns = essayText;
+      else if (q.section === 'Speaking') rawAns = 'Recorded oral response via microphone';
+      const hasAns = Boolean(String(rawAns || '').trim());
+      const corVal = q.correctAnswer || q.modelAnswer || 'Standard assessment criteria';
+      const isCorr = q.correctAnswer
+        ? hasAns && String(rawAns).trim().toLowerCase() === q.correctAnswer.trim().toLowerCase()
+        : hasAns;
+      return {
+        questionIndex: idx + 1,
+        questionId: q.id,
+        questionText: q.questionText,
+        questionType: q.section === 'Writing' ? 'written' : q.section === 'Speaking' ? 'speaking' : 'mcq',
+        optionsSnapshot: q.options || [],
+        studentAnswer: hasAns ? rawAns : '',
+        correctAnswer: corVal,
+        resultStatus: !hasAns ? 'unanswered' : isCorr ? 'correct' : 'incorrect',
+        marksObtained: isCorr ? 1 : 0,
+        maxMarks: 1,
+        explanation: q.instruction || 'Section evaluated against official exam criteria.'
+      };
+    });
+    const mockUnans = mockSnapQuestions.filter((q) => q.resultStatus === 'unanswered').length;
+    const mockCorr = mockSnapQuestions.filter((q) => q.resultStatus === 'correct').length;
+    const mockIncorr = mockSnapQuestions.filter((q) => q.resultStatus === 'incorrect').length;
+    apiService.review
+      .saveAttempt({
+        userId: currentUser?.id || profile?.id || 'usr_student_01',
+        userName: currentUser?.name || profile?.name || 'Student',
+        testId: currentTest.id,
+        testName: `${currentTest.title} Full Simulation`,
+        assessmentCategory: 'mock_test',
+        examStandard: currentTest.exam || selectedExam,
+        attemptTimestamp: mockTimestamp,
+        totalQuestions: mockSnapQuestions.length,
+        correctAnswers: mockCorr,
+        incorrectAnswers: mockIncorr,
+        unansweredQuestions: mockUnans,
+        marksObtained: mockCorr,
+        maxMarks: Math.max(1, mockSnapQuestions.length),
+        percentage: mockSnapQuestions.length > 0 ? Math.round((mockCorr / mockSnapQuestions.length) * 100) : 0,
+        finalResult: predictedScore,
+        completionStatus: 'completed',
+        questions: mockSnapQuestions
+      })
+      .catch(() => {});
 
     // Record Complete Written Response to Centralized Server
     const currentUserId = currentUser?.id || profile?.id || 'usr_student_01';

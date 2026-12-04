@@ -1666,6 +1666,79 @@ var initialUserGuideArticles = [
 				]
 			}
 		]
+	},
+	{
+		id: "guide_attempt_history_ai_review",
+		title: "Test Attempt History, Historical Snapshots & AI Question Assistant",
+		category: "Exam Prep & Security",
+		icon: "FileCheck",
+		minRole: "student",
+		summary: "How students, parents, and teachers review Quizzes, Sample Tests, and Mock Tests with 5-per-page descending pagination, immutable historical snapshots, and on-demand AI explanations.",
+		keywords: [
+			"attempt history",
+			"historical snapshot",
+			"ai assistant",
+			"pagination",
+			"parent review",
+			"teacher review"
+		],
+		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
+		screenshotCaption: "My Attempts & AI-Assisted Question Review with immutable historical snapshots and 5-per-page pagination.",
+		contentSections: [
+			{
+				heading: "1. Student Attempt History & 5-Record Server Pagination",
+				text: "Students can open My Attempts & AI Review from the Activity Timeline to inspect every completed Quiz, Sample Test, and Mock Test.",
+				steps: [
+					"Attempts are sorted by date and time in descending order (newest at the top) with server-side pagination showing 5 attempts per page.",
+					"Each attempt row displays Test Name, Category, Date & Time, Total Questions, Correct, Incorrect, Unanswered, Marks Obtained / Max Marks, Percentage, Final Result, and Completion Status.",
+					"Use Previous/Next and page numbers to access older attempts without slowing down the page."
+				]
+			},
+			{
+				heading: "2. Immutable Historical Question & Answer Snapshots",
+				text: "When a student submits a Quiz, Sample Test, or Mock Test, EduBridge stores a permanent snapshot of the original questions, options, student answers, official correct answers, and scoring.",
+				steps: [
+					"Even if a teacher or administrator later edits the test or changes an answer key, historical attempts always display the exact questions and official answers from the date of the attempt.",
+					"MCQ reviews highlight the student's selected option, the official correct option(s) (including multi-answer MCQs), and clearly mark any unanswered questions.",
+					"Reviewing an attempt never modifies its original score or result."
+				]
+			},
+			{
+				heading: "3. Optional AI Question Review Assistant (Students, Parents & Teachers)",
+				text: "To control AI token expenditure, AI explanations are user-initiated on demand rather than auto-generated for every question.",
+				steps: ["Click Ask AI Assistant next to any question to receive a 7-part contextual breakdown: correct answer explanation, why the student's answer was incorrect, why other options fail, underlying concept, step-by-step solution, worked example, and mistake-prevention tips.", "Parents can review linked children's attempts (5 per page) and ask AI for guidance; Teachers can review assigned students' attempts and ask AI for follow-up clarifications."]
+			}
+		]
+	},
+	{
+		id: "guide_admin_ai_token_limits",
+		title: "Admin AI Token Limits & Consumption Monitoring",
+		category: "Admin & Cloud Ops",
+		icon: "Shield",
+		minRole: "admin",
+		summary: "How administrators configure category-by-role AI review token limits, enforce backend allowances, and monitor real-time token consumption.",
+		keywords: [
+			"ai token limits",
+			"token monitoring",
+			"admin governance",
+			"quiz limit",
+			"mock test limit"
+		],
+		screenshotUrl: "/assets/guide/admin_infrastructure_schedulers.jpg",
+		screenshotCaption: "Admin AI Usage / Review Token Limits matrix and real-time token consumption monitor.",
+		contentSections: [{
+			heading: "1. Configuring Category & Role Token Allowances",
+			text: "In Admin Cluster → AI Models, the AI Usage / Review Token Limits panel gives administrators granular control over AI spending.",
+			steps: [
+				"Configure independent token allowances for Quiz, Sample Test, and Mock Test across Student, Parent, and Teacher roles.",
+				"Choose the enforcement scope policy: Per User Per Test, Per Attempt, or Per User Per Day (Assessment Period).",
+				"Set a default token limit for newly created tests and add individual test-level overrides without affecting historical test results."
+			]
+		}, {
+			heading: "2. Backend Enforcement & Consumption Monitoring",
+			text: "Token allowances are strictly enforced on the backend before calling the AI provider, with concurrency locking to prevent parallel requests from exceeding limits.",
+			steps: ["When a user's allowance is exhausted, AI Assistant requests return a clear notice while keeping original attempts, answers, results, and official explanations accessible.", "Monitor live token usage in the AI Token Consumption Monitor filtered by user, role, category, test, or attempt, and view users who have exhausted their allocated allowance."]
+		}]
 	}
 ];
 // src/data/activityData.ts
@@ -10017,6 +10090,58 @@ var ApiService = class {
 				return this.request(`/jobs/${encodeURIComponent(id)}/run`, { method: "POST" });
 			}
 		};
+		this.review = {
+			saveAttempt: async (payload) => {
+				return this.request("/review/attempts", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				});
+			},
+			getAttempts: async (params) => {
+				const qs = new URLSearchParams();
+				if (params.studentId) qs.set("studentId", params.studentId);
+				if (params.category) qs.set("category", params.category);
+				qs.set("page", String(params.page || 1));
+				qs.set("pageSize", String(params.pageSize || 5));
+				return this.request(`/review/attempts?${qs.toString()}`);
+			},
+			getAttemptDetail: async (attemptId) => {
+				return this.request(`/review/attempts/${encodeURIComponent(attemptId)}`);
+			},
+			getTokenAllowance: async (params) => {
+				const qs = new URLSearchParams({
+					category: params.category,
+					testId: params.testId,
+					attemptId: params.attemptId
+				});
+				return this.request(`/review/token-allowance?${qs.toString()}`);
+			},
+			aiExplain: async (payload) => {
+				return this.request("/review/ai-explain", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				});
+			},
+			adminGetLimits: async () => {
+				return this.request("/admin/ai-review-limits");
+			},
+			adminSaveLimits: async (config) => {
+				return this.request("/admin/ai-review-limits", {
+					method: "POST",
+					body: JSON.stringify(config)
+				});
+			},
+			adminGetTokenUsage: async (filter) => {
+				const qs = new URLSearchParams();
+				if (filter?.userId) qs.set("userId", filter.userId);
+				if (filter?.userRole) qs.set("userRole", filter.userRole);
+				if (filter?.assessmentCategory) qs.set("assessmentCategory", filter.assessmentCategory);
+				if (filter?.testId) qs.set("testId", filter.testId);
+				if (filter?.attemptId) qs.set("attemptId", filter.attemptId);
+				const qStr = qs.toString() ? `?${qs.toString()}` : "";
+				return this.request(`/admin/ai-token-usage${qStr}`);
+			}
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -16524,6 +16649,74 @@ async function initializeMysqlDatabase(sql) {
       INDEX idx_rv_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS test_attempts (
+      id                      VARCHAR(128) PRIMARY KEY,
+      user_id                 VARCHAR(128) NOT NULL,
+      user_name               VARCHAR(191) NOT NULL,
+      test_id                 VARCHAR(128) NOT NULL,
+      test_name               VARCHAR(255) NOT NULL,
+      assessment_category     VARCHAR(64) NOT NULL,
+      exam_standard           VARCHAR(64) DEFAULT 'IELTS',
+      attempt_timestamp       VARCHAR(64) NOT NULL,
+      total_questions         INT NOT NULL DEFAULT 0,
+      correct_answers         INT NOT NULL DEFAULT 0,
+      incorrect_answers       INT NOT NULL DEFAULT 0,
+      unanswered_questions    INT NOT NULL DEFAULT 0,
+      marks_obtained          DOUBLE NOT NULL DEFAULT 0,
+      max_marks               DOUBLE NOT NULL DEFAULT 0,
+      percentage              DOUBLE NOT NULL DEFAULT 0,
+      final_result            VARCHAR(64) NOT NULL,
+      completion_status       VARCHAR(64) NOT NULL DEFAULT 'completed',
+      test_settings_snapshot  LONGTEXT,
+      created_at              VARCHAR(64),
+      INDEX idx_ta_user_ts (user_id, attempt_timestamp),
+      INDEX idx_ta_cat (assessment_category)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS test_attempt_questions (
+      id                  VARCHAR(128) PRIMARY KEY,
+      attempt_id          VARCHAR(128) NOT NULL,
+      user_id             VARCHAR(128) NOT NULL,
+      question_index      INT NOT NULL DEFAULT 0,
+      question_id         VARCHAR(128),
+      question_text       LONGTEXT NOT NULL,
+      question_type       VARCHAR(64) NOT NULL DEFAULT 'mcq',
+      options_snapshot    LONGTEXT,
+      student_answer      LONGTEXT,
+      correct_answer      LONGTEXT,
+      result_status       VARCHAR(32) NOT NULL DEFAULT 'unanswered',
+      marks_obtained      DOUBLE NOT NULL DEFAULT 0,
+      max_marks           DOUBLE NOT NULL DEFAULT 1,
+      explanation         LONGTEXT,
+      ai_explanation      LONGTEXT,
+      created_at          VARCHAR(64),
+      INDEX idx_taq_attempt (attempt_id, question_index),
+      INDEX idx_taq_user (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS ai_token_usage_logs (
+      id                    VARCHAR(128) PRIMARY KEY,
+      user_id               VARCHAR(128) NOT NULL,
+      user_name             VARCHAR(191) NOT NULL,
+      user_role             VARCHAR(64) NOT NULL,
+      attempt_id            VARCHAR(128) NOT NULL,
+      attempt_question_id   VARCHAR(128) NOT NULL,
+      test_id               VARCHAR(128) NOT NULL,
+      assessment_category   VARCHAR(64) NOT NULL,
+      prompt_tokens         INT NOT NULL DEFAULT 0,
+      completion_tokens     INT NOT NULL DEFAULT 0,
+      total_tokens          INT NOT NULL DEFAULT 0,
+      provider_model        VARCHAR(128),
+      scope_key             VARCHAR(255) NOT NULL,
+      created_at            VARCHAR(64) NOT NULL,
+      INDEX idx_ait_user (user_id, user_role),
+      INDEX idx_ait_scope (scope_key),
+      INDEX idx_ait_attempt (attempt_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
 	await sql`CREATE OR REPLACE VIEW password_resets AS SELECT * FROM auth_otps WHERE type = 'PASSWORD_RESET'`;
 	await sql`CREATE OR REPLACE VIEW user_creation_otps AS SELECT * FROM auth_otps WHERE type = 'REGISTRATION'`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
@@ -16847,6 +17040,74 @@ async function initializeDatabase() {
   `;
 	await sql`CREATE INDEX IF NOT EXISTS idx_rv_cohort ON resource_vault_items(cohort)`;
 	await sql`CREATE INDEX IF NOT EXISTS idx_rv_category ON resource_vault_items(category)`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS test_attempts (
+      id                      TEXT PRIMARY KEY,
+      user_id                 TEXT NOT NULL,
+      user_name               TEXT NOT NULL,
+      test_id                 TEXT NOT NULL,
+      test_name               TEXT NOT NULL,
+      assessment_category     TEXT NOT NULL,
+      exam_standard           TEXT DEFAULT 'IELTS',
+      attempt_timestamp       TEXT NOT NULL,
+      total_questions         INTEGER NOT NULL DEFAULT 0,
+      correct_answers         INTEGER NOT NULL DEFAULT 0,
+      incorrect_answers       INTEGER NOT NULL DEFAULT 0,
+      unanswered_questions    INTEGER NOT NULL DEFAULT 0,
+      marks_obtained          DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_marks               DOUBLE PRECISION NOT NULL DEFAULT 0,
+      percentage              DOUBLE PRECISION NOT NULL DEFAULT 0,
+      final_result            TEXT NOT NULL,
+      completion_status       TEXT NOT NULL DEFAULT 'completed',
+      test_settings_snapshot  TEXT,
+      created_at              TEXT
+    )
+  `;
+	await sql`CREATE INDEX IF NOT EXISTS idx_ta_user_ts ON test_attempts(user_id, attempt_timestamp DESC)`;
+	await sql`CREATE INDEX IF NOT EXISTS idx_ta_cat ON test_attempts(assessment_category)`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS test_attempt_questions (
+      id                  TEXT PRIMARY KEY,
+      attempt_id          TEXT NOT NULL,
+      user_id             TEXT NOT NULL,
+      question_index      INTEGER NOT NULL DEFAULT 0,
+      question_id         TEXT,
+      question_text       TEXT NOT NULL,
+      question_type       TEXT NOT NULL DEFAULT 'mcq',
+      options_snapshot    TEXT,
+      student_answer      TEXT,
+      correct_answer      TEXT,
+      result_status       TEXT NOT NULL DEFAULT 'unanswered',
+      marks_obtained      DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_marks           DOUBLE PRECISION NOT NULL DEFAULT 1,
+      explanation         TEXT,
+      ai_explanation      TEXT,
+      created_at          TEXT
+    )
+  `;
+	await sql`CREATE INDEX IF NOT EXISTS idx_taq_attempt ON test_attempt_questions(attempt_id, question_index)`;
+	await sql`CREATE INDEX IF NOT EXISTS idx_taq_user ON test_attempt_questions(user_id)`;
+	await sql`
+    CREATE TABLE IF NOT EXISTS ai_token_usage_logs (
+      id                    TEXT PRIMARY KEY,
+      user_id               TEXT NOT NULL,
+      user_name             TEXT NOT NULL,
+      user_role             TEXT NOT NULL,
+      attempt_id            TEXT NOT NULL,
+      attempt_question_id   TEXT NOT NULL,
+      test_id               TEXT NOT NULL,
+      assessment_category   TEXT NOT NULL,
+      prompt_tokens         INTEGER NOT NULL DEFAULT 0,
+      completion_tokens     INTEGER NOT NULL DEFAULT 0,
+      total_tokens          INTEGER NOT NULL DEFAULT 0,
+      provider_model        TEXT,
+      scope_key             TEXT NOT NULL,
+      created_at            TEXT NOT NULL
+    )
+  `;
+	await sql`CREATE INDEX IF NOT EXISTS idx_ait_user ON ai_token_usage_logs(user_id, user_role)`;
+	await sql`CREATE INDEX IF NOT EXISTS idx_ait_scope ON ai_token_usage_logs(scope_key)`;
+	await sql`CREATE INDEX IF NOT EXISTS idx_ait_attempt ON ai_token_usage_logs(attempt_id)`;
 	await sql`CREATE OR REPLACE VIEW exams AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW mock_tests AS SELECT * FROM standard_tests WHERE test_type = 'mock'`;
 	await sql`CREATE OR REPLACE VIEW practice_tests AS SELECT * FROM standard_tests WHERE test_type = 'practice'`;
@@ -18662,6 +18923,233 @@ var DbStorage = {
 	deleteResourceVaultItem: async (id) => {
 		if (!isDbConfigured()) return;
 		await getSql()`DELETE FROM resource_vault_items WHERE id = ${id}`;
+	},
+	saveTestAttemptSnapshot: async (attempt, questions) => {
+		if (!isDbConfigured()) return;
+		const sql = getSql();
+		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO test_attempts (
+        id, user_id, user_name, test_id, test_name, assessment_category, exam_standard,
+        attempt_timestamp, total_questions, correct_answers, incorrect_answers, unanswered_questions,
+        marks_obtained, max_marks, percentage, final_result, completion_status, test_settings_snapshot, created_at
+      )
+      VALUES (
+        ${attempt.id}, ${attempt.userId}, ${attempt.userName}, ${attempt.testId}, ${attempt.testName},
+        ${attempt.assessmentCategory}, ${attempt.examStandard || "IELTS"}, ${attempt.attemptTimestamp},
+        ${attempt.totalQuestions}, ${attempt.correctAnswers}, ${attempt.incorrectAnswers}, ${attempt.unansweredQuestions},
+        ${attempt.marksObtained}, ${attempt.maxMarks}, ${attempt.percentage}, ${attempt.finalResult},
+        ${attempt.completionStatus || "completed"}, ${JSON.stringify(attempt.testSettingsSnapshot || {})}, ${nowIso}
+      )
+      ON CONFLICT (id) DO NOTHING
+    `;
+		for (const q of questions) {
+			const stuAnsStr = Array.isArray(q.studentAnswer) ? JSON.stringify(q.studentAnswer) : q.studentAnswer ?? "";
+			const corAnsStr = Array.isArray(q.correctAnswer) ? JSON.stringify(q.correctAnswer) : q.correctAnswer ?? "";
+			await sql`
+        INSERT INTO test_attempt_questions (
+          id, attempt_id, user_id, question_index, question_id, question_text, question_type,
+          options_snapshot, student_answer, correct_answer, result_status,
+          marks_obtained, max_marks, explanation, created_at
+        )
+        VALUES (
+          ${q.id}, ${attempt.id}, ${attempt.userId}, ${q.questionIndex}, ${q.questionId || ""},
+          ${q.questionText}, ${q.questionType || "mcq"}, ${JSON.stringify(q.optionsSnapshot || [])},
+          ${stuAnsStr}, ${corAnsStr}, ${q.resultStatus},
+          ${q.marksObtained}, ${q.maxMarks}, ${q.explanation || ""}, ${nowIso}
+        )
+        ON CONFLICT (id) DO NOTHING
+      `;
+		}
+	},
+	getTestAttemptsPaginated: async (params) => {
+		const page = Math.max(1, Number(params.page || 1));
+		const pageSize = Math.max(1, Math.min(50, Number(params.pageSize || 5)));
+		if (!isDbConfigured()) return {
+			items: [],
+			total: 0,
+			page,
+			pageSize,
+			totalPages: 1
+		};
+		const sql = getSql();
+		let whereFrag = sql`WHERE 1=1`;
+		if (params.userId) whereFrag = sql`${whereFrag} AND user_id = ${params.userId}`;
+		else if (Array.isArray(params.userIds) && params.userIds.length > 0) {
+			const ids = params.userIds;
+			let orFrag = sql`user_id = ${ids[0]}`;
+			for (let i = 1; i < ids.length; i++) orFrag = sql`${orFrag} OR user_id = ${ids[i]}`;
+			whereFrag = sql`${whereFrag} AND (${orFrag})`;
+		} else if (Array.isArray(params.userIds) && params.userIds.length === 0) return {
+			items: [],
+			total: 0,
+			page,
+			pageSize,
+			totalPages: 1
+		};
+		if (params.category && params.category !== "all") whereFrag = sql`${whereFrag} AND assessment_category = ${params.category}`;
+		const countRows = await sql`SELECT COUNT(*) AS cnt FROM test_attempts ${whereFrag}`;
+		const total = Number(countRows[0]?.cnt || 0);
+		const totalPages = Math.max(1, Math.ceil(total / pageSize));
+		const safePage = Math.min(page, totalPages);
+		const offset = (safePage - 1) * pageSize;
+		return {
+			items: (await sql`
+      SELECT * FROM test_attempts
+      ${whereFrag}
+      ORDER BY attempt_timestamp DESC, created_at DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    `).map((r) => ({
+				id: r.id,
+				userId: r.user_id,
+				userName: r.user_name,
+				testId: r.test_id,
+				testName: r.test_name,
+				assessmentCategory: r.assessment_category,
+				examStandard: r.exam_standard,
+				attemptTimestamp: r.attempt_timestamp,
+				totalQuestions: Number(r.total_questions || 0),
+				correctAnswers: Number(r.correct_answers || 0),
+				incorrectAnswers: Number(r.incorrect_answers || 0),
+				unansweredQuestions: Number(r.unanswered_questions || 0),
+				marksObtained: Number(r.marks_obtained || 0),
+				maxMarks: Number(r.max_marks || 0),
+				percentage: Number(r.percentage || 0),
+				finalResult: r.final_result,
+				completionStatus: r.completion_status,
+				testSettingsSnapshot: safeJsonParse(r.test_settings_snapshot, {}),
+				createdAt: r.created_at
+			})),
+			total,
+			page: safePage,
+			pageSize,
+			totalPages
+		};
+	},
+	getTestAttemptById: async (attemptId) => {
+		if (!isDbConfigured()) return null;
+		const sql = getSql();
+		const rows = await sql`SELECT * FROM test_attempts WHERE id = ${attemptId} LIMIT 1`;
+		if (!rows.length) return null;
+		const r = rows[0];
+		const qRows = await sql`
+      SELECT * FROM test_attempt_questions
+      WHERE attempt_id = ${attemptId}
+      ORDER BY question_index ASC
+    `;
+		const parseAns = (val) => {
+			if (typeof val !== "string") return val;
+			if (val.startsWith("[") && val.endsWith("]")) return safeJsonParse(val, val);
+			return val;
+		};
+		return {
+			attempt: {
+				id: r.id,
+				userId: r.user_id,
+				userName: r.user_name,
+				testId: r.test_id,
+				testName: r.test_name,
+				assessmentCategory: r.assessment_category,
+				examStandard: r.exam_standard,
+				attemptTimestamp: r.attempt_timestamp,
+				totalQuestions: Number(r.total_questions || 0),
+				correctAnswers: Number(r.correct_answers || 0),
+				incorrectAnswers: Number(r.incorrect_answers || 0),
+				unansweredQuestions: Number(r.unanswered_questions || 0),
+				marksObtained: Number(r.marks_obtained || 0),
+				maxMarks: Number(r.max_marks || 0),
+				percentage: Number(r.percentage || 0),
+				finalResult: r.final_result,
+				completionStatus: r.completion_status,
+				testSettingsSnapshot: safeJsonParse(r.test_settings_snapshot, {}),
+				createdAt: r.created_at
+			},
+			questions: qRows.map((q) => ({
+				id: q.id,
+				attemptId: q.attempt_id,
+				userId: q.user_id,
+				questionIndex: Number(q.question_index || 0),
+				questionId: q.question_id,
+				questionText: q.question_text,
+				questionType: q.question_type || "mcq",
+				optionsSnapshot: safeJsonParse(q.options_snapshot, []),
+				studentAnswer: parseAns(q.student_answer),
+				correctAnswer: parseAns(q.correct_answer),
+				resultStatus: q.result_status,
+				marksObtained: Number(q.marks_obtained || 0),
+				maxMarks: Number(q.max_marks || 1),
+				explanation: q.explanation,
+				aiExplanation: q.ai_explanation ? safeJsonParse(q.ai_explanation, q.ai_explanation) : null,
+				createdAt: q.created_at
+			}))
+		};
+	},
+	saveAttemptQuestionAiExplanation: async (attemptQuestionId, aiExplanation) => {
+		if (!isDbConfigured()) return;
+		await getSql()`
+      UPDATE test_attempt_questions
+      SET ai_explanation = ${typeof aiExplanation === "string" ? aiExplanation : JSON.stringify(aiExplanation)}
+      WHERE id = ${attemptQuestionId}
+    `;
+	},
+	recordAiTokenUsage: async (entry) => {
+		if (!isDbConfigured()) return;
+		const sql = getSql();
+		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      INSERT INTO ai_token_usage_logs (
+        id, user_id, user_name, user_role, attempt_id, attempt_question_id,
+        test_id, assessment_category, prompt_tokens, completion_tokens,
+        total_tokens, provider_model, scope_key, created_at
+      )
+      VALUES (
+        ${entry.id}, ${entry.userId}, ${entry.userName}, ${entry.userRole}, ${entry.attemptId},
+        ${entry.attemptQuestionId}, ${entry.testId}, ${entry.assessmentCategory},
+        ${entry.promptTokens}, ${entry.completionTokens}, ${entry.totalTokens},
+        ${entry.providerModel}, ${entry.scopeKey}, ${nowIso}
+      )
+    `;
+	},
+	getAiTokenUsageSum: async (scopeKey) => {
+		if (!isDbConfigured()) return 0;
+		const rows = await getSql()`
+      SELECT COALESCE(SUM(total_tokens), 0) AS used
+      FROM ai_token_usage_logs
+      WHERE scope_key = ${scopeKey}
+    `;
+		return Number(rows[0]?.used || 0);
+	},
+	getAiTokenUsageLogs: async (filter) => {
+		if (!isDbConfigured()) return [];
+		const sql = getSql();
+		let whereFrag = sql`WHERE 1=1`;
+		if (filter?.userId) whereFrag = sql`${whereFrag} AND user_id = ${filter.userId}`;
+		if (filter?.userRole) whereFrag = sql`${whereFrag} AND user_role = ${filter.userRole}`;
+		if (filter?.assessmentCategory) whereFrag = sql`${whereFrag} AND assessment_category = ${filter.assessmentCategory}`;
+		if (filter?.testId) whereFrag = sql`${whereFrag} AND test_id = ${filter.testId}`;
+		if (filter?.attemptId) whereFrag = sql`${whereFrag} AND attempt_id = ${filter.attemptId}`;
+		const lim = Math.max(1, Math.min(500, Number(filter?.limit || 200)));
+		return (await sql`
+      SELECT * FROM ai_token_usage_logs
+      ${whereFrag}
+      ORDER BY created_at DESC
+      LIMIT ${lim}
+    `).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			userName: r.user_name,
+			userRole: r.user_role,
+			attemptId: r.attempt_id,
+			attemptQuestionId: r.attempt_question_id,
+			testId: r.test_id,
+			assessmentCategory: r.assessment_category,
+			promptTokens: Number(r.prompt_tokens || 0),
+			completionTokens: Number(r.completion_tokens || 0),
+			totalTokens: Number(r.total_tokens || 0),
+			providerModel: r.provider_model,
+			scopeKey: r.scope_key,
+			createdAt: r.created_at
+		}));
 	}
 };
 // server/scheduler.ts
@@ -25545,6 +26033,687 @@ serverApp.post("/api/ocr/recognize", async (req, res) => {
 		res.status(500).json({
 			success: false,
 			error: err?.message || "OCR recognition failed."
+		});
+	}
+});
+var DEFAULT_AI_REVIEW_TOKEN_LIMITS = {
+	enabled: true,
+	scope: "per_user_per_test",
+	defaultNewTestLimit: 4e3,
+	limits: {
+		quiz: {
+			student: 3e3,
+			parent: 3e3,
+			teacher: 5e3
+		},
+		sample_test: {
+			student: 5e3,
+			parent: 4e3,
+			teacher: 7e3
+		},
+		mock_test: {
+			student: 8e3,
+			parent: 6e3,
+			teacher: 1e4
+		}
+	},
+	testOverrides: {}
+};
+async function getAiReviewTokenLimitsConfig() {
+	try {
+		const cfg = await DbStorage.getConfiguration("ai_review_token_limits");
+		if (cfg && typeof cfg === "object") return {
+			enabled: cfg.enabled !== void 0 ? Boolean(cfg.enabled) : true,
+			scope: cfg.scope || "per_user_per_test",
+			defaultNewTestLimit: Number(cfg.defaultNewTestLimit || 4e3),
+			limits: {
+				quiz: {
+					student: Number(cfg.limits?.quiz?.student ?? 3e3),
+					parent: Number(cfg.limits?.quiz?.parent ?? 3e3),
+					teacher: Number(cfg.limits?.quiz?.teacher ?? 5e3)
+				},
+				sample_test: {
+					student: Number(cfg.limits?.sample_test?.student ?? 5e3),
+					parent: Number(cfg.limits?.sample_test?.parent ?? 4e3),
+					teacher: Number(cfg.limits?.sample_test?.teacher ?? 7e3)
+				},
+				mock_test: {
+					student: Number(cfg.limits?.mock_test?.student ?? 8e3),
+					parent: Number(cfg.limits?.mock_test?.parent ?? 6e3),
+					teacher: Number(cfg.limits?.mock_test?.teacher ?? 1e4)
+				}
+			},
+			testOverrides: cfg.testOverrides && typeof cfg.testOverrides === "object" ? cfg.testOverrides : {}
+		};
+	} catch {}
+	return { ...DEFAULT_AI_REVIEW_TOKEN_LIMITS };
+}
+function computeTokenScopeKey(cfg, userId, userRole, category, testId, attemptId) {
+	const role = userRole.toLowerCase();
+	const cat = category.toLowerCase();
+	if (cfg.scope === "per_attempt") return `${userId}:${role}:${cat}:${attemptId}`;
+	if (cfg.scope === "per_period") return `${userId}:${role}:${cat}:${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}`;
+	return `${userId}:${role}:${cat}:${testId}`;
+}
+function resolveTokenLimitForRequest(cfg, userRole, category, testId) {
+	if (!cfg.enabled || userRole === "admin") return 1e6;
+	if (cfg.testOverrides && typeof cfg.testOverrides[testId] === "number" && cfg.testOverrides[testId] > 0) return cfg.testOverrides[testId];
+	const catKey = [
+		"quiz",
+		"sample_test",
+		"mock_test"
+	].includes(category) ? category : "sample_test";
+	const roleKey = [
+		"student",
+		"parent",
+		"teacher"
+	].includes(userRole) ? userRole : "student";
+	return cfg.limits[catKey]?.[roleKey] ?? cfg.defaultNewTestLimit ?? 4e3;
+}
+var aiTokenScopeLocks = /* @__PURE__ */ new Map();
+async function withScopeLock(scopeKey, fn) {
+	const prev = aiTokenScopeLocks.get(scopeKey) || Promise.resolve();
+	let release;
+	const next = new Promise((resolve) => {
+		release = resolve;
+	});
+	aiTokenScopeLocks.set(scopeKey, prev.then(() => next));
+	await prev;
+	try {
+		return await fn();
+	} finally {
+		release();
+		if (aiTokenScopeLocks.get(scopeKey) === next) aiTokenScopeLocks.delete(scopeKey);
+	}
+}
+async function resolveReviewActor(req) {
+	if (req.user) return {
+		id: req.user.id,
+		name: req.user.name,
+		role: req.user.role
+	};
+	const resolved = await resolveOcrRequestUser(req);
+	if (resolved.userId && resolved.userId !== "guest_browser") {
+		const dbUser = await DbStorage.getUserById(resolved.userId);
+		if (dbUser) return {
+			id: dbUser.id,
+			name: dbUser.name,
+			role: dbUser.role
+		};
+		return {
+			id: resolved.userId,
+			name: resolved.userName,
+			role: resolved.userRole
+		};
+	}
+	return null;
+}
+async function authorizeStudentAccess(actor, targetStudentId) {
+	if (!actor) return {
+		allowed: false,
+		status: 401,
+		error: "Authentication required to access student attempt records."
+	};
+	if (actor.role === "admin") return {
+		allowed: true,
+		status: 200
+	};
+	if (actor.role === "student") {
+		if (actor.id !== targetStudentId) return {
+			allowed: false,
+			status: 403,
+			error: "Students can only access their own test attempts."
+		};
+		return {
+			allowed: true,
+			status: 200
+		};
+	}
+	if (actor.role === "parent" || actor.role === "teacher") {
+		const linksMap = await getUserStudentLinksMap();
+		if (!(Array.isArray(linksMap[actor.id]) ? linksMap[actor.id] : []).includes(targetStudentId)) return {
+			allowed: false,
+			status: 403,
+			error: "You are not authorized to access unlinked student attempts."
+		};
+		return {
+			allowed: true,
+			status: 200
+		};
+	}
+	return {
+		allowed: false,
+		status: 403,
+		error: "Access denied."
+	};
+}
+serverApp.post("/api/review/attempts", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		const body = req.body || {};
+		const targetUserId = body.userId || actor?.id;
+		if (!targetUserId) {
+			res.status(401).json({
+				success: false,
+				error: "Authentication required to save test attempt."
+			});
+			return;
+		}
+		if (actor && actor.role !== "admin" && actor.id !== targetUserId) {
+			res.status(403).json({
+				success: false,
+				error: "Cannot submit attempt for another user."
+			});
+			return;
+		}
+		const attemptId = body.id || `att_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+		const attemptTimestamp = body.attemptTimestamp || (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+		const questions = Array.isArray(body.questions) ? body.questions : [];
+		await DbStorage.saveTestAttemptSnapshot({
+			id: attemptId,
+			userId: targetUserId,
+			userName: body.userName || actor?.name || "Student",
+			testId: String(body.testId || "unknown_test"),
+			testName: String(body.testName || "Untitled Assessment"),
+			assessmentCategory: [
+				"quiz",
+				"sample_test",
+				"mock_test"
+			].includes(body.assessmentCategory) ? body.assessmentCategory : "sample_test",
+			examStandard: body.examStandard || "IELTS",
+			attemptTimestamp,
+			totalQuestions: Number(body.totalQuestions ?? questions.length),
+			correctAnswers: Number(body.correctAnswers ?? 0),
+			incorrectAnswers: Number(body.incorrectAnswers ?? 0),
+			unansweredQuestions: Number(body.unansweredQuestions ?? 0),
+			marksObtained: Number(body.marksObtained ?? 0),
+			maxMarks: Number(body.maxMarks ?? Math.max(1, questions.length)),
+			percentage: Number(body.percentage ?? 0),
+			finalResult: String(body.finalResult || "Completed"),
+			completionStatus: String(body.completionStatus || "completed"),
+			testSettingsSnapshot: body.testSettingsSnapshot || {}
+		}, questions.map((q, idx) => ({
+			id: q.id || `${attemptId}_q_${idx + 1}`,
+			questionIndex: Number(q.questionIndex ?? idx + 1),
+			questionId: String(q.questionId || `q_${idx + 1}`),
+			questionText: String(q.questionText || ""),
+			questionType: q.questionType || "mcq",
+			optionsSnapshot: Array.isArray(q.optionsSnapshot) ? q.optionsSnapshot : [],
+			studentAnswer: q.studentAnswer ?? "",
+			correctAnswer: q.correctAnswer ?? "",
+			resultStatus: [
+				"correct",
+				"incorrect",
+				"unanswered"
+			].includes(q.resultStatus) ? q.resultStatus : "unanswered",
+			marksObtained: Number(q.marksObtained ?? 0),
+			maxMarks: Number(q.maxMarks ?? 1),
+			explanation: String(q.explanation || "")
+		})));
+		res.status(201).json({
+			success: true,
+			attemptId
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to save test attempt snapshot."
+		});
+	}
+});
+serverApp.get("/api/review/attempts", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		if (!actor) {
+			res.status(401).json({
+				success: false,
+				error: "Authentication required."
+			});
+			return;
+		}
+		const requestedStudentId = String(req.query.studentId || "").trim();
+		const category = String(req.query.category || "all").trim();
+		const page = Math.max(1, Number(req.query.page || 1));
+		const pageSize = Math.max(1, Math.min(20, Number(req.query.pageSize || 5)));
+		if (actor.role === "student") {
+			if (requestedStudentId && requestedStudentId !== actor.id) {
+				res.status(403).json({
+					success: false,
+					error: "Students can only view their own attempt history."
+				});
+				return;
+			}
+			const data = await DbStorage.getTestAttemptsPaginated({
+				userId: actor.id,
+				category,
+				page,
+				pageSize
+			});
+			res.json({
+				success: true,
+				...data
+			});
+			return;
+		}
+		if (actor.role === "parent" || actor.role === "teacher") {
+			const linksMap = await getUserStudentLinksMap();
+			const linkedIds = Array.isArray(linksMap[actor.id]) ? linksMap[actor.id] : [];
+			if (requestedStudentId && requestedStudentId !== "all") {
+				if (!linkedIds.includes(requestedStudentId)) {
+					res.status(403).json({
+						success: false,
+						error: "You are not authorized to view this student."
+					});
+					return;
+				}
+				const data = await DbStorage.getTestAttemptsPaginated({
+					userId: requestedStudentId,
+					category,
+					page,
+					pageSize
+				});
+				res.json({
+					success: true,
+					...data
+				});
+				return;
+			}
+			const data = await DbStorage.getTestAttemptsPaginated({
+				userIds: linkedIds,
+				category,
+				page,
+				pageSize
+			});
+			res.json({
+				success: true,
+				...data
+			});
+			return;
+		}
+		const data = await DbStorage.getTestAttemptsPaginated({
+			userId: requestedStudentId && requestedStudentId !== "all" ? requestedStudentId : void 0,
+			category,
+			page,
+			pageSize
+		});
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to fetch attempt history."
+		});
+	}
+});
+serverApp.get("/api/review/attempts/:attemptId", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		const attemptId = String(req.params.attemptId || "").trim();
+		const detail = await DbStorage.getTestAttemptById(attemptId);
+		if (!detail) {
+			res.status(404).json({
+				success: false,
+				error: "Test attempt not found."
+			});
+			return;
+		}
+		const authz = await authorizeStudentAccess(actor, detail.attempt.userId);
+		if (!authz.allowed) {
+			res.status(authz.status).json({
+				success: false,
+				error: authz.error
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			...detail
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load attempt review."
+		});
+	}
+});
+serverApp.get("/api/review/token-allowance", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		if (!actor) {
+			res.status(401).json({
+				success: false,
+				error: "Authentication required."
+			});
+			return;
+		}
+		const category = String(req.query.category || "sample_test");
+		const testId = String(req.query.testId || "");
+		const attemptId = String(req.query.attemptId || "");
+		const cfg = await getAiReviewTokenLimitsConfig();
+		const tokenLimit = resolveTokenLimitForRequest(cfg, actor.role, category, testId);
+		const scopeKey = computeTokenScopeKey(cfg, actor.id, actor.role, category, testId, attemptId);
+		const usedTokens = await DbStorage.getAiTokenUsageSum(scopeKey);
+		const remainingTokens = Math.max(0, tokenLimit - usedTokens);
+		res.json({
+			success: true,
+			enabled: cfg.enabled,
+			scope: cfg.scope,
+			scopeKey,
+			usedTokens,
+			tokenLimit,
+			remainingTokens,
+			exhausted: cfg.enabled && actor.role !== "admin" && remainingTokens <= 0
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to check token allowance."
+		});
+	}
+});
+serverApp.post("/api/review/ai-explain", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		if (!actor) {
+			res.status(401).json({
+				success: false,
+				error: "Authentication required to use AI Question Assistant."
+			});
+			return;
+		}
+		const { attemptId, attemptQuestionId, followUpPrompt } = req.body || {};
+		if (!attemptId || !attemptQuestionId) {
+			res.status(400).json({
+				success: false,
+				error: "attemptId and attemptQuestionId are required."
+			});
+			return;
+		}
+		const detail = await DbStorage.getTestAttemptById(String(attemptId));
+		if (!detail) {
+			res.status(404).json({
+				success: false,
+				error: "Historical test attempt not found."
+			});
+			return;
+		}
+		const authz = await authorizeStudentAccess(actor, detail.attempt.userId);
+		if (!authz.allowed) {
+			res.status(authz.status).json({
+				success: false,
+				error: authz.error
+			});
+			return;
+		}
+		const question = detail.questions.find((q) => q.id === attemptQuestionId);
+		if (!question) {
+			res.status(404).json({
+				success: false,
+				error: "Question snapshot not found in this attempt."
+			});
+			return;
+		}
+		const cfg = await getAiReviewTokenLimitsConfig();
+		const category = detail.attempt.assessmentCategory || "sample_test";
+		const testId = detail.attempt.testId || "";
+		const scopeKey = computeTokenScopeKey(cfg, actor.id, actor.role, category, testId, detail.attempt.id);
+		const tokenLimit = resolveTokenLimitForRequest(cfg, actor.role, category, testId);
+		const outcome = await withScopeLock(scopeKey, async () => {
+			const usedBefore = await DbStorage.getAiTokenUsageSum(scopeKey);
+			const remainingBefore = Math.max(0, tokenLimit - usedBefore);
+			if (cfg.enabled && actor.role !== "admin" && remainingBefore <= 0) return {
+				exhausted: true,
+				usedTokens: usedBefore,
+				remainingTokens: 0,
+				tokenLimit
+			};
+			const optsList = Array.isArray(question.optionsSnapshot) ? question.optionsSnapshot : [];
+			const stuAnsText = Array.isArray(question.studentAnswer) ? question.studentAnswer.join(", ") : String(question.studentAnswer || "Unanswered");
+			const corAnsText = Array.isArray(question.correctAnswer) ? question.correctAnswer.join(", ") : String(question.correctAnswer || "");
+			const promptText = [
+				`You are EduBridge AI Pedagogical Tutor helping a ${actor.role.toUpperCase()} review an actual historical assessment question.`,
+				`Assessment: "${detail.attempt.testName}" (${category}, ${detail.attempt.examStandard || "Standard"})`,
+				`Question: "${question.questionText}"`,
+				optsList.length > 0 ? `Options: ${optsList.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" | ")}` : "",
+				`Student's Submitted Answer: "${stuAnsText}" (Result: ${question.resultStatus})`,
+				`Official Correct Answer: "${corAnsText}"`,
+				followUpPrompt ? `Specific ${actor.role} follow-up request: "${String(followUpPrompt)}"` : "",
+				"",
+				"Provide a clear, structured 7-part response directly grounded in THIS exact question and answers:",
+				"1. Clear Explanation of the Correct Answer",
+				"2. Why the Student Answer Was Incorrect (or how to improve / confirm mastery if correct/unanswered)",
+				"3. Why the Other Options Are Incorrect",
+				"4. Underlying Concept & Subject Knowledge",
+				"5. Step-by-Step Solution / Reasoning",
+				"6. Additional Learning Guidance & Worked Example",
+				"7. How to Avoid Similar Mistakes in Future Attempts"
+			].filter(Boolean).join("\n");
+			let explanationText = "";
+			let promptTokens = Math.ceil(promptText.length / 4);
+			let completionTokens = 280;
+			let providerModel = "edubridge-pedagogical-fallback";
+			const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+			if (apiKey) for (const m of ["gemini-2.5-flash", "gemini-2.0-flash"]) try {
+				const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						contents: [{ parts: [{ text: promptText }] }],
+						generationConfig: {
+							temperature: .3,
+							maxOutputTokens: 900
+						}
+					})
+				});
+				if (gRes.ok) {
+					const gData = await gRes.json();
+					const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text;
+					if (text && typeof text === "string") {
+						explanationText = text.trim();
+						providerModel = m;
+						const usage = gData?.usageMetadata;
+						if (usage) {
+							promptTokens = Number(usage.promptTokenCount || promptTokens);
+							completionTokens = Number(usage.candidatesTokenCount || Math.ceil(explanationText.length / 4));
+						} else completionTokens = Math.ceil(explanationText.length / 4);
+						break;
+					}
+				}
+			} catch {}
+			if (!explanationText) {
+				const otherOpts = optsList.filter((o) => o.trim().toLowerCase() !== corAnsText.trim().toLowerCase());
+				explanationText = [
+					`1. Clear Explanation of the Correct Answer:\nThe official correct answer is "${corAnsText}". ${question.explanation || "It directly satisfies the core requirement and evidence in the question."}`,
+					`2. Analysis of Student's Submitted Answer ("${stuAnsText}"):\n${question.resultStatus === "correct" ? "The student selected the exact right answer, demonstrating solid comprehension of this item." : question.resultStatus === "unanswered" ? "This question was left unanswered. In timed assessments, eliminating clearly wrong distractors first helps recover marks even under time pressure." : `The selected answer "${stuAnsText}" does not align with the key evidence in "${question.questionText}", whereas "${corAnsText}" directly answers the prompt.`}`,
+					`3. Why Other Options Are Incorrect:\n${otherOpts.length > 0 ? otherOpts.map((o) => `• "${o}": Distractor that either contradicts the prompt, narrows/overstates the claim, or misses the required condition.`).join("\n") : "Alternative responses miss the primary criteria specified in the assessment rubric."}`,
+					`4. Underlying Concept & Subject Knowledge:\nThis item evaluates ${detail.attempt.examStandard || "Standard"} ${category.replace("_", " ")} comprehension in "${detail.attempt.testName}".`,
+					`5. Step-by-Step Solution:\nStep 1: Identify the key constraint in "${question.questionText}".\nStep 2: Compare each candidate option against the evidence.\nStep 3: Confirm "${corAnsText}" is the only option fully supported.`,
+					`6. Additional Learning Guidance & Example:\nPractice paraphrasing the question stem into your own words before scanning the options, then verify why distractors fail.`,
+					`7. How to Avoid Similar Mistakes:\nDouble-check qualifiers (e.g., primary, only, always, except) and review flagged/unanswered items before final submission.`
+				].join("\n\n");
+				completionTokens = Math.ceil(explanationText.length / 4);
+			}
+			const totalTokens = promptTokens + completionTokens;
+			await DbStorage.recordAiTokenUsage({
+				id: `ait_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+				userId: actor.id,
+				userName: actor.name,
+				userRole: actor.role,
+				attemptId: detail.attempt.id,
+				attemptQuestionId: question.id,
+				testId,
+				assessmentCategory: category,
+				promptTokens,
+				completionTokens,
+				totalTokens,
+				providerModel,
+				scopeKey
+			});
+			await DbStorage.saveAttemptQuestionAiExplanation(question.id, {
+				text: explanationText,
+				model: providerModel,
+				generatedByRole: actor.role,
+				generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+			});
+			const usedAfter = usedBefore + totalTokens;
+			return {
+				exhausted: false,
+				explanation: explanationText,
+				providerModel,
+				tokensUsed: totalTokens,
+				usedTokens: usedAfter,
+				remainingTokens: Math.max(0, tokenLimit - usedAfter),
+				tokenLimit
+			};
+		});
+		if (outcome.exhausted) {
+			res.status(429).json({
+				success: false,
+				exhausted: true,
+				error: `Your AI explanation token allowance (${outcome.tokenLimit} tokens) for this ${category.replace("_", " ")} assessment has been exhausted. Your original attempt, answers, results, and official explanations remain fully accessible.`,
+				usedTokens: outcome.usedTokens,
+				remainingTokens: 0,
+				tokenLimit: outcome.tokenLimit
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			...outcome
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "AI explanation failed."
+		});
+	}
+});
+serverApp.get("/api/admin/ai-review-limits", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		if (actor && actor.role !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin role required."
+			});
+			return;
+		}
+		const config = await getAiReviewTokenLimitsConfig();
+		res.json({
+			success: true,
+			config
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load AI review limits."
+		});
+	}
+});
+serverApp.post("/api/admin/ai-review-limits", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		if (!actor || actor.role !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Only administrators can update AI review token limits."
+			});
+			return;
+		}
+		const incoming = req.body || {};
+		const current = await getAiReviewTokenLimitsConfig();
+		const updated = {
+			enabled: incoming.enabled !== void 0 ? Boolean(incoming.enabled) : current.enabled,
+			scope: [
+				"per_user_per_test",
+				"per_attempt",
+				"per_period"
+			].includes(incoming.scope) ? incoming.scope : current.scope,
+			defaultNewTestLimit: Math.max(100, Number(incoming.defaultNewTestLimit ?? current.defaultNewTestLimit)),
+			limits: {
+				quiz: {
+					student: Math.max(0, Number(incoming.limits?.quiz?.student ?? current.limits.quiz.student)),
+					parent: Math.max(0, Number(incoming.limits?.quiz?.parent ?? current.limits.quiz.parent)),
+					teacher: Math.max(0, Number(incoming.limits?.quiz?.teacher ?? current.limits.quiz.teacher))
+				},
+				sample_test: {
+					student: Math.max(0, Number(incoming.limits?.sample_test?.student ?? current.limits.sample_test.student)),
+					parent: Math.max(0, Number(incoming.limits?.sample_test?.parent ?? current.limits.sample_test.parent)),
+					teacher: Math.max(0, Number(incoming.limits?.sample_test?.teacher ?? current.limits.sample_test.teacher))
+				},
+				mock_test: {
+					student: Math.max(0, Number(incoming.limits?.mock_test?.student ?? current.limits.mock_test.student)),
+					parent: Math.max(0, Number(incoming.limits?.mock_test?.parent ?? current.limits.mock_test.parent)),
+					teacher: Math.max(0, Number(incoming.limits?.mock_test?.teacher ?? current.limits.mock_test.teacher))
+				}
+			},
+			testOverrides: incoming.testOverrides && typeof incoming.testOverrides === "object" ? incoming.testOverrides : current.testOverrides
+		};
+		await DbStorage.setConfiguration("ai_review_token_limits", updated, "ai_limits", "Admin-configurable AI review token limits by assessment category and role", actor.id);
+		res.json({
+			success: true,
+			config: updated
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to save AI review limits."
+		});
+	}
+});
+serverApp.get("/api/admin/ai-token-usage", authenticateTokenOptional, async (req, res) => {
+	try {
+		const actor = await resolveReviewActor(req);
+		if (!actor || actor.role !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Only administrators can monitor AI token consumption."
+			});
+			return;
+		}
+		const logs = await DbStorage.getAiTokenUsageLogs({
+			userId: req.query.userId ? String(req.query.userId) : void 0,
+			userRole: req.query.userRole ? String(req.query.userRole) : void 0,
+			assessmentCategory: req.query.assessmentCategory ? String(req.query.assessmentCategory) : void 0,
+			testId: req.query.testId ? String(req.query.testId) : void 0,
+			attemptId: req.query.attemptId ? String(req.query.attemptId) : void 0,
+			limit: Number(req.query.limit || 200)
+		});
+		const cfg = await getAiReviewTokenLimitsConfig();
+		const byScope = /* @__PURE__ */ new Map();
+		for (const l of logs) {
+			const limit = resolveTokenLimitForRequest(cfg, l.userRole, l.assessmentCategory, l.testId);
+			const prev = byScope.get(l.scopeKey) || {
+				scopeKey: l.scopeKey,
+				userId: l.userId,
+				userName: l.userName,
+				userRole: l.userRole,
+				assessmentCategory: l.assessmentCategory,
+				testId: l.testId,
+				usedTokens: 0,
+				limit,
+				exhausted: false
+			};
+			prev.usedTokens += l.totalTokens;
+			prev.exhausted = cfg.enabled && l.userRole !== "admin" && prev.usedTokens >= limit;
+			byScope.set(l.scopeKey, prev);
+		}
+		const scopes = Array.from(byScope.values());
+		const exhaustedScopes = scopes.filter((s) => s.exhausted);
+		const totalTokensConsumed = logs.reduce((acc, l) => acc + l.totalTokens, 0);
+		res.json({
+			success: true,
+			logs,
+			scopes,
+			exhaustedScopes,
+			totalTokensConsumed
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load AI token usage."
 		});
 	}
 });

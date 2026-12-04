@@ -265,6 +265,47 @@ export const VocabularyQuiz: React.FC<VocabularyQuizProps> = ({
       });
       StorageService.recordBatchQuestionAttempts(questionAttempts);
 
+      // Save full historical quiz snapshot to test_attempts + test_attempt_questions
+      const quizSnapQuestions = userAnswers.map((ans, idx) => {
+        const question = cohortQuestions.find((q) => q.id === ans.questionId) || cohortQuestions[idx];
+        const hasAns = Boolean(String(ans.selected || '').trim());
+        return {
+          questionIndex: idx + 1,
+          questionId: question?.id || `vq_${idx + 1}`,
+          questionText: question?.prompt || `Vocabulary Word Assessment #${idx + 1}`,
+          questionType: 'mcq' as const,
+          optionsSnapshot: question?.options || [],
+          studentAnswer: hasAns ? ans.selected : '',
+          correctAnswer: question?.correctAnswer || '',
+          resultStatus: (!hasAns ? 'unanswered' : ans.isCorrect ? 'correct' : 'incorrect') as 'correct' | 'incorrect' | 'unanswered',
+          marksObtained: ans.isCorrect ? 1 : 0,
+          maxMarks: 1,
+          explanation: question?.explanation || 'Assessed against cohort lexicon standards.'
+        };
+      });
+      const unansQuiz = quizSnapQuestions.filter((q) => q.resultStatus === 'unanswered').length;
+      apiService.review
+        .saveAttempt({
+          userId: profile?.id || 'usr_student_01',
+          userName: profile?.name || 'Student',
+          testId: `vocab_quiz_${selectedCohort}_${activeCategoryInfo.id || 'general'}`,
+          testName: `Vocabulary Quiz: ${activeCategoryInfo.name}`,
+          assessmentCategory: 'quiz',
+          examStandard: 'Vocabulary',
+          attemptTimestamp: nowTimestamp,
+          totalQuestions: quizSnapQuestions.length,
+          correctAnswers: correct,
+          incorrectAnswers: Math.max(0, total - correct - unansQuiz),
+          unansweredQuestions: unansQuiz,
+          marksObtained: correct,
+          maxMarks: Math.max(1, total),
+          percentage: accuracy,
+          finalResult: accuracy >= 60 ? 'Pass' : 'Needs Review',
+          completionStatus: 'completed',
+          questions: quizSnapQuestions
+        })
+        .catch(() => {});
+
       // Record quiz activity to user timeline
       StorageService.recordUserActivity({
         id: `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,

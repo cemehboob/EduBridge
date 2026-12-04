@@ -1439,5 +1439,74 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'guide_attempt_history_ai_review',
+    title: 'Test Attempt History, Historical Snapshots & AI Question Assistant',
+    category: 'Exam Prep & Security',
+    icon: 'FileCheck',
+    minRole: 'student',
+    summary: 'How students, parents, and teachers review Quizzes, Sample Tests, and Mock Tests with 5-per-page descending pagination, immutable historical snapshots, and on-demand AI explanations.',
+    keywords: ['attempt history', 'historical snapshot', 'ai assistant', 'pagination', 'parent review', 'teacher review'],
+    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
+    screenshotCaption: 'My Attempts & AI-Assisted Question Review with immutable historical snapshots and 5-per-page pagination.',
+    contentSections: [
+      {
+        heading: '1. Student Attempt History & 5-Record Server Pagination',
+        text: 'Students can open My Attempts & AI Review from the Activity Timeline to inspect every completed Quiz, Sample Test, and Mock Test.',
+        steps: [
+          'Attempts are sorted by date and time in descending order (newest at the top) with server-side pagination showing 5 attempts per page.',
+          'Each attempt row displays Test Name, Category, Date & Time, Total Questions, Correct, Incorrect, Unanswered, Marks Obtained / Max Marks, Percentage, Final Result, and Completion Status.',
+          'Use Previous/Next and page numbers to access older attempts without slowing down the page.'
+        ]
+      },
+      {
+        heading: '2. Immutable Historical Question & Answer Snapshots',
+        text: 'When a student submits a Quiz, Sample Test, or Mock Test, EduBridge stores a permanent snapshot of the original questions, options, student answers, official correct answers, and scoring.',
+        steps: [
+          'Even if a teacher or administrator later edits the test or changes an answer key, historical attempts always display the exact questions and official answers from the date of the attempt.',
+          'MCQ reviews highlight the student\'s selected option, the official correct option(s) (including multi-answer MCQs), and clearly mark any unanswered questions.',
+          'Reviewing an attempt never modifies its original score or result.'
+        ]
+      },
+      {
+        heading: '3. Optional AI Question Review Assistant (Students, Parents & Teachers)',
+        text: 'To control AI token expenditure, AI explanations are user-initiated on demand rather than auto-generated for every question.',
+        steps: [
+          'Click Ask AI Assistant next to any question to receive a 7-part contextual breakdown: correct answer explanation, why the student\'s answer was incorrect, why other options fail, underlying concept, step-by-step solution, worked example, and mistake-prevention tips.',
+          'Parents can review linked children\'s attempts (5 per page) and ask AI for guidance; Teachers can review assigned students\' attempts and ask AI for follow-up clarifications.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'guide_admin_ai_token_limits',
+    title: 'Admin AI Token Limits & Consumption Monitoring',
+    category: 'Admin & Cloud Ops',
+    icon: 'Shield',
+    minRole: 'admin',
+    summary: 'How administrators configure category-by-role AI review token limits, enforce backend allowances, and monitor real-time token consumption.',
+    keywords: ['ai token limits', 'token monitoring', 'admin governance', 'quiz limit', 'mock test limit'],
+    screenshotUrl: '/assets/guide/admin_infrastructure_schedulers.jpg',
+    screenshotCaption: 'Admin AI Usage / Review Token Limits matrix and real-time token consumption monitor.',
+    contentSections: [
+      {
+        heading: '1. Configuring Category & Role Token Allowances',
+        text: 'In Admin Cluster → AI Models, the AI Usage / Review Token Limits panel gives administrators granular control over AI spending.',
+        steps: [
+          'Configure independent token allowances for Quiz, Sample Test, and Mock Test across Student, Parent, and Teacher roles.',
+          'Choose the enforcement scope policy: Per User Per Test, Per Attempt, or Per User Per Day (Assessment Period).',
+          'Set a default token limit for newly created tests and add individual test-level overrides without affecting historical test results.'
+        ]
+      },
+      {
+        heading: '2. Backend Enforcement & Consumption Monitoring',
+        text: 'Token allowances are strictly enforced on the backend before calling the AI provider, with concurrency locking to prevent parallel requests from exceeding limits.',
+        steps: [
+          'When a user\'s allowance is exhausted, AI Assistant requests return a clear notice while keeping original attempts, answers, results, and official explanations accessible.',
+          'Monitor live token usage in the AI Token Consumption Monitor filtered by user, role, category, test, or attempt, and view users who have exhausted their allocated allowance.'
+        ]
+      }
+    ]
   }
 ];

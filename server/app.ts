@@ -3045,6 +3045,653 @@ serverApp.post('/api/ocr/recognize', async (req: Request, res: Response) => {
   }
 });
 
+// ==================== TEST ATTEMPT HISTORY, SNAPSHOT REVIEW & AI TOKEN LIMITS ====================
+export interface AiReviewTokenLimitsConfig {
+  enabled: boolean;
+  scope: 'per_user_per_test' | 'per_attempt' | 'per_period';
+  defaultNewTestLimit: number;
+  limits: {
+    quiz: { student: number; parent: number; teacher: number };
+    sample_test: { student: number; parent: number; teacher: number };
+    mock_test: { student: number; parent: number; teacher: number };
+  };
+  testOverrides: Record<string, number>;
+}
+
+const DEFAULT_AI_REVIEW_TOKEN_LIMITS: AiReviewTokenLimitsConfig = {
+  enabled: true,
+  scope: 'per_user_per_test',
+  defaultNewTestLimit: 4000,
+  limits: {
+    quiz: { student: 3000, parent: 3000, teacher: 5000 },
+    sample_test: { student: 5000, parent: 4000, teacher: 7000 },
+    mock_test: { student: 8000, parent: 6000, teacher: 10000 }
+  },
+  testOverrides: {}
+};
+
+async function getAiReviewTokenLimitsConfig(): Promise<AiReviewTokenLimitsConfig> {
+  try {
+    const cfg = await DbStorage.getConfiguration('ai_review_token_limits');
+    if (cfg && typeof cfg === 'object') {
+      return {
+        enabled: cfg.enabled !== undefined ? Boolean(cfg.enabled) : true,
+        scope: cfg.scope || 'per_user_per_test',
+        defaultNewTestLimit: Number(cfg.defaultNewTestLimit || 4000),
+        limits: {
+          quiz: {
+            student: Number(cfg.limits?.quiz?.student ?? 3000),
+            parent: Number(cfg.limits?.quiz?.parent ?? 3000),
+            teacher: Number(cfg.limits?.quiz?.teacher ?? 5000)
+          },
+          sample_test: {
+            student: Number(cfg.limits?.sample_test?.student ?? 5000),
+            parent: Number(cfg.limits?.sample_test?.parent ?? 4000),
+            teacher: Number(cfg.limits?.sample_test?.teacher ?? 7000)
+          },
+          mock_test: {
+            student: Number(cfg.limits?.mock_test?.student ?? 8000),
+            parent: Number(cfg.limits?.mock_test?.parent ?? 6000),
+            teacher: Number(cfg.limits?.mock_test?.teacher ?? 10000)
+          }
+        },
+        testOverrides: cfg.testOverrides && typeof cfg.testOverrides === 'object' ? cfg.testOverrides : {}
+      };
+    }
+  } catch {}
+  return { ...DEFAULT_AI_REVIEW_TOKEN_LIMITS };
+}
+
+function computeTokenScopeKey(
+  cfg: AiReviewTokenLimitsConfig,
+  userId: string,
+  userRole: string,
+  category: string,
+  testId: string,
+  attemptId: string
+): string {
+  const role = userRole.toLowerCase();
+  const cat = category.toLowerCase();
+  if (cfg.scope === 'per_attempt') {
+    return `${userId}:${role}:${cat}:${attemptId}`;
+  }
+  if (cfg.scope === 'per_period') {
+    const dayKey = new Date().toISOString().slice(0, 10);
+    return `${userId}:${role}:${cat}:${dayKey}`;
+  }
+  return `${userId}:${role}:${cat}:${testId}`;
+}
+
+function resolveTokenLimitForRequest(
+  cfg: AiReviewTokenLimitsConfig,
+  userRole: string,
+  category: string,
+  testId: string
+): number {
+  if (!cfg.enabled || userRole === 'admin') return 1_000_000;
+  if (cfg.testOverrides && typeof cfg.testOverrides[testId] === 'number' && cfg.testOverrides[testId] > 0) {
+    return cfg.testOverrides[testId];
+  }
+  const catKey = (['quiz', 'sample_test', 'mock_test'].includes(category) ? category : 'sample_test') as
+    | 'quiz'
+    | 'sample_test'
+    | 'mock_test';
+  const roleKey = (['student', 'parent', 'teacher'].includes(userRole) ? userRole : 'student') as
+    | 'student'
+    | 'parent'
+    | 'teacher';
+  return cfg.limits[catKey]?.[roleKey] ?? cfg.defaultNewTestLimit ?? 4000;
+}
+
+const aiTokenScopeLocks = new Map<string, Promise<void>>();
+async function withScopeLock<T>(scopeKey: string, fn: () => Promise<T>): Promise<T> {
+  const prev = aiTokenScopeLocks.get(scopeKey) || Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  aiTokenScopeLocks.set(scopeKey, prev.then(() => next));
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (aiTokenScopeLocks.get(scopeKey) === next) {
+      aiTokenScopeLocks.delete(scopeKey);
+    }
+  }
+}
+
+async function resolveReviewActor(req: AuthenticatedRequest): Promise<{ id: string; name: string; role: string } | null> {
+  if (req.user) {
+    return { id: req.user.id, name: req.user.name, role: req.user.role };
+  }
+  const resolved = await resolveOcrRequestUser(req);
+  if (resolved.userId && resolved.userId !== 'guest_browser') {
+    const dbUser = await DbStorage.getUserById(resolved.userId);
+    if (dbUser) {
+      return { id: dbUser.id, name: dbUser.name, role: dbUser.role };
+    }
+    return { id: resolved.userId, name: resolved.userName, role: resolved.userRole };
+  }
+  return null;
+}
+
+async function authorizeStudentAccess(
+  actor: { id: string; role: string } | null,
+  targetStudentId: string
+): Promise<{ allowed: boolean; status: number; error?: string }> {
+  if (!actor) {
+    return { allowed: false, status: 401, error: 'Authentication required to access student attempt records.' };
+  }
+  if (actor.role === 'admin') {
+    return { allowed: true, status: 200 };
+  }
+  if (actor.role === 'student') {
+    if (actor.id !== targetStudentId) {
+      return { allowed: false, status: 403, error: 'Students can only access their own test attempts.' };
+    }
+    return { allowed: true, status: 200 };
+  }
+  if (actor.role === 'parent' || actor.role === 'teacher') {
+    const linksMap = await getUserStudentLinksMap();
+    const linkedIds = Array.isArray(linksMap[actor.id]) ? linksMap[actor.id] : [];
+    if (!linkedIds.includes(targetStudentId)) {
+      return { allowed: false, status: 403, error: 'You are not authorized to access unlinked student attempts.' };
+    }
+    return { allowed: true, status: 200 };
+  }
+  return { allowed: false, status: 403, error: 'Access denied.' };
+}
+
+// 1. Save full historical test attempt snapshot (attempt + questions + options + official answers)
+serverApp.post('/api/review/attempts', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    const body = req.body || {};
+    const targetUserId = body.userId || actor?.id;
+    if (!targetUserId) {
+      res.status(401).json({ success: false, error: 'Authentication required to save test attempt.' });
+      return;
+    }
+    if (actor && actor.role !== 'admin' && actor.id !== targetUserId) {
+      res.status(403).json({ success: false, error: 'Cannot submit attempt for another user.' });
+      return;
+    }
+
+    const attemptId = body.id || `att_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const attemptTimestamp = body.attemptTimestamp || new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const questions = Array.isArray(body.questions) ? body.questions : [];
+
+    await DbStorage.saveTestAttemptSnapshot(
+      {
+        id: attemptId,
+        userId: targetUserId,
+        userName: body.userName || actor?.name || 'Student',
+        testId: String(body.testId || 'unknown_test'),
+        testName: String(body.testName || 'Untitled Assessment'),
+        assessmentCategory: (['quiz', 'sample_test', 'mock_test'].includes(body.assessmentCategory)
+          ? body.assessmentCategory
+          : 'sample_test') as 'quiz' | 'sample_test' | 'mock_test',
+        examStandard: body.examStandard || 'IELTS',
+        attemptTimestamp,
+        totalQuestions: Number(body.totalQuestions ?? questions.length),
+        correctAnswers: Number(body.correctAnswers ?? 0),
+        incorrectAnswers: Number(body.incorrectAnswers ?? 0),
+        unansweredQuestions: Number(body.unansweredQuestions ?? 0),
+        marksObtained: Number(body.marksObtained ?? 0),
+        maxMarks: Number(body.maxMarks ?? Math.max(1, questions.length)),
+        percentage: Number(body.percentage ?? 0),
+        finalResult: String(body.finalResult || 'Completed'),
+        completionStatus: String(body.completionStatus || 'completed'),
+        testSettingsSnapshot: body.testSettingsSnapshot || {}
+      },
+      questions.map((q: any, idx: number) => ({
+        id: q.id || `${attemptId}_q_${idx + 1}`,
+        questionIndex: Number(q.questionIndex ?? idx + 1),
+        questionId: String(q.questionId || `q_${idx + 1}`),
+        questionText: String(q.questionText || ''),
+        questionType: (q.questionType || 'mcq') as 'mcq' | 'multi_mcq' | 'written' | 'speaking',
+        optionsSnapshot: Array.isArray(q.optionsSnapshot) ? q.optionsSnapshot : [],
+        studentAnswer: q.studentAnswer ?? '',
+        correctAnswer: q.correctAnswer ?? '',
+        resultStatus: (['correct', 'incorrect', 'unanswered'].includes(q.resultStatus)
+          ? q.resultStatus
+          : 'unanswered') as 'correct' | 'incorrect' | 'unanswered',
+        marksObtained: Number(q.marksObtained ?? 0),
+        maxMarks: Number(q.maxMarks ?? 1),
+        explanation: String(q.explanation || '')
+      }))
+    );
+
+    res.status(201).json({ success: true, attemptId });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to save test attempt snapshot.' });
+  }
+});
+
+// 2. Server-side paginated attempt history (5 per page default, descending) with strict RBAC
+serverApp.get('/api/review/attempts', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    if (!actor) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+
+    const requestedStudentId = String(req.query.studentId || '').trim();
+    const category = String(req.query.category || 'all').trim();
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.max(1, Math.min(20, Number(req.query.pageSize || 5)));
+
+    if (actor.role === 'student') {
+      if (requestedStudentId && requestedStudentId !== actor.id) {
+        res.status(403).json({ success: false, error: 'Students can only view their own attempt history.' });
+        return;
+      }
+      const data = await DbStorage.getTestAttemptsPaginated({ userId: actor.id, category, page, pageSize });
+      res.json({ success: true, ...data });
+      return;
+    }
+
+    if (actor.role === 'parent' || actor.role === 'teacher') {
+      const linksMap = await getUserStudentLinksMap();
+      const linkedIds = Array.isArray(linksMap[actor.id]) ? linksMap[actor.id] : [];
+      if (requestedStudentId && requestedStudentId !== 'all') {
+        if (!linkedIds.includes(requestedStudentId)) {
+          res.status(403).json({ success: false, error: 'You are not authorized to view this student.' });
+          return;
+        }
+        const data = await DbStorage.getTestAttemptsPaginated({ userId: requestedStudentId, category, page, pageSize });
+        res.json({ success: true, ...data });
+        return;
+      }
+      const data = await DbStorage.getTestAttemptsPaginated({ userIds: linkedIds, category, page, pageSize });
+      res.json({ success: true, ...data });
+      return;
+    }
+
+    // Admin
+    const data = await DbStorage.getTestAttemptsPaginated({
+      userId: requestedStudentId && requestedStudentId !== 'all' ? requestedStudentId : undefined,
+      category,
+      page,
+      pageSize
+    });
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to fetch attempt history.' });
+  }
+});
+
+// 3. Detailed historical attempt & question-by-question review with strict RBAC
+serverApp.get('/api/review/attempts/:attemptId', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    const attemptId = String(req.params.attemptId || '').trim();
+    const detail = await DbStorage.getTestAttemptById(attemptId);
+    if (!detail) {
+      res.status(404).json({ success: false, error: 'Test attempt not found.' });
+      return;
+    }
+    const authz = await authorizeStudentAccess(actor, detail.attempt.userId);
+    if (!authz.allowed) {
+      res.status(authz.status).json({ success: false, error: authz.error });
+      return;
+    }
+    res.json({ success: true, ...detail });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load attempt review.' });
+  }
+});
+
+// 4. Token allowance check for user + role + assessment
+serverApp.get('/api/review/token-allowance', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    if (!actor) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+    const category = String(req.query.category || 'sample_test');
+    const testId = String(req.query.testId || '');
+    const attemptId = String(req.query.attemptId || '');
+    const cfg = await getAiReviewTokenLimitsConfig();
+    const tokenLimit = resolveTokenLimitForRequest(cfg, actor.role, category, testId);
+    const scopeKey = computeTokenScopeKey(cfg, actor.id, actor.role, category, testId, attemptId);
+    const usedTokens = await DbStorage.getAiTokenUsageSum(scopeKey);
+    const remainingTokens = Math.max(0, tokenLimit - usedTokens);
+    res.json({
+      success: true,
+      enabled: cfg.enabled,
+      scope: cfg.scope,
+      scopeKey,
+      usedTokens,
+      tokenLimit,
+      remainingTokens,
+      exhausted: cfg.enabled && actor.role !== 'admin' && remainingTokens <= 0
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to check token allowance.' });
+  }
+});
+
+// 5. AI-Assisted Question Explanation (RBAC + concurrency-safe backend token enforcement)
+serverApp.post('/api/review/ai-explain', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    if (!actor) {
+      res.status(401).json({ success: false, error: 'Authentication required to use AI Question Assistant.' });
+      return;
+    }
+
+    const { attemptId, attemptQuestionId, followUpPrompt } = req.body || {};
+    if (!attemptId || !attemptQuestionId) {
+      res.status(400).json({ success: false, error: 'attemptId and attemptQuestionId are required.' });
+      return;
+    }
+
+    const detail = await DbStorage.getTestAttemptById(String(attemptId));
+    if (!detail) {
+      res.status(404).json({ success: false, error: 'Historical test attempt not found.' });
+      return;
+    }
+
+    const authz = await authorizeStudentAccess(actor, detail.attempt.userId);
+    if (!authz.allowed) {
+      res.status(authz.status).json({ success: false, error: authz.error });
+      return;
+    }
+
+    const question = detail.questions.find((q: any) => q.id === attemptQuestionId);
+    if (!question) {
+      res.status(404).json({ success: false, error: 'Question snapshot not found in this attempt.' });
+      return;
+    }
+
+    const cfg = await getAiReviewTokenLimitsConfig();
+    const category = detail.attempt.assessmentCategory || 'sample_test';
+    const testId = detail.attempt.testId || '';
+    const scopeKey = computeTokenScopeKey(cfg, actor.id, actor.role, category, testId, detail.attempt.id);
+    const tokenLimit = resolveTokenLimitForRequest(cfg, actor.role, category, testId);
+
+    const outcome = await withScopeLock(scopeKey, async () => {
+      const usedBefore = await DbStorage.getAiTokenUsageSum(scopeKey);
+      const remainingBefore = Math.max(0, tokenLimit - usedBefore);
+      if (cfg.enabled && actor.role !== 'admin' && remainingBefore <= 0) {
+        return {
+          exhausted: true,
+          usedTokens: usedBefore,
+          remainingTokens: 0,
+          tokenLimit
+        };
+      }
+
+      const optsList: string[] = Array.isArray(question.optionsSnapshot) ? question.optionsSnapshot : [];
+      const stuAnsText = Array.isArray(question.studentAnswer)
+        ? question.studentAnswer.join(', ')
+        : String(question.studentAnswer || 'Unanswered');
+      const corAnsText = Array.isArray(question.correctAnswer)
+        ? question.correctAnswer.join(', ')
+        : String(question.correctAnswer || '');
+
+      const promptText = [
+        `You are EduBridge AI Pedagogical Tutor helping a ${actor.role.toUpperCase()} review an actual historical assessment question.`,
+        `Assessment: "${detail.attempt.testName}" (${category}, ${detail.attempt.examStandard || 'Standard'})`,
+        `Question: "${question.questionText}"`,
+        optsList.length > 0 ? `Options: ${optsList.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(' | ')}` : '',
+        `Student's Submitted Answer: "${stuAnsText}" (Result: ${question.resultStatus})`,
+        `Official Correct Answer: "${corAnsText}"`,
+        followUpPrompt ? `Specific ${actor.role} follow-up request: "${String(followUpPrompt)}"` : '',
+        '',
+        'Provide a clear, structured 7-part response directly grounded in THIS exact question and answers:',
+        '1. Clear Explanation of the Correct Answer',
+        '2. Why the Student Answer Was Incorrect (or how to improve / confirm mastery if correct/unanswered)',
+        '3. Why the Other Options Are Incorrect',
+        '4. Underlying Concept & Subject Knowledge',
+        '5. Step-by-Step Solution / Reasoning',
+        '6. Additional Learning Guidance & Worked Example',
+        '7. How to Avoid Similar Mistakes in Future Attempts'
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      let explanationText = '';
+      let promptTokens = Math.ceil(promptText.length / 4);
+      let completionTokens = 280;
+      let providerModel = 'edubridge-pedagogical-fallback';
+
+      const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+      if (apiKey) {
+        const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        for (const m of models) {
+          try {
+            const gRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: promptText }] }],
+                  generationConfig: { temperature: 0.3, maxOutputTokens: 900 }
+                })
+              }
+            );
+            if (gRes.ok) {
+              const gData: any = await gRes.json();
+              const text = gData?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (text && typeof text === 'string') {
+                explanationText = text.trim();
+                providerModel = m;
+                const usage = gData?.usageMetadata;
+                if (usage) {
+                  promptTokens = Number(usage.promptTokenCount || promptTokens);
+                  completionTokens = Number(usage.candidatesTokenCount || Math.ceil(explanationText.length / 4));
+                } else {
+                  completionTokens = Math.ceil(explanationText.length / 4);
+                }
+                break;
+              }
+            }
+          } catch {}
+        }
+      }
+
+      if (!explanationText) {
+        const otherOpts = optsList.filter(
+          (o) => o.trim().toLowerCase() !== corAnsText.trim().toLowerCase()
+        );
+        explanationText = [
+          `1. Clear Explanation of the Correct Answer:\nThe official correct answer is "${corAnsText}". ${question.explanation || 'It directly satisfies the core requirement and evidence in the question.'}`,
+          `2. Analysis of Student's Submitted Answer ("${stuAnsText}"):\n${
+            question.resultStatus === 'correct'
+              ? 'The student selected the exact right answer, demonstrating solid comprehension of this item.'
+              : question.resultStatus === 'unanswered'
+                ? 'This question was left unanswered. In timed assessments, eliminating clearly wrong distractors first helps recover marks even under time pressure.'
+                : `The selected answer "${stuAnsText}" does not align with the key evidence in "${question.questionText}", whereas "${corAnsText}" directly answers the prompt.`
+          }`,
+          `3. Why Other Options Are Incorrect:\n${
+            otherOpts.length > 0
+              ? otherOpts.map((o) => `• "${o}": Distractor that either contradicts the prompt, narrows/overstates the claim, or misses the required condition.`).join('\n')
+              : 'Alternative responses miss the primary criteria specified in the assessment rubric.'
+          }`,
+          `4. Underlying Concept & Subject Knowledge:\nThis item evaluates ${detail.attempt.examStandard || 'Standard'} ${category.replace('_', ' ')} comprehension in "${detail.attempt.testName}".`,
+          `5. Step-by-Step Solution:\nStep 1: Identify the key constraint in "${question.questionText}".\nStep 2: Compare each candidate option against the evidence.\nStep 3: Confirm "${corAnsText}" is the only option fully supported.`,
+          `6. Additional Learning Guidance & Example:\nPractice paraphrasing the question stem into your own words before scanning the options, then verify why distractors fail.`,
+          `7. How to Avoid Similar Mistakes:\nDouble-check qualifiers (e.g., primary, only, always, except) and review flagged/unanswered items before final submission.`
+        ].join('\n\n');
+        completionTokens = Math.ceil(explanationText.length / 4);
+      }
+
+      const totalTokens = promptTokens + completionTokens;
+      await DbStorage.recordAiTokenUsage({
+        id: `ait_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        userId: actor.id,
+        userName: actor.name,
+        userRole: actor.role,
+        attemptId: detail.attempt.id,
+        attemptQuestionId: question.id,
+        testId,
+        assessmentCategory: category,
+        promptTokens,
+        completionTokens,
+        totalTokens,
+        providerModel,
+        scopeKey
+      });
+
+      await DbStorage.saveAttemptQuestionAiExplanation(question.id, {
+        text: explanationText,
+        model: providerModel,
+        generatedByRole: actor.role,
+        generatedAt: new Date().toISOString()
+      });
+
+      const usedAfter = usedBefore + totalTokens;
+      return {
+        exhausted: false,
+        explanation: explanationText,
+        providerModel,
+        tokensUsed: totalTokens,
+        usedTokens: usedAfter,
+        remainingTokens: Math.max(0, tokenLimit - usedAfter),
+        tokenLimit
+      };
+    });
+
+    if (outcome.exhausted) {
+      res.status(429).json({
+        success: false,
+        exhausted: true,
+        error: `Your AI explanation token allowance (${outcome.tokenLimit} tokens) for this ${category.replace('_', ' ')} assessment has been exhausted. Your original attempt, answers, results, and official explanations remain fully accessible.`,
+        usedTokens: outcome.usedTokens,
+        remainingTokens: 0,
+        tokenLimit: outcome.tokenLimit
+      });
+      return;
+    }
+
+    res.json({ success: true, ...outcome });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'AI explanation failed.' });
+  }
+});
+
+// 6. Admin AI Review Token Limits Configuration
+serverApp.get('/api/admin/ai-review-limits', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    if (actor && actor.role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin role required.' });
+      return;
+    }
+    const config = await getAiReviewTokenLimitsConfig();
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load AI review limits.' });
+  }
+});
+
+serverApp.post('/api/admin/ai-review-limits', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    if (!actor || actor.role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Only administrators can update AI review token limits.' });
+      return;
+    }
+    const incoming = req.body || {};
+    const current = await getAiReviewTokenLimitsConfig();
+    const updated: AiReviewTokenLimitsConfig = {
+      enabled: incoming.enabled !== undefined ? Boolean(incoming.enabled) : current.enabled,
+      scope: ['per_user_per_test', 'per_attempt', 'per_period'].includes(incoming.scope)
+        ? incoming.scope
+        : current.scope,
+      defaultNewTestLimit: Math.max(100, Number(incoming.defaultNewTestLimit ?? current.defaultNewTestLimit)),
+      limits: {
+        quiz: {
+          student: Math.max(0, Number(incoming.limits?.quiz?.student ?? current.limits.quiz.student)),
+          parent: Math.max(0, Number(incoming.limits?.quiz?.parent ?? current.limits.quiz.parent)),
+          teacher: Math.max(0, Number(incoming.limits?.quiz?.teacher ?? current.limits.quiz.teacher))
+        },
+        sample_test: {
+          student: Math.max(0, Number(incoming.limits?.sample_test?.student ?? current.limits.sample_test.student)),
+          parent: Math.max(0, Number(incoming.limits?.sample_test?.parent ?? current.limits.sample_test.parent)),
+          teacher: Math.max(0, Number(incoming.limits?.sample_test?.teacher ?? current.limits.sample_test.teacher))
+        },
+        mock_test: {
+          student: Math.max(0, Number(incoming.limits?.mock_test?.student ?? current.limits.mock_test.student)),
+          parent: Math.max(0, Number(incoming.limits?.mock_test?.parent ?? current.limits.mock_test.parent)),
+          teacher: Math.max(0, Number(incoming.limits?.mock_test?.teacher ?? current.limits.mock_test.teacher))
+        }
+      },
+      testOverrides:
+        incoming.testOverrides && typeof incoming.testOverrides === 'object'
+          ? incoming.testOverrides
+          : current.testOverrides
+    };
+    await DbStorage.setConfiguration(
+      'ai_review_token_limits',
+      updated,
+      'ai_limits',
+      'Admin-configurable AI review token limits by assessment category and role',
+      actor.id
+    );
+    res.json({ success: true, config: updated });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to save AI review limits.' });
+  }
+});
+
+// 7. Admin AI Token Consumption Monitoring
+serverApp.get('/api/admin/ai-token-usage', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = await resolveReviewActor(req);
+    if (!actor || actor.role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Only administrators can monitor AI token consumption.' });
+      return;
+    }
+    const logs = await DbStorage.getAiTokenUsageLogs({
+      userId: req.query.userId ? String(req.query.userId) : undefined,
+      userRole: req.query.userRole ? String(req.query.userRole) : undefined,
+      assessmentCategory: req.query.assessmentCategory ? String(req.query.assessmentCategory) : undefined,
+      testId: req.query.testId ? String(req.query.testId) : undefined,
+      attemptId: req.query.attemptId ? String(req.query.attemptId) : undefined,
+      limit: Number(req.query.limit || 200)
+    });
+    const cfg = await getAiReviewTokenLimitsConfig();
+    const byScope = new Map<string, { scopeKey: string; userId: string; userName: string; userRole: string; assessmentCategory: string; testId: string; usedTokens: number; limit: number; exhausted: boolean }>();
+    for (const l of logs) {
+      const limit = resolveTokenLimitForRequest(cfg, l.userRole, l.assessmentCategory, l.testId);
+      const prev = byScope.get(l.scopeKey) || {
+        scopeKey: l.scopeKey,
+        userId: l.userId,
+        userName: l.userName,
+        userRole: l.userRole,
+        assessmentCategory: l.assessmentCategory,
+        testId: l.testId,
+        usedTokens: 0,
+        limit,
+        exhausted: false
+      };
+      prev.usedTokens += l.totalTokens;
+      prev.exhausted = cfg.enabled && l.userRole !== 'admin' && prev.usedTokens >= limit;
+      byScope.set(l.scopeKey, prev);
+    }
+    const scopes = Array.from(byScope.values());
+    const exhaustedScopes = scopes.filter((s) => s.exhausted);
+    const totalTokensConsumed = logs.reduce((acc, l) => acc + l.totalTokens, 0);
+    res.json({
+      success: true,
+      logs,
+      scopes,
+      exhaustedScopes,
+      totalTokensConsumed
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load AI token usage.' });
+  }
+});
+
 // Global Express error handler: prevent any route error from crashing the serverless worker
 serverApp.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error('[EduBridge Server Error]:', err);

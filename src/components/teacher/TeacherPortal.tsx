@@ -19,6 +19,7 @@ import { StorageService } from '../../services/storage';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkManager';
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
+import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 
 interface TeacherPortalProps {
   assignments: CourseAssignment[];
@@ -263,14 +264,22 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
             ? linkedStudents
             : linkedStudents.filter((s) => s.id === selectedStudentId)
           ).map((st) => (
-            <StudentTestReviewPanel
-              key={`review_${st.id}`}
-              studentId={st.id}
-              studentName={st.name}
-              activities={st.activities || []}
-              questionAttempts={st.questionAttempts}
-              writtenResponses={st.writtenResponses}
-            />
+            <div key={`review_wrap_${st.id}`} className="space-y-6">
+              <TestAttemptHistoryReview
+                studentId={st.id}
+                studentName={st.name}
+                viewerRole="teacher"
+                title={`${st.name}'s Attempt History & AI Question Assistant`}
+              />
+              <StudentTestReviewPanel
+                key={`review_${st.id}`}
+                studentId={st.id}
+                studentName={st.name}
+                activities={st.activities || []}
+                questionAttempts={st.questionAttempts}
+                writtenResponses={st.writtenResponses}
+              />
+            </div>
           ))}
         </div>
       )}

@@ -32,6 +32,7 @@ import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { ShowAttemptModal } from '../common/ShowAttemptModal';
 import { PaginationBar } from '../common/PaginationBar';
+import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { getActivityQuestionStats } from '../../utils/activityStats';
 import { formatLocalDateTime, getLocalDateKey, parseUtcAwareDate } from '../../utils/dateTime';
 
@@ -56,7 +57,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
 }) => {
   const [filterType, setFilterType] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'table' | 'cards' | 'questions'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'cards' | 'questions' | 'attempts'>('table');
   const [selectedDateFilter, setSelectedDateFilter] = useState<string | null>(null);
   const [activeGraphFilter, setActiveGraphFilter] = useState<{
     label: string;
@@ -1059,10 +1060,32 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
               <HelpCircle className="w-3.5 h-3.5 text-indigo-600" />
               <span>Questions Log ({filteredQuestionAttempts.length})</span>
             </button>
+            <button
+              onClick={() => {
+                sound.playClick();
+                setViewMode('attempts');
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                viewMode === 'attempts'
+                  ? 'bg-indigo-600 text-white shadow-2xs'
+                  : 'text-indigo-700 hover:bg-indigo-50'
+              }`}
+              title="Detailed Attempt History, Question Review & AI Assistant"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>My Attempts &amp; AI Review</span>
+            </button>
           </div>
         </div>
 
-        {viewMode === 'questions' ? (
+        {viewMode === 'attempts' ? (
+          <TestAttemptHistoryReview
+            studentId={currentUser?.id || profile?.id}
+            studentName={currentUser?.name || profile?.name}
+            viewerRole="student"
+            title="My Attempts & AI-Assisted Question Review"
+          />
+        ) : viewMode === 'questions' ? (
           /* High-Density Practice Questions & Answers Attempt History Table */
           filteredQuestionAttempts.length > 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
@@ -1230,6 +1253,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                           </div>
                           {(() => {
                             const qStats = getActivityQuestionStats(act);
+                            if (qStats.total <= 0) return null;
                             return (
                               <div className="flex flex-wrap items-center gap-1.5 mt-1.5 pt-1 border-t border-slate-100">
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200/80 text-[10px] font-bold" title="Total number of questions">
@@ -1353,6 +1377,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
 
                       {(() => {
                         const qStats = getActivityQuestionStats(act);
+                        if (qStats.total <= 0) return null;
                         return (
                           <div className="flex flex-wrap items-center gap-1.5 py-0.5">
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200/80 text-[10px] font-bold" title="Total number of questions">
