@@ -4788,7 +4788,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   required
                   value={newUserName}
                   onChange={(e) => setNewUserName(e.target.value)}
-                  placeholder="e.g. Jordan Lee"
+                  placeholder="e.g. Ejaz Mehboob"
                   className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -4822,7 +4822,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                       setNewUserUsername(val);
                       setNewUserUsernameManuallyEdited(val.trim().length > 0);
                     }}
-                    placeholder={newUserName ? newUserName.toLowerCase().replace(/\s+/g, '.') : 'jordan.lee'}
+                    placeholder={newUserName ? newUserName.toLowerCase().replace(/\s+/g, '.') : 'ejaz.mehboob'}
                     className={`w-full pl-7 pr-3 py-2.5 rounded-xl border text-xs focus:ring-2 font-mono ${
                       newUserUsernameStatus.state === 'invalid'
                         ? 'border-rose-400 focus:ring-rose-500 bg-rose-50/40'
@@ -4874,7 +4874,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   required
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
-                  placeholder="jordan@edubridge.org"
+                  placeholder="ejaz.mehboob@helpandeducate.com"
                   className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
