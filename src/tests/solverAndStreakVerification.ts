@@ -3272,8 +3272,8 @@ async function runTests() {
   }
 
   console.log('\nTest 104: Verifying Login Log Stats Fix, Historical Attempt Snapshots, 5-Page Pagination, RBAC & AI Token Limits...');
-  const { getActivityQuestionStats: getActQStats104 } = await import('../utils/activityStats');
-  const loginStats = getActQStats104({
+  const { getActivityQuestionStats: getActQStats104, isAppInteractionActivity: isAppInt104 } = await import('../utils/activityStats');
+  const loginActSample = {
     id: 'act_login_test',
     userId: 'usr_test',
     userName: 'Test User',
@@ -3284,7 +3284,9 @@ async function runTests() {
     xpEarned: 0,
     timestamp: '2026-12-04 10:00:00',
     status: 'completed'
-  } as any);
+  } as any;
+  const loginStats = getActQStats104(loginActSample);
+  const actBoard104 = fs.readFileSync(path.join(process.cwd(), 'src/components/student/ActivityBoardView.tsx'), 'utf-8');
   const dbSrc104 = fs.readFileSync(path.join(process.cwd(), 'server/db.ts'), 'utf-8');
   const appSrc104 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
   const migSql104 = fs.readFileSync(path.join(process.cwd(), 'database/add_test_review_ai_limits_mysql.sql'), 'utf-8');
@@ -3293,6 +3295,8 @@ async function runTests() {
   const guideSrc104 = fs.readFileSync(path.join(process.cwd(), 'src/data/userManagementData.ts'), 'utf-8');
 
   const test104Ok =
+    isAppInt104(loginActSample) === true &&
+    actBoard104.includes('isAppInteractionActivity(act)') &&
     loginStats.total === 0 &&
     loginStats.attempted === 0 &&
     loginStats.correct === 0 &&

@@ -1,6 +1,14 @@
 import { UserActivityRecord } from '../types';
 import { StorageService } from '../services/storage';
 
+export const isAppInteractionActivity = (act: UserActivityRecord): boolean => {
+  const nonStudyTypes = ['auth', 'admin_action', 'system_job'];
+  return (
+    nonStudyTypes.includes(String(act.type || '').toLowerCase()) ||
+    String(act.category || '').toLowerCase() === 'auth'
+  );
+};
+
 export const getActivityQuestionStats = (act: UserActivityRecord) => {
   const nonAssessmentTypes = ['auth', 'admin_action', 'system_job', 'study_task', 'daily_schedule', 'career_cv'];
   if (

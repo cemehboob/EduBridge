@@ -33,7 +33,7 @@ import { StorageService } from '../../services/storage';
 import { ShowAttemptModal } from '../common/ShowAttemptModal';
 import { PaginationBar } from '../common/PaginationBar';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
-import { getActivityQuestionStats } from '../../utils/activityStats';
+import { getActivityQuestionStats, isAppInteractionActivity } from '../../utils/activityStats';
 import { formatLocalDateTime, getLocalDateKey, parseUtcAwareDate } from '../../utils/dateTime';
 
 export { getActivityQuestionStats };
@@ -1301,38 +1301,48 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
 
                         {/* Status */}
                         <td className="py-2.5 px-4 text-center align-middle whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>Completed</span>
-                          </span>
+                          {isAppInteractionActivity(act) ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                              <span>App Session</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>Completed</span>
+                            </span>
+                          )}
                         </td>
 
-                        {/* Actions: Show My Attempt & Perform Again */}
+                        {/* Actions: Show My Attempt & Perform Again (only for study/test activities) */}
                         <td className="py-2.5 px-4 text-right align-middle whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => {
-                                sound.playClick();
-                                setSelectedAttemptForModal(act);
-                              }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 font-bold text-[11px] transition-all cursor-pointer shadow-2xs"
-                              title={`Show complete historical attempt for ${act.title}`}
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>Show My Attempt</span>
-                            </button>
-                            <button
-                              onClick={() => {
-                                sound.playClick();
-                                onReplayActivity(act);
-                              }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 font-bold text-[11px] transition-all cursor-pointer shadow-2xs group/btn"
-                              title={`Perform activity again: ${act.title}`}
-                            >
-                              <RotateCcw className="w-3 h-3 group-hover/btn:-rotate-90 transition-transform duration-300" />
-                              <span>Perform Again</span>
-                            </button>
-                          </div>
+                          {isAppInteractionActivity(act) ? (
+                            <span className="text-[11px] text-slate-400 font-medium italic">Session Logged</span>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => {
+                                  sound.playClick();
+                                  setSelectedAttemptForModal(act);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 font-bold text-[11px] transition-all cursor-pointer shadow-2xs"
+                                title={`Show complete historical attempt for ${act.title}`}
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>Show My Attempt</span>
+                              </button>
+                              <button
+                                onClick={() => {
+                                  sound.playClick();
+                                  onReplayActivity(act);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 hover:border-indigo-600 font-bold text-[11px] transition-all cursor-pointer shadow-2xs group/btn"
+                                title={`Perform activity again: ${act.title}`}
+                              >
+                                <RotateCcw className="w-3 h-3 group-hover/btn:-rotate-90 transition-transform duration-300" />
+                                <span>Perform Again</span>
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1422,39 +1432,47 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
                           </span>
                         )}
 
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[9px] bg-emerald-50/70 px-1.5 py-0.5 rounded">
-                          <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-                          <span>Completed</span>
-                        </span>
+                        {isAppInteractionActivity(act) ? (
+                          <span className="inline-flex items-center gap-1 text-slate-500 font-bold text-[9px] bg-slate-100 px-1.5 py-0.5 rounded">
+                            <span>App Session</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[9px] bg-emerald-50/70 px-1.5 py-0.5 rounded">
+                            <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
+                            <span>Completed</span>
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Right Actions: Show My Attempt & Perform Again */}
-                  <div className="shrink-0 flex items-center gap-2 self-end md:self-center">
-                    <button
-                      onClick={() => {
-                        sound.playClick();
-                        setSelectedAttemptForModal(act);
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 font-bold text-xs transition-all shadow-2xs cursor-pointer"
-                      title={`Show complete historical attempt for ${act.title}`}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Show My Attempt</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        sound.playClick();
-                        onReplayActivity(act);
-                      }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-indigo-50 text-indigo-700 hover:text-indigo-800 border border-slate-200 hover:border-indigo-300 font-bold text-xs transition-all shadow-2xs cursor-pointer group"
-                      title={`Perform activity again: ${act.title}`}
-                    >
-                      <RotateCcw className="w-3.5 h-3.5 group-hover:-rotate-90 transition-transform duration-300 text-indigo-600" />
-                      <span>Perform Again</span>
-                    </button>
-                  </div>
+                  {/* Right Actions: Show My Attempt & Perform Again (only for study/test activities) */}
+                  {!isAppInteractionActivity(act) && (
+                    <div className="shrink-0 flex items-center gap-2 self-end md:self-center">
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          setSelectedAttemptForModal(act);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 font-bold text-xs transition-all shadow-2xs cursor-pointer"
+                        title={`Show complete historical attempt for ${act.title}`}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Show My Attempt</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          sound.playClick();
+                          onReplayActivity(act);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-indigo-50 text-indigo-700 hover:text-indigo-800 border border-slate-200 hover:border-indigo-300 font-bold text-xs transition-all shadow-2xs cursor-pointer group"
+                        title={`Perform activity again: ${act.title}`}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 group-hover:-rotate-90 transition-transform duration-300 text-indigo-600" />
+                        <span>Perform Again</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
