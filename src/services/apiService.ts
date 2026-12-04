@@ -824,10 +824,40 @@ class ApiService {
         body: JSON.stringify(data || {})
       });
     },
-    submitTask: async (taskId: string, answers: Record<string, any>): Promise<any> => {
+    startTaskSession: async (taskId: string, securityAcknowledged: boolean = true): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/session/start`, {
+        method: 'POST',
+        body: JSON.stringify({ securityAcknowledged })
+      });
+    },
+    autosaveTaskSession: async (taskId: string, sessionId: string, answers: Record<string, any>): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/session/${encodeURIComponent(sessionId)}/autosave`, {
+        method: 'PUT',
+        body: JSON.stringify({ answers })
+      });
+    },
+    recordWindowSwitch: async (
+      taskId: string,
+      sessionId: string,
+      payload: { eventType: string; detail?: string; answers?: Record<string, any> }
+    ): Promise<any> => {
+      return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/session/${encodeURIComponent(sessionId)}/window-switch`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    submitTask: async (
+      taskId: string,
+      answers: Record<string, any>,
+      meta?: { sessionId?: string; submissionReason?: string }
+    ): Promise<any> => {
       return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/submit`, {
         method: 'POST',
-        body: JSON.stringify({ answers })
+        body: JSON.stringify({
+          answers,
+          sessionId: meta?.sessionId,
+          submissionReason: meta?.submissionReason
+        })
       });
     },
     getTaskSubmissions: async (taskId: string): Promise<any[]> => {

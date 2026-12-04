@@ -4912,7 +4912,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   onChange={(e) => setNewUserRole(e.target.value as UserRole)}
                   className="w-full p-2.5 rounded-xl border border-slate-300 text-xs"
                 >
-                  <option value="student">Student (Learner)</option>
+                  <option value="student">Student</option>
                   <option value="parent">Parent (Progress Monitor)</option>
                   <option value="teacher">Teacher (Curriculum &amp; Questions)</option>
                   <option value="admin">Administrator (Cluster Overseer)</option>
@@ -5133,7 +5133,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     onChange={(e) => setEditRole(e.target.value as UserRole)}
                     className="w-full p-2.5 rounded-xl border border-slate-300 font-bold focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value="student">Student (Learner)</option>
+                    <option value="student">Student</option>
                     <option value="teacher">Teacher (Instructor)</option>
                     <option value="parent">Parent (Supervisor)</option>
                     <option value="admin">Administrator (Cluster Overseer)</option>

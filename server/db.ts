@@ -726,6 +726,21 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
   await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_sessions (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, assessment_id VARCHAR(128) NOT NULL,
+      assessment_version INT NOT NULL DEFAULT 1, student_id VARCHAR(128) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'active', security_acknowledged TINYINT(1) NOT NULL DEFAULT 0,
+      started_at VARCHAR(64) NOT NULL, duration_minutes INT NOT NULL DEFAULT 30,
+      additional_time_percent DOUBLE NOT NULL DEFAULT 0, main_expires_at VARCHAR(64) NOT NULL,
+      grace_expires_at VARCHAR(64) NOT NULL, allow_window_switch TINYINT(1) NOT NULL DEFAULT 1,
+      max_window_switches INT NULL, switch_count INT NOT NULL DEFAULT 0,
+      switch_events_json LONGTEXT, draft_answers_json LONGTEXT, last_saved_at VARCHAR(64),
+      submitted_at VARCHAR(64), submission_reason VARCHAR(128), submission_id VARCHAR(128),
+      updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_ses_task_stu (task_id, student_id, status), INDEX idx_el_ses_sub (submission_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+  await sql`
     CREATE TABLE IF NOT EXISTS elearning_audit_logs (
       id VARCHAR(128) PRIMARY KEY, acting_user_id VARCHAR(128) NOT NULL, acting_role VARCHAR(32) NOT NULL,
       action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(128) NOT NULL,
@@ -1414,6 +1429,20 @@ export async function initializeDatabase(): Promise<void> {
     CREATE TABLE IF NOT EXISTS elearning_evaluation_history (
       id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, previous_marks DOUBLE PRECISION NOT NULL,
       new_marks DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL, evaluator_id TEXT NOT NULL, created_at TEXT NOT NULL
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_sessions (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, assessment_id TEXT NOT NULL,
+      assessment_version INTEGER NOT NULL DEFAULT 1, student_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active', security_acknowledged INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT NOT NULL, duration_minutes INTEGER NOT NULL DEFAULT 30,
+      additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0, main_expires_at TEXT NOT NULL,
+      grace_expires_at TEXT NOT NULL, allow_window_switch INTEGER NOT NULL DEFAULT 1,
+      max_window_switches INTEGER, switch_count INTEGER NOT NULL DEFAULT 0,
+      switch_events_json TEXT, draft_answers_json TEXT, last_saved_at TEXT,
+      submitted_at TEXT, submission_reason TEXT, submission_id TEXT,
+      updated_at TEXT NOT NULL
     )
   `;
   await sql`

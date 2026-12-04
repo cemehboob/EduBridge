@@ -110,7 +110,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isUserMenuOpen]);
 
   const allRoles: { role: UserRole; label: string; icon: React.ReactNode }[] = [
-    { role: 'student', label: 'Learner', icon: <GraduationCap className="w-4 h-4" /> },
+    { role: 'student', label: 'Student', icon: <GraduationCap className="w-4 h-4" /> },
     { role: 'parent', label: 'Parent Portal', icon: <Users className="w-4 h-4" /> },
     { role: 'teacher', label: 'Teacher Studio', icon: <BookOpenCheck className="w-4 h-4" /> },
     { role: 'admin', label: 'Admin Cluster', icon: <ShieldAlert className="w-4 h-4" /> }
@@ -254,7 +254,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
               >
                 <GraduationCap className="w-3.5 h-3.5 text-indigo-500" />
-                <span className="font-bold capitalize">{currentUser?.role || 'Learner'} Portal</span>
+                <span className="font-bold capitalize">{currentUser?.role || 'Student'} Portal</span>
                 <span className="hidden lg:inline text-[10px] text-slate-400 font-normal border-l border-slate-300 pl-2">
                   Unlocked
                 </span>
@@ -583,7 +583,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <User className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div>
                         <div className="font-bold text-slate-900">Switch Account / Sign In</div>
-                        <div className="text-[10px] text-slate-400 font-normal">Switch between Learner, Parent, Teacher, Admin</div>
+                        <div className="text-[10px] text-slate-400 font-normal">Switch between Student, Parent, Teacher, Admin</div>
                       </div>
                     </button>
 

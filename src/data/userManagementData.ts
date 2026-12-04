@@ -393,7 +393,7 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
       },
       {
         heading: '2. One-Click Replay: "Perform Activity Again"',
-        text: 'Learners can repeat any past exercise, exam, or quiz upon their ease. Every recorded timeline card features a dedicated "Perform Again" action button that reopens the exact activity directly, allowing continuous reinforcement.',
+        text: 'Students can repeat any past exercise, exam, or quiz upon their ease. Every recorded timeline card features a dedicated "Perform Again" action button that reopens the exact activity directly, allowing continuous reinforcement.',
         tip: 'Repeating an activity reinforces cognitive memory and contributes toward your daily XP study goal without overwriting your original completion history.'
       },
       {
@@ -729,7 +729,7 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         tip: 'Color scheme changes are permanently saved in your User Profile preferences so a single update transforms your workspace across all sessions.'
       },
       {
-        heading: '2. Child-Friendly Mode for Young Learners',
+        heading: '2. Child-Friendly Mode for Young Students',
         text: 'For early learners (Ages 5-8 and 9-14), EduBridge provides a simplified interface mode that replaces technical menus with large, friendly buttons, phonics soundboards, and illustrated word builders.',
         steps: [
           'Open "My Profile & Preferences" from the top navigation.',
@@ -1517,8 +1517,8 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
     minRole: 'student',
     summary: 'Complete guide to Virtual Classrooms, Group Enrollment, Versioned Assessments, AI Draft Question Generation, Independent Task Lifecycles, Teacher-to-Teacher Sharing, Evaluation, Result Publication, and Excel/PDF Exports.',
     keywords: ['elearning', 'virtual classroom', 'group code', 'task assignment', 'assessment versioning', 'teacher sharing', 'excel export', 'pdf export'],
-    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
-    screenshotCaption: 'EduBridge eLearning Hub: Virtual Classrooms, Centralized 5-Task Dashboard, AI Builder, Evaluation & Reports.',
+    screenshotUrl: '/assets/guide/student_elearning_tasks.jpg',
+    screenshotCaption: 'EduBridge eLearning Hub (Student Mode): Assigned Tasks, Server-Authoritative Timer, and Submission Status.',
     contentSections: [
       {
         heading: '1. Centralized 5-Task Dashboard & Virtual Classrooms',
@@ -1556,8 +1556,8 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
     minRole: 'teacher',
     summary: 'Create assessments manually, via CSV/Excel dynamic column mapping, free AI paragraph/question generation, or PDF/Image/Camera OCR — with full offline/AI-disabled resilience.',
     keywords: ['smart assessment builder', 'csv import', 'excel import', 'free ai', 'ocr', 'camera capture', 'huggingface', 'ollama', 'tesseract'],
-    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
-    screenshotCaption: 'EduBridge Smart Assessment Builder: Manual, CSV/Excel Import, Free AI, OCR & Camera Capture.',
+    screenshotUrl: '/assets/guide/teacher_smart_builder.jpg',
+    screenshotCaption: 'EduBridge Smart Assessment Builder (Teacher Mode): Manual, CSV/Excel Import, Free AI, Hugging Face OCR & Additional Grace Time (%).',
     contentSections: [
       {
         heading: '1. Manual-First & AI-Independent Design',
@@ -1593,8 +1593,8 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
     minRole: 'student',
     summary: 'Question-by-question submission review, comprehensive evaluation criteria, personalized feedback, 5 categories of appreciation rewards, surprise gifts, preview-before-publication, independent email queue & student appreciation gallery.',
     keywords: ['evaluation', 'rewards', 'appreciation', 'stars', 'medals', 'badges', 'surprise gift', 'email queue', 'student gallery'],
-    screenshotUrl: '/assets/guide/getting_started_dashboard.jpg',
-    screenshotCaption: 'EduBridge Integrated Evaluation, Appreciation & Achievement Gallery.',
+    screenshotUrl: '/assets/guide/parent_elearning_security.jpg',
+    screenshotCaption: 'EduBridge eLearning Assign & Evaluate: Assessment Security & Timer Settings, Evaluation, Appreciation & Submission Telemetry.',
     contentSections: [
       {
         heading: '1. Question-by-Question Evaluation & Comprehensive Form',
@@ -1609,6 +1609,97 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         text: 'Published evaluations and surprise appreciation gifts appear in the Student Dashboard under My Achievements & Appreciation with age-appropriate presentation, while emails dispatch asynchronously without blocking publication.',
         steps: [
           'Administrators manage reward items, criteria, grading bands, email templates, and retry failed emails from Admin Portal → AI Limits & Telemetry.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'guide_application_modes_overview',
+    title: 'Part 1–5: Application Overview & Complete Mode Guides (Student, Parent, Teacher, Admin)',
+    category: 'Platform Fundamentals',
+    icon: 'Layers',
+    minRole: 'student',
+    summary: 'Standardized guide to EduBridge’s four primary modes (Student, Parent, Teacher, Admin) and the eLearning module across all dashboards, menus, and permissions.',
+    keywords: ['student', 'parent', 'teacher', 'admin', 'elearning', 'modes', 'navigation', 'role switching', 'user guide'],
+    screenshotUrl: '/assets/guide/student_dashboard.jpg',
+    screenshotCaption: 'EduBridge Standardized Modes: Student, Parent, Teacher, and Admin with the eLearning Module.',
+    contentSections: [
+      {
+        heading: 'Part 1: Application Overview & Standardized Modes',
+        text: 'EduBridge organizes all educational workflows around four primary modes — Student, Parent, Teacher, and Admin — with eLearning serving as the integrated virtual classroom and assessment module.',
+        steps: [
+          'Student Mode: Access the Student Dashboard, eLearning tasks, Practice Arenas, AI Problem Solver, and My Achievements & Appreciation.',
+          'Parent Mode: Manage associated students, configure permitted tasks with Assessment Security & Timer Settings, evaluate work, and send appreciation gifts.',
+          'Teacher Mode: Manage classrooms and students, build versioned assessments, configure timers and window-switch restrictions, preview/publish evaluations, and send Student/Parent email notifications.',
+          'Admin Mode: Manage users and roles, eLearning provider/limit settings (Hugging Face for OCR, AI Solver model for generative text), audit logs, and system telemetry.'
+        ]
+      },
+      {
+        heading: 'Part 2: Student User Guide (Tasks, Timer & Security)',
+        text: 'Open eLearning from the header to view Assigned & Active Learning Tasks, instructions, and attempt limits.',
+        steps: [
+          'Review and acknowledge the Assessment Security Notice before starting a monitored task or test.',
+          'Track the live server-authoritative countdown timer (Green → Red blinking at ≤10% remaining → Pink Additional Grace Time).',
+          'Watch the window-switch warning banner and switch counter if focus monitoring is active; autosave continuously syncs answers to the server.',
+          'View submission confirmation, submission reason, and published evaluations/rewards in your Student Dashboard.'
+        ]
+      },
+      {
+        heading: 'Part 3 & 4: Parent & Teacher Guide (Assessment Security, Evaluation & Rewards)',
+        text: 'Teachers and authorized Parents configure Assessment Security & Timer Settings when assigning tasks and monitor every submission reason.',
+        steps: [
+          'Set Time Limit, Additional Grace Time (%), Allow Student to Switch Windows? (Yes/No), Maximum Allowed Window Switches (blank = Unlimited), and Initial Security Warning.',
+          'Review the live Configuration Summary before saving, and monitor submission reasons (Student Submitted, Time Expired, Window Switch Not Allowed, Maximum Window Switch Limit Exceeded).',
+          'Evaluate submissions question-by-question, attach appreciation gifts, preview before publication, publish results, and dispatch Student/Parent emails.'
+        ]
+      },
+      {
+        heading: 'Part 5: Admin User Guide (Governance, eLearning & Audit)',
+        text: 'Administrators govern user accounts, Student/Parent/Teacher/Admin permissions, eLearning AI/OCR provider configuration, and full audit trails.',
+        steps: [
+          'Open Admin Portal → AI Limits & Telemetry to configure Hugging Face OCR, AI Solver text generation limits, reward catalogs, and email queues.',
+          'Inspect audit logs for task publication, deadline extensions, automatic submissions, and evaluation revisions.'
+        ]
+      }
+    ]
+  },
+  {
+    id: 'guide_elearning_timer_security_functional_guide',
+    title: 'Part 6: eLearning Functional Guide — Server Timer, Focus Monitoring & Autosave',
+    category: 'Exam Prep & Security',
+    icon: 'ShieldCheck',
+    minRole: 'student',
+    summary: 'Detailed functional guide to server-authoritative timing, browser-based window-switch monitoring, switch-count enforcement, autosave, session recovery, and submission reasons.',
+    keywords: ['server timer', 'window switch', 'focus monitoring', 'autosave', 'auto-submit', 'session recovery', 'submission reason', 'network interruption'],
+    screenshotUrl: '/assets/guide/admin_elearning_config.jpg',
+    screenshotCaption: 'EduBridge eLearning Administration, Security Policies & Server-Authoritative Session Telemetry.',
+    contentSections: [
+      {
+        heading: '1. Server-Authoritative Timing & Session Recovery',
+        text: 'When a student starts an assessment, the server records started_at, main_expires_at, and grace_expires_at. Remaining time is calculated from authoritative server timestamps, never solely from browser setInterval ticks.',
+        steps: [
+          'Switching browser tabs, switching windows, minimizing the browser, or switching desktop apps never pauses, resets, or extends the timer.',
+          'Returning to the tab or refreshing/reopening the browser restores the exact remaining time and server-persisted draft answers.',
+          'If time expires while the student is away, the server enforces the expiry cutoff and automatically submits the last synchronized responses with reason "Time Expired".'
+        ]
+      },
+      {
+        heading: '2. Browser-Based Window-Switch Monitoring & Limitations',
+        text: 'EduBridge uses browser visibilitychange, blur, and focus events (with transition deduplication) to monitor focus loss during active sessions.',
+        steps: [
+          'Window Switching Not Allowed (No): First detected focus-loss event triggers immediate autosave and automatic submission ("Window Switch Not Allowed").',
+          'Window Switching Allowed With Counter (e.g., Max = 2): Switches 1 and 2 are logged with a return warning; switch #3 triggers automatic submission ("Maximum Window Switch Limit Exceeded").',
+          'Window Switching Allowed Without Counter (Blank): Unlimited switching is permitted while focus events are logged for informational audit; submission occurs manually or on "Time Expired".',
+          'Browser Limitation Note: Browser-based focus monitoring cannot detect OS-level activity outside the browser or activity on another physical device, so it is documented as browser-based focus monitoring rather than foolproof surveillance.'
+        ]
+      },
+      {
+        heading: '3. Autosave, Network Interruptions & Submission Audit Trail',
+        text: 'Responses are saved locally immediately and synchronized to the server on change (debounced) and every 15 seconds, with duplicate-submission locking.',
+        steps: [
+          'During network interruptions, a clear pending-sync indicator warns the student while preserving local drafts and retrying automatically upon reconnection.',
+          'Manual submission records "Student Submitted" and locks the attempt against further edits.',
+          'Every submission stores Start/Submit/Last-Saved timestamps, switch count, and Submission Reason for Teacher/Parent review.'
         ]
       }
     ]

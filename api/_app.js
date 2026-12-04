@@ -405,7 +405,7 @@ var initialUserGuideArticles = [
 			},
 			{
 				heading: "2. One-Click Replay: \"Perform Activity Again\"",
-				text: "Learners can repeat any past exercise, exam, or quiz upon their ease. Every recorded timeline card features a dedicated \"Perform Again\" action button that reopens the exact activity directly, allowing continuous reinforcement.",
+				text: "Students can repeat any past exercise, exam, or quiz upon their ease. Every recorded timeline card features a dedicated \"Perform Again\" action button that reopens the exact activity directly, allowing continuous reinforcement.",
 				tip: "Repeating an activity reinforces cognitive memory and contributes toward your daily XP study goal without overwriting your original completion history."
 			},
 			{
@@ -825,7 +825,7 @@ var initialUserGuideArticles = [
 				tip: "Color scheme changes are permanently saved in your User Profile preferences so a single update transforms your workspace across all sessions."
 			},
 			{
-				heading: "2. Child-Friendly Mode for Young Learners",
+				heading: "2. Child-Friendly Mode for Young Students",
 				text: "For early learners (Ages 5-8 and 9-14), EduBridge provides a simplified interface mode that replaces technical menus with large, friendly buttons, phonics soundboards, and illustrated word builders.",
 				steps: [
 					"Open \"My Profile & Preferences\" from the top navigation.",
@@ -1757,8 +1757,8 @@ var initialUserGuideArticles = [
 			"excel export",
 			"pdf export"
 		],
-		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
-		screenshotCaption: "EduBridge eLearning Hub: Virtual Classrooms, Centralized 5-Task Dashboard, AI Builder, Evaluation & Reports.",
+		screenshotUrl: "/assets/guide/student_elearning_tasks.jpg",
+		screenshotCaption: "EduBridge eLearning Hub (Student Mode): Assigned Tasks, Server-Authoritative Timer, and Submission Status.",
 		contentSections: [
 			{
 				heading: "1. Centralized 5-Task Dashboard & Virtual Classrooms",
@@ -1803,8 +1803,8 @@ var initialUserGuideArticles = [
 			"ollama",
 			"tesseract"
 		],
-		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
-		screenshotCaption: "EduBridge Smart Assessment Builder: Manual, CSV/Excel Import, Free AI, OCR & Camera Capture.",
+		screenshotUrl: "/assets/guide/teacher_smart_builder.jpg",
+		screenshotCaption: "EduBridge Smart Assessment Builder (Teacher Mode): Manual, CSV/Excel Import, Free AI, Hugging Face OCR & Additional Grace Time (%).",
 		contentSections: [
 			{
 				heading: "1. Manual-First & AI-Independent Design",
@@ -1841,8 +1841,8 @@ var initialUserGuideArticles = [
 			"email queue",
 			"student gallery"
 		],
-		screenshotUrl: "/assets/guide/getting_started_dashboard.jpg",
-		screenshotCaption: "EduBridge Integrated Evaluation, Appreciation & Achievement Gallery.",
+		screenshotUrl: "/assets/guide/parent_elearning_security.jpg",
+		screenshotCaption: "EduBridge eLearning Assign & Evaluate: Assessment Security & Timer Settings, Evaluation, Appreciation & Submission Telemetry.",
 		contentSections: [{
 			heading: "1. Question-by-Question Evaluation & Comprehensive Form",
 			text: "Teachers and Parents view submitted questions and answers directly inside Assign & Evaluate, adjust per-question marks, rate Learning & Development criteria, enter personalized feedback, and attach appreciation gifts.",
@@ -1852,6 +1852,113 @@ var initialUserGuideArticles = [
 			text: "Published evaluations and surprise appreciation gifts appear in the Student Dashboard under My Achievements & Appreciation with age-appropriate presentation, while emails dispatch asynchronously without blocking publication.",
 			steps: ["Administrators manage reward items, criteria, grading bands, email templates, and retry failed emails from Admin Portal → AI Limits & Telemetry."]
 		}]
+	},
+	{
+		id: "guide_application_modes_overview",
+		title: "Part 1–5: Application Overview & Complete Mode Guides (Student, Parent, Teacher, Admin)",
+		category: "Platform Fundamentals",
+		icon: "Layers",
+		minRole: "student",
+		summary: "Standardized guide to EduBridge’s four primary modes (Student, Parent, Teacher, Admin) and the eLearning module across all dashboards, menus, and permissions.",
+		keywords: [
+			"student",
+			"parent",
+			"teacher",
+			"admin",
+			"elearning",
+			"modes",
+			"navigation",
+			"role switching",
+			"user guide"
+		],
+		screenshotUrl: "/assets/guide/student_dashboard.jpg",
+		screenshotCaption: "EduBridge Standardized Modes: Student, Parent, Teacher, and Admin with the eLearning Module.",
+		contentSections: [
+			{
+				heading: "Part 1: Application Overview & Standardized Modes",
+				text: "EduBridge organizes all educational workflows around four primary modes — Student, Parent, Teacher, and Admin — with eLearning serving as the integrated virtual classroom and assessment module.",
+				steps: [
+					"Student Mode: Access the Student Dashboard, eLearning tasks, Practice Arenas, AI Problem Solver, and My Achievements & Appreciation.",
+					"Parent Mode: Manage associated students, configure permitted tasks with Assessment Security & Timer Settings, evaluate work, and send appreciation gifts.",
+					"Teacher Mode: Manage classrooms and students, build versioned assessments, configure timers and window-switch restrictions, preview/publish evaluations, and send Student/Parent email notifications.",
+					"Admin Mode: Manage users and roles, eLearning provider/limit settings (Hugging Face for OCR, AI Solver model for generative text), audit logs, and system telemetry."
+				]
+			},
+			{
+				heading: "Part 2: Student User Guide (Tasks, Timer & Security)",
+				text: "Open eLearning from the header to view Assigned & Active Learning Tasks, instructions, and attempt limits.",
+				steps: [
+					"Review and acknowledge the Assessment Security Notice before starting a monitored task or test.",
+					"Track the live server-authoritative countdown timer (Green → Red blinking at ≤10% remaining → Pink Additional Grace Time).",
+					"Watch the window-switch warning banner and switch counter if focus monitoring is active; autosave continuously syncs answers to the server.",
+					"View submission confirmation, submission reason, and published evaluations/rewards in your Student Dashboard."
+				]
+			},
+			{
+				heading: "Part 3 & 4: Parent & Teacher Guide (Assessment Security, Evaluation & Rewards)",
+				text: "Teachers and authorized Parents configure Assessment Security & Timer Settings when assigning tasks and monitor every submission reason.",
+				steps: [
+					"Set Time Limit, Additional Grace Time (%), Allow Student to Switch Windows? (Yes/No), Maximum Allowed Window Switches (blank = Unlimited), and Initial Security Warning.",
+					"Review the live Configuration Summary before saving, and monitor submission reasons (Student Submitted, Time Expired, Window Switch Not Allowed, Maximum Window Switch Limit Exceeded).",
+					"Evaluate submissions question-by-question, attach appreciation gifts, preview before publication, publish results, and dispatch Student/Parent emails."
+				]
+			},
+			{
+				heading: "Part 5: Admin User Guide (Governance, eLearning & Audit)",
+				text: "Administrators govern user accounts, Student/Parent/Teacher/Admin permissions, eLearning AI/OCR provider configuration, and full audit trails.",
+				steps: ["Open Admin Portal → AI Limits & Telemetry to configure Hugging Face OCR, AI Solver text generation limits, reward catalogs, and email queues.", "Inspect audit logs for task publication, deadline extensions, automatic submissions, and evaluation revisions."]
+			}
+		]
+	},
+	{
+		id: "guide_elearning_timer_security_functional_guide",
+		title: "Part 6: eLearning Functional Guide — Server Timer, Focus Monitoring & Autosave",
+		category: "Exam Prep & Security",
+		icon: "ShieldCheck",
+		minRole: "student",
+		summary: "Detailed functional guide to server-authoritative timing, browser-based window-switch monitoring, switch-count enforcement, autosave, session recovery, and submission reasons.",
+		keywords: [
+			"server timer",
+			"window switch",
+			"focus monitoring",
+			"autosave",
+			"auto-submit",
+			"session recovery",
+			"submission reason",
+			"network interruption"
+		],
+		screenshotUrl: "/assets/guide/admin_elearning_config.jpg",
+		screenshotCaption: "EduBridge eLearning Administration, Security Policies & Server-Authoritative Session Telemetry.",
+		contentSections: [
+			{
+				heading: "1. Server-Authoritative Timing & Session Recovery",
+				text: "When a student starts an assessment, the server records started_at, main_expires_at, and grace_expires_at. Remaining time is calculated from authoritative server timestamps, never solely from browser setInterval ticks.",
+				steps: [
+					"Switching browser tabs, switching windows, minimizing the browser, or switching desktop apps never pauses, resets, or extends the timer.",
+					"Returning to the tab or refreshing/reopening the browser restores the exact remaining time and server-persisted draft answers.",
+					"If time expires while the student is away, the server enforces the expiry cutoff and automatically submits the last synchronized responses with reason \"Time Expired\"."
+				]
+			},
+			{
+				heading: "2. Browser-Based Window-Switch Monitoring & Limitations",
+				text: "EduBridge uses browser visibilitychange, blur, and focus events (with transition deduplication) to monitor focus loss during active sessions.",
+				steps: [
+					"Window Switching Not Allowed (No): First detected focus-loss event triggers immediate autosave and automatic submission (\"Window Switch Not Allowed\").",
+					"Window Switching Allowed With Counter (e.g., Max = 2): Switches 1 and 2 are logged with a return warning; switch #3 triggers automatic submission (\"Maximum Window Switch Limit Exceeded\").",
+					"Window Switching Allowed Without Counter (Blank): Unlimited switching is permitted while focus events are logged for informational audit; submission occurs manually or on \"Time Expired\".",
+					"Browser Limitation Note: Browser-based focus monitoring cannot detect OS-level activity outside the browser or activity on another physical device, so it is documented as browser-based focus monitoring rather than foolproof surveillance."
+				]
+			},
+			{
+				heading: "3. Autosave, Network Interruptions & Submission Audit Trail",
+				text: "Responses are saved locally immediately and synchronized to the server on change (debounced) and every 15 seconds, with duplicate-submission locking.",
+				steps: [
+					"During network interruptions, a clear pending-sync indicator warns the student while preserving local drafts and retrying automatically upon reconnection.",
+					"Manual submission records \"Student Submitted\" and locks the attempt against further edits.",
+					"Every submission stores Start/Submit/Last-Saved timestamps, switch count, and Submission Reason for Teacher/Parent review."
+				]
+			}
+		]
 	}
 ];
 // src/data/activityData.ts
@@ -10367,10 +10474,32 @@ var ApiService = class {
 					body: JSON.stringify(data || {})
 				});
 			},
-			submitTask: async (taskId, answers) => {
+			startTaskSession: async (taskId, securityAcknowledged = true) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/session/start`, {
+					method: "POST",
+					body: JSON.stringify({ securityAcknowledged })
+				});
+			},
+			autosaveTaskSession: async (taskId, sessionId, answers) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/session/${encodeURIComponent(sessionId)}/autosave`, {
+					method: "PUT",
+					body: JSON.stringify({ answers })
+				});
+			},
+			recordWindowSwitch: async (taskId, sessionId, payload) => {
+				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/session/${encodeURIComponent(sessionId)}/window-switch`, {
+					method: "POST",
+					body: JSON.stringify(payload)
+				});
+			},
+			submitTask: async (taskId, answers, meta) => {
 				return this.request(`/elearning/tasks/${encodeURIComponent(taskId)}/submit`, {
 					method: "POST",
-					body: JSON.stringify({ answers })
+					body: JSON.stringify({
+						answers,
+						sessionId: meta?.sessionId,
+						submissionReason: meta?.submissionReason
+					})
 				});
 			},
 			getTaskSubmissions: async (taskId) => {
@@ -17253,6 +17382,21 @@ async function initializeMysqlDatabase(sql) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
 	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_sessions (
+      id VARCHAR(128) PRIMARY KEY, task_id VARCHAR(128) NOT NULL, assessment_id VARCHAR(128) NOT NULL,
+      assessment_version INT NOT NULL DEFAULT 1, student_id VARCHAR(128) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'active', security_acknowledged TINYINT(1) NOT NULL DEFAULT 0,
+      started_at VARCHAR(64) NOT NULL, duration_minutes INT NOT NULL DEFAULT 30,
+      additional_time_percent DOUBLE NOT NULL DEFAULT 0, main_expires_at VARCHAR(64) NOT NULL,
+      grace_expires_at VARCHAR(64) NOT NULL, allow_window_switch TINYINT(1) NOT NULL DEFAULT 1,
+      max_window_switches INT NULL, switch_count INT NOT NULL DEFAULT 0,
+      switch_events_json LONGTEXT, draft_answers_json LONGTEXT, last_saved_at VARCHAR(64),
+      submitted_at VARCHAR(64), submission_reason VARCHAR(128), submission_id VARCHAR(128),
+      updated_at VARCHAR(64) NOT NULL,
+      INDEX idx_el_ses_task_stu (task_id, student_id, status), INDEX idx_el_ses_sub (submission_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `;
+	await sql`
     CREATE TABLE IF NOT EXISTS elearning_audit_logs (
       id VARCHAR(128) PRIMARY KEY, acting_user_id VARCHAR(128) NOT NULL, acting_role VARCHAR(32) NOT NULL,
       action VARCHAR(64) NOT NULL, entity_type VARCHAR(64) NOT NULL, entity_id VARCHAR(128) NOT NULL,
@@ -17878,6 +18022,20 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS elearning_evaluation_history (
       id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, previous_marks DOUBLE PRECISION NOT NULL,
       new_marks DOUBLE PRECISION NOT NULL, reason TEXT NOT NULL, evaluator_id TEXT NOT NULL, created_at TEXT NOT NULL
+    )
+  `;
+	await sql`
+    CREATE TABLE IF NOT EXISTS elearning_task_sessions (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, assessment_id TEXT NOT NULL,
+      assessment_version INTEGER NOT NULL DEFAULT 1, student_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active', security_acknowledged INTEGER NOT NULL DEFAULT 0,
+      started_at TEXT NOT NULL, duration_minutes INTEGER NOT NULL DEFAULT 30,
+      additional_time_percent DOUBLE PRECISION NOT NULL DEFAULT 0, main_expires_at TEXT NOT NULL,
+      grace_expires_at TEXT NOT NULL, allow_window_switch INTEGER NOT NULL DEFAULT 1,
+      max_window_switches INTEGER, switch_count INTEGER NOT NULL DEFAULT 0,
+      switch_events_json TEXT, draft_answers_json TEXT, last_saved_at TEXT,
+      submitted_at TEXT, submission_reason TEXT, submission_id TEXT,
+      updated_at TEXT NOT NULL
     )
   `;
 	await sql`
@@ -21038,6 +21196,28 @@ var ELearningStorage = {
 		if (!rows.length) return null;
 		const r = rows[0];
 		const hist = await sql`SELECT * FROM elearning_evaluation_history WHERE submission_id = ${id} ORDER BY created_at DESC`;
+		let sessionMeta = null;
+		try {
+			const sesRows = await sql`SELECT * FROM elearning_task_sessions WHERE submission_id = ${id} LIMIT 1`;
+			if (sesRows.length > 0) {
+				const sr = sesRows[0];
+				sessionMeta = {
+					sessionId: sr.id,
+					startedAt: sr.started_at,
+					durationMinutes: Number(sr.duration_minutes || 30),
+					mainExpiresAt: sr.main_expires_at,
+					graceExpiresAt: sr.grace_expires_at,
+					allowWindowSwitch: Boolean(sr.allow_window_switch),
+					maxWindowSwitches: sr.max_window_switches !== null && sr.max_window_switches !== void 0 ? Number(sr.max_window_switches) : null,
+					switchCount: Number(sr.switch_count || 0),
+					switchEvents: safeParse$1(sr.switch_events_json, []),
+					lastSavedAt: sr.last_saved_at || null,
+					submittedAt: sr.submitted_at || r.submitted_at,
+					submissionReason: sr.submission_reason || "Student Submitted",
+					finalStatus: sr.status
+				};
+			}
+		} catch {}
 		return {
 			id: r.id,
 			taskId: r.task_id,
@@ -21060,6 +21240,8 @@ var ELearningStorage = {
 			resultPublished: Boolean(r.result_published),
 			publishedAt: r.published_at,
 			submittedAt: r.submitted_at,
+			submissionReason: sessionMeta?.submissionReason || "Student Submitted",
+			sessionMeta,
 			revisionHistory: hist.map((h) => ({
 				id: h.id,
 				previousMarks: Number(h.previous_marks),
@@ -21125,6 +21307,129 @@ var ELearningStorage = {
         sent_at = EXCLUDED.sent_at
     `;
 		return true;
+	},
+	mapSessionRow: (r) => ({
+		id: r.id,
+		taskId: r.task_id,
+		assessmentId: r.assessment_id,
+		assessmentVersion: Number(r.assessment_version || 1),
+		studentId: r.student_id,
+		status: r.status,
+		securityAcknowledged: Boolean(r.security_acknowledged),
+		startedAt: r.started_at,
+		durationMinutes: Number(r.duration_minutes || 30),
+		additionalTimePercent: Number(r.additional_time_percent || 0),
+		mainExpiresAt: r.main_expires_at,
+		graceExpiresAt: r.grace_expires_at,
+		allowWindowSwitch: Boolean(r.allow_window_switch),
+		maxWindowSwitches: r.max_window_switches !== null && r.max_window_switches !== void 0 ? Number(r.max_window_switches) : null,
+		switchCount: Number(r.switch_count || 0),
+		switchEvents: safeParse$1(r.switch_events_json, []),
+		draftAnswers: safeParse$1(r.draft_answers_json, {}),
+		lastSavedAt: r.last_saved_at || null,
+		submittedAt: r.submitted_at || null,
+		submissionReason: r.submission_reason || null,
+		submissionId: r.submission_id || null,
+		updatedAt: r.updated_at
+	}),
+	getActiveSession: async (taskId, studentId) => {
+		if (!isDbConfigured()) return null;
+		const rows = await getSql()`
+      SELECT * FROM elearning_task_sessions
+      WHERE task_id = ${taskId} AND student_id = ${studentId} AND status = 'active'
+      ORDER BY started_at DESC LIMIT 1
+    `;
+		return rows.length ? ELearningStorage.mapSessionRow(rows[0]) : null;
+	},
+	getSessionById: async (sessionId) => {
+		if (!isDbConfigured()) return null;
+		const rows = await getSql()`SELECT * FROM elearning_task_sessions WHERE id = ${sessionId} LIMIT 1`;
+		return rows.length ? ELearningStorage.mapSessionRow(rows[0]) : null;
+	},
+	createSession: async (data) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const id = `ELSES-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+		const nowMs = Date.now();
+		const startedAt = new Date(nowMs).toISOString();
+		const mainMs = Math.max(1, Number(data.durationMinutes || 30)) * 60 * 1e3;
+		const graceMs = Math.round(mainMs * (Math.max(0, Number(data.additionalTimePercent || 0)) / 100));
+		const mainExpiresAt = new Date(nowMs + mainMs).toISOString();
+		const graceExpiresAt = new Date(nowMs + mainMs + graceMs).toISOString();
+		const maxSwitches = data.allowWindowSwitch ? data.maxWindowSwitches !== null && data.maxWindowSwitches !== void 0 ? Math.max(1, Number(data.maxWindowSwitches)) : null : null;
+		await sql`
+      INSERT INTO elearning_task_sessions (
+        id, task_id, assessment_id, assessment_version, student_id, status, security_acknowledged,
+        started_at, duration_minutes, additional_time_percent, main_expires_at, grace_expires_at,
+        allow_window_switch, max_window_switches, switch_count, switch_events_json,
+        draft_answers_json, last_saved_at, updated_at
+      )
+      VALUES (
+        ${id}, ${data.taskId}, ${data.assessmentId}, ${data.assessmentVersion}, ${data.studentId},
+        'active', ${data.securityAcknowledged === false ? 0 : 1},
+        ${startedAt}, ${Math.max(1, Number(data.durationMinutes || 30))},
+        ${Math.max(0, Number(data.additionalTimePercent || 0))},
+        ${mainExpiresAt}, ${graceExpiresAt},
+        ${data.allowWindowSwitch ? 1 : 0}, ${maxSwitches}, 0, '[]', '{}', ${startedAt}, ${startedAt}
+      )
+    `;
+		return ELearningStorage.getSessionById(id);
+	},
+	updateSessionDraft: async (sessionId, answers) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		await sql`
+      UPDATE elearning_task_sessions
+      SET draft_answers_json = ${JSON.stringify(answers || {})}, last_saved_at = ${now}, updated_at = ${now}
+      WHERE id = ${sessionId} AND status = 'active'
+    `;
+		return ELearningStorage.getSessionById(sessionId);
+	},
+	recordSessionSwitch: async (sessionId, eventType, detail) => {
+		if (!isDbConfigured()) throw new Error("Database not configured");
+		const sql = getSql();
+		const cur = await ELearningStorage.getSessionById(sessionId);
+		if (!cur) throw new Error("Session not found.");
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const events = Array.isArray(cur.switchEvents) ? cur.switchEvents : [];
+		events.push({
+			timestamp: now,
+			eventType,
+			detail: detail || ""
+		});
+		await sql`
+      UPDATE elearning_task_sessions
+      SET switch_count = ${Number(cur.switchCount || 0) + 1}, switch_events_json = ${JSON.stringify(events)}, updated_at = ${now}
+      WHERE id = ${sessionId}
+    `;
+		return ELearningStorage.getSessionById(sessionId);
+	},
+	completeSession: async (sessionId, status, submissionReason, submissionId, finalAnswers) => {
+		if (!isDbConfigured()) return null;
+		const sql = getSql();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		if (finalAnswers) await sql`
+        UPDATE elearning_task_sessions
+        SET status = ${status},
+            submitted_at = ${now},
+            submission_reason = ${submissionReason},
+            submission_id = ${submissionId},
+            draft_answers_json = ${JSON.stringify(finalAnswers)},
+            last_saved_at = ${now},
+            updated_at = ${now}
+        WHERE id = ${sessionId}
+      `;
+		else await sql`
+        UPDATE elearning_task_sessions
+        SET status = ${status},
+            submitted_at = ${now},
+            submission_reason = ${submissionReason},
+            submission_id = ${submissionId},
+            updated_at = ${now}
+        WHERE id = ${sessionId}
+      `;
+		return ELearningStorage.getSessionById(sessionId);
 	}
 };
 // server/emailService.ts
@@ -29399,11 +29704,31 @@ function createELearningRouter(deps) {
 				const timeMap = await DbStorage.getConfiguration("task_additional_time_map");
 				if (timeMap && typeof timeMap === "object" && Object.prototype.hasOwnProperty.call(timeMap, task.id)) additionalTimePercent = Math.max(0, Math.min(100, Number(timeMap[task.id] || 0)));
 			} catch {}
+			let securitySettings = {
+				allowWindowSwitch: true,
+				maxWindowSwitches: null,
+				requireSecurityNotice: true,
+				autoSubmitOnBreach: true
+			};
+			try {
+				const secMap = await DbStorage.getConfiguration("task_security_settings_map");
+				if (secMap && typeof secMap === "object" && secMap[task.id]) {
+					const s = secMap[task.id];
+					const allow = s.allowWindowSwitch !== false;
+					securitySettings = {
+						allowWindowSwitch: allow,
+						maxWindowSwitches: allow && s.maxWindowSwitches !== null && s.maxWindowSwitches !== void 0 && s.maxWindowSwitches !== "" ? Math.max(1, Number(s.maxWindowSwitches)) : null,
+						requireSecurityNotice: s.requireSecurityNotice !== false,
+						autoSubmitOnBreach: true
+					};
+				}
+			} catch {}
 			res.json({
 				success: true,
 				task: {
 					...task,
-					additionalTimePercent
+					additionalTimePercent,
+					securitySettings
 				},
 				assessment: safeAssessment
 			});
@@ -29457,6 +29782,20 @@ function createELearningRouter(deps) {
 					...existingMap,
 					[task.id]: additionalTimePercent
 				}, "elearning_tasks", "Additional grace time percentage configured by Teacher/Parent per task", actor.id);
+			} catch {}
+			const allowWindowSwitch = b.allowWindowSwitch !== false;
+			const parsedMaxSwitches = allowWindowSwitch && b.maxWindowSwitches !== null && b.maxWindowSwitches !== void 0 && b.maxWindowSwitches !== "" ? Math.max(1, Number(b.maxWindowSwitches)) : null;
+			try {
+				const existingSecMap = await DbStorage.getConfiguration("task_security_settings_map") || {};
+				await DbStorage.setConfiguration("task_security_settings_map", {
+					...existingSecMap,
+					[task.id]: {
+						allowWindowSwitch,
+						maxWindowSwitches: parsedMaxSwitches,
+						requireSecurityNotice: b.requireSecurityNotice !== false,
+						autoSubmitOnBreach: true
+					}
+				}, "elearning_tasks", "Assessment Security & Window-Switch Monitoring settings per task", actor.id);
 			} catch {}
 			if (b.publishNow) await dispatchTaskPublishedNotifications(task, assessment, req.headers.origin || "https://helpandeducate.com");
 			await ELearningStorage.logAudit({
@@ -29628,6 +29967,385 @@ function createELearningRouter(deps) {
 			});
 		}
 	});
+	const getTaskTimingAndSecurity = async (task, assess) => {
+		let additionalTimePercent = Math.max(0, Math.min(100, Number(assess?.version?.additionalTimePercent ?? 0)));
+		try {
+			const timeMap = await DbStorage.getConfiguration("task_additional_time_map");
+			if (timeMap && typeof timeMap === "object" && Object.prototype.hasOwnProperty.call(timeMap, task.id)) additionalTimePercent = Math.max(0, Math.min(100, Number(timeMap[task.id] || 0)));
+		} catch {}
+		let allowWindowSwitch = true;
+		let maxWindowSwitches = null;
+		let requireSecurityNotice = true;
+		try {
+			const secMap = await DbStorage.getConfiguration("task_security_settings_map");
+			if (secMap && typeof secMap === "object" && secMap[task.id]) {
+				const s = secMap[task.id];
+				allowWindowSwitch = s.allowWindowSwitch !== false;
+				maxWindowSwitches = allowWindowSwitch && s.maxWindowSwitches !== null && s.maxWindowSwitches !== void 0 && s.maxWindowSwitches !== "" ? Math.max(1, Number(s.maxWindowSwitches)) : null;
+				requireSecurityNotice = s.requireSecurityNotice !== false;
+			}
+		} catch {}
+		return {
+			durationMinutes: Math.max(1, Number(assess?.version?.durationMinutes || 30)),
+			additionalTimePercent,
+			allowWindowSwitch,
+			maxWindowSwitches,
+			requireSecurityNotice
+		};
+	};
+	const finalizeTaskSubmission = async (actor, task, incomingAnswers, sessionId, submissionReason, terminalSessionStatus = "submitted") => {
+		const lockKey = `submit:${task.id}:${actor.id}`;
+		return deps.withScopeLock(lockKey, async () => {
+			let existingSession = sessionId ? await ELearningStorage.getSessionById(sessionId) : await ELearningStorage.getActiveSession(task.id, actor.id);
+			if (existingSession && existingSession.status !== "active" && existingSession.submissionId) {
+				const existingSub = await ELearningStorage.getSubmissionById(existingSession.submissionId);
+				if (existingSub) return {
+					submission: existingSub,
+					duplicatePrevented: true
+				};
+			}
+			if ((await ELearningStorage.listSubmissionsForTask(task.id, actor.id)).length >= task.maxAttempts) throw new Error(`Maximum allowed attempts (${task.maxAttempts}) already submitted.`);
+			const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
+			const questions = assess?.version?.questions || [];
+			const mergedAnswers = {
+				...existingSession?.draftAnswers || {},
+				...incomingAnswers || {}
+			};
+			let marksObtained = 0;
+			let maxMarks = 0;
+			let hasSubjective = false;
+			const evaluatedAnswers = questions.map((q, idx) => {
+				const qKey = q.id || `q_${idx + 1}`;
+				const stuAns = mergedAnswers[qKey] ?? mergedAnswers[idx] ?? "";
+				const qMax = Number(q.marks ?? 1);
+				maxMarks += qMax;
+				const qType = q.type || (Array.isArray(q.options) && q.options.length > 0 ? "mcq" : "short_answer");
+				const hasAns = Array.isArray(stuAns) ? stuAns.length > 0 : Boolean(String(stuAns || "").trim());
+				let isCorrect = false;
+				let awarded = 0;
+				let resultStatus = "unanswered";
+				if (!hasAns) resultStatus = "unanswered";
+				else if ([
+					"mcq",
+					"true_false",
+					"multi_mcq"
+				].includes(qType)) {
+					if (Array.isArray(q.correctAnswer)) {
+						const corSet = q.correctAnswer.map((v) => String(v).trim().toLowerCase()).sort();
+						const stuSet = (Array.isArray(stuAns) ? stuAns : [stuAns]).map((v) => String(v).trim().toLowerCase()).sort();
+						isCorrect = corSet.length === stuSet.length && corSet.every((v, i) => v === stuSet[i]);
+					} else isCorrect = String(stuAns).trim().toLowerCase() === String(q.correctAnswer || "").trim().toLowerCase();
+					awarded = isCorrect ? qMax : 0;
+					marksObtained += awarded;
+					resultStatus = isCorrect ? "correct" : "incorrect";
+				} else {
+					hasSubjective = true;
+					resultStatus = "pending_review";
+				}
+				return {
+					questionIndex: idx + 1,
+					questionId: qKey,
+					questionText: q.questionText || q.prompt || "",
+					questionType: qType,
+					optionsSnapshot: q.options || [],
+					studentAnswer: stuAns,
+					correctAnswer: q.correctAnswer ?? q.modelAnswer ?? "",
+					resultStatus,
+					marksObtained: awarded,
+					maxMarks: qMax,
+					explanation: q.explanation || "",
+					teacherFeedback: ""
+				};
+			});
+			const pct = maxMarks > 0 ? Math.round(marksObtained / maxMarks * 100) : 0;
+			const createdSub = await ELearningStorage.createSubmission({
+				taskId: task.id,
+				assessmentId: task.assessmentId,
+				assessmentVersion: task.assessmentVersion,
+				studentId: actor.id,
+				answers: evaluatedAnswers,
+				marksObtained,
+				maxMarks,
+				percentage: pct,
+				evaluationStatus: hasSubjective ? "pending_review" : "evaluated"
+			});
+			if (existingSession) await ELearningStorage.completeSession(existingSession.id, terminalSessionStatus, submissionReason, createdSub.id, mergedAnswers);
+			const correctCnt = evaluatedAnswers.filter((a) => a.resultStatus === "correct").length;
+			const incorrectCnt = evaluatedAnswers.filter((a) => a.resultStatus === "incorrect").length;
+			const unansCnt = evaluatedAnswers.filter((a) => a.resultStatus === "unanswered").length;
+			await DbStorage.saveTestAttemptSnapshot({
+				id: `att_${createdSub.id}`,
+				userId: actor.id,
+				userName: actor.name,
+				testId: task.assessmentId,
+				testName: task.title,
+				assessmentCategory: [
+					"quiz",
+					"sample_test",
+					"mock_test"
+				].includes(assess?.category) ? assess.category : "sample_test",
+				examStandard: assess?.subject || "eLearning",
+				attemptTimestamp: (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19),
+				totalQuestions: evaluatedAnswers.length,
+				correctAnswers: correctCnt,
+				incorrectAnswers: incorrectCnt,
+				unansweredQuestions: unansCnt,
+				marksObtained,
+				maxMarks,
+				percentage: pct,
+				finalResult: hasSubjective ? "Pending Review" : `${pct}%`,
+				completionStatus: "completed",
+				testSettingsSnapshot: {
+					taskId: task.id,
+					submissionId: createdSub.id,
+					assessmentVersion: task.assessmentVersion,
+					submissionReason,
+					sessionId: existingSession?.id || null,
+					switchCount: existingSession?.switchCount || 0
+				}
+			}, evaluatedAnswers.map((a) => ({
+				id: `attq_${createdSub.id}_${a.questionIndex}`,
+				questionIndex: a.questionIndex,
+				questionId: a.questionId,
+				questionText: a.questionText,
+				questionType: [
+					"mcq",
+					"multi_mcq",
+					"written",
+					"speaking"
+				].includes(a.questionType) ? a.questionType : "written",
+				optionsSnapshot: a.optionsSnapshot,
+				studentAnswer: a.studentAnswer,
+				correctAnswer: a.correctAnswer,
+				resultStatus: a.resultStatus === "pending_review" ? "incorrect" : a.resultStatus,
+				marksObtained: a.marksObtained,
+				maxMarks: a.maxMarks,
+				explanation: a.explanation
+			})));
+			await ELearningStorage.logAudit({
+				actingUserId: actor.id,
+				actingRole: actor.role,
+				action: submissionReason === "Student Submitted" ? "TASK_SUBMITTED" : "TASK_AUTO_SUBMITTED",
+				entityType: "elearning_submission",
+				entityId: createdSub.id,
+				details: {
+					taskId: task.id,
+					attemptNumber: createdSub.attemptNumber,
+					submissionReason,
+					sessionId: existingSession?.id || null,
+					switchCount: existingSession?.switchCount || 0
+				}
+			});
+			return {
+				submission: await ELearningStorage.getSubmissionById(createdSub.id) || createdSub,
+				duplicatePrevented: false
+			};
+		});
+	};
+	router.post("/tasks/:taskId/session/start", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			if (actor.role !== "student") {
+				res.status(403).json({
+					success: false,
+					error: "Only students can start task sessions."
+				});
+				return;
+			}
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			if (!task) {
+				res.status(404).json({
+					success: false,
+					error: "Task not found."
+				});
+				return;
+			}
+			const isSelf = task.ownerId === actor.id && task.taskSource === "student_self";
+			if (!task.assignedStudentIds.includes(actor.id) && !isSelf || task.publicationStatus !== "published" && !isSelf) {
+				res.status(403).json({
+					success: false,
+					error: "You are not authorized to start this task."
+				});
+				return;
+			}
+			if (task.lifecycleStatus === "expired" || task.deadlineAt && (/* @__PURE__ */ new Date()).toISOString() > task.deadlineAt) {
+				res.status(400).json({
+					success: false,
+					error: "Task deadline has expired."
+				});
+				return;
+			}
+			const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
+			const timing = await getTaskTimingAndSecurity(task, assess);
+			let session = await ELearningStorage.getActiveSession(task.id, actor.id);
+			const nowMs = Date.now();
+			if (session) {
+				const graceExpMs = new Date(session.graceExpiresAt).getTime();
+				if (!Number.isNaN(graceExpMs) && nowMs >= graceExpMs) {
+					const outcome = await finalizeTaskSubmission(actor, task, session.draftAnswers || {}, session.id, "Time Expired", "expired");
+					res.json({
+						success: true,
+						expired: true,
+						autoSubmitted: true,
+						submissionReason: "Time Expired",
+						submission: outcome.submission,
+						serverNow: new Date(nowMs).toISOString()
+					});
+					return;
+				}
+			} else {
+				if ((await ELearningStorage.listSubmissionsForTask(task.id, actor.id)).length >= task.maxAttempts) {
+					res.status(400).json({
+						success: false,
+						error: `Maximum allowed attempts (${task.maxAttempts}) already submitted.`
+					});
+					return;
+				}
+				session = await ELearningStorage.createSession({
+					taskId: task.id,
+					assessmentId: task.assessmentId,
+					assessmentVersion: task.assessmentVersion,
+					studentId: actor.id,
+					durationMinutes: timing.durationMinutes,
+					additionalTimePercent: timing.additionalTimePercent,
+					allowWindowSwitch: timing.allowWindowSwitch,
+					maxWindowSwitches: timing.maxWindowSwitches,
+					securityAcknowledged: Boolean(req.body?.securityAcknowledged !== false)
+				});
+			}
+			res.json({
+				success: true,
+				expired: false,
+				session,
+				serverNow: new Date(Date.now()).toISOString()
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to start task session."
+			});
+		}
+	});
+	router.put("/tasks/:taskId/session/:sessionId/autosave", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			const session = await ELearningStorage.getSessionById(String(req.params.sessionId));
+			if (!task || !session || session.studentId !== actor.id || session.taskId !== task.id) {
+				res.status(404).json({
+					success: false,
+					error: "Active session not found."
+				});
+				return;
+			}
+			if (session.status !== "active") {
+				res.status(409).json({
+					success: false,
+					alreadySubmitted: true,
+					error: "Session has already been submitted and can no longer be modified."
+				});
+				return;
+			}
+			const nowMs = Date.now();
+			const graceExpMs = new Date(session.graceExpiresAt).getTime();
+			if (!Number.isNaN(graceExpMs) && nowMs > graceExpMs) {
+				const outcome = await finalizeTaskSubmission(actor, task, session.draftAnswers || {}, session.id, "Time Expired", "expired");
+				res.json({
+					success: true,
+					expired: true,
+					autoSubmitted: true,
+					submissionReason: "Time Expired",
+					submission: outcome.submission,
+					serverNow: new Date(nowMs).toISOString()
+				});
+				return;
+			}
+			const incoming = req.body?.answers && typeof req.body.answers === "object" ? req.body.answers : {};
+			const updated = await ELearningStorage.updateSessionDraft(session.id, incoming);
+			res.json({
+				success: true,
+				expired: false,
+				lastSavedAt: updated?.lastSavedAt || (/* @__PURE__ */ new Date()).toISOString(),
+				serverNow: (/* @__PURE__ */ new Date()).toISOString()
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Autosave failed."
+			});
+		}
+	});
+	router.post("/tasks/:taskId/session/:sessionId/window-switch", async (req, res) => {
+		try {
+			const actor = await requireActor(req, res);
+			if (!actor) return;
+			const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+			const session = await ELearningStorage.getSessionById(String(req.params.sessionId));
+			if (!task || !session || session.studentId !== actor.id || session.taskId !== task.id) {
+				res.status(404).json({
+					success: false,
+					error: "Session not found."
+				});
+				return;
+			}
+			if (session.status !== "active") {
+				const sub = session.submissionId ? await ELearningStorage.getSubmissionById(session.submissionId) : null;
+				res.json({
+					success: true,
+					alreadySubmitted: true,
+					autoSubmitted: true,
+					submissionReason: session.submissionReason || "Student Submitted",
+					submission: sub
+				});
+				return;
+			}
+			const nowMs = Date.now();
+			const graceExpMs = new Date(session.graceExpiresAt).getTime();
+			if (req.body?.answers && typeof req.body.answers === "object" && (Number.isNaN(graceExpMs) || nowMs <= graceExpMs)) await ELearningStorage.updateSessionDraft(session.id, req.body.answers);
+			const updated = await ELearningStorage.recordSessionSwitch(session.id, String(req.body?.eventType || "visibility_hidden"), String(req.body?.detail || ""));
+			if (!updated.allowWindowSwitch) {
+				const outcome = await finalizeTaskSubmission(actor, task, updated.draftAnswers || {}, updated.id, "Window Switch Not Allowed", "submitted");
+				res.json({
+					success: true,
+					breached: true,
+					autoSubmitted: true,
+					switchCount: updated.switchCount,
+					maxWindowSwitches: 0,
+					submissionReason: "Window Switch Not Allowed",
+					submission: outcome.submission
+				});
+				return;
+			}
+			if (updated.maxWindowSwitches !== null && updated.switchCount > updated.maxWindowSwitches) {
+				const outcome = await finalizeTaskSubmission(actor, task, updated.draftAnswers || {}, updated.id, "Maximum Window Switch Limit Exceeded", "submitted");
+				res.json({
+					success: true,
+					breached: true,
+					autoSubmitted: true,
+					switchCount: updated.switchCount,
+					maxWindowSwitches: updated.maxWindowSwitches,
+					submissionReason: "Maximum Window Switch Limit Exceeded",
+					submission: outcome.submission
+				});
+				return;
+			}
+			res.json({
+				success: true,
+				breached: false,
+				autoSubmitted: false,
+				switchCount: updated.switchCount,
+				maxWindowSwitches: updated.maxWindowSwitches,
+				remainingSwitches: updated.maxWindowSwitches !== null ? Math.max(0, updated.maxWindowSwitches - updated.switchCount) : null
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to process window switch event."
+			});
+		}
+	});
 	router.post("/tasks/:taskId/submit", async (req, res) => {
 		try {
 			const actor = await requireActor(req, res);
@@ -29662,135 +30380,19 @@ function createELearningRouter(deps) {
 				});
 				return;
 			}
-			const lockKey = `submit:${task.id}:${actor.id}`;
-			const submission = await deps.withScopeLock(lockKey, async () => {
-				if ((await ELearningStorage.listSubmissionsForTask(task.id, actor.id)).length >= task.maxAttempts) throw new Error(`Maximum allowed attempts (${task.maxAttempts}) already submitted.`);
-				const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
-				const questions = assess?.version?.questions || [];
-				const rawAnswers = req.body?.answers || {};
-				let marksObtained = 0;
-				let maxMarks = 0;
-				let hasSubjective = false;
-				const evaluatedAnswers = questions.map((q, idx) => {
-					const qKey = q.id || `q_${idx + 1}`;
-					const stuAns = rawAnswers[qKey] ?? rawAnswers[idx] ?? "";
-					const qMax = Number(q.marks ?? 1);
-					maxMarks += qMax;
-					const qType = q.type || (Array.isArray(q.options) && q.options.length > 0 ? "mcq" : "short_answer");
-					const hasAns = Array.isArray(stuAns) ? stuAns.length > 0 : Boolean(String(stuAns || "").trim());
-					let isCorrect = false;
-					let awarded = 0;
-					let resultStatus = "unanswered";
-					if (!hasAns) resultStatus = "unanswered";
-					else if ([
-						"mcq",
-						"true_false",
-						"multi_mcq"
-					].includes(qType)) {
-						if (Array.isArray(q.correctAnswer)) {
-							const corSet = q.correctAnswer.map((v) => String(v).trim().toLowerCase()).sort();
-							const stuSet = (Array.isArray(stuAns) ? stuAns : [stuAns]).map((v) => String(v).trim().toLowerCase()).sort();
-							isCorrect = corSet.length === stuSet.length && corSet.every((v, i) => v === stuSet[i]);
-						} else isCorrect = String(stuAns).trim().toLowerCase() === String(q.correctAnswer || "").trim().toLowerCase();
-						awarded = isCorrect ? qMax : 0;
-						marksObtained += awarded;
-						resultStatus = isCorrect ? "correct" : "incorrect";
-					} else {
-						hasSubjective = true;
-						resultStatus = "pending_review";
-					}
-					return {
-						questionIndex: idx + 1,
-						questionId: qKey,
-						questionText: q.questionText || q.prompt || "",
-						questionType: qType,
-						optionsSnapshot: q.options || [],
-						studentAnswer: stuAns,
-						correctAnswer: q.correctAnswer ?? q.modelAnswer ?? "",
-						resultStatus,
-						marksObtained: awarded,
-						maxMarks: qMax,
-						explanation: q.explanation || "",
-						teacherFeedback: ""
-					};
-				});
-				const pct = maxMarks > 0 ? Math.round(marksObtained / maxMarks * 100) : 0;
-				const createdSub = await ELearningStorage.createSubmission({
-					taskId: task.id,
-					assessmentId: task.assessmentId,
-					assessmentVersion: task.assessmentVersion,
-					studentId: actor.id,
-					answers: evaluatedAnswers,
-					marksObtained,
-					maxMarks,
-					percentage: pct,
-					evaluationStatus: hasSubjective ? "pending_review" : "evaluated"
-				});
-				const correctCnt = evaluatedAnswers.filter((a) => a.resultStatus === "correct").length;
-				const incorrectCnt = evaluatedAnswers.filter((a) => a.resultStatus === "incorrect").length;
-				const unansCnt = evaluatedAnswers.filter((a) => a.resultStatus === "unanswered").length;
-				await DbStorage.saveTestAttemptSnapshot({
-					id: `att_${createdSub.id}`,
-					userId: actor.id,
-					userName: actor.name,
-					testId: task.assessmentId,
-					testName: task.title,
-					assessmentCategory: [
-						"quiz",
-						"sample_test",
-						"mock_test"
-					].includes(assess?.category) ? assess.category : "sample_test",
-					examStandard: assess?.subject || "eLearning",
-					attemptTimestamp: (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19),
-					totalQuestions: evaluatedAnswers.length,
-					correctAnswers: correctCnt,
-					incorrectAnswers: incorrectCnt,
-					unansweredQuestions: unansCnt,
-					marksObtained,
-					maxMarks,
-					percentage: pct,
-					finalResult: hasSubjective ? "Pending Review" : `${pct}%`,
-					completionStatus: "completed",
-					testSettingsSnapshot: {
-						taskId: task.id,
-						submissionId: createdSub.id,
-						assessmentVersion: task.assessmentVersion
-					}
-				}, evaluatedAnswers.map((a) => ({
-					id: `attq_${createdSub.id}_${a.questionIndex}`,
-					questionIndex: a.questionIndex,
-					questionId: a.questionId,
-					questionText: a.questionText,
-					questionType: [
-						"mcq",
-						"multi_mcq",
-						"written",
-						"speaking"
-					].includes(a.questionType) ? a.questionType : "written",
-					optionsSnapshot: a.optionsSnapshot,
-					studentAnswer: a.studentAnswer,
-					correctAnswer: a.correctAnswer,
-					resultStatus: a.resultStatus === "pending_review" ? "incorrect" : a.resultStatus,
-					marksObtained: a.marksObtained,
-					maxMarks: a.maxMarks,
-					explanation: a.explanation
-				})));
-				await ELearningStorage.logAudit({
-					actingUserId: actor.id,
-					actingRole: actor.role,
-					action: "TASK_SUBMITTED",
-					entityType: "elearning_submission",
-					entityId: createdSub.id,
-					details: {
-						taskId: task.id,
-						attemptNumber: createdSub.attemptNumber
-					}
-				});
-				return createdSub;
-			});
+			const requestedReason = String(req.body?.submissionReason || "Student Submitted");
+			const finalReason = (/* @__PURE__ */ new Set([
+				"Student Submitted",
+				"Time Expired",
+				"Window Switch Not Allowed",
+				"Maximum Window Switch Limit Exceeded",
+				"Teacher/Parent Authorized Submission"
+			])).has(requestedReason) ? requestedReason : "Student Submitted";
+			const outcome = await finalizeTaskSubmission(actor, task, req.body?.answers, req.body?.sessionId ? String(req.body.sessionId) : void 0, finalReason, finalReason === "Time Expired" ? "expired" : "submitted");
 			res.status(201).json({
 				success: true,
-				submission
+				submission: outcome.submission,
+				duplicatePrevented: outcome.duplicatePrevented
 			});
 		} catch (err) {
 			res.status(400).json({

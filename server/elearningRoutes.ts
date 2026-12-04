@@ -510,7 +510,28 @@ export function createELearningRouter(deps: ELearningDeps): Router {
           additionalTimePercent = Math.max(0, Math.min(100, Number(timeMap[task.id] || 0)));
         }
       } catch {}
-      res.json({ success: true, task: { ...task, additionalTimePercent }, assessment: safeAssessment });
+      let securitySettings = {
+        allowWindowSwitch: true,
+        maxWindowSwitches: null as number | null,
+        requireSecurityNotice: true,
+        autoSubmitOnBreach: true
+      };
+      try {
+        const secMap = await DbStorage.getConfiguration('task_security_settings_map');
+        if (secMap && typeof secMap === 'object' && secMap[task.id]) {
+          const s = secMap[task.id];
+          const allow = s.allowWindowSwitch !== false;
+          securitySettings = {
+            allowWindowSwitch: allow,
+            maxWindowSwitches: allow && s.maxWindowSwitches !== null && s.maxWindowSwitches !== undefined && s.maxWindowSwitches !== ''
+              ? Math.max(1, Number(s.maxWindowSwitches))
+              : null,
+            requireSecurityNotice: s.requireSecurityNotice !== false,
+            autoSubmitOnBreach: true
+          };
+        }
+      } catch {}
+      res.json({ success: true, task: { ...task, additionalTimePercent, securitySettings }, assessment: safeAssessment });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to load task.' });
     }
@@ -563,6 +584,33 @@ export function createELearningRouter(deps: ELearningDeps): Router {
           );
         } catch {}
       }
+
+      const allowWindowSwitch = b.allowWindowSwitch !== false;
+      const parsedMaxSwitches =
+        allowWindowSwitch &&
+        b.maxWindowSwitches !== null &&
+        b.maxWindowSwitches !== undefined &&
+        b.maxWindowSwitches !== ''
+          ? Math.max(1, Number(b.maxWindowSwitches))
+          : null;
+      try {
+        const existingSecMap = (await DbStorage.getConfiguration('task_security_settings_map')) || {};
+        await DbStorage.setConfiguration(
+          'task_security_settings_map',
+          {
+            ...existingSecMap,
+            [task.id]: {
+              allowWindowSwitch,
+              maxWindowSwitches: parsedMaxSwitches,
+              requireSecurityNotice: b.requireSecurityNotice !== false,
+              autoSubmitOnBreach: true
+            }
+          },
+          'elearning_tasks',
+          'Assessment Security & Window-Switch Monitoring settings per task',
+          actor.id
+        );
+      } catch {}
 
       if (b.publishNow) {
         await dispatchTaskPublishedNotifications(task, assessment, req.headers.origin || 'https://helpandeducate.com');
@@ -692,7 +740,435 @@ export function createELearningRouter(deps: ELearningDeps): Router {
     }
   });
 
-  // ==================== 4. SUBMISSIONS & EVALUATIONS ====================
+  // ==================== 4. SERVER-AUTHORITATIVE SESSIONS, AUTOSAVE & SUBMISSIONS ====================
+  const getTaskTimingAndSecurity = async (task: any, assess: any) => {
+    let additionalTimePercent = Math.max(0, Math.min(100, Number(assess?.version?.additionalTimePercent ?? 0)));
+    try {
+      const timeMap = await DbStorage.getConfiguration('task_additional_time_map');
+      if (timeMap && typeof timeMap === 'object' && Object.prototype.hasOwnProperty.call(timeMap, task.id)) {
+        additionalTimePercent = Math.max(0, Math.min(100, Number(timeMap[task.id] || 0)));
+      }
+    } catch {}
+    let allowWindowSwitch = true;
+    let maxWindowSwitches: number | null = null;
+    let requireSecurityNotice = true;
+    try {
+      const secMap = await DbStorage.getConfiguration('task_security_settings_map');
+      if (secMap && typeof secMap === 'object' && secMap[task.id]) {
+        const s = secMap[task.id];
+        allowWindowSwitch = s.allowWindowSwitch !== false;
+        maxWindowSwitches =
+          allowWindowSwitch && s.maxWindowSwitches !== null && s.maxWindowSwitches !== undefined && s.maxWindowSwitches !== ''
+            ? Math.max(1, Number(s.maxWindowSwitches))
+            : null;
+        requireSecurityNotice = s.requireSecurityNotice !== false;
+      }
+    } catch {}
+    return {
+      durationMinutes: Math.max(1, Number(assess?.version?.durationMinutes || 30)),
+      additionalTimePercent,
+      allowWindowSwitch,
+      maxWindowSwitches,
+      requireSecurityNotice
+    };
+  };
+
+  const finalizeTaskSubmission = async (
+    actor: { id: string; name: string; role: string },
+    task: any,
+    incomingAnswers: Record<string, any> | undefined,
+    sessionId: string | undefined,
+    submissionReason: string,
+    terminalSessionStatus: 'submitted' | 'expired' = 'submitted'
+  ) => {
+    const lockKey = `submit:${task.id}:${actor.id}`;
+    return deps.withScopeLock(lockKey, async () => {
+      let existingSession = sessionId
+        ? await ELearningStorage.getSessionById(sessionId)
+        : await ELearningStorage.getActiveSession(task.id, actor.id);
+
+      if (existingSession && existingSession.status !== 'active' && existingSession.submissionId) {
+        const existingSub = await ELearningStorage.getSubmissionById(existingSession.submissionId);
+        if (existingSub) {
+          return { submission: existingSub, duplicatePrevented: true };
+        }
+      }
+
+      const prevSubs = await ELearningStorage.listSubmissionsForTask(task.id, actor.id);
+      if (prevSubs.length >= task.maxAttempts) {
+        throw new Error(`Maximum allowed attempts (${task.maxAttempts}) already submitted.`);
+      }
+
+      const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
+      const questions: any[] = assess?.version?.questions || [];
+      const mergedAnswers: Record<string, any> = {
+        ...(existingSession?.draftAnswers || {}),
+        ...(incomingAnswers || {})
+      };
+
+      let marksObtained = 0;
+      let maxMarks = 0;
+      let hasSubjective = false;
+      const evaluatedAnswers = questions.map((q: any, idx: number) => {
+        const qKey = q.id || `q_${idx + 1}`;
+        const stuAns = mergedAnswers[qKey] ?? mergedAnswers[idx] ?? '';
+        const qMax = Number(q.marks ?? 1);
+        maxMarks += qMax;
+        const qType = q.type || (Array.isArray(q.options) && q.options.length > 0 ? 'mcq' : 'short_answer');
+        const hasAns = Array.isArray(stuAns) ? stuAns.length > 0 : Boolean(String(stuAns || '').trim());
+
+        let isCorrect = false;
+        let awarded = 0;
+        let resultStatus: 'correct' | 'incorrect' | 'unanswered' | 'pending_review' = 'unanswered';
+
+        if (!hasAns) {
+          resultStatus = 'unanswered';
+        } else if (['mcq', 'true_false', 'multi_mcq'].includes(qType)) {
+          if (Array.isArray(q.correctAnswer)) {
+            const corSet = q.correctAnswer.map((v: any) => String(v).trim().toLowerCase()).sort();
+            const stuSet = (Array.isArray(stuAns) ? stuAns : [stuAns]).map((v: any) => String(v).trim().toLowerCase()).sort();
+            isCorrect = corSet.length === stuSet.length && corSet.every((v: string, i: number) => v === stuSet[i]);
+          } else {
+            isCorrect = String(stuAns).trim().toLowerCase() === String(q.correctAnswer || '').trim().toLowerCase();
+          }
+          awarded = isCorrect ? qMax : 0;
+          marksObtained += awarded;
+          resultStatus = isCorrect ? 'correct' : 'incorrect';
+        } else {
+          hasSubjective = true;
+          resultStatus = 'pending_review';
+        }
+
+        return {
+          questionIndex: idx + 1,
+          questionId: qKey,
+          questionText: q.questionText || q.prompt || '',
+          questionType: qType,
+          optionsSnapshot: q.options || [],
+          studentAnswer: stuAns,
+          correctAnswer: q.correctAnswer ?? q.modelAnswer ?? '',
+          resultStatus,
+          marksObtained: awarded,
+          maxMarks: qMax,
+          explanation: q.explanation || '',
+          teacherFeedback: ''
+        };
+      });
+
+      const pct = maxMarks > 0 ? Math.round((marksObtained / maxMarks) * 100) : 0;
+      const createdSub = await ELearningStorage.createSubmission({
+        taskId: task.id,
+        assessmentId: task.assessmentId,
+        assessmentVersion: task.assessmentVersion,
+        studentId: actor.id,
+        answers: evaluatedAnswers,
+        marksObtained,
+        maxMarks,
+        percentage: pct,
+        evaluationStatus: hasSubjective ? 'pending_review' : 'evaluated'
+      });
+
+      if (existingSession) {
+        await ELearningStorage.completeSession(
+          existingSession.id,
+          terminalSessionStatus,
+          submissionReason,
+          createdSub.id,
+          mergedAnswers
+        );
+      }
+
+      const correctCnt = evaluatedAnswers.filter((a) => a.resultStatus === 'correct').length;
+      const incorrectCnt = evaluatedAnswers.filter((a) => a.resultStatus === 'incorrect').length;
+      const unansCnt = evaluatedAnswers.filter((a) => a.resultStatus === 'unanswered').length;
+      await DbStorage.saveTestAttemptSnapshot(
+        {
+          id: `att_${createdSub.id}`,
+          userId: actor.id,
+          userName: actor.name,
+          testId: task.assessmentId,
+          testName: task.title,
+          assessmentCategory: (['quiz', 'sample_test', 'mock_test'].includes(assess?.category) ? assess.category : 'sample_test') as any,
+          examStandard: assess?.subject || 'eLearning',
+          attemptTimestamp: new Date().toISOString().replace('T', ' ').slice(0, 19),
+          totalQuestions: evaluatedAnswers.length,
+          correctAnswers: correctCnt,
+          incorrectAnswers: incorrectCnt,
+          unansweredQuestions: unansCnt,
+          marksObtained,
+          maxMarks,
+          percentage: pct,
+          finalResult: hasSubjective ? 'Pending Review' : `${pct}%`,
+          completionStatus: 'completed',
+          testSettingsSnapshot: {
+            taskId: task.id,
+            submissionId: createdSub.id,
+            assessmentVersion: task.assessmentVersion,
+            submissionReason,
+            sessionId: existingSession?.id || null,
+            switchCount: existingSession?.switchCount || 0
+          }
+        },
+        evaluatedAnswers.map((a) => ({
+          id: `attq_${createdSub.id}_${a.questionIndex}`,
+          questionIndex: a.questionIndex,
+          questionId: a.questionId,
+          questionText: a.questionText,
+          questionType: ['mcq', 'multi_mcq', 'written', 'speaking'].includes(a.questionType) ? (a.questionType as any) : 'written',
+          optionsSnapshot: a.optionsSnapshot,
+          studentAnswer: a.studentAnswer,
+          correctAnswer: a.correctAnswer,
+          resultStatus: a.resultStatus === 'pending_review' ? 'incorrect' : a.resultStatus,
+          marksObtained: a.marksObtained,
+          maxMarks: a.maxMarks,
+          explanation: a.explanation
+        }))
+      );
+
+      await ELearningStorage.logAudit({
+        actingUserId: actor.id,
+        actingRole: actor.role,
+        action: submissionReason === 'Student Submitted' ? 'TASK_SUBMITTED' : 'TASK_AUTO_SUBMITTED',
+        entityType: 'elearning_submission',
+        entityId: createdSub.id,
+        details: {
+          taskId: task.id,
+          attemptNumber: createdSub.attemptNumber,
+          submissionReason,
+          sessionId: existingSession?.id || null,
+          switchCount: existingSession?.switchCount || 0
+        }
+      });
+
+      const hydratedSub = await ELearningStorage.getSubmissionById(createdSub.id);
+      return { submission: hydratedSub || createdSub, duplicatePrevented: false };
+    });
+  };
+
+  router.post('/tasks/:taskId/session/start', async (req: Request, res: Response) => {
+    try {
+      const actor = await requireActor(req, res);
+      if (!actor) return;
+      if (actor.role !== 'student') {
+        res.status(403).json({ success: false, error: 'Only students can start task sessions.' });
+        return;
+      }
+      const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+      if (!task) {
+        res.status(404).json({ success: false, error: 'Task not found.' });
+        return;
+      }
+      const isSelf = task.ownerId === actor.id && task.taskSource === 'student_self';
+      if ((!task.assignedStudentIds.includes(actor.id) && !isSelf) || (task.publicationStatus !== 'published' && !isSelf)) {
+        res.status(403).json({ success: false, error: 'You are not authorized to start this task.' });
+        return;
+      }
+      if (task.lifecycleStatus === 'expired' || (task.deadlineAt && new Date().toISOString() > task.deadlineAt)) {
+        res.status(400).json({ success: false, error: 'Task deadline has expired.' });
+        return;
+      }
+
+      const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
+      const timing = await getTaskTimingAndSecurity(task, assess);
+      let session = await ELearningStorage.getActiveSession(task.id, actor.id);
+      const nowMs = Date.now();
+
+      if (session) {
+        const graceExpMs = new Date(session.graceExpiresAt).getTime();
+        if (!Number.isNaN(graceExpMs) && nowMs >= graceExpMs) {
+          const outcome = await finalizeTaskSubmission(
+            actor,
+            task,
+            session.draftAnswers || {},
+            session.id,
+            'Time Expired',
+            'expired'
+          );
+          res.json({
+            success: true,
+            expired: true,
+            autoSubmitted: true,
+            submissionReason: 'Time Expired',
+            submission: outcome.submission,
+            serverNow: new Date(nowMs).toISOString()
+          });
+          return;
+        }
+      } else {
+        const prevSubs = await ELearningStorage.listSubmissionsForTask(task.id, actor.id);
+        if (prevSubs.length >= task.maxAttempts) {
+          res.status(400).json({ success: false, error: `Maximum allowed attempts (${task.maxAttempts}) already submitted.` });
+          return;
+        }
+        session = await ELearningStorage.createSession({
+          taskId: task.id,
+          assessmentId: task.assessmentId,
+          assessmentVersion: task.assessmentVersion,
+          studentId: actor.id,
+          durationMinutes: timing.durationMinutes,
+          additionalTimePercent: timing.additionalTimePercent,
+          allowWindowSwitch: timing.allowWindowSwitch,
+          maxWindowSwitches: timing.maxWindowSwitches,
+          securityAcknowledged: Boolean(req.body?.securityAcknowledged !== false)
+        });
+      }
+
+      res.json({
+        success: true,
+        expired: false,
+        session,
+        serverNow: new Date(Date.now()).toISOString()
+      });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to start task session.' });
+    }
+  });
+
+  router.put('/tasks/:taskId/session/:sessionId/autosave', async (req: Request, res: Response) => {
+    try {
+      const actor = await requireActor(req, res);
+      if (!actor) return;
+      const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+      const session = await ELearningStorage.getSessionById(String(req.params.sessionId));
+      if (!task || !session || session.studentId !== actor.id || session.taskId !== task.id) {
+        res.status(404).json({ success: false, error: 'Active session not found.' });
+        return;
+      }
+      if (session.status !== 'active') {
+        res.status(409).json({
+          success: false,
+          alreadySubmitted: true,
+          error: 'Session has already been submitted and can no longer be modified.'
+        });
+        return;
+      }
+      const nowMs = Date.now();
+      const graceExpMs = new Date(session.graceExpiresAt).getTime();
+      if (!Number.isNaN(graceExpMs) && nowMs > graceExpMs) {
+        // Server cutoff enforced: finalize using last persisted draftAnswers (do not accept late answers)
+        const outcome = await finalizeTaskSubmission(
+          actor,
+          task,
+          session.draftAnswers || {},
+          session.id,
+          'Time Expired',
+          'expired'
+        );
+        res.json({
+          success: true,
+          expired: true,
+          autoSubmitted: true,
+          submissionReason: 'Time Expired',
+          submission: outcome.submission,
+          serverNow: new Date(nowMs).toISOString()
+        });
+        return;
+      }
+
+      const incoming = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+      const updated = await ELearningStorage.updateSessionDraft(session.id, incoming);
+      res.json({
+        success: true,
+        expired: false,
+        lastSavedAt: updated?.lastSavedAt || new Date().toISOString(),
+        serverNow: new Date().toISOString()
+      });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Autosave failed.' });
+    }
+  });
+
+  router.post('/tasks/:taskId/session/:sessionId/window-switch', async (req: Request, res: Response) => {
+    try {
+      const actor = await requireActor(req, res);
+      if (!actor) return;
+      const task = await ELearningStorage.getTaskById(String(req.params.taskId));
+      const session = await ELearningStorage.getSessionById(String(req.params.sessionId));
+      if (!task || !session || session.studentId !== actor.id || session.taskId !== task.id) {
+        res.status(404).json({ success: false, error: 'Session not found.' });
+        return;
+      }
+      if (session.status !== 'active') {
+        const sub = session.submissionId ? await ELearningStorage.getSubmissionById(session.submissionId) : null;
+        res.json({
+          success: true,
+          alreadySubmitted: true,
+          autoSubmitted: true,
+          submissionReason: session.submissionReason || 'Student Submitted',
+          submission: sub
+        });
+        return;
+      }
+
+      // Persist any latest answers sent before evaluating breach (if within time cutoff)
+      const nowMs = Date.now();
+      const graceExpMs = new Date(session.graceExpiresAt).getTime();
+      if (req.body?.answers && typeof req.body.answers === 'object' && (Number.isNaN(graceExpMs) || nowMs <= graceExpMs)) {
+        await ELearningStorage.updateSessionDraft(session.id, req.body.answers);
+      }
+
+      const updated = await ELearningStorage.recordSessionSwitch(
+        session.id,
+        String(req.body?.eventType || 'visibility_hidden'),
+        String(req.body?.detail || '')
+      );
+
+      if (!updated.allowWindowSwitch) {
+        const outcome = await finalizeTaskSubmission(
+          actor,
+          task,
+          updated.draftAnswers || {},
+          updated.id,
+          'Window Switch Not Allowed',
+          'submitted'
+        );
+        res.json({
+          success: true,
+          breached: true,
+          autoSubmitted: true,
+          switchCount: updated.switchCount,
+          maxWindowSwitches: 0,
+          submissionReason: 'Window Switch Not Allowed',
+          submission: outcome.submission
+        });
+        return;
+      }
+
+      if (updated.maxWindowSwitches !== null && updated.switchCount > updated.maxWindowSwitches) {
+        const outcome = await finalizeTaskSubmission(
+          actor,
+          task,
+          updated.draftAnswers || {},
+          updated.id,
+          'Maximum Window Switch Limit Exceeded',
+          'submitted'
+        );
+        res.json({
+          success: true,
+          breached: true,
+          autoSubmitted: true,
+          switchCount: updated.switchCount,
+          maxWindowSwitches: updated.maxWindowSwitches,
+          submissionReason: 'Maximum Window Switch Limit Exceeded',
+          submission: outcome.submission
+        });
+        return;
+      }
+
+      res.json({
+        success: true,
+        breached: false,
+        autoSubmitted: false,
+        switchCount: updated.switchCount,
+        maxWindowSwitches: updated.maxWindowSwitches,
+        remainingSwitches:
+          updated.maxWindowSwitches !== null ? Math.max(0, updated.maxWindowSwitches - updated.switchCount) : null
+      });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to process window switch event.' });
+    }
+  });
+
   router.post('/tasks/:taskId/submit', async (req: Request, res: Response) => {
     try {
       const actor = await requireActor(req, res);
@@ -716,132 +1192,29 @@ export function createELearningRouter(deps: ELearningDeps): Router {
         return;
       }
 
-      const lockKey = `submit:${task.id}:${actor.id}`;
-      const submission = await deps.withScopeLock(lockKey, async () => {
-        const prevSubs = await ELearningStorage.listSubmissionsForTask(task.id, actor.id);
-        if (prevSubs.length >= task.maxAttempts) {
-          throw new Error(`Maximum allowed attempts (${task.maxAttempts}) already submitted.`);
-        }
-        const assess = await ELearningStorage.getAssessmentWithVersion(task.assessmentId, task.assessmentVersion);
-        const questions: any[] = assess?.version?.questions || [];
-        const rawAnswers: Record<string, any> = req.body?.answers || {};
+      const requestedReason = String(req.body?.submissionReason || 'Student Submitted');
+      const allowedReasons = new Set([
+        'Student Submitted',
+        'Time Expired',
+        'Window Switch Not Allowed',
+        'Maximum Window Switch Limit Exceeded',
+        'Teacher/Parent Authorized Submission'
+      ]);
+      const finalReason = allowedReasons.has(requestedReason) ? requestedReason : 'Student Submitted';
+      const outcome = await finalizeTaskSubmission(
+        actor,
+        task,
+        req.body?.answers,
+        req.body?.sessionId ? String(req.body.sessionId) : undefined,
+        finalReason,
+        finalReason === 'Time Expired' ? 'expired' : 'submitted'
+      );
 
-        let marksObtained = 0;
-        let maxMarks = 0;
-        let hasSubjective = false;
-        const evaluatedAnswers = questions.map((q: any, idx: number) => {
-          const qKey = q.id || `q_${idx + 1}`;
-          const stuAns = rawAnswers[qKey] ?? rawAnswers[idx] ?? '';
-          const qMax = Number(q.marks ?? 1);
-          maxMarks += qMax;
-          const qType = q.type || (Array.isArray(q.options) && q.options.length > 0 ? 'mcq' : 'short_answer');
-          const hasAns = Array.isArray(stuAns) ? stuAns.length > 0 : Boolean(String(stuAns || '').trim());
-
-          let isCorrect = false;
-          let awarded = 0;
-          let resultStatus: 'correct' | 'incorrect' | 'unanswered' | 'pending_review' = 'unanswered';
-
-          if (!hasAns) {
-            resultStatus = 'unanswered';
-          } else if (['mcq', 'true_false', 'multi_mcq'].includes(qType)) {
-            if (Array.isArray(q.correctAnswer)) {
-              const corSet = q.correctAnswer.map((v: any) => String(v).trim().toLowerCase()).sort();
-              const stuSet = (Array.isArray(stuAns) ? stuAns : [stuAns]).map((v: any) => String(v).trim().toLowerCase()).sort();
-              isCorrect = corSet.length === stuSet.length && corSet.every((v: string, i: number) => v === stuSet[i]);
-            } else {
-              isCorrect = String(stuAns).trim().toLowerCase() === String(q.correctAnswer || '').trim().toLowerCase();
-            }
-            awarded = isCorrect ? qMax : 0;
-            marksObtained += awarded;
-            resultStatus = isCorrect ? 'correct' : 'incorrect';
-          } else {
-            hasSubjective = true;
-            resultStatus = 'pending_review';
-          }
-
-          return {
-            questionIndex: idx + 1,
-            questionId: qKey,
-            questionText: q.questionText || q.prompt || '',
-            questionType: qType,
-            optionsSnapshot: q.options || [],
-            studentAnswer: stuAns,
-            correctAnswer: q.correctAnswer ?? q.modelAnswer ?? '',
-            resultStatus,
-            marksObtained: awarded,
-            maxMarks: qMax,
-            explanation: q.explanation || '',
-            teacherFeedback: ''
-          };
-        });
-
-        const pct = maxMarks > 0 ? Math.round((marksObtained / maxMarks) * 100) : 0;
-        const createdSub = await ELearningStorage.createSubmission({
-          taskId: task.id,
-          assessmentId: task.assessmentId,
-          assessmentVersion: task.assessmentVersion,
-          studentId: actor.id,
-          answers: evaluatedAnswers,
-          marksObtained,
-          maxMarks,
-          percentage: pct,
-          evaluationStatus: hasSubjective ? 'pending_review' : 'evaluated'
-        });
-
-        // Also mirror into test_attempts + test_attempt_questions for unified Historical Review
-        const correctCnt = evaluatedAnswers.filter((a) => a.resultStatus === 'correct').length;
-        const incorrectCnt = evaluatedAnswers.filter((a) => a.resultStatus === 'incorrect').length;
-        const unansCnt = evaluatedAnswers.filter((a) => a.resultStatus === 'unanswered').length;
-        await DbStorage.saveTestAttemptSnapshot(
-          {
-            id: `att_${createdSub.id}`,
-            userId: actor.id,
-            userName: actor.name,
-            testId: task.assessmentId,
-            testName: task.title,
-            assessmentCategory: (['quiz', 'sample_test', 'mock_test'].includes(assess?.category) ? assess.category : 'sample_test') as any,
-            examStandard: assess?.subject || 'eLearning',
-            attemptTimestamp: new Date().toISOString().replace('T', ' ').slice(0, 19),
-            totalQuestions: evaluatedAnswers.length,
-            correctAnswers: correctCnt,
-            incorrectAnswers: incorrectCnt,
-            unansweredQuestions: unansCnt,
-            marksObtained,
-            maxMarks,
-            percentage: pct,
-            finalResult: hasSubjective ? 'Pending Review' : `${pct}%`,
-            completionStatus: 'completed',
-            testSettingsSnapshot: { taskId: task.id, submissionId: createdSub.id, assessmentVersion: task.assessmentVersion }
-          },
-          evaluatedAnswers.map((a) => ({
-            id: `attq_${createdSub.id}_${a.questionIndex}`,
-            questionIndex: a.questionIndex,
-            questionId: a.questionId,
-            questionText: a.questionText,
-            questionType: ['mcq', 'multi_mcq', 'written', 'speaking'].includes(a.questionType) ? (a.questionType as any) : 'written',
-            optionsSnapshot: a.optionsSnapshot,
-            studentAnswer: a.studentAnswer,
-            correctAnswer: a.correctAnswer,
-            resultStatus: a.resultStatus === 'pending_review' ? 'incorrect' : a.resultStatus,
-            marksObtained: a.marksObtained,
-            maxMarks: a.maxMarks,
-            explanation: a.explanation
-          }))
-        );
-
-        await ELearningStorage.logAudit({
-          actingUserId: actor.id,
-          actingRole: actor.role,
-          action: 'TASK_SUBMITTED',
-          entityType: 'elearning_submission',
-          entityId: createdSub.id,
-          details: { taskId: task.id, attemptNumber: createdSub.attemptNumber }
-        });
-
-        return createdSub;
+      res.status(201).json({
+        success: true,
+        submission: outcome.submission,
+        duplicatePrevented: outcome.duplicatePrevented
       });
-
-      res.status(201).json({ success: true, submission });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'Submission failed.' });
     }

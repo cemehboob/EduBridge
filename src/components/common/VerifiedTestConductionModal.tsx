@@ -72,7 +72,7 @@ export const VerifiedTestConductionModal: React.FC<VerifiedTestConductionModalPr
             </h2>
             <p className="text-xs text-slate-300 max-w-2xl">
               Authentic record of all lessons, standardized mock exams, and practice sets conducted by{' '}
-              <span className="text-amber-300 font-bold">{studentName || 'Learner'}</span> with timestamped completion proof.
+              <span className="text-amber-300 font-bold">{studentName || 'Student'}</span> with timestamped completion proof.
             </p>
           </div>
 

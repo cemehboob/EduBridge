@@ -374,7 +374,7 @@ export const VocabularyQuiz: React.FC<VocabularyQuizProps> = ({
               </div>
               <div>
                 <span className="text-[10px] text-teal-300 font-extrabold uppercase tracking-wider block">
-                  Active Learner
+                  Active Student
                 </span>
                 <div className="text-xs font-black text-white">{profile.name}</div>
                 <div className="text-[11px] text-slate-300">

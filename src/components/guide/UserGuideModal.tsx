@@ -88,7 +88,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       case 'parent':
         return <span className="text-[10px] bg-pink-100 text-pink-800 font-bold px-2 py-0.5 rounded">Parent &amp; Admin</span>;
       default:
-        return <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded">All Learners</span>;
+        return <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded">All Students</span>;
     }
   };
 

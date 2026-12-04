@@ -210,7 +210,7 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
 
   const loadMyAccountTemplate = () => {
     sound.playClick();
-    const name = activeUser?.name || 'EduBridge Learner';
+    const name = activeUser?.name || 'EduBridge Student';
     const email = activeUser?.email || 'learner@edubridge.org';
     setRawCvText(
       `${name}\\n${email}\\n\\nProfessional Headline (e.g., Software Developer / Student)\\nWrite a concise 2-3 sentence summary of your goals, strengths, and projects.\\n\\nSkills: Communication, Problem Solving, Research\\n\\nExperience:\\nRole Title at Organization (2025 - Present)\\n- Key achievement or responsibility`

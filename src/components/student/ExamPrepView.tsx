@@ -349,7 +349,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
     const qAttempt: QuestionAttemptRecord = {
       id: `qatt_early_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       userId: profile?.id || 'usr_student_01',
-      userName: profile?.name || 'Little Learner',
+      userName: profile?.name || 'Student',
       userRole: profile?.role || 'student',
       testId: 'early_primary_assessment_01',
       testTitle: `Early Primary Assessment · ${curr.title}`,
@@ -369,7 +369,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
     if (onRecordActivity) {
       onRecordActivity({
         userId: profile?.id || 'usr_student_01',
-        userName: profile?.name || 'Little Learner',
+        userName: profile?.name || 'Student',
         type: 'lesson',
         title: `Completed Early Primary Challenge: ${curr.title}`,
         category: 'Early Childhood Phonics',
@@ -1358,7 +1358,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-black text-slate-900">
-                Personalized for {profile?.name || 'Learner'}
+                Personalized for {profile?.name || 'Student'}
               </span>
               <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200 uppercase tracking-wide">
                 {userCohortInfo.name} ({userCohort.toUpperCase()})

@@ -3556,7 +3556,7 @@ async function runTests() {
     runnerSrc110.includes('bg-emerald-100') &&
     runnerSrc110.includes('bg-rose-600 border-rose-700 text-white animate-pulse') &&
     runnerSrc110.includes('bg-pink-500 border-pink-600 text-white') &&
-    runnerSrc110.includes('submitTask(taskId, answersRef.current)');
+    runnerSrc110.includes('submitTask(taskId, answersRef.current,');
 
   if (!test110Ok) {
     console.error('FAIL: Test 110 Task Runner timer & grace time auto-submit verification failed');
@@ -3654,6 +3654,46 @@ async function runTests() {
     console.log('PASS: Task Deadline Extension blocked when lesser than task due date across UI, API, and storage.');
   }
 
+  // Test 115: Server-Authoritative Timer, Window-Switch Monitoring, Autosave, Terminology & Documentation
+  console.log('\n[Test 115] Server-Authoritative Timer, Window-Switch Monitoring, Terminology & Docs');
+  const elSql115 = fs.readFileSync(path.join(process.cwd(), 'database/add_elearning_classroom_mysql.sql'), 'utf-8');
+  const dbTs115 = fs.readFileSync(path.join(process.cwd(), 'server/db.ts'), 'utf-8');
+  const routes115 = fs.readFileSync(path.join(process.cwd(), 'server/elearningRoutes.ts'), 'utf-8');
+  const runner115 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/StudentTaskRunnerModal.tsx'), 'utf-8');
+  const hub115 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/ELearningHub.tsx'), 'utf-8');
+  const header115 = fs.readFileSync(path.join(process.cwd(), 'src/components/Header.tsx'), 'utf-8');
+  const guide115 = fs.readFileSync(path.join(process.cwd(), 'src/data/userManagementData.ts'), 'utf-8');
+
+  const test115Ok =
+    elSql115.includes('CREATE TABLE IF NOT EXISTS elearning_task_sessions') &&
+    dbTs115.includes('CREATE TABLE IF NOT EXISTS elearning_task_sessions') &&
+    routes115.includes("'/tasks/:taskId/session/start'") &&
+    routes115.includes("'/tasks/:taskId/session/:sessionId/autosave'") &&
+    routes115.includes("'/tasks/:taskId/session/:sessionId/window-switch'") &&
+    routes115.includes('Window Switch Not Allowed') &&
+    routes115.includes('Maximum Window Switch Limit Exceeded') &&
+    runner115.includes('Assessment Security Notice') &&
+    runner115.includes('session.mainExpiresAt') &&
+    runner115.includes('autosaveTaskSession') &&
+    runner115.includes('recordWindowSwitch') &&
+    hub115.includes('Assessment Security &amp; Timer Settings') &&
+    hub115.includes('Allow Student to Switch Windows?') &&
+    header115.includes("{ role: 'student', label: 'Student'") &&
+    !header115.includes("label: 'Learner'") &&
+    guide115.includes('guide_application_modes_overview') &&
+    guide115.includes('guide_elearning_timer_security_functional_guide') &&
+    fs.existsSync(path.join(process.cwd(), 'public/assets/guide/student_dashboard.jpg')) &&
+    fs.existsSync(path.join(process.cwd(), 'public/assets/guide/parent_elearning_security.jpg')) &&
+    fs.existsSync(path.join(process.cwd(), 'public/assets/guide/teacher_smart_builder.jpg')) &&
+    fs.existsSync(path.join(process.cwd(), 'public/assets/guide/admin_elearning_config.jpg'));
+
+  if (!test115Ok) {
+    console.error('FAIL: Test 115 Server-authoritative timer, window-switch, terminology & docs verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Server-authoritative timer, window-switch monitoring, autosave, Student/Parent/Teacher/Admin terminology & updated User Guide verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3670,7 +3710,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 114 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 115 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

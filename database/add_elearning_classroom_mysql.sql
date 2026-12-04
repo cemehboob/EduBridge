@@ -244,3 +244,31 @@ VALUES (
 );
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- 15. Server-Authoritative Task Attempt Sessions (Timer, Autosave & Focus Monitoring)
+CREATE TABLE IF NOT EXISTS elearning_task_sessions (
+  id                      VARCHAR(128) PRIMARY KEY,
+  task_id                 VARCHAR(128) NOT NULL,
+  assessment_id           VARCHAR(128) NOT NULL,
+  assessment_version      INT NOT NULL DEFAULT 1,
+  student_id              VARCHAR(128) NOT NULL,
+  status                  VARCHAR(32) NOT NULL DEFAULT 'active',
+  security_acknowledged   TINYINT(1) NOT NULL DEFAULT 0,
+  started_at              VARCHAR(64) NOT NULL,
+  duration_minutes        INT NOT NULL DEFAULT 30,
+  additional_time_percent DOUBLE NOT NULL DEFAULT 0,
+  main_expires_at         VARCHAR(64) NOT NULL,
+  grace_expires_at        VARCHAR(64) NOT NULL,
+  allow_window_switch     TINYINT(1) NOT NULL DEFAULT 1,
+  max_window_switches     INT NULL,
+  switch_count            INT NOT NULL DEFAULT 0,
+  switch_events_json      LONGTEXT,
+  draft_answers_json      LONGTEXT,
+  last_saved_at           VARCHAR(64),
+  submitted_at            VARCHAR(64),
+  submission_reason       VARCHAR(128),
+  submission_id           VARCHAR(128),
+  updated_at              VARCHAR(64) NOT NULL,
+  INDEX idx_el_ses_task_stu (task_id, student_id, status),
+  INDEX idx_el_ses_sub (submission_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

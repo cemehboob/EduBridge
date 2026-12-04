@@ -310,7 +310,7 @@ export const QuestionSolverView: React.FC<QuestionSolverViewProps> = ({
         const solverTimestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
         StorageService.recordQuestionAttempt({
           userId: activeUser?.id || 'usr_student_01',
-          userName: activeUser?.name || 'EduBridge Learner',
+          userName: activeUser?.name || 'EduBridge Student',
           testId: `solver_${result.id}`,
           testTitle: `AI Solver: ${result.topic}`,
           moduleOrSubject: `${result.subject} Solver`,

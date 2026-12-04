@@ -875,6 +875,28 @@ export const ELearningStorage = {
     if (!rows.length) return null;
     const r = rows[0];
     const hist = await sql`SELECT * FROM elearning_evaluation_history WHERE submission_id = ${id} ORDER BY created_at DESC`;
+    let sessionMeta: any = null;
+    try {
+      const sesRows = await sql`SELECT * FROM elearning_task_sessions WHERE submission_id = ${id} LIMIT 1`;
+      if (sesRows.length > 0) {
+        const sr = sesRows[0];
+        sessionMeta = {
+          sessionId: sr.id,
+          startedAt: sr.started_at,
+          durationMinutes: Number(sr.duration_minutes || 30),
+          mainExpiresAt: sr.main_expires_at,
+          graceExpiresAt: sr.grace_expires_at,
+          allowWindowSwitch: Boolean(sr.allow_window_switch),
+          maxWindowSwitches: sr.max_window_switches !== null && sr.max_window_switches !== undefined ? Number(sr.max_window_switches) : null,
+          switchCount: Number(sr.switch_count || 0),
+          switchEvents: safeParse(sr.switch_events_json, []),
+          lastSavedAt: sr.last_saved_at || null,
+          submittedAt: sr.submitted_at || r.submitted_at,
+          submissionReason: sr.submission_reason || 'Student Submitted',
+          finalStatus: sr.status
+        };
+      }
+    } catch {}
     return {
       id: r.id,
       taskId: r.task_id,
@@ -897,6 +919,8 @@ export const ELearningStorage = {
       resultPublished: Boolean(r.result_published),
       publishedAt: r.published_at,
       submittedAt: r.submitted_at,
+      submissionReason: sessionMeta?.submissionReason || 'Student Submitted',
+      sessionMeta,
       revisionHistory: hist.map((h: any) => ({
         id: h.id,
         previousMarks: Number(h.previous_marks),
@@ -996,5 +1020,166 @@ export const ELearningStorage = {
         sent_at = EXCLUDED.sent_at
     `;
     return true;
+  },
+
+  // --- Server-Authoritative Task Attempt Sessions ---
+  mapSessionRow: (r: any) => ({
+    id: r.id,
+    taskId: r.task_id,
+    assessmentId: r.assessment_id,
+    assessmentVersion: Number(r.assessment_version || 1),
+    studentId: r.student_id,
+    status: r.status as 'active' | 'submitted' | 'expired',
+    securityAcknowledged: Boolean(r.security_acknowledged),
+    startedAt: r.started_at,
+    durationMinutes: Number(r.duration_minutes || 30),
+    additionalTimePercent: Number(r.additional_time_percent || 0),
+    mainExpiresAt: r.main_expires_at,
+    graceExpiresAt: r.grace_expires_at,
+    allowWindowSwitch: Boolean(r.allow_window_switch),
+    maxWindowSwitches:
+      r.max_window_switches !== null && r.max_window_switches !== undefined
+        ? Number(r.max_window_switches)
+        : null,
+    switchCount: Number(r.switch_count || 0),
+    switchEvents: safeParse(r.switch_events_json, []),
+    draftAnswers: safeParse(r.draft_answers_json, {}),
+    lastSavedAt: r.last_saved_at || null,
+    submittedAt: r.submitted_at || null,
+    submissionReason: r.submission_reason || null,
+    submissionId: r.submission_id || null,
+    updatedAt: r.updated_at
+  }),
+
+  getActiveSession: async (taskId: string, studentId: string): Promise<any | null> => {
+    if (!isDbConfigured()) return null;
+    const sql = getSql();
+    const rows = await sql`
+      SELECT * FROM elearning_task_sessions
+      WHERE task_id = ${taskId} AND student_id = ${studentId} AND status = 'active'
+      ORDER BY started_at DESC LIMIT 1
+    `;
+    return rows.length ? ELearningStorage.mapSessionRow(rows[0]) : null;
+  },
+
+  getSessionById: async (sessionId: string): Promise<any | null> => {
+    if (!isDbConfigured()) return null;
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM elearning_task_sessions WHERE id = ${sessionId} LIMIT 1`;
+    return rows.length ? ELearningStorage.mapSessionRow(rows[0]) : null;
+  },
+
+  createSession: async (data: {
+    taskId: string;
+    assessmentId: string;
+    assessmentVersion: number;
+    studentId: string;
+    durationMinutes: number;
+    additionalTimePercent: number;
+    allowWindowSwitch: boolean;
+    maxWindowSwitches: number | null;
+    securityAcknowledged?: boolean;
+  }): Promise<any> => {
+    if (!isDbConfigured()) throw new Error('Database not configured');
+    const sql = getSql();
+    const id = `ELSES-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const nowMs = Date.now();
+    const startedAt = new Date(nowMs).toISOString();
+    const mainMs = Math.max(1, Number(data.durationMinutes || 30)) * 60 * 1000;
+    const graceMs = Math.round(mainMs * (Math.max(0, Number(data.additionalTimePercent || 0)) / 100));
+    const mainExpiresAt = new Date(nowMs + mainMs).toISOString();
+    const graceExpiresAt = new Date(nowMs + mainMs + graceMs).toISOString();
+    const maxSwitches = data.allowWindowSwitch
+      ? data.maxWindowSwitches !== null && data.maxWindowSwitches !== undefined
+        ? Math.max(1, Number(data.maxWindowSwitches))
+        : null
+      : null;
+
+    await sql`
+      INSERT INTO elearning_task_sessions (
+        id, task_id, assessment_id, assessment_version, student_id, status, security_acknowledged,
+        started_at, duration_minutes, additional_time_percent, main_expires_at, grace_expires_at,
+        allow_window_switch, max_window_switches, switch_count, switch_events_json,
+        draft_answers_json, last_saved_at, updated_at
+      )
+      VALUES (
+        ${id}, ${data.taskId}, ${data.assessmentId}, ${data.assessmentVersion}, ${data.studentId},
+        'active', ${data.securityAcknowledged === false ? 0 : 1},
+        ${startedAt}, ${Math.max(1, Number(data.durationMinutes || 30))},
+        ${Math.max(0, Number(data.additionalTimePercent || 0))},
+        ${mainExpiresAt}, ${graceExpiresAt},
+        ${data.allowWindowSwitch ? 1 : 0}, ${maxSwitches}, 0, '[]', '{}', ${startedAt}, ${startedAt}
+      )
+    `;
+    return ELearningStorage.getSessionById(id);
+  },
+
+  updateSessionDraft: async (sessionId: string, answers: Record<string, any>): Promise<any> => {
+    if (!isDbConfigured()) throw new Error('Database not configured');
+    const sql = getSql();
+    const now = new Date().toISOString();
+    await sql`
+      UPDATE elearning_task_sessions
+      SET draft_answers_json = ${JSON.stringify(answers || {})}, last_saved_at = ${now}, updated_at = ${now}
+      WHERE id = ${sessionId} AND status = 'active'
+    `;
+    return ELearningStorage.getSessionById(sessionId);
+  },
+
+  recordSessionSwitch: async (
+    sessionId: string,
+    eventType: string,
+    detail?: string
+  ): Promise<any> => {
+    if (!isDbConfigured()) throw new Error('Database not configured');
+    const sql = getSql();
+    const cur = await ELearningStorage.getSessionById(sessionId);
+    if (!cur) throw new Error('Session not found.');
+    const now = new Date().toISOString();
+    const events = Array.isArray(cur.switchEvents) ? cur.switchEvents : [];
+    events.push({ timestamp: now, eventType, detail: detail || '' });
+    const nextCount = Number(cur.switchCount || 0) + 1;
+    await sql`
+      UPDATE elearning_task_sessions
+      SET switch_count = ${nextCount}, switch_events_json = ${JSON.stringify(events)}, updated_at = ${now}
+      WHERE id = ${sessionId}
+    `;
+    return ELearningStorage.getSessionById(sessionId);
+  },
+
+  completeSession: async (
+    sessionId: string,
+    status: 'submitted' | 'expired',
+    submissionReason: string,
+    submissionId: string,
+    finalAnswers?: Record<string, any>
+  ): Promise<any> => {
+    if (!isDbConfigured()) return null;
+    const sql = getSql();
+    const now = new Date().toISOString();
+    if (finalAnswers) {
+      await sql`
+        UPDATE elearning_task_sessions
+        SET status = ${status},
+            submitted_at = ${now},
+            submission_reason = ${submissionReason},
+            submission_id = ${submissionId},
+            draft_answers_json = ${JSON.stringify(finalAnswers)},
+            last_saved_at = ${now},
+            updated_at = ${now}
+        WHERE id = ${sessionId}
+      `;
+    } else {
+      await sql`
+        UPDATE elearning_task_sessions
+        SET status = ${status},
+            submitted_at = ${now},
+            submission_reason = ${submissionReason},
+            submission_id = ${submissionId},
+            updated_at = ${now}
+        WHERE id = ${sessionId}
+      `;
+    }
+    return ELearningStorage.getSessionById(sessionId);
   }
 };
