@@ -720,7 +720,7 @@ export const StorageService = {
 
   syncTestsFromCloud: async (): Promise<void> => {
     try {
-      const cloudTests = await apiService.tests.getAll();
+      const cloudTests = await apiService.tests.getAll({ limit: 100 });
       if (cloudTests && cloudTests.length > 0) {
         const mockCloud = cloudTests.filter((t) => t.testType === 'mock');
         const practiceCloud = cloudTests.filter((t) => t.testType === 'practice');
@@ -1178,5 +1178,77 @@ export const StorageService = {
   resetToDefault: (): void => {
     localStorage.clear();
     location.reload();
+  },
+
+  touchSessionActivity: (): void => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('edubridge_last_active_at', String(Date.now()));
+      }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('edubridge_tab_alive', '1');
+      }
+    } catch {}
+  },
+
+  isSessionStaleAfterCrash: (maxIdleMs = 45 * 60 * 1000): boolean => {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      const activeId =
+        localStorage.getItem(KEYS.ACTIVE_USER_ID) || localStorage.getItem('edubridge_active_user_id');
+      if (!activeId) return false;
+      const lastRaw = localStorage.getItem('edubridge_last_active_at');
+      if (!lastRaw) return false;
+      const lastTs = parseInt(lastRaw, 10);
+      if (!Number.isFinite(lastTs) || lastTs <= 0) return false;
+      return Date.now() - lastTs > maxIdleMs;
+    } catch {
+      return false;
+    }
+  },
+
+  clearUserSessionCache: (): void => {
+    inMemoryStore.clear();
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.clear();
+      }
+    } catch {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const userScopedKeys = [
+          KEYS.ACTIVE_USER_ID,
+          'edubridge_active_user_id',
+          'edubridge_auth_token_v1',
+          'edubridge_last_active_at',
+          KEYS.PROFILE,
+          KEYS.ACTIVITIES,
+          KEYS.QUESTION_ATTEMPTS,
+          KEYS.WRITTEN_RESPONSES,
+          KEYS.INCOMPLETE_ATTEMPTS,
+          KEYS.CHAT_MESSAGES,
+          KEYS.DAILY_TASKS,
+          KEYS.REVISIONS,
+          KEYS.RESUME,
+          KEYS.CERTIFICATES,
+          KEYS.CHILD_PROGRESS,
+          KEYS.ASSIGNMENTS,
+          KEYS.AUDIT_LOGS,
+          KEYS.ATTEMPTED_TEST_IDS,
+          KEYS.ATTEMPTED_QUIZ_IDS,
+          KEYS.PENDING_ACTIVITIES,
+          KEYS.PENDING_QUESTIONS,
+          KEYS.USERS,
+          KEYS.FEEDBACK_TICKETS,
+          KEYS.MOCK_TESTS,
+          KEYS.PRACTICE_TESTS,
+          KEYS.INGESTED_LEDGER,
+          KEYS.LAST_SYNC
+        ];
+        for (const k of userScopedKeys) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch {}
   }
 };

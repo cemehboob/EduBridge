@@ -74,8 +74,10 @@ export function getMysqlConfig(): mysql.PoolOptions {
       password: decodeURIComponent(parsed.password),
       database: parsed.pathname.replace(/^\//, ''),
       waitForConnections: true,
-      connectionLimit: 10,
-      queueLimit: 0,
+      connectionLimit: 5,
+      maxIdle: 3,
+      idleTimeout: 30000,
+      queueLimit: 50,
       charset: 'utf8mb4',
       ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
     };
@@ -88,8 +90,10 @@ export function getMysqlConfig(): mysql.PoolOptions {
     password: process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || '',
     database: process.env.MYSQL_DATABASE || process.env.DB_NAME || 'edubridge',
     waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
+    connectionLimit: 5,
+    maxIdle: 3,
+    idleTimeout: 30000,
+    queueLimit: 50,
     charset: 'utf8mb4',
     ...(process.env.MYSQL_SSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {})
   };
@@ -234,7 +238,7 @@ export function getSql(): Sql {
       hostLabel = new URL(url).host;
     } catch {}
     console.log(`[EduBridge DB] Active PostgreSQL Host: ${hostLabel}`);
-    sqlInstance = postgres(url, { ssl: 'require', max: 10, idle_timeout: 20 });
+    sqlInstance = postgres(url, { ssl: 'require', max: 5, idle_timeout: 20, max_lifetime: 60 * 15 });
   }
   return sqlInstance;
 }
@@ -2388,7 +2392,7 @@ export const DbStorage = {
       return ServerStorage.getSessions();
     }
     const sql = getSql();
-    const rows = await sql`SELECT * FROM sessions WHERE expires_at > ${Date.now()}`;
+    const rows = await sql`SELECT * FROM sessions WHERE expires_at > ${Date.now()} ORDER BY created_at DESC LIMIT 500`;
     return rows.map((r) => ({
       token: r.token,
       userId: r.user_id,
@@ -2433,6 +2437,125 @@ export const DbStorage = {
     }
     const sql = getSql();
     await sql`DELETE FROM sessions WHERE token = ${token}`;
+  },
+
+  removeUserSessions: async (userId: string): Promise<void> => {
+    if (!isDbConfigured()) {
+      const remaining = ServerStorage.getSessions().filter((s) => s.userId !== userId);
+      for (const s of ServerStorage.getSessions()) {
+        if (s.userId === userId) ServerStorage.removeSession(s.token);
+      }
+      void remaining;
+      return;
+    }
+    const sql = getSql();
+    await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
+  },
+
+  purgeExpiredSessions: async (nowMs = Date.now()): Promise<void> => {
+    if (!isDbConfigured()) {
+      for (const s of ServerStorage.getSessions()) {
+        if (s.expiresAt < nowMs) ServerStorage.removeSession(s.token);
+      }
+      return;
+    }
+    const sql = getSql();
+    await sql`DELETE FROM sessions WHERE expires_at < ${nowMs}`;
+  },
+
+  getUserActivityMetricsSummary: async (): Promise<
+    Map<
+      string,
+      {
+        totalActivities: number;
+        totalPracticeTests: number;
+        totalQuizzes: number;
+        totalMockTests: number;
+        totalQuestions: number;
+        correctQuestions: number;
+      }
+    >
+  > => {
+    const summary = new Map<
+      string,
+      {
+        totalActivities: number;
+        totalPracticeTests: number;
+        totalQuizzes: number;
+        totalMockTests: number;
+        totalQuestions: number;
+        correctQuestions: number;
+      }
+    >();
+    const ensure = (uid: string) => {
+      let cur = summary.get(uid);
+      if (!cur) {
+        cur = {
+          totalActivities: 0,
+          totalPracticeTests: 0,
+          totalQuizzes: 0,
+          totalMockTests: 0,
+          totalQuestions: 0,
+          correctQuestions: 0
+        };
+        summary.set(uid, cur);
+      }
+      return cur;
+    };
+
+    if (!isDbConfigured()) {
+      const acts = ServerStorage.getActivities().items;
+      for (const a of acts) {
+        const cur = ensure(a.userId);
+        cur.totalActivities += 1;
+        if (a.type === 'practice_test') cur.totalPracticeTests += 1;
+        else if (a.type === 'quiz') cur.totalQuizzes += 1;
+        else if (a.type === 'mock_test') cur.totalMockTests += 1;
+      }
+      const qs = ServerStorage.getQuestionAttempts();
+      for (const q of qs) {
+        const cur = ensure(q.userId);
+        cur.totalQuestions += 1;
+        if (q.isCorrect) cur.correctQuestions += 1;
+      }
+      return summary;
+    }
+
+    const sql = getSql();
+    const [actRows, qRows] = await Promise.all([
+      sql`
+        SELECT
+          user_id,
+          COUNT(*) AS total_activities,
+          SUM(CASE WHEN type = 'practice_test' THEN 1 ELSE 0 END) AS total_practice_tests,
+          SUM(CASE WHEN type = 'quiz' THEN 1 ELSE 0 END) AS total_quizzes,
+          SUM(CASE WHEN type = 'mock_test' THEN 1 ELSE 0 END) AS total_mock_tests
+        FROM activities
+        GROUP BY user_id
+      `,
+      sql`
+        SELECT
+          user_id,
+          COUNT(*) AS total_questions,
+          SUM(CASE WHEN is_correct = true THEN 1 ELSE 0 END) AS correct_questions
+        FROM question_attempts
+        GROUP BY user_id
+      `
+    ]);
+
+    for (const r of actRows as any[]) {
+      const cur = ensure(String(r.user_id || ''));
+      cur.totalActivities = parseInt(String(r.total_activities || 0), 10);
+      cur.totalPracticeTests = parseInt(String(r.total_practice_tests || 0), 10);
+      cur.totalQuizzes = parseInt(String(r.total_quizzes || 0), 10);
+      cur.totalMockTests = parseInt(String(r.total_mock_tests || 0), 10);
+    }
+    for (const r of qRows as any[]) {
+      const cur = ensure(String(r.user_id || ''));
+      cur.totalQuestions = parseInt(String(r.total_questions || 0), 10);
+      cur.correctQuestions = parseInt(String(r.correct_questions || 0), 10);
+    }
+    return summary;
   },
 
   // --- Users ---
@@ -2614,12 +2737,10 @@ export const DbStorage = {
     const countRes = await sql`SELECT COUNT(*) as count FROM (${query}) AS subquery`;
     const total = parseInt(String(countRes[0]?.count || 0), 10);
 
-    // Order, limit, offset
-    query = sql`${query} ORDER BY timestamp DESC`;
-    if (filter?.limit) {
-      query = sql`${query} LIMIT ${filter.limit}`;
-    }
-    if (filter?.offset) {
+    // Order, limit, offset (always bounded to protect server memory)
+    const safeLimit = filter?.limit && filter.limit > 0 ? Math.min(filter.limit, 500) : 200;
+    query = sql`${query} ORDER BY timestamp DESC LIMIT ${safeLimit}`;
+    if (filter?.offset && filter.offset > 0) {
       query = sql`${query} OFFSET ${filter.offset}`;
     }
 
@@ -3216,10 +3337,8 @@ export const DbStorage = {
         query = sql`${query} AND LOWER(difficulty) = LOWER(${filter.difficulty})`;
       }
 
-      query = sql`${query} ORDER BY id ASC`;
-      if (filter?.limit && filter.limit > 0) {
-        query = sql`${query} LIMIT ${filter.limit}`;
-      }
+      const safeLimit = filter?.limit && filter.limit > 0 ? Math.min(filter.limit, 200) : 100;
+      query = sql`${query} ORDER BY id ASC LIMIT ${safeLimit}`;
 
       const rows = await query;
       return rows.map(rowToStandardTest);
@@ -3348,10 +3467,8 @@ export const DbStorage = {
       if (filter?.category) {
         query = sql`${query} AND LOWER(category) = LOWER(${filter.category})`;
       }
-      query = sql`${query} ORDER BY id ASC`;
-      if (filter?.limit && filter.limit > 0) {
-        query = sql`${query} LIMIT ${filter.limit}`;
-      }
+      const safeLimit = filter?.limit && filter.limit > 0 ? Math.min(filter.limit, 200) : 100;
+      query = sql`${query} ORDER BY id ASC LIMIT ${safeLimit}`;
 
       const rows = await query;
       return rows.map(rowToQuiz);

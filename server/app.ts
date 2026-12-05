@@ -98,22 +98,127 @@ serverApp.use(async (_req: Request, _res: Response, next: NextFunction) => {
   next();
 });
 
-// Persistent & In-memory session token store (mapping token -> { userId, createdAt, expiresAt })
+// Persistent & In-memory session token store (bounded & idle-swept to prevent memory leaks)
 interface SessionInfo {
   token: string;
   userId: string;
   userRole: string;
   createdAt: number;
   expiresAt: number;
+  lastActivityAt: number;
 }
+
+const MAX_ACTIVE_SESSIONS = 300;
+const SESSION_IDLE_TTL_MS = 45 * 60 * 1000; // 45 min idle = abnormal logout / crashed browser cleanup
+const MAX_ACTIVE_OTPS = 200;
 
 const activeSessions = new Map<string, SessionInfo>();
 
-// Load persisted sessions from DB on startup (async background)
+function isPermanentTestToken(token: string): boolean {
+  return token.startsWith('test_token_');
+}
+
+function isSessionExpiredOrIdle(session: SessionInfo, now = Date.now()): boolean {
+  if (now > session.expiresAt) return true;
+  if (!isPermanentTestToken(session.token) && now - (session.lastActivityAt || session.createdAt) > SESSION_IDLE_TTL_MS) {
+    return true;
+  }
+  return false;
+}
+
+function setBoundedSession(token: string, session: SessionInfo): void {
+  if (activeSessions.size >= MAX_ACTIVE_SESSIONS && !activeSessions.has(token)) {
+    let oldestKey: string | null = null;
+    let oldestActivity = Infinity;
+    for (const [k, v] of activeSessions.entries()) {
+      if (isPermanentTestToken(k)) continue;
+      const ts = v.lastActivityAt || v.createdAt;
+      if (ts < oldestActivity) {
+        oldestActivity = ts;
+        oldestKey = k;
+      }
+    }
+    if (oldestKey) activeSessions.delete(oldestKey);
+  }
+  activeSessions.set(token, session);
+}
+
+async function clearUserServerCache(userId?: string | null, token?: string | null, email?: string | null): Promise<void> {
+  if (token) {
+    activeSessions.delete(token);
+    try {
+      await DbStorage.removeSession(token);
+    } catch {}
+  }
+  if (userId) {
+    for (const [tok, sess] of activeSessions.entries()) {
+      if (sess.userId === userId && !isPermanentTestToken(tok)) {
+        activeSessions.delete(tok);
+      }
+    }
+    try {
+      await DbStorage.removeUserSessions(userId);
+    } catch {}
+  }
+  if (email) {
+    const lower = email.trim().toLowerCase();
+    for (const [k, rec] of activeOtps.entries()) {
+      if (rec.email.toLowerCase() === lower) {
+        activeOtps.delete(k);
+      }
+    }
+  }
+}
+
+async function pruneMemoryCaches(): Promise<{ evictedSessions: number; evictedOtps: number }> {
+  const now = Date.now();
+  let evictedSessions = 0;
+  let evictedOtps = 0;
+  const tokensToDeleteFromDb: string[] = [];
+
+  for (const [tok, sess] of activeSessions.entries()) {
+    if (isSessionExpiredOrIdle(sess, now)) {
+      activeSessions.delete(tok);
+      evictedSessions++;
+      if (!isPermanentTestToken(tok)) {
+        tokensToDeleteFromDb.push(tok);
+      }
+    }
+  }
+
+  for (const [k, rec] of activeOtps.entries()) {
+    if (rec.consumed || now > rec.expiresAt) {
+      activeOtps.delete(k);
+      evictedOtps++;
+    }
+  }
+  if (activeOtps.size > MAX_ACTIVE_OTPS) {
+    const sorted = Array.from(activeOtps.entries()).sort((a, b) => a[1].createdAt - b[1].createdAt);
+    const excess = activeOtps.size - MAX_ACTIVE_OTPS;
+    for (let i = 0; i < excess; i++) {
+      activeOtps.delete(sorted[i][0]);
+      evictedOtps++;
+    }
+  }
+
+  for (const tok of tokensToDeleteFromDb.slice(0, 100)) {
+    try {
+      await DbStorage.removeSession(tok);
+    } catch {}
+  }
+  try {
+    await DbStorage.purgeExpiredSessions(now);
+  } catch {}
+
+  return { evictedSessions, evictedOtps };
+}
+
+// Load persisted sessions from DB on startup (async background, bounded)
 DbStorage.getSessions().then((persistedSessions) => {
-  persistedSessions.forEach((sess) => {
-    if (Date.now() <= sess.expiresAt) {
-      activeSessions.set(sess.token, sess as SessionInfo);
+  const now = Date.now();
+  persistedSessions.slice(0, MAX_ACTIVE_SESSIONS).forEach((sess) => {
+    if (now <= sess.expiresAt) {
+      setBoundedSession(sess.token, { ...(sess as any), lastActivityAt: now });
     }
   });
 }).catch(() => {/* DB may not be ready yet — sessions will be loaded on first auth request */});
@@ -136,9 +241,10 @@ async function seedTestTokens() {
           userId: user.id,
           userRole: user.role,
           createdAt: Date.now(),
-          expiresAt: Date.now() + 365 * 24 * 3600 * 1000
+          expiresAt: Date.now() + 365 * 24 * 3600 * 1000,
+          lastActivityAt: Date.now()
         };
-        activeSessions.set(token, sessionRecord);
+        setBoundedSession(token, sessionRecord);
         await DbStorage.saveSession(sessionRecord);
       }
     } catch {}
@@ -151,15 +257,32 @@ if (!process.env.npm_lifecycle_event?.includes('build') && !process.argv.some((a
 }
 
 async function createSessionToken(user: UserAccount): Promise<string> {
+  const now = Date.now();
+  // Cap concurrent sessions per user in memory to prevent unbounded accumulation
+  const userTokens: [string, SessionInfo][] = [];
+  for (const [tok, sess] of activeSessions.entries()) {
+    if (sess.userId === user.id && !isPermanentTestToken(tok)) {
+      userTokens.push([tok, sess]);
+    }
+  }
+  if (userTokens.length >= 3) {
+    userTokens.sort((a, b) => (a[1].lastActivityAt || a[1].createdAt) - (b[1].lastActivityAt || b[1].createdAt));
+    for (const [oldTok] of userTokens.slice(0, userTokens.length - 2)) {
+      activeSessions.delete(oldTok);
+      DbStorage.removeSession(oldTok).catch(() => {});
+    }
+  }
+
   const token = `eb_tok_${crypto.randomUUID().replace(/-/g, '')}`;
   const sessionRecord: SessionInfo = {
     token,
     userId: user.id,
     userRole: user.role,
-    createdAt: Date.now(),
-    expiresAt: Date.now() + 30 * 24 * 3600 * 1000 // 30 days
+    createdAt: now,
+    expiresAt: now + 30 * 24 * 3600 * 1000, // 30 days
+    lastActivityAt: now
   };
-  activeSessions.set(token, sessionRecord);
+  setBoundedSession(token, sessionRecord);
   try {
     await DbStorage.saveSession(sessionRecord);
   } catch (err: any) {
@@ -218,13 +341,22 @@ const authenticateToken = async (req: AuthenticatedRequest, res: Response, next:
       try {
         const persisted = await DbStorage.findSession(token);
         if (persisted) {
-          session = { token, ...persisted } as SessionInfo;
-          activeSessions.set(token, session);
+          session = { token, createdAt: Date.now(), lastActivityAt: Date.now(), ...persisted } as SessionInfo;
+          setBoundedSession(token, session);
         }
       } catch {}
     }
 
+    if (session && isSessionExpiredOrIdle(session)) {
+      activeSessions.delete(token);
+      if (!isPermanentTestToken(token)) {
+        DbStorage.removeSession(token).catch(() => {});
+      }
+      session = undefined;
+    }
+
     if (session && Date.now() <= session.expiresAt) {
+      session.lastActivityAt = Date.now();
       try {
         const user = await DbStorage.getUserById(session.userId);
         if (isUserActive(user)) {
@@ -276,13 +408,22 @@ const authenticateTokenOptional = async (req: AuthenticatedRequest, _res: Respon
       try {
         const persisted = await DbStorage.findSession(token);
         if (persisted) {
-          session = { token, ...persisted } as SessionInfo;
-          activeSessions.set(token, session);
+          session = { token, createdAt: Date.now(), lastActivityAt: Date.now(), ...persisted } as SessionInfo;
+          setBoundedSession(token, session);
         }
       } catch {}
     }
 
+    if (session && isSessionExpiredOrIdle(session)) {
+      activeSessions.delete(token);
+      if (!isPermanentTestToken(token)) {
+        DbStorage.removeSession(token).catch(() => {});
+      }
+      session = undefined;
+    }
+
     if (session && Date.now() <= session.expiresAt) {
+      session.lastActivityAt = Date.now();
       try {
         const user = await DbStorage.getUserById(session.userId);
         if (isUserActive(user)) {
@@ -698,12 +839,12 @@ serverApp.post('/api/auth/logout', authenticateTokenOptional, async (req: Authen
   if (typeof authHeader === 'string') {
     token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
   }
-  if (token) {
-    activeSessions.delete(token);
-    try {
-      await DbStorage.removeSession(token);
-    } catch {}
+  if (!token && typeof req.body?.token === 'string' && req.body.token.trim()) {
+    token = req.body.token.trim();
   }
+  const targetUserId = req.user?.id || (typeof req.body?.userId === 'string' ? req.body.userId.trim() : null);
+
+  await clearUserServerCache(targetUserId, token || null, req.user?.email || null);
 
   // Record logout activity in database
   if (req.user) {
@@ -730,10 +871,11 @@ serverApp.post('/api/auth/logout', authenticateTokenOptional, async (req: Authen
     } catch {}
   }
 
-  res.json({ success: true, message: 'Logged out successfully.' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ success: true, message: 'Logged out successfully and session cache cleared.' });
 });
 
-// Automatic Cross-Machine Session Synchronization
+// Automatic Cross-Machine Session Synchronization (reuses existing valid token to avoid session leaks)
 serverApp.post('/api/auth/session-sync', async (req: Request, res: Response) => {
   try {
     const { userId, email } = req.body;
@@ -747,11 +889,27 @@ serverApp.post('/api/auth/session-sync', async (req: Request, res: Response) => 
     }
 
     if (!isUserActive(user)) {
+      await clearUserServerCache(user.id, null, user.email);
       res.status(403).json({
         success: false,
         error: String(user.status || '').toLowerCase() === 'inactive' ? 'User account is inactive.' : 'User account has been disabled.'
       });
       return;
+    }
+
+    // Reuse existing valid bearer token if it already belongs to this user
+    const authHeader = req.headers['authorization'] || req.headers['x-auth-token'];
+    let existingToken: string | undefined;
+    if (typeof authHeader === 'string') {
+      existingToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
+    }
+    if (existingToken) {
+      const existingSess = activeSessions.get(existingToken);
+      if (existingSess && existingSess.userId === user.id && !isSessionExpiredOrIdle(existingSess)) {
+        existingSess.lastActivityAt = Date.now();
+        res.json({ success: true, user, token: existingToken });
+        return;
+      }
     }
 
     const token = await createSessionToken(user);
@@ -1236,28 +1394,34 @@ serverApp.post('/api/auth/password-reset/verify-otp', async (req: Request, res: 
 });
 
 // ==================== USER MANAGEMENT ====================
-serverApp.get('/api/users', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+serverApp.get('/api/users', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const users = (await DbStorage.getUsers()).filter(isUserActive);
-    const decorated = await Promise.all(users.map(async (u) => {
-      const [activitiesResult, qAttempts] = await Promise.all([
-        DbStorage.getActivities({ userId: u.id }),
-        DbStorage.getQuestionAttempts({ userId: u.id })
-      ]);
-      const activities = activitiesResult.items;
-      const correct = qAttempts.filter((q) => q.isCorrect).length;
+    const allUsers = (await DbStorage.getUsers()).filter(isUserActive);
+    const total = allUsers.length;
+    const rawLimit = req.query.limit ? parseInt(String(req.query.limit), 10) : 200;
+    const rawOffset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : 200;
+    const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+    const users = allUsers.slice(offset, offset + limit);
+
+    // Single aggregated metrics query instead of 2*N per-user queries
+    const metricsByUser = await DbStorage.getUserActivityMetricsSummary();
+    const decorated = users.map((u) => {
+      const m = metricsByUser.get(u.id);
+      const totalQuestions = m?.totalQuestions || 0;
+      const correctQuestions = m?.correctQuestions || 0;
       return {
         ...u,
         metrics: {
-          totalActivities: activities.length,
-          totalPracticeTests: activities.filter((a) => a.type === 'practice_test').length,
-          totalQuizzes: activities.filter((a) => a.type === 'quiz').length,
-          totalMockTests: activities.filter((a) => a.type === 'mock_test').length,
-          averageAccuracy: qAttempts.length > 0 ? `${Math.round((correct / qAttempts.length) * 100)}%` : 'N/A'
+          totalActivities: m?.totalActivities || 0,
+          totalPracticeTests: m?.totalPracticeTests || 0,
+          totalQuizzes: m?.totalQuizzes || 0,
+          totalMockTests: m?.totalMockTests || 0,
+          averageAccuracy: totalQuestions > 0 ? `${Math.round((correctQuestions / totalQuestions) * 100)}%` : 'N/A'
         }
       };
-    }));
-    res.json({ success: true, items: decorated, total: decorated.length });
+    });
+    res.json({ success: true, items: decorated, total, limit, offset });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -1425,8 +1589,8 @@ serverApp.get('/api/activities', authenticateTokenOptional, async (req: Authenti
       category: typeof category === 'string' ? category : undefined,
       status: typeof status === 'string' ? status : undefined,
       search: typeof search === 'string' ? search : undefined,
-      limit: limit ? parseInt(limit as string, 10) : undefined,
-      offset: offset ? parseInt(offset as string, 10) : undefined
+      limit: limit ? Math.min(Math.max(parseInt(limit as string, 10) || 100, 1), 500) : 100,
+      offset: offset ? Math.max(parseInt(offset as string, 10) || 0, 0) : 0
     });
 
     res.json({ success: true, ...result });
@@ -1792,7 +1956,7 @@ serverApp.get('/api/tests', async (req: Request, res: Response) => {
       subject: req.query.subject as string | undefined,
       category: req.query.category as string | undefined,
       difficulty: req.query.difficulty as string | undefined,
-      limit: req.query.limit ? parseInt(String(req.query.limit), 10) : undefined
+      limit: req.query.limit ? Math.min(Math.max(parseInt(String(req.query.limit), 10) || 100, 1), 200) : 100
     };
     const items = await DbStorage.getStandardTests(filter);
     res.json({ success: true, items, total: items.length });
@@ -1857,7 +2021,7 @@ serverApp.get('/api/quizzes', async (req: Request, res: Response) => {
     const filter = {
       cohort: req.query.cohort as string | undefined,
       category: req.query.category as string | undefined,
-      limit: req.query.limit ? parseInt(String(req.query.limit), 10) : undefined
+      limit: req.query.limit ? Math.min(Math.max(parseInt(String(req.query.limit), 10) || 100, 1), 200) : 100
     };
     const items = await DbStorage.getQuizzes(filter);
     res.json({ success: true, items, total: items.length });
@@ -3351,13 +3515,14 @@ async function withScopeLock<T>(scopeKey: string, fn: () => Promise<T>): Promise
   const next = new Promise<void>((resolve) => {
     release = resolve;
   });
-  aiTokenScopeLocks.set(scopeKey, prev.then(() => next));
+  const chained = prev.then(() => next);
+  aiTokenScopeLocks.set(scopeKey, chained);
   await prev;
   try {
     return await fn();
   } finally {
     release();
-    if (aiTokenScopeLocks.get(scopeKey) === next) {
+    if (aiTokenScopeLocks.get(scopeKey) === chained) {
       aiTokenScopeLocks.delete(scopeKey);
     }
   }
@@ -3940,5 +4105,11 @@ if (
     }
   }, 60000);
   if (schedulerTimer.unref) schedulerTimer.unref();
+
+  // Periodic server memory & stale/crashed-session sweeper (every 5 minutes)
+  const memorySweeperTimer = setInterval(() => {
+    pruneMemoryCaches().catch(() => {});
+  }, 5 * 60 * 1000);
+  if (memorySweeperTimer.unref) memorySweeperTimer.unref();
 }
 

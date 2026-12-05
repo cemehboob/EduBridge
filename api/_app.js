@@ -10028,9 +10028,16 @@ var ApiService = class {
 			getMe: async () => {
 				return (await this.request("/auth/me")).user;
 			},
-			logout: async () => {
+			logout: async (userId) => {
 				try {
-					await this.request("/auth/logout", { method: "POST" });
+					const currentToken = this.getToken();
+					await this.request("/auth/logout", {
+						method: "POST",
+						body: JSON.stringify({
+							userId: userId || void 0,
+							token: currentToken || void 0
+						})
+					});
 				} catch {} finally {
 					this.setToken(null);
 				}
@@ -13839,40 +13846,42 @@ function calculateEducationLevel(dobString) {
 	return "Golden Age & Lifelong Learning (Ages 55+)";
 }
 function userAccountToProfile(user) {
-	const cohort = user.dateOfBirth ? calculateCohortFromDob(user.dateOfBirth) : user.preferences.ageCohort || "academy";
-	const educationLevel = user.dateOfBirth ? calculateEducationLevel(user.dateOfBirth) : user.preferences.educationLevel || calculateEducationLevel(void 0);
+	const prefs = user.preferences || {};
+	const stats = user.profileStats || {};
+	const cohort = user.dateOfBirth ? calculateCohortFromDob(user.dateOfBirth) : prefs.ageCohort || "academy";
+	const educationLevel = user.dateOfBirth ? calculateEducationLevel(user.dateOfBirth) : prefs.educationLevel || calculateEducationLevel(void 0);
 	return {
 		id: user.id,
 		name: user.name,
 		email: user.email,
 		role: user.role,
-		currentStreak: user.profileStats.currentStreak,
-		highestStreak: user.profileStats.highestStreak,
-		xp: user.profileStats.xp,
-		level: user.profileStats.level,
-		league: user.profileStats.league,
-		hearts: user.profileStats.hearts,
-		maxHearts: user.profileStats.maxHearts,
-		dailyGoalXp: user.preferences.dailyGoalXp,
-		todayXp: user.profileStats.todayXp,
-		targetExam: user.preferences.targetExam,
-		targetExamDate: user.preferences.targetExamDate,
-		targetBand: user.preferences.targetBand,
-		targetListeningBand: user.preferences.targetListeningBand,
-		targetReadingBand: user.preferences.targetReadingBand,
-		targetWritingBand: user.preferences.targetWritingBand,
-		targetSpeakingBand: user.preferences.targetSpeakingBand,
-		targetCareer: user.preferences.targetCareer,
+		currentStreak: stats.currentStreak ?? 0,
+		highestStreak: stats.highestStreak ?? 0,
+		xp: stats.xp ?? 0,
+		level: stats.level ?? 1,
+		league: stats.league || "Bronze",
+		hearts: stats.hearts ?? 5,
+		maxHearts: stats.maxHearts ?? 5,
+		dailyGoalXp: prefs.dailyGoalXp ?? 50,
+		todayXp: stats.todayXp ?? 0,
+		targetExam: prefs.targetExam,
+		targetExamDate: prefs.targetExamDate,
+		targetBand: prefs.targetBand,
+		targetListeningBand: prefs.targetListeningBand,
+		targetReadingBand: prefs.targetReadingBand,
+		targetWritingBand: prefs.targetWritingBand,
+		targetSpeakingBand: prefs.targetSpeakingBand,
+		targetCareer: prefs.targetCareer,
 		joinedDate: user.createdAt,
-		preferredLanguage: user.preferences.preferredLanguage,
+		preferredLanguage: prefs.preferredLanguage || "Spanish",
 		dateOfBirth: user.dateOfBirth,
 		ageCohort: cohort,
 		educationLevel,
-		simplifiedInterface: user.preferences.simplifiedInterface !== void 0 ? user.preferences.simplifiedInterface : cohort === "early" || cohort === "junior",
-		visibleModules: user.preferences.visibleModules,
-		personaVoice: user.preferences.personaVoice,
-		colorScheme: user.preferences.colorScheme,
-		enableQuickUserSwitch: Boolean(user.preferences.enableQuickUserSwitch)
+		simplifiedInterface: prefs.simplifiedInterface !== void 0 ? prefs.simplifiedInterface : cohort === "early" || cohort === "junior",
+		visibleModules: prefs.visibleModules,
+		personaVoice: prefs.personaVoice,
+		colorScheme: prefs.colorScheme,
+		enableQuickUserSwitch: Boolean(prefs.enableQuickUserSwitch)
 	};
 }
 // src/services/storage.ts
@@ -14420,7 +14429,7 @@ var StorageService = {
 	},
 	syncTestsFromCloud: async () => {
 		try {
-			const cloudTests = await apiService.tests.getAll();
+			const cloudTests = await apiService.tests.getAll({ limit: 100 });
 			if (cloudTests && cloudTests.length > 0) {
 				const mockCloud = cloudTests.filter((t) => t.testType === "mock");
 				const practiceCloud = cloudTests.filter((t) => t.testType === "practice");
@@ -14790,6 +14799,65 @@ var StorageService = {
 	resetToDefault: () => {
 		localStorage.clear();
 		location.reload();
+	},
+	touchSessionActivity: () => {
+		try {
+			if (typeof localStorage !== "undefined") localStorage.setItem("edubridge_last_active_at", String(Date.now()));
+			if (typeof sessionStorage !== "undefined") sessionStorage.setItem("edubridge_tab_alive", "1");
+		} catch {}
+	},
+	isSessionStaleAfterCrash: (maxIdleMs = 27e5) => {
+		try {
+			if (typeof localStorage === "undefined") return false;
+			if (!(localStorage.getItem(KEYS.ACTIVE_USER_ID) || localStorage.getItem("edubridge_active_user_id"))) return false;
+			const lastRaw = localStorage.getItem("edubridge_last_active_at");
+			if (!lastRaw) return false;
+			const lastTs = parseInt(lastRaw, 10);
+			if (!Number.isFinite(lastTs) || lastTs <= 0) return false;
+			return Date.now() - lastTs > maxIdleMs;
+		} catch {
+			return false;
+		}
+	},
+	clearUserSessionCache: () => {
+		inMemoryStore.clear();
+		try {
+			if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+		} catch {}
+		try {
+			if (typeof localStorage !== "undefined") {
+				const userScopedKeys = [
+					KEYS.ACTIVE_USER_ID,
+					"edubridge_active_user_id",
+					"edubridge_auth_token_v1",
+					"edubridge_last_active_at",
+					KEYS.PROFILE,
+					KEYS.ACTIVITIES,
+					KEYS.QUESTION_ATTEMPTS,
+					KEYS.WRITTEN_RESPONSES,
+					KEYS.INCOMPLETE_ATTEMPTS,
+					KEYS.CHAT_MESSAGES,
+					KEYS.DAILY_TASKS,
+					KEYS.REVISIONS,
+					KEYS.RESUME,
+					KEYS.CERTIFICATES,
+					KEYS.CHILD_PROGRESS,
+					KEYS.ASSIGNMENTS,
+					KEYS.AUDIT_LOGS,
+					KEYS.ATTEMPTED_TEST_IDS,
+					KEYS.ATTEMPTED_QUIZ_IDS,
+					KEYS.PENDING_ACTIVITIES,
+					KEYS.PENDING_QUESTIONS,
+					KEYS.USERS,
+					KEYS.FEEDBACK_TICKETS,
+					KEYS.MOCK_TESTS,
+					KEYS.PRACTICE_TESTS,
+					KEYS.INGESTED_LEDGER,
+					KEYS.LAST_SYNC
+				];
+				for (const k of userScopedKeys) localStorage.removeItem(k);
+			}
+		} catch {}
 	}
 };
 // src/data/authenticIeltsPracticeData.ts
@@ -16808,8 +16876,10 @@ function getMysqlConfig() {
 			password: decodeURIComponent(parsed.password),
 			database: parsed.pathname.replace(/^\//, ""),
 			waitForConnections: true,
-			connectionLimit: 10,
-			queueLimit: 0,
+			connectionLimit: 5,
+			maxIdle: 3,
+			idleTimeout: 3e4,
+			queueLimit: 50,
 			charset: "utf8mb4",
 			...useSsl ? { ssl: { rejectUnauthorized: false } } : {}
 		};
@@ -16821,8 +16891,10 @@ function getMysqlConfig() {
 		password: process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || "",
 		database: process.env.MYSQL_DATABASE || process.env.DB_NAME || "edubridge",
 		waitForConnections: true,
-		connectionLimit: 10,
-		queueLimit: 0,
+		connectionLimit: 5,
+		maxIdle: 3,
+		idleTimeout: 3e4,
+		queueLimit: 50,
 		charset: "utf8mb4",
 		...process.env.MYSQL_SSL === "true" ? { ssl: { rejectUnauthorized: false } } : {}
 	};
@@ -16915,8 +16987,9 @@ function getSql() {
 		console.log(`[EduBridge DB] Active PostgreSQL Host: ${hostLabel}`);
 		sqlInstance = postgres(url, {
 			ssl: "require",
-			max: 10,
-			idle_timeout: 20
+			max: 5,
+			idle_timeout: 20,
+			max_lifetime: 900
 		});
 	}
 	return sqlInstance;
@@ -18933,7 +19006,7 @@ var DbStorage = {
 	},
 	getSessions: async () => {
 		if (!isDbConfigured()) return ServerStorage.getSessions();
-		return (await getSql()`SELECT * FROM sessions WHERE expires_at > ${Date.now()}`).map((r) => ({
+		return (await getSql()`SELECT * FROM sessions WHERE expires_at > ${Date.now()} ORDER BY created_at DESC LIMIT 500`).map((r) => ({
 			token: r.token,
 			userId: r.user_id,
 			userRole: r.user_role,
@@ -18971,6 +19044,87 @@ var DbStorage = {
 	removeSession: async (token) => {
 		if (!isDbConfigured()) return ServerStorage.removeSession(token);
 		await getSql()`DELETE FROM sessions WHERE token = ${token}`;
+	},
+	removeUserSessions: async (userId) => {
+		if (!isDbConfigured()) {
+			ServerStorage.getSessions().filter((s) => s.userId !== userId);
+			for (const s of ServerStorage.getSessions()) if (s.userId === userId) ServerStorage.removeSession(s.token);
+			return;
+		}
+		await getSql()`DELETE FROM sessions WHERE user_id = ${userId}`;
+	},
+	purgeExpiredSessions: async (nowMs = Date.now()) => {
+		if (!isDbConfigured()) {
+			for (const s of ServerStorage.getSessions()) if (s.expiresAt < nowMs) ServerStorage.removeSession(s.token);
+			return;
+		}
+		await getSql()`DELETE FROM sessions WHERE expires_at < ${nowMs}`;
+	},
+	getUserActivityMetricsSummary: async () => {
+		const summary = /* @__PURE__ */ new Map();
+		const ensure = (uid) => {
+			let cur = summary.get(uid);
+			if (!cur) {
+				cur = {
+					totalActivities: 0,
+					totalPracticeTests: 0,
+					totalQuizzes: 0,
+					totalMockTests: 0,
+					totalQuestions: 0,
+					correctQuestions: 0
+				};
+				summary.set(uid, cur);
+			}
+			return cur;
+		};
+		if (!isDbConfigured()) {
+			const acts = ServerStorage.getActivities().items;
+			for (const a of acts) {
+				const cur = ensure(a.userId);
+				cur.totalActivities += 1;
+				if (a.type === "practice_test") cur.totalPracticeTests += 1;
+				else if (a.type === "quiz") cur.totalQuizzes += 1;
+				else if (a.type === "mock_test") cur.totalMockTests += 1;
+			}
+			const qs = ServerStorage.getQuestionAttempts();
+			for (const q of qs) {
+				const cur = ensure(q.userId);
+				cur.totalQuestions += 1;
+				if (q.isCorrect) cur.correctQuestions += 1;
+			}
+			return summary;
+		}
+		const sql = getSql();
+		const [actRows, qRows] = await Promise.all([sql`
+        SELECT
+          user_id,
+          COUNT(*) AS total_activities,
+          SUM(CASE WHEN type = 'practice_test' THEN 1 ELSE 0 END) AS total_practice_tests,
+          SUM(CASE WHEN type = 'quiz' THEN 1 ELSE 0 END) AS total_quizzes,
+          SUM(CASE WHEN type = 'mock_test' THEN 1 ELSE 0 END) AS total_mock_tests
+        FROM activities
+        GROUP BY user_id
+      `, sql`
+        SELECT
+          user_id,
+          COUNT(*) AS total_questions,
+          SUM(CASE WHEN is_correct = true THEN 1 ELSE 0 END) AS correct_questions
+        FROM question_attempts
+        GROUP BY user_id
+      `]);
+		for (const r of actRows) {
+			const cur = ensure(String(r.user_id || ""));
+			cur.totalActivities = parseInt(String(r.total_activities || 0), 10);
+			cur.totalPracticeTests = parseInt(String(r.total_practice_tests || 0), 10);
+			cur.totalQuizzes = parseInt(String(r.total_quizzes || 0), 10);
+			cur.totalMockTests = parseInt(String(r.total_mock_tests || 0), 10);
+		}
+		for (const r of qRows) {
+			const cur = ensure(String(r.user_id || ""));
+			cur.totalQuestions = parseInt(String(r.total_questions || 0), 10);
+			cur.correctQuestions = parseInt(String(r.correct_questions || 0), 10);
+		}
+		return summary;
 	},
 	getUsers: async () => {
 		if (!isDbConfigured()) return ServerStorage.getUsers();
@@ -19097,9 +19251,9 @@ var DbStorage = {
 		}
 		const countRes = await sql`SELECT COUNT(*) as count FROM (${query}) AS subquery`;
 		const total = parseInt(String(countRes[0]?.count || 0), 10);
-		query = sql`${query} ORDER BY timestamp DESC`;
-		if (filter?.limit) query = sql`${query} LIMIT ${filter.limit}`;
-		if (filter?.offset) query = sql`${query} OFFSET ${filter.offset}`;
+		const safeLimit = filter?.limit && filter.limit > 0 ? Math.min(filter.limit, 500) : 200;
+		query = sql`${query} ORDER BY timestamp DESC LIMIT ${safeLimit}`;
+		if (filter?.offset && filter.offset > 0) query = sql`${query} OFFSET ${filter.offset}`;
 		return {
 			items: (await query).map(rowToActivity),
 			total
@@ -19530,8 +19684,8 @@ var DbStorage = {
 			}
 			if (filter?.category) query = sql`${query} AND LOWER(category) = LOWER(${filter.category})`;
 			if (filter?.difficulty) query = sql`${query} AND LOWER(difficulty) = LOWER(${filter.difficulty})`;
-			query = sql`${query} ORDER BY id ASC`;
-			if (filter?.limit && filter.limit > 0) query = sql`${query} LIMIT ${filter.limit}`;
+			const safeLimit = filter?.limit && filter.limit > 0 ? Math.min(filter.limit, 200) : 100;
+			query = sql`${query} ORDER BY id ASC LIMIT ${safeLimit}`;
 			return (await query).map(rowToStandardTest);
 		} catch {
 			let list = [...multiExamMockTests];
@@ -19643,8 +19797,8 @@ var DbStorage = {
 			let query = sql`SELECT * FROM quizzes WHERE 1=1`;
 			if (filter?.cohort) query = sql`${query} AND LOWER(cohort) = LOWER(${filter.cohort})`;
 			if (filter?.category) query = sql`${query} AND LOWER(category) = LOWER(${filter.category})`;
-			query = sql`${query} ORDER BY id ASC`;
-			if (filter?.limit && filter.limit > 0) query = sql`${query} LIMIT ${filter.limit}`;
+			const safeLimit = filter?.limit && filter.limit > 0 ? Math.min(filter.limit, 200) : 100;
+			query = sql`${query} ORDER BY id ASC LIMIT ${safeLimit}`;
 			return (await query).map(rowToQuiz);
 		} catch {
 			let list = [...cohortQuizQuestions];
@@ -30942,10 +31096,92 @@ serverApp.use(async (_req, _res, next) => {
 	if (!dbInitialized && isDbConfigured()) await ensureDbInitialized().catch(() => {});
 	next();
 });
+var MAX_ACTIVE_SESSIONS = 300;
+var SESSION_IDLE_TTL_MS = 27e5;
+var MAX_ACTIVE_OTPS = 200;
 var activeSessions = /* @__PURE__ */ new Map();
+function isPermanentTestToken(token) {
+	return token.startsWith("test_token_");
+}
+function isSessionExpiredOrIdle(session, now = Date.now()) {
+	if (now > session.expiresAt) return true;
+	if (!isPermanentTestToken(session.token) && now - (session.lastActivityAt || session.createdAt) > SESSION_IDLE_TTL_MS) return true;
+	return false;
+}
+function setBoundedSession(token, session) {
+	if (activeSessions.size >= MAX_ACTIVE_SESSIONS && !activeSessions.has(token)) {
+		let oldestKey = null;
+		let oldestActivity = Infinity;
+		for (const [k, v] of activeSessions.entries()) {
+			if (isPermanentTestToken(k)) continue;
+			const ts = v.lastActivityAt || v.createdAt;
+			if (ts < oldestActivity) {
+				oldestActivity = ts;
+				oldestKey = k;
+			}
+		}
+		if (oldestKey) activeSessions.delete(oldestKey);
+	}
+	activeSessions.set(token, session);
+}
+async function clearUserServerCache(userId, token, email) {
+	if (token) {
+		activeSessions.delete(token);
+		try {
+			await DbStorage.removeSession(token);
+		} catch {}
+	}
+	if (userId) {
+		for (const [tok, sess] of activeSessions.entries()) if (sess.userId === userId && !isPermanentTestToken(tok)) activeSessions.delete(tok);
+		try {
+			await DbStorage.removeUserSessions(userId);
+		} catch {}
+	}
+	if (email) {
+		const lower = email.trim().toLowerCase();
+		for (const [k, rec] of activeOtps.entries()) if (rec.email.toLowerCase() === lower) activeOtps.delete(k);
+	}
+}
+async function pruneMemoryCaches() {
+	const now = Date.now();
+	let evictedSessions = 0;
+	let evictedOtps = 0;
+	const tokensToDeleteFromDb = [];
+	for (const [tok, sess] of activeSessions.entries()) if (isSessionExpiredOrIdle(sess, now)) {
+		activeSessions.delete(tok);
+		evictedSessions++;
+		if (!isPermanentTestToken(tok)) tokensToDeleteFromDb.push(tok);
+	}
+	for (const [k, rec] of activeOtps.entries()) if (rec.consumed || now > rec.expiresAt) {
+		activeOtps.delete(k);
+		evictedOtps++;
+	}
+	if (activeOtps.size > MAX_ACTIVE_OTPS) {
+		const sorted = Array.from(activeOtps.entries()).sort((a, b) => a[1].createdAt - b[1].createdAt);
+		const excess = activeOtps.size - MAX_ACTIVE_OTPS;
+		for (let i = 0; i < excess; i++) {
+			activeOtps.delete(sorted[i][0]);
+			evictedOtps++;
+		}
+	}
+	for (const tok of tokensToDeleteFromDb.slice(0, 100)) try {
+		await DbStorage.removeSession(tok);
+	} catch {}
+	try {
+		await DbStorage.purgeExpiredSessions(now);
+	} catch {}
+	return {
+		evictedSessions,
+		evictedOtps
+	};
+}
 DbStorage.getSessions().then((persistedSessions) => {
-	persistedSessions.forEach((sess) => {
-		if (Date.now() <= sess.expiresAt) activeSessions.set(sess.token, sess);
+	const now = Date.now();
+	persistedSessions.slice(0, MAX_ACTIVE_SESSIONS).forEach((sess) => {
+		if (now <= sess.expiresAt) setBoundedSession(sess.token, {
+			...sess,
+			lastActivityAt: now
+		});
 	});
 }).catch(() => {});
 async function seedTestTokens() {
@@ -30962,9 +31198,10 @@ async function seedTestTokens() {
 				userId: user.id,
 				userRole: user.role,
 				createdAt: Date.now(),
-				expiresAt: Date.now() + 31536e6
+				expiresAt: Date.now() + 31536e6,
+				lastActivityAt: Date.now()
 			};
-			activeSessions.set(token, sessionRecord);
+			setBoundedSession(token, sessionRecord);
 			await DbStorage.saveSession(sessionRecord);
 		}
 	} catch {}
@@ -30974,15 +31211,26 @@ if (!process.env.npm_lifecycle_event?.includes("build") && !process.argv.some((a
 	if (tokenTimer.unref) tokenTimer.unref();
 }
 async function createSessionToken(user) {
+	const now = Date.now();
+	const userTokens = [];
+	for (const [tok, sess] of activeSessions.entries()) if (sess.userId === user.id && !isPermanentTestToken(tok)) userTokens.push([tok, sess]);
+	if (userTokens.length >= 3) {
+		userTokens.sort((a, b) => (a[1].lastActivityAt || a[1].createdAt) - (b[1].lastActivityAt || b[1].createdAt));
+		for (const [oldTok] of userTokens.slice(0, userTokens.length - 2)) {
+			activeSessions.delete(oldTok);
+			DbStorage.removeSession(oldTok).catch(() => {});
+		}
+	}
 	const token = `eb_tok_${crypto.randomUUID().replace(/-/g, "")}`;
 	const sessionRecord = {
 		token,
 		userId: user.id,
 		userRole: user.role,
-		createdAt: Date.now(),
-		expiresAt: Date.now() + 2592e6
+		createdAt: now,
+		expiresAt: now + 2592e6,
+		lastActivityAt: now
 	};
-	activeSessions.set(token, sessionRecord);
+	setBoundedSession(token, sessionRecord);
 	try {
 		await DbStorage.saveSession(sessionRecord);
 	} catch (err) {
@@ -30990,6 +31238,7 @@ async function createSessionToken(user) {
 	}
 	return token;
 }
+var activeOtps = /* @__PURE__ */ new Map();
 function hashOtp(otp) {
 	return crypto.createHash("sha256").update(otp.trim()).digest("hex");
 }
@@ -31008,18 +31257,28 @@ var authenticateToken = async (req, res, next) => {
 			if (persisted) {
 				session = {
 					token,
+					createdAt: Date.now(),
+					lastActivityAt: Date.now(),
 					...persisted
 				};
-				activeSessions.set(token, session);
+				setBoundedSession(token, session);
 			}
 		} catch {}
-		if (session && Date.now() <= session.expiresAt) try {
-			const user = await DbStorage.getUserById(session.userId);
-			if (isUserActive(user)) {
-				req.user = user;
-				return next();
-			}
-		} catch {}
+		if (session && isSessionExpiredOrIdle(session)) {
+			activeSessions.delete(token);
+			if (!isPermanentTestToken(token)) DbStorage.removeSession(token).catch(() => {});
+			session = void 0;
+		}
+		if (session && Date.now() <= session.expiresAt) {
+			session.lastActivityAt = Date.now();
+			try {
+				const user = await DbStorage.getUserById(session.userId);
+				if (isUserActive(user)) {
+					req.user = user;
+					return next();
+				}
+			} catch {}
+		}
 	}
 	const userIdHeader = req.headers["x-user-id"];
 	if (typeof userIdHeader === "string" && userIdHeader.trim()) {
@@ -31058,18 +31317,28 @@ var authenticateTokenOptional = async (req, _res, next) => {
 			if (persisted) {
 				session = {
 					token,
+					createdAt: Date.now(),
+					lastActivityAt: Date.now(),
 					...persisted
 				};
-				activeSessions.set(token, session);
+				setBoundedSession(token, session);
 			}
 		} catch {}
-		if (session && Date.now() <= session.expiresAt) try {
-			const user = await DbStorage.getUserById(session.userId);
-			if (isUserActive(user)) {
-				req.user = user;
-				return next();
-			}
-		} catch {}
+		if (session && isSessionExpiredOrIdle(session)) {
+			activeSessions.delete(token);
+			if (!isPermanentTestToken(token)) DbStorage.removeSession(token).catch(() => {});
+			session = void 0;
+		}
+		if (session && Date.now() <= session.expiresAt) {
+			session.lastActivityAt = Date.now();
+			try {
+				const user = await DbStorage.getUserById(session.userId);
+				if (isUserActive(user)) {
+					req.user = user;
+					return next();
+				}
+			} catch {}
+		}
 	}
 	const userIdHeader = req.headers["x-user-id"];
 	if (typeof userIdHeader === "string" && userIdHeader.trim()) {
@@ -31453,12 +31722,8 @@ serverApp.post("/api/auth/logout", authenticateTokenOptional, async (req, res) =
 	const authHeader = req.headers["authorization"] || req.headers["x-auth-token"];
 	let token;
 	if (typeof authHeader === "string") token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
-	if (token) {
-		activeSessions.delete(token);
-		try {
-			await DbStorage.removeSession(token);
-		} catch {}
-	}
+	if (!token && typeof req.body?.token === "string" && req.body.token.trim()) token = req.body.token.trim();
+	await clearUserServerCache(req.user?.id || (typeof req.body?.userId === "string" ? req.body.userId.trim() : null), token || null, req.user?.email || null);
 	if (req.user) try {
 		const nowIso = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
 		const logoutActivity = {
@@ -31480,9 +31745,10 @@ serverApp.post("/api/auth/logout", authenticateTokenOptional, async (req, res) =
 		};
 		await DbStorage.saveActivity(logoutActivity);
 	} catch {}
+	res.setHeader("Cache-Control", "no-store");
 	res.json({
 		success: true,
-		message: "Logged out successfully."
+		message: "Logged out successfully and session cache cleared."
 	});
 });
 serverApp.post("/api/auth/session-sync", async (req, res) => {
@@ -31499,11 +31765,27 @@ serverApp.post("/api/auth/session-sync", async (req, res) => {
 			return;
 		}
 		if (!isUserActive(user)) {
+			await clearUserServerCache(user.id, null, user.email);
 			res.status(403).json({
 				success: false,
 				error: String(user.status || "").toLowerCase() === "inactive" ? "User account is inactive." : "User account has been disabled."
 			});
 			return;
+		}
+		const authHeader = req.headers["authorization"] || req.headers["x-auth-token"];
+		let existingToken;
+		if (typeof authHeader === "string") existingToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : authHeader.trim();
+		if (existingToken) {
+			const existingSess = activeSessions.get(existingToken);
+			if (existingSess && existingSess.userId === user.id && !isSessionExpiredOrIdle(existingSess)) {
+				existingSess.lastActivityAt = Date.now();
+				res.json({
+					success: true,
+					user,
+					token: existingToken
+				});
+				return;
+			}
 		}
 		const token = await createSessionToken(user);
 		res.json({
@@ -31972,28 +32254,37 @@ serverApp.post("/api/auth/password-reset/verify-otp", async (req, res) => {
 		});
 	}
 });
-serverApp.get("/api/users", authenticateToken, requireAdmin, async (_req, res) => {
+serverApp.get("/api/users", authenticateToken, requireAdmin, async (req, res) => {
 	try {
-		const users = (await DbStorage.getUsers()).filter(isUserActive);
-		const decorated = await Promise.all(users.map(async (u) => {
-			const [activitiesResult, qAttempts] = await Promise.all([DbStorage.getActivities({ userId: u.id }), DbStorage.getQuestionAttempts({ userId: u.id })]);
-			const activities = activitiesResult.items;
-			const correct = qAttempts.filter((q) => q.isCorrect).length;
+		const allUsers = (await DbStorage.getUsers()).filter(isUserActive);
+		const total = allUsers.length;
+		const rawLimit = req.query.limit ? parseInt(String(req.query.limit), 10) : 200;
+		const rawOffset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+		const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : 200;
+		const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+		const users = allUsers.slice(offset, offset + limit);
+		const metricsByUser = await DbStorage.getUserActivityMetricsSummary();
+		const decorated = users.map((u) => {
+			const m = metricsByUser.get(u.id);
+			const totalQuestions = m?.totalQuestions || 0;
+			const correctQuestions = m?.correctQuestions || 0;
 			return {
 				...u,
 				metrics: {
-					totalActivities: activities.length,
-					totalPracticeTests: activities.filter((a) => a.type === "practice_test").length,
-					totalQuizzes: activities.filter((a) => a.type === "quiz").length,
-					totalMockTests: activities.filter((a) => a.type === "mock_test").length,
-					averageAccuracy: qAttempts.length > 0 ? `${Math.round(correct / qAttempts.length * 100)}%` : "N/A"
+					totalActivities: m?.totalActivities || 0,
+					totalPracticeTests: m?.totalPracticeTests || 0,
+					totalQuizzes: m?.totalQuizzes || 0,
+					totalMockTests: m?.totalMockTests || 0,
+					averageAccuracy: totalQuestions > 0 ? `${Math.round(correctQuestions / totalQuestions * 100)}%` : "N/A"
 				}
 			};
-		}));
+		});
 		res.json({
 			success: true,
 			items: decorated,
-			total: decorated.length
+			total,
+			limit,
+			offset
 		});
 	} catch (err) {
 		res.status(500).json({
@@ -32181,8 +32472,8 @@ serverApp.get("/api/activities", authenticateTokenOptional, async (req, res) => 
 			category: typeof category === "string" ? category : void 0,
 			status: typeof status === "string" ? status : void 0,
 			search: typeof search === "string" ? search : void 0,
-			limit: limit ? parseInt(limit, 10) : void 0,
-			offset: offset ? parseInt(offset, 10) : void 0
+			limit: limit ? Math.min(Math.max(parseInt(limit, 10) || 100, 1), 500) : 100,
+			offset: offset ? Math.max(parseInt(offset, 10) || 0, 0) : 0
 		});
 		res.json({
 			success: true,
@@ -32596,7 +32887,7 @@ serverApp.get("/api/tests", async (req, res) => {
 			subject: req.query.subject,
 			category: req.query.category,
 			difficulty: req.query.difficulty,
-			limit: req.query.limit ? parseInt(String(req.query.limit), 10) : void 0
+			limit: req.query.limit ? Math.min(Math.max(parseInt(String(req.query.limit), 10) || 100, 1), 200) : 100
 		};
 		const items = await DbStorage.getStandardTests(filter);
 		res.json({
@@ -32686,7 +32977,7 @@ serverApp.get("/api/quizzes", async (req, res) => {
 		const filter = {
 			cohort: req.query.cohort,
 			category: req.query.category,
-			limit: req.query.limit ? parseInt(String(req.query.limit), 10) : void 0
+			limit: req.query.limit ? Math.min(Math.max(parseInt(String(req.query.limit), 10) || 100, 1), 200) : 100
 		};
 		const items = await DbStorage.getQuizzes(filter);
 		res.json({
@@ -34173,13 +34464,14 @@ async function withScopeLock(scopeKey, fn) {
 	const next = new Promise((resolve) => {
 		release = resolve;
 	});
-	aiTokenScopeLocks.set(scopeKey, prev.then(() => next));
+	const chained = prev.then(() => next);
+	aiTokenScopeLocks.set(scopeKey, chained);
 	await prev;
 	try {
 		return await fn();
 	} finally {
 		release();
-		if (aiTokenScopeLocks.get(scopeKey) === next) aiTokenScopeLocks.delete(scopeKey);
+		if (aiTokenScopeLocks.get(scopeKey) === chained) aiTokenScopeLocks.delete(scopeKey);
 	}
 }
 async function resolveReviewActor(req) {
@@ -34807,5 +35099,9 @@ if (process.env.NODE_ENV !== "test" && !process.env.npm_lifecycle_event?.include
 		}
 	}, 6e4);
 	if (schedulerTimer.unref) schedulerTimer.unref();
+	const memorySweeperTimer = setInterval(() => {
+		pruneMemoryCaches().catch(() => {});
+	}, 3e5);
+	if (memorySweeperTimer.unref) memorySweeperTimer.unref();
 }
 export { OTP_EMAIL_VERIFICATION_ENABLED, ensureDbInitialized, executeServerScheduledJobs, getDailyJobScheduleConfig, serverApp };

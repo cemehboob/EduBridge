@@ -229,6 +229,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [isOpen, initialTab]);
 
+  // Never retain typed credentials after the modal closes (sign-in, cancel, or sign-out)
+  useEffect(() => {
+    if (!isOpen) {
+      setLoginIdentifier('');
+      setLoginPassword('');
+      setShowPassword(false);
+      setErrorMsg(null);
+      setSuccessMsg(null);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -242,13 +253,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    let serverUser: UserAccount | null = null;
     try {
       // 1. Authenticate against central authoritative server (enables cross-device login)
-      const { user: serverUser } = await apiService.auth.login(cleanId, loginPassword);
-      sound.playSuccess();
-      onLogin(serverUser);
-      onClose();
-      return;
+      const res = await apiService.auth.login(cleanId, loginPassword);
+      serverUser = res?.user || null;
     } catch (serverErr: any) {
       if (serverErr.statusCode === 401 || serverErr.statusCode === 403 || serverErr.statusCode === 404) {
         sound.playError();
@@ -256,6 +265,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
       console.warn('Central server authentication notice, verifying locally:', serverErr.message);
+    }
+
+    if (serverUser) {
+      sound.playSuccess();
+      onLogin(serverUser);
+      onClose();
+      return;
     }
 
     const cleanLower = cleanId.toLowerCase();
@@ -674,6 +690,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
           >
@@ -684,6 +701,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Tab Switcher: Login vs Register vs Forgot Password */}
         <div className="flex border-b border-slate-200 bg-slate-50 px-6 pt-3">
           <button
+            type="button"
             onClick={() => { sound.playClick(); setTab('login'); setErrorMsg(null); setSuccessMsg(null); }}
             className={`pb-3 px-4 text-xs font-black uppercase tracking-wider transition-all border-b-2 ${
               tab === 'login'
@@ -694,6 +712,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             Sign In with Password
           </button>
           <button
+            type="button"
             onClick={() => { sound.playClick(); setTab('register'); setErrorMsg(null); setSuccessMsg(null); }}
             className={`pb-3 px-4 text-xs font-black uppercase tracking-wider transition-all border-b-2 ${
               tab === 'register'
@@ -705,6 +724,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
           {tab === 'forgot_password' && (
             <button
+              type="button"
               className="pb-3 px-4 text-xs font-black uppercase tracking-wider transition-all border-b-2 border-amber-600 text-amber-700"
             >
               Reset Password (OTP)

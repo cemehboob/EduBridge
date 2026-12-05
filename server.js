@@ -29,7 +29,23 @@ serverApp.get('*', (req, res, next) => {
   });
 });
 
-serverApp.listen(PORT, HOST, () => {
+// Single-process HTTP server with bounded socket/request timeouts to prevent retained sockets
+const server = serverApp.listen(PORT, HOST, () => {
   console.log(`[EduBridge Central Server] Listening on http://${HOST}:${PORT}`);
-  console.log(`[EduBridge Central Server] Production entry (server.js) active.`);
+  console.log(`[EduBridge Central Server] Single-process production entry (server.js) active (PID ${process.pid}).`);
 });
+
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.requestTimeout = 120000;
+
+const gracefulShutdown = (signal) => {
+  console.log(`[EduBridge Central Server] Received ${signal}; closing server cleanly...`);
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 5000).unref();
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

@@ -192,9 +192,13 @@ class ApiService {
       return res.user;
     },
 
-    logout: async (): Promise<void> => {
+    logout: async (userId?: string): Promise<void> => {
       try {
-        await this.request('/auth/logout', { method: 'POST' });
+        const currentToken = this.getToken();
+        await this.request('/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify({ userId: userId || undefined, token: currentToken || undefined })
+        });
       } catch {
         // Ignore network error on logout
       } finally {

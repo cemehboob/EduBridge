@@ -36,49 +36,52 @@ export function calculateEducationLevel(dobString?: string): string {
 }
 
 export function userAccountToProfile(user: UserAccount): UserProfile {
+  const prefs = (user.preferences || {}) as Partial<UserAccount['preferences']>;
+  const stats = (user.profileStats || {}) as Partial<UserAccount['profileStats']>;
+
   // Date of Birth (DOB) is the authoritative single source of truth for age cohort and education level
   const cohort: AgeCohortId = user.dateOfBirth
     ? calculateCohortFromDob(user.dateOfBirth)
-    : (user.preferences.ageCohort || 'academy');
+    : (prefs.ageCohort || 'academy');
 
   const educationLevel: string = user.dateOfBirth
     ? calculateEducationLevel(user.dateOfBirth)
-    : (user.preferences.educationLevel || calculateEducationLevel(undefined));
+    : (prefs.educationLevel || calculateEducationLevel(undefined));
 
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: user.role,
-    currentStreak: user.profileStats.currentStreak,
-    highestStreak: user.profileStats.highestStreak,
-    xp: user.profileStats.xp,
-    level: user.profileStats.level,
-    league: user.profileStats.league,
-    hearts: user.profileStats.hearts,
-    maxHearts: user.profileStats.maxHearts,
-    dailyGoalXp: user.preferences.dailyGoalXp,
-    todayXp: user.profileStats.todayXp,
-    targetExam: user.preferences.targetExam,
-    targetExamDate: user.preferences.targetExamDate,
-    targetBand: user.preferences.targetBand,
-    targetListeningBand: user.preferences.targetListeningBand,
-    targetReadingBand: user.preferences.targetReadingBand,
-    targetWritingBand: user.preferences.targetWritingBand,
-    targetSpeakingBand: user.preferences.targetSpeakingBand,
-    targetCareer: user.preferences.targetCareer,
+    currentStreak: stats.currentStreak ?? 0,
+    highestStreak: stats.highestStreak ?? 0,
+    xp: stats.xp ?? 0,
+    level: stats.level ?? 1,
+    league: stats.league || 'Bronze',
+    hearts: stats.hearts ?? 5,
+    maxHearts: stats.maxHearts ?? 5,
+    dailyGoalXp: prefs.dailyGoalXp ?? 50,
+    todayXp: stats.todayXp ?? 0,
+    targetExam: prefs.targetExam,
+    targetExamDate: prefs.targetExamDate,
+    targetBand: prefs.targetBand,
+    targetListeningBand: prefs.targetListeningBand,
+    targetReadingBand: prefs.targetReadingBand,
+    targetWritingBand: prefs.targetWritingBand,
+    targetSpeakingBand: prefs.targetSpeakingBand,
+    targetCareer: prefs.targetCareer,
     joinedDate: user.createdAt,
-    preferredLanguage: user.preferences.preferredLanguage,
+    preferredLanguage: prefs.preferredLanguage || 'Spanish',
     dateOfBirth: user.dateOfBirth,
     ageCohort: cohort,
     educationLevel: educationLevel,
-    simplifiedInterface: user.preferences.simplifiedInterface !== undefined
-      ? user.preferences.simplifiedInterface
+    simplifiedInterface: prefs.simplifiedInterface !== undefined
+      ? prefs.simplifiedInterface
       : (cohort === 'early' || cohort === 'junior'),
-    visibleModules: user.preferences.visibleModules,
-    personaVoice: user.preferences.personaVoice,
-    colorScheme: user.preferences.colorScheme,
-    enableQuickUserSwitch: Boolean(user.preferences.enableQuickUserSwitch)
+    visibleModules: prefs.visibleModules,
+    personaVoice: prefs.personaVoice,
+    colorScheme: prefs.colorScheme,
+    enableQuickUserSwitch: Boolean(prefs.enableQuickUserSwitch)
   };
 }
 

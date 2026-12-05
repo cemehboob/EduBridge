@@ -159,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="font-extrabold text-slate-900 group-hover:text-indigo-600 transition-colors tracking-tight text-lg">
                   EduBridge
                 </span>
-                <span className="text-xs font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+                <span className="text-xs font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md whitespace-nowrap">
                   Self-Hosted Core
                 </span>
               </div>
@@ -206,7 +206,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => { sound.playClick(); onRoleChange('student'); }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     !isELearningActive && activeRole === 'student'
-                      ? 'bg-white text-indigo-600 shadow-xs'
+                      ? 'bg-white text-indigo-600 shadow-xs ring-1 ring-indigo-200'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
                   }`}
                 >
@@ -218,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => { sound.playClick(); onRoleChange(currentUser.role); }}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     !isELearningActive && activeRole === currentUser.role
-                      ? 'bg-white text-indigo-600 shadow-xs'
+                      ? 'bg-white text-indigo-600 shadow-xs ring-1 ring-indigo-200'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
                   }`}
                 >

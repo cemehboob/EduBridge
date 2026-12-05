@@ -3828,19 +3828,80 @@ async function runTests() {
   console.log('\n[Test 118] Login Landing on Learning App Portal & Locked Student Redirect');
   const app118 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
   const header118 = fs.readFileSync(path.join(process.cwd(), 'src/components/Header.tsx'), 'utf-8');
+  const authModal118 = fs.readFileSync(path.join(process.cwd(), 'src/components/auth/AuthModal.tsx'), 'utf-8');
+
+  let profileFallbackOk = false;
+  try {
+    const partialParent = {
+      id: 'usr_parent_partial',
+      name: 'Partial Parent',
+      email: 'partial.parent@edubridge.org',
+      role: 'parent',
+      password: 'Password123!',
+      status: 'active',
+      createdAt: '2026-01-01',
+      preferences: undefined,
+      profileStats: undefined
+    } as unknown as UserAccount;
+    const derived = userAccountToProfile(partialParent);
+    profileFallbackOk =
+      derived.id === 'usr_parent_partial' &&
+      derived.role === 'parent' &&
+      derived.dailyGoalXp === 50 &&
+      derived.hearts === 5;
+  } catch {
+    profileFallbackOk = false;
+  }
 
   const test118Ok =
+    profileFallbackOk &&
     app118.includes("const [activeRole, setActiveRole] = useState<UserRole>('student');") &&
     !app118.includes('setActiveRole(updatedUser.role);') &&
     app118.includes('checkingStudentLock') &&
+    app118.includes("if (currentUser.role !== 'student')") &&
     app118.includes('if (locked) {\n          setIsELearningView(true);\n        }') &&
-    header118.includes("!isELearningActive && activeRole === 'student'");
+    header118.includes("!isELearningActive && activeRole === 'student'") &&
+    authModal118.includes('if (serverUser) {\n      sound.playSuccess();\n      onLogin(serverUser);');
 
   if (!test118Ok) {
     console.error('FAIL: Test 118 Login landing on Learning App portal verification failed');
     failures++;
   } else {
     console.log('PASS: All users land on Learning App portal on login unless Student Portal is restricted/locked.');
+  }
+
+  // Test 119: Server Memory Leak Controls, Bounded Queries, Reduced Polling & Logout/Crash Cache Cleanup
+  console.log('\n[Test 119] Server Memory Leak Controls, Polling Reduction & Logout/Crash Cache Cleanup');
+  const serverApp119 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+  const serverDb119 = fs.readFileSync(path.join(process.cwd(), 'server/db.ts'), 'utf-8');
+  const serverJs119 = fs.readFileSync(path.join(process.cwd(), 'server.js'), 'utf-8');
+  const storage119 = fs.readFileSync(path.join(process.cwd(), 'src/services/storage.ts'), 'utf-8');
+  const admin119 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8');
+
+  const test119Ok =
+    serverApp119.includes('MAX_ACTIVE_SESSIONS') &&
+    serverApp119.includes('SESSION_IDLE_TTL_MS') &&
+    serverApp119.includes('pruneMemoryCaches') &&
+    serverApp119.includes('clearUserServerCache') &&
+    serverApp119.includes('const chained = prev.then(() => next);') &&
+    serverApp119.includes('getUserActivityMetricsSummary()') &&
+    serverDb119.includes('connectionLimit: 5') &&
+    serverDb119.includes('max: 5, idle_timeout: 20') &&
+    serverDb119.includes('removeUserSessions') &&
+    serverDb119.includes('purgeExpiredSessions') &&
+    !serverJs119.includes('cluster') &&
+    serverJs119.includes('keepAliveTimeout') &&
+    storage119.includes('clearUserSessionCache') &&
+    storage119.includes('isSessionStaleAfterCrash') &&
+    app118.includes('setInterval(() => executeSync(false), 60000)') &&
+    app118.includes('StorageService.clearUserSessionCache()') &&
+    admin119.includes('setInterval(syncActivities, 45000)');
+
+  if (!test119Ok) {
+    console.error('FAIL: Test 119 Server memory leak controls, polling reduction & cache cleanup verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Server memory bounds, idle/crash session sweeper, aggregated queries, reduced polling, and logout cache clearing verified.');
   }
 
   // Cleanup transient test records from Prisma Postgres database if configured
@@ -3859,7 +3920,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 118 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 119 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

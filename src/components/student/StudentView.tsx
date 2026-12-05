@@ -101,6 +101,7 @@ interface StudentViewProps {
   activeTab?: StudentTab;
   onTabChange?: (tab: StudentTab) => void;
   resetTrigger?: number;
+  onOpenELearning?: () => void;
 }
 
 export const StudentView: React.FC<StudentViewProps> = ({
@@ -134,7 +135,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
   onUpdateTargetBand,
   activeTab: propActiveTab,
   onTabChange,
-  resetTrigger
+  resetTrigger,
+  onOpenELearning
 }) => {
   const isKidMode = profile.simplifiedInterface !== undefined
     ? profile.simplifiedInterface
@@ -444,6 +446,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 sound.playClick();
                 setActiveTab(tab as StudentTab);
               }}
+              onOpenELearning={onOpenELearning}
               isKidMode={isKidMode}
             />
 

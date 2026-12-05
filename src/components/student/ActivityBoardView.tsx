@@ -46,6 +46,7 @@ interface ActivityBoardViewProps {
   activities: UserActivityRecord[];
   onReplayActivity: (activity: UserActivityRecord) => void;
   onNavigateTab: (tabId: string) => void;
+  onOpenELearning?: () => void;
   isKidMode?: boolean;
 }
 
@@ -55,6 +56,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
   activities,
   onReplayActivity,
   onNavigateTab,
+  onOpenELearning,
   isKidMode = false
 }) => {
   const [filterType, setFilterType] = useState<string>('all');
@@ -329,9 +331,16 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
   return (
     <div className="space-y-6">
       <CentralizedTaskWidget
-        viewerRole="student"
-        onOpenTask={(t) => setActiveELearningTaskId(t.id)}
-        onOpenELearning={() => onNavigateTab('elearning')}
+        viewerRole={currentUser?.role || 'student'}
+        onOpenTask={(t) => {
+          if (currentUser?.role === 'parent' || currentUser?.role === 'teacher' || currentUser?.role === 'admin') {
+            if (onOpenELearning) onOpenELearning();
+            else onNavigateTab('elearning');
+          } else {
+            setActiveELearningTaskId(t.id);
+          }
+        }}
+        onOpenELearning={() => (onOpenELearning ? onOpenELearning() : onNavigateTab('elearning'))}
       />
       {/* 1. Welcome & Activity Summary Banner */}
       <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-indigo-700/50">

@@ -56,8 +56,14 @@ import { applyThemeToDom } from './utils/themeManager';
 import { IeltsLearningTreeService } from './services/ieltsLearningTreeService';
 
 export default function App() {
-  // Global ecosystem state with offline persistence
-  const [users, setUsers] = useState<UserAccount[]>(() => StorageService.getUsers());
+  // Global ecosystem state with offline persistence (purge stale cache if previous session crashed/timed out)
+  const [users, setUsers] = useState<UserAccount[]>(() => {
+    if (StorageService.isSessionStaleAfterCrash()) {
+      StorageService.clearUserSessionCache();
+      apiService.setToken(null);
+    }
+    return StorageService.getUsers();
+  });
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
     return StorageService.getActiveUser();
   });
@@ -87,66 +93,115 @@ export default function App() {
 
   // Apply User Color Scheme, Theme Template & Font Scale (Accessibility & Customization)
   useEffect(() => {
-    const activeScheme = currentUser?.preferences.colorScheme || StorageService.getColorScheme();
+    const activeScheme = currentUser?.preferences?.colorScheme || StorageService.getColorScheme();
     applyThemeToDom(activeScheme);
     if (currentUser?.preferences?.fontScale) {
       setFontScale(currentUser.preferences.fontScale);
     }
   }, [currentUser]);
 
-  // Central Server Cross-Device Synchronization & Persistent Session Establishment
+  // Central Server Cross-Device Synchronization (throttled, visibility-aware, single-flight to protect server memory)
   useEffect(() => {
     let isMounted = true;
+    let inFlight = false;
+    let initialBootSynced = false;
 
-    const executeSync = async () => {
+    const executeSync = async (isInitial = false) => {
+      if (inFlight) return;
+      if (!isInitial && typeof document !== 'undefined' && document.hidden) return;
+      inFlight = true;
       try {
-        // 1. Authoritative session token establishment for active user
-        if (currentUser) {
+        // Logged-out visitors only load public configurations once on mount; never poll in background
+        if (!currentUser) {
+          if (isInitial) {
+            await StorageService.syncConfigurationsFromCloud();
+            if (isMounted) {
+              setFeatureFlags(StorageService.getFeatureFlags());
+            }
+          }
+          return;
+        }
+
+        StorageService.touchSessionActivity();
+
+        // 1. Establish session token once if missing (reuses existing valid token on server)
+        if (isInitial || !apiService.getToken()) {
           await apiService.auth.ensureSession(currentUser);
           try {
             localStorage.setItem('edubridge_active_user_id', currentUser.id);
           } catch {}
         }
 
-        // 2. Flush pending offline queue and pull latest activities from central server
+        // 2. Flush pending offline queue and pull bounded latest activities
         await StorageService.flushPendingSyncQueue();
-        const res = await apiService.activities.getAll();
+        const res = await apiService.activities.getAll({
+          userId: currentUser.role === 'admin' ? 'all' : currentUser.id,
+          limit: 100
+        });
         if (isMounted && res && Array.isArray(res.items)) {
           setActivities(res.items);
           StorageService.saveUserActivities(res.items);
         }
-        await StorageService.syncConfigurationsFromCloud();
-        await StorageService.syncTestsFromCloud();
 
-        // 3. Sync users from central database across all connected machines (accessible when admin is active)
-        if (currentUser?.role === 'admin') {
-          try {
-            const remoteUsers = await apiService.users.getAll();
-            if (isMounted && remoteUsers && remoteUsers.length > 0) {
-              setUsers(remoteUsers);
-              StorageService.saveUsers(remoteUsers);
+        // 3. Heavy config/tests/users sync runs once per login session (not on every periodic tick)
+        if (!initialBootSynced) {
+          initialBootSynced = true;
+          await StorageService.syncConfigurationsFromCloud();
+          await StorageService.syncTestsFromCloud();
+
+          if (currentUser.role === 'admin') {
+            try {
+              const remoteUsers = await apiService.users.getAll();
+              if (isMounted && remoteUsers && remoteUsers.length > 0) {
+                setUsers(remoteUsers);
+                StorageService.saveUsers(remoteUsers);
+              }
+            } catch (uErr: any) {
+              console.warn('[App] User sync notice:', uErr.message);
             }
-          } catch (uErr: any) {
-            console.warn('[App] User sync notice:', uErr.message);
           }
-        }
 
-        if (isMounted) {
-          setFeatureFlags(StorageService.getFeatureFlags());
-          setMockTests(StorageService.getMockTests());
+          if (isMounted) {
+            setFeatureFlags(StorageService.getFeatureFlags());
+            setMockTests(StorageService.getMockTests());
+          }
         }
       } catch {
         // Background sync
+      } finally {
+        inFlight = false;
       }
     };
-    executeSync();
 
-    // 3. Periodic Cross-Machine Poller (runs every 4 seconds)
-    const syncInterval = setInterval(executeSync, 4000);
+    executeSync(true);
+
+    if (!currentUser) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    // Periodic poller reduced from 4s to 60s and paused automatically while tab is hidden
+    const syncInterval = setInterval(() => executeSync(false), 60000);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        if (StorageService.isSessionStaleAfterCrash()) {
+          handleLogout();
+          return;
+        }
+        executeSync(false);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
 
     return () => {
       isMounted = false;
       clearInterval(syncInterval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
     };
   }, [currentUser?.id]);
 
@@ -191,12 +246,48 @@ export default function App() {
   }>({ hasGuardianLink: false, portalLocked: false });
   const [checkingStudentLock, setCheckingStudentLock] = useState<boolean>(() => Boolean(currentUser?.role === 'student'));
 
+  const [pendingDeepTaskId, setPendingDeepTaskId] = useState<string | null>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const sp = new URLSearchParams(window.location.search);
+        return sp.get('taskId');
+      }
+    } catch {}
+    return null;
+  });
+
+  const clearDeepTaskParam = () => {
+    setPendingDeepTaskId(null);
+    try {
+      if (typeof window !== 'undefined' && window.location.search.includes('taskId=')) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('taskId');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    } catch {}
+  };
+
   useEffect(() => {
-    if (!currentUser || currentUser.role !== 'student') {
+    if (!currentUser) {
       setStudentPortalLock({ hasGuardianLink: false, portalLocked: false });
       setCheckingStudentLock(false);
+      setActiveRole('student');
+      setIsELearningView(false);
       return;
     }
+
+    setActiveRole('student');
+    setStudentTab('dashboard');
+
+    if (currentUser.role !== 'student') {
+      setStudentPortalLock({ hasGuardianLink: false, portalLocked: false });
+      setCheckingStudentLock(false);
+      if (!pendingDeepTaskId) {
+        setIsELearningView(false);
+      }
+      return;
+    }
+
     let cancelled = false;
     setCheckingStudentLock(true);
     apiService.links
@@ -211,6 +302,8 @@ export default function App() {
         });
         if (locked) {
           setIsELearningView(true);
+        } else if (!pendingDeepTaskId) {
+          setIsELearningView(false);
         }
       })
       .catch(() => {})
@@ -221,15 +314,6 @@ export default function App() {
       cancelled = true;
     };
   }, [currentUser?.id, currentUser?.role]);
-  const [pendingDeepTaskId] = useState<string | null>(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const sp = new URLSearchParams(window.location.search);
-        return sp.get('taskId');
-      }
-    } catch {}
-    return null;
-  });
 
   useEffect(() => {
     if (pendingDeepTaskId) {
@@ -260,6 +344,7 @@ export default function App() {
     setIsGuideModalOpen(false);
     setIsResourceVaultOpen(false);
     setCelebrationModal(null);
+    clearDeepTaskParam();
 
     // 4. Route home cleanly: locked students stay in their allowed eLearning portal; everyone else lands on Learning App
     if (currentUser?.role === 'student' && studentPortalLock.portalLocked) {
@@ -866,6 +951,7 @@ export default function App() {
     // Set active user credentials
     setCurrentUser(updatedUser);
     StorageService.setActiveUser(updatedUser.id);
+    StorageService.touchSessionActivity();
 
     // Synchronize complete learning history from server (supports cross-device & cache clear restoration)
     StorageService.syncUserFromServer(updatedUser.id).catch(() => {});
@@ -888,7 +974,7 @@ export default function App() {
 
     // Synchronize Font Scale preferences (e.g. Senior gets xlarge by default)
     const newScale: FontScale =
-      updatedUser.preferences.fontScale || (newProfile.ageCohort === 'senior' ? 'xlarge' : 'standard');
+      updatedUser.preferences?.fontScale || (newProfile.ageCohort === 'senior' ? 'xlarge' : 'standard');
     setFontScale(newScale);
     StorageService.saveFontScale(newScale);
 
@@ -896,10 +982,10 @@ export default function App() {
     StorageService.saveActiveCohort(newProfile.ageCohort || 'academy');
 
     // Synchronize Sound effects preference
-    const soundPref = updatedUser.preferences.soundEnabled ?? true;
+    const soundPref = updatedUser.preferences?.soundEnabled ?? true;
     setSoundEnabled(soundPref);
     sound.enabled = soundPref;
-    if (updatedUser.preferences.beepTone) {
+    if (updatedUser.preferences?.beepTone) {
       sound.setBeepTone(updatedUser.preferences.beepTone);
     }
 
@@ -951,30 +1037,38 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    if (currentUser) {
+    const departingUser = currentUser;
+    if (departingUser) {
       StorageService.recordUserActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        userRole: currentUser.role,
-        cohort: currentUser.cohort || 'academy',
+        userId: departingUser.id,
+        userName: departingUser.name,
+        userRole: departingUser.role,
+        cohort: departingUser.cohort || 'academy',
         type: 'auth' as any,
         category: 'auth',
-        action: `Logged out of EduBridge (${currentUser.role.toUpperCase()})`,
-        title: `${currentUser.name} Logged Out`,
+        action: `Logged out of EduBridge (${departingUser.role.toUpperCase()})`,
+        title: `${departingUser.name} Logged Out`,
         module: 'Authentication',
         status: 'completed',
         score: 'Offline',
-        details: `${currentUser.name} (${currentUser.email}) logged out of session.`,
+        details: `${departingUser.name} (${departingUser.email}) logged out of session.`,
         relativeTime: 'Just now'
       });
-      apiService.auth.logout().catch(() => {});
+      apiService.auth.logout(departingUser.id).catch(() => {});
     }
+    // Clear all browser/session caches and release user-scoped state in memory
     StorageService.setActiveUser(null);
+    StorageService.clearUserSessionCache();
+    apiService.setToken(null);
     setCurrentUser(null);
+    setActivities([]);
+    setAuditLogs([]);
+    setUsers(StorageService.getUsers());
     setActiveRole('student');
     setIsELearningView(false);
     setStudentPortalLock({ hasGuardianLink: false, portalLocked: false });
     setCheckingStudentLock(false);
+    clearDeepTaskParam();
     AIService.stopSpeaking();
     setActiveLesson(null);
   };
@@ -989,14 +1083,14 @@ export default function App() {
     setProfile(newProfile);
     StorageService.saveProfile(newProfile);
 
-    if (updatedUser.preferences.fontScale) {
+    if (updatedUser.preferences?.fontScale) {
       setFontScale(updatedUser.preferences.fontScale);
       StorageService.saveFontScale(updatedUser.preferences.fontScale);
     }
-    if (updatedUser.preferences.ageCohort) {
+    if (updatedUser.preferences?.ageCohort) {
       StorageService.saveActiveCohort(updatedUser.preferences.ageCohort);
     }
-    if (updatedUser.preferences.colorScheme) {
+    if (updatedUser.preferences?.colorScheme) {
       applyThemeToDom(updatedUser.preferences.colorScheme);
       StorageService.saveColorScheme(updatedUser.preferences.colorScheme);
     }
@@ -1305,8 +1399,8 @@ export default function App() {
         fontScale={fontScale}
         onFontScaleChange={handleFontScaleChange}
         onLogout={handleLogout}
-        isKidMode={currentUser?.preferences.simplifiedInterface ?? (profile.ageCohort === 'early')}
-        onToggleKidMode={() => handleToggleSimplifiedInterface(!(currentUser?.preferences.simplifiedInterface ?? (profile.ageCohort === 'early')))}
+        isKidMode={currentUser?.preferences?.simplifiedInterface ?? (profile.ageCohort === 'early')}
+        onToggleKidMode={() => handleToggleSimplifiedInterface(!(currentUser?.preferences?.simplifiedInterface ?? (profile.ageCohort === 'early')))}
         feedbackTicketCount={
           feedbackTickets.filter((t) =>
             t.status === 'Pending Review' ||
@@ -1427,6 +1521,7 @@ export default function App() {
                   });
                 }}
                 onToggleSimplifiedInterface={handleToggleSimplifiedInterface}
+                onOpenELearning={() => setIsELearningView(true)}
               />
             )}
 

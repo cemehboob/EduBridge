@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldAlert,
   AlertCircle,
@@ -512,11 +512,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   } | null>(null);
   const [loadingInspectedHistory, setLoadingInspectedHistory] = useState(false);
 
-  // Synchronize live platform activities across machines from central server (periodic + tab-active)
+  // Synchronize live platform activities across machines from central server (bounded & visibility-aware)
+  const syncActivitiesInFlightRef = useRef(false);
   const syncActivities = async () => {
+    if (syncActivitiesInFlightRef.current) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    syncActivitiesInFlightRef.current = true;
     try {
       setIsSyncingServer(true);
-      const res = await apiService.activities.getAll();
+      const res = await apiService.activities.getAll({ limit: 100 });
       if (res && Array.isArray(res.items)) {
         setAllActivities(res.items);
         StorageService.saveUserActivities(res.items);
@@ -525,6 +529,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     } catch (err: any) {
       console.warn('Central server activities sync notice:', err.message);
     } finally {
+      syncActivitiesInFlightRef.current = false;
       setIsSyncingServer(false);
     }
   };
@@ -637,13 +642,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   };
 
   useEffect(() => {
-    let isMounted = true;
     syncActivities();
-    const interval = setInterval(syncActivities, 3500);
+    const interval = setInterval(syncActivities, 45000);
     const onFocus = () => syncActivities();
     window.addEventListener('focus', onFocus);
     return () => {
-      isMounted = false;
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
