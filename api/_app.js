@@ -32873,6 +32873,7 @@ function buildDefaultConfig() {
 		showOnPublic: true,
 		showForAuthenticated: true,
 		historyEnabled: true,
+		loggingEnabled: false,
 		feedbackPromptEnabled: true,
 		ratingStyle: "both",
 		defaultLanguage: "en",
@@ -33466,6 +33467,7 @@ async function ensureVirtualAssistantTables() {
           show_on_public TINYINT(1) NOT NULL DEFAULT 1,
           show_for_authenticated TINYINT(1) NOT NULL DEFAULT 1,
           history_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          logging_enabled TINYINT(1) NOT NULL DEFAULT 0,
           feedback_prompt_enabled TINYINT(1) NOT NULL DEFAULT 1,
           rating_style VARCHAR(32) NOT NULL DEFAULT 'both',
           default_language VARCHAR(32) NOT NULL DEFAULT 'en',
@@ -33595,6 +33597,13 @@ async function ensureVirtualAssistantTables() {
           created_at VARCHAR(64) NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+			try {
+				if ((await sql`
+          SELECT 1 FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'va_config' AND COLUMN_NAME = 'logging_enabled'
+          LIMIT 1
+        `).length === 0) await sql.unsafe(`ALTER TABLE va_config ADD COLUMN logging_enabled TINYINT(1) NOT NULL DEFAULT 0 AFTER history_enabled`);
+			} catch {}
 		} else {
 			await sql.unsafe(`
         CREATE TABLE IF NOT EXISTS va_config (
@@ -33608,6 +33617,7 @@ async function ensureVirtualAssistantTables() {
           show_on_public BOOLEAN NOT NULL DEFAULT TRUE,
           show_for_authenticated BOOLEAN NOT NULL DEFAULT TRUE,
           history_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          logging_enabled BOOLEAN NOT NULL DEFAULT FALSE,
           feedback_prompt_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           rating_style VARCHAR(32) NOT NULL DEFAULT 'both',
           default_language VARCHAR(32) NOT NULL DEFAULT 'en',
@@ -33734,6 +33744,9 @@ async function ensureVirtualAssistantTables() {
           created_at VARCHAR(64) NOT NULL
         )
       `);
+			try {
+				await sql.unsafe(`ALTER TABLE va_config ADD COLUMN IF NOT EXISTS logging_enabled BOOLEAN NOT NULL DEFAULT FALSE`);
+			} catch {}
 		}
 		tablesReady = true;
 	} catch (err) {
@@ -33817,6 +33830,7 @@ async function getVirtualAssistantConfig() {
 				showOnPublic: Boolean(r.show_on_public),
 				showForAuthenticated: Boolean(r.show_for_authenticated),
 				historyEnabled: Boolean(r.history_enabled),
+				loggingEnabled: Boolean(r.logging_enabled),
 				feedbackPromptEnabled: Boolean(r.feedback_prompt_enabled),
 				ratingStyle: [
 					"numeric_10",
@@ -33849,12 +33863,12 @@ async function saveConfigRow(cfg) {
 	if (isMysql()) await sql`
       INSERT INTO va_config (
         id, display_name, short_name, description, welcome_message, avatar_url,
-        enabled, show_on_public, show_for_authenticated, history_enabled,
+        enabled, show_on_public, show_for_authenticated, history_enabled, logging_enabled,
         feedback_prompt_enabled, rating_style, default_language, support_contact,
         free_models_json, created_by, created_at, updated_by, updated_at
       ) VALUES (
         ${cfg.id}, ${cfg.displayName}, ${cfg.shortName}, ${cfg.description}, ${cfg.welcomeMessage}, ${cfg.avatarUrl},
-        ${cfg.enabled ? 1 : 0}, ${cfg.showOnPublic ? 1 : 0}, ${cfg.showForAuthenticated ? 1 : 0}, ${cfg.historyEnabled ? 1 : 0},
+        ${cfg.enabled ? 1 : 0}, ${cfg.showOnPublic ? 1 : 0}, ${cfg.showForAuthenticated ? 1 : 0}, ${cfg.historyEnabled ? 1 : 0}, ${cfg.loggingEnabled ? 1 : 0},
         ${cfg.feedbackPromptEnabled ? 1 : 0}, ${cfg.ratingStyle}, ${cfg.defaultLanguage}, ${cfg.supportContact},
         ${modelsJson}, ${cfg.createdBy}, ${cfg.createdAt}, ${cfg.updatedBy}, ${cfg.updatedAt}
       )
@@ -33868,6 +33882,7 @@ async function saveConfigRow(cfg) {
         show_on_public = VALUES(show_on_public),
         show_for_authenticated = VALUES(show_for_authenticated),
         history_enabled = VALUES(history_enabled),
+        logging_enabled = VALUES(logging_enabled),
         feedback_prompt_enabled = VALUES(feedback_prompt_enabled),
         rating_style = VALUES(rating_style),
         default_language = VALUES(default_language),
@@ -33879,12 +33894,12 @@ async function saveConfigRow(cfg) {
 	else await sql`
       INSERT INTO va_config (
         id, display_name, short_name, description, welcome_message, avatar_url,
-        enabled, show_on_public, show_for_authenticated, history_enabled,
+        enabled, show_on_public, show_for_authenticated, history_enabled, logging_enabled,
         feedback_prompt_enabled, rating_style, default_language, support_contact,
         free_models_json, created_by, created_at, updated_by, updated_at
       ) VALUES (
         ${cfg.id}, ${cfg.displayName}, ${cfg.shortName}, ${cfg.description}, ${cfg.welcomeMessage}, ${cfg.avatarUrl},
-        ${cfg.enabled}, ${cfg.showOnPublic}, ${cfg.showForAuthenticated}, ${cfg.historyEnabled},
+        ${cfg.enabled}, ${cfg.showOnPublic}, ${cfg.showForAuthenticated}, ${cfg.historyEnabled}, ${cfg.loggingEnabled},
         ${cfg.feedbackPromptEnabled}, ${cfg.ratingStyle}, ${cfg.defaultLanguage}, ${cfg.supportContact},
         ${modelsJson}, ${cfg.createdBy}, ${cfg.createdAt}, ${cfg.updatedBy}, ${cfg.updatedAt}
       )
@@ -33898,6 +33913,7 @@ async function saveConfigRow(cfg) {
         show_on_public = EXCLUDED.show_on_public,
         show_for_authenticated = EXCLUDED.show_for_authenticated,
         history_enabled = EXCLUDED.history_enabled,
+        logging_enabled = EXCLUDED.logging_enabled,
         feedback_prompt_enabled = EXCLUDED.feedback_prompt_enabled,
         rating_style = EXCLUDED.rating_style,
         default_language = EXCLUDED.default_language,
@@ -33920,6 +33936,7 @@ async function updateVirtualAssistantConfig(patch, actor) {
 		showOnPublic: patch.showOnPublic !== void 0 ? Boolean(patch.showOnPublic) : existing.showOnPublic,
 		showForAuthenticated: patch.showForAuthenticated !== void 0 ? Boolean(patch.showForAuthenticated) : existing.showForAuthenticated,
 		historyEnabled: patch.historyEnabled !== void 0 ? Boolean(patch.historyEnabled) : existing.historyEnabled,
+		loggingEnabled: patch.loggingEnabled !== void 0 ? Boolean(patch.loggingEnabled) : existing.loggingEnabled,
 		feedbackPromptEnabled: patch.feedbackPromptEnabled !== void 0 ? Boolean(patch.feedbackPromptEnabled) : existing.feedbackPromptEnabled,
 		ratingStyle: patch.ratingStyle && [
 			"numeric_10",
@@ -33945,6 +33962,7 @@ async function updateVirtualAssistantConfig(patch, actor) {
 }
 async function logAuditEvent(actor, eventType, summary, details) {
 	await ensureVirtualAssistantTables();
+	if (!(await getVirtualAssistantConfig()).loggingEnabled) return;
 	const entry = {
 		id: uid("va_aud"),
 		actorId: actor.id || "system",
@@ -34562,9 +34580,11 @@ async function processAssistantChat(params) {
 	if (!effectiveQuery) throw new Error("Message cannot be empty.");
 	const convId = params.conversationId || uid("vac");
 	const now = nowIso();
-	await ensureConversationRecord(convId, params.userId || null, role, effectiveQuery.slice(0, 90), now);
-	await saveMessageRecord({
-		id: uid("vam"),
+	const shouldLog = Boolean(cfg.loggingEnabled);
+	if (shouldLog) await ensureConversationRecord(convId, params.userId || null, role, effectiveQuery.slice(0, 90), now);
+	const userMsgId = uid("vam");
+	if (shouldLog) await saveMessageRecord({
+		id: userMsgId,
 		conversationId: convId,
 		senderType: "user",
 		content: effectiveQuery,
@@ -34574,7 +34594,7 @@ async function processAssistantChat(params) {
 	if (PROMPT_INJECTION_PATTERN.test(effectiveQuery)) {
 		const safeReply = `I'm ${cfg.displayName}, your EduBridge assistant. I can only provide verified guidance for your **${role}** permissions and cannot disclose credentials, secrets, or execute privileged changes.`;
 		const botMsgId = uid("vam");
-		await saveMessageRecord({
+		if (shouldLog) await saveMessageRecord({
 			id: botMsgId,
 			conversationId: convId,
 			senderType: "assistant",
@@ -34603,7 +34623,7 @@ async function processAssistantChat(params) {
 	const navLinks = matchVerifiedNavLinks(effectiveQuery, role, params.pageContext);
 	const topScore = chunks.length > 0 ? chunks[0].score : 0;
 	const isUnanswered = !params.explainPage && (chunks.length === 0 || topScore < .14);
-	const historySummary = (await getConversationMessages(convId, 6)).slice(0, -1).map((m) => `${m.senderType === "user" ? "User" : cfg.displayName}: ${String(m.content).slice(0, 220)}`).join("\n");
+	const historySummary = (shouldLog ? await getConversationMessages(convId, 6) : []).slice(0, -1).map((m) => `${m.senderType === "user" ? "User" : cfg.displayName}: ${String(m.content).slice(0, 220)}`).join("\n");
 	let reply = "";
 	let modelUsed = "local-rag-synthesizer";
 	let providerUsed = "local_rag";
@@ -34611,7 +34631,7 @@ async function processAssistantChat(params) {
 	if (isUnanswered) {
 		reply = "I could not find a verified answer in the current EduBridge documentation. Please provide feedback or contact the application administrator for assistance.";
 		failoverTrace = ["No verified RAG chunk met confidence threshold -> logged for Admin review"];
-		await recordUnansweredQuestion({
+		if (shouldLog) await recordUnansweredQuestion({
 			userId: params.userId || null,
 			userRole: role,
 			conversationId: convId,
@@ -34658,7 +34678,7 @@ async function processAssistantChat(params) {
 		modal: n.modal
 	}));
 	const botMsgId = uid("vam");
-	await saveMessageRecord({
+	if (shouldLog) await saveMessageRecord({
 		id: botMsgId,
 		conversationId: convId,
 		senderType: "assistant",
@@ -39581,7 +39601,8 @@ serverApp.get("/api/assistant/config", authenticateTokenOptional, async (req, re
 				enabled: cfg.enabled,
 				showOnPublic: cfg.showOnPublic,
 				showForAuthenticated: cfg.showForAuthenticated,
-				historyEnabled: cfg.historyEnabled,
+				historyEnabled: cfg.historyEnabled && cfg.loggingEnabled,
+				loggingEnabled: cfg.loggingEnabled,
 				feedbackPromptEnabled: cfg.feedbackPromptEnabled,
 				ratingStyle: cfg.ratingStyle,
 				defaultLanguage: cfg.defaultLanguage,

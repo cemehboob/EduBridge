@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS va_config (
   show_on_public           TINYINT(1) NOT NULL DEFAULT 1,
   show_for_authenticated   TINYINT(1) NOT NULL DEFAULT 1,
   history_enabled          TINYINT(1) NOT NULL DEFAULT 1,
+  logging_enabled          TINYINT(1) NOT NULL DEFAULT 0,
   feedback_prompt_enabled  TINYINT(1) NOT NULL DEFAULT 1,
   rating_style             VARCHAR(32) NOT NULL DEFAULT 'both',
   default_language         VARCHAR(32) NOT NULL DEFAULT 'en',

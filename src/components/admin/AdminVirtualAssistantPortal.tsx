@@ -416,7 +416,8 @@ export const AdminVirtualAssistantPortal: React.FC = () => {
               { key: 'enabled', label: 'Chatbot Enabled Globally' },
               { key: 'showOnPublic', label: 'Show on Public Website' },
               { key: 'showForAuthenticated', label: 'Show for Authenticated Users' },
-              { key: 'historyEnabled', label: 'Enable Conversation History' },
+              { key: 'loggingEnabled', label: 'Enable AI Assistant Database Logging (Conversations, Messages & Audit Logs)' },
+              { key: 'historyEnabled', label: 'Enable Conversation History (requires Logging)' },
               { key: 'feedbackPromptEnabled', label: 'Show Helpfulness & Feedback Prompts' }
             ].map(item => (
               <label key={item.key} className="inline-flex items-center gap-2 cursor-pointer">

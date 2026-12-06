@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS va_config (
   show_on_public           BOOLEAN NOT NULL DEFAULT TRUE,
   show_for_authenticated   BOOLEAN NOT NULL DEFAULT TRUE,
   history_enabled          BOOLEAN NOT NULL DEFAULT TRUE,
+  logging_enabled          BOOLEAN NOT NULL DEFAULT FALSE,
   feedback_prompt_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
   rating_style             VARCHAR(32) NOT NULL DEFAULT 'both',
   default_language         VARCHAR(32) NOT NULL DEFAULT 'en',
