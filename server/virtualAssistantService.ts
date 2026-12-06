@@ -908,7 +908,8 @@ export async function ensureVirtualAssistantTables(): Promise<void> {
     tablesReady = true;
   } catch (err) {
     console.error('[VirtualAssistant] Failed to ensure tables:', err);
-    tablesReady = true;
+    // Do NOT permanently mark tablesReady=true on failure so subsequent requests can retry
+    tablesReady = false;
   }
 }
 

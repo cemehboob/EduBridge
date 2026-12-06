@@ -214,6 +214,10 @@ function createMysqlSqlAdapter(pool: mysql.Pool): Sql {
     };
     return fragment;
   };
+  (sqlTag as any).unsafe = (rawSql: string, params: any[] = []) => {
+    const translatedSql = translatePgToMysqlSql(rawSql);
+    return pool.query(translatedSql, params).then(([rows]) => (Array.isArray(rows) ? rows : []));
+  };
   return sqlTag as unknown as Sql;
 }
 

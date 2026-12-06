@@ -17091,6 +17091,10 @@ function createMysqlSqlAdapter(pool) {
 			}
 		};
 	};
+	sqlTag.unsafe = (rawSql, params = []) => {
+		const translatedSql = translatePgToMysqlSql(rawSql);
+		return pool.query(translatedSql, params).then(([rows]) => Array.isArray(rows) ? rows : []);
+	};
 	return sqlTag;
 }
 function getSql() {
@@ -33734,7 +33738,7 @@ async function ensureVirtualAssistantTables() {
 		tablesReady = true;
 	} catch (err) {
 		console.error("[VirtualAssistant] Failed to ensure tables:", err);
-		tablesReady = true;
+		tablesReady = false;
 	}
 }
 function sanitizeFreeModels(input) {
