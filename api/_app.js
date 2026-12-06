@@ -33380,6 +33380,11 @@ function chunkMarkdownDocument(docName, rawContent) {
 }
 function inferDocMetadata(filename) {
 	const lower = filename.toLowerCase();
+	if (lower.includes("rag_knowledge_index") || lower.includes("knowledge_index")) return {
+		id: "doc_rag_index",
+		moduleName: "RAG Knowledge Index",
+		allowedRoles: ["admin"]
+	};
 	if (lower.includes("architecture")) return {
 		id: "doc_architecture",
 		moduleName: "System Architecture",
@@ -34017,7 +34022,7 @@ async function reindexKnowledgeBase(actor = {
 	const existingMap = new Map(existingDocs.map((d) => [d.id, d]));
 	for (const item of fileEntries) {
 		scanned++;
-		const hash = crypto.createHash("sha256").update(`v2:${item.rawContent}`).digest("hex");
+		const hash = crypto.createHash("sha256").update(`v3:${item.rawContent}`).digest("hex");
 		const prev = existingMap.get(item.id);
 		if (!force && prev && prev.contentHash === hash && prev.chunkCount > 0) {
 			skippedUnchanged++;
@@ -34031,7 +34036,7 @@ async function reindexKnowledgeBase(actor = {
 			docType: "markdown",
 			sourcePath: item.sourcePath,
 			moduleName: item.moduleName,
-			allowedRoles: prev ? prev.allowedRoles : item.allowedRoles,
+			allowedRoles: item.allowedRoles,
 			version: nextVersion,
 			contentHash: hash,
 			rawContent: item.rawContent,
@@ -34252,7 +34257,7 @@ async function retrieveRelevantChunks(query, role, pageContext, topK = 4) {
 	await ensureVirtualAssistantTables();
 	if (!kbAutoIndexed) {
 		const docs = await listKnowledgeDocuments(false);
-		if (docs.length === 0 || docs.some((d) => d.version === 1)) await reindexKnowledgeBase({
+		if (docs.length === 0 || docs.some((d) => d.version < 3 || d.docName.toLowerCase().includes("rag knowledge") && d.allowedRoles.includes("public"))) await reindexKnowledgeBase({
 			id: "system",
 			name: "System Auto-Index",
 			role: "system"
@@ -34310,6 +34315,7 @@ async function retrieveRelevantChunks(query, role, pageContext, topK = 4) {
 	}
 	const permittedChunks = allChunks.filter((ch) => {
 		if (!ch.allowedRoles.includes(role)) return false;
+		if (role !== "admin" && /rag knowledge/i.test(ch.docName)) return false;
 		if (role !== "admin" && /part 4:\s*admin guide|admin cluster sub-navigation/i.test(ch.sectionTitle)) return false;
 		if (role === "student" && /part 2:\s*parent guide|part 3:\s*teacher guide/i.test(ch.sectionTitle)) return false;
 		return true;
@@ -34487,15 +34493,27 @@ async function callSingleFreeModel(modelCfg, systemPrompt, userPrompt) {
 		clearTimeout(timer);
 	}
 }
+function formatMarkdownForChat(raw) {
+	return String(raw || "").split("\n").filter((line) => !/^#{1,3}\s+/.test(line.trim()) && !/^>\s*\*\*/.test(line.trim()) && !/^---+$/.test(line.trim()) && !/^\|[\s:|-]+\|$/.test(line.trim())).map((line) => {
+		const trimmed = line.trim();
+		if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+			const cells = trimmed.slice(1, -1).split("|").map((c) => c.replace(/`/g, "").trim()).filter(Boolean);
+			return cells.length >= 2 ? `• ${cells[0]}: ${cells.slice(1).join(" — ")}` : cells.join(" ");
+		}
+		return line.replace(/`/g, "");
+	}).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
 function synthesizeLocalRagAnswer(assistantName, role, chunks, navLinks, explainPage, pageContext) {
 	if (explainPage && pageContext?.pageTitle) {
 		const matched = chunks.slice(0, 2);
 		const lines = [`Here is a quick guide to **${pageContext.pageTitle}** (for your **${role}** role):`, ""];
 		if (matched.length > 0) for (const ch of matched) {
-			const clean = ch.content.replace(/^#{1,3}\s+.*\n?/, "").trim().slice(0, 480);
-			lines.push(`**${ch.sectionTitle}**`);
-			lines.push(clean);
-			lines.push("");
+			const clean = formatMarkdownForChat(ch.content).slice(0, 480);
+			if (clean) {
+				lines.push(`**${ch.sectionTitle}**`);
+				lines.push(clean);
+				lines.push("");
+			}
 		}
 		else lines.push(`You are currently in the **${pageContext.moduleName || pageContext.pageTitle}** workspace of EduBridge. Use the buttons and tabs on this screen to complete your learning or management tasks.`);
 		if (navLinks.length > 0) lines.push(`You can jump directly using the verified navigation button${navLinks.length > 1 ? "s" : ""} below.`);
@@ -34505,8 +34523,8 @@ function synthesizeLocalRagAnswer(assistantName, role, chunks, navLinks, explain
 	const top = chunks.slice(0, 2);
 	const parts = [];
 	for (const ch of top) {
-		const clean = ch.content.replace(/^#{1,3}\s+.*\n?/gm, "").replace(/^>\s*\*\*.*$/gm, "").replace(/^---+$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
-		parts.push(`**${ch.sectionTitle}**\n${clean.slice(0, 560)}`);
+		const clean = formatMarkdownForChat(ch.content);
+		if (clean) parts.push(`**${ch.sectionTitle}**\n${clean.slice(0, 560)}`);
 	}
 	if (navLinks.length > 0) parts.push(`Use the verified **Go to This Page** link${navLinks.length > 1 ? "s" : ""} below to open the relevant EduBridge screen directly.`);
 	return parts.join("\n\n");
