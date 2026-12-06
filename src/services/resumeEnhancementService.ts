@@ -18,6 +18,20 @@ import { ResumeData } from '../types';
 
 export class ResumeEnhancementService {
   /**
+   * Strips leading bullet markers, Word Wingdings/Symbol Private Use Area glyphs,
+   * geometric dingbats, and stray pictographs/icons from extracted CV lines.
+   */
+  public static sanitizeBulletText(raw: string): string {
+    return String(raw || '')
+      // Remove invisible/replacement chars and Wingdings/Symbol PUA glyphs anywhere in line
+      .replace(/[\uE000-\uF8FF\uFFFD\u200B-\u200D\uFEFF]/g, '')
+      // Strip leading bullet symbols, geometric shapes, dingbats, arrows, pictographs & list prefixes
+      .replace(/^[\s\-–—•‣⁃∙·*●◦○▪▫■□▸▹►▻➤➢➣➔➜➝➞➟➠➡✓✔✗✘>\u25A0-\u27BF\uFE00-\uFE0F\u{1F000}-\u{1FAFF}]+/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  /**
    * Converts existing basic ResumeData into EnhancedResumeData with full regional fields.
    */
   public static initializeEnhancedResume(
@@ -310,12 +324,11 @@ export class ResumeEnhancementService {
     if (sections.skills.length > 0) {
       const skillSet = new Set<string>();
       for (const sLine of sections.skills) {
-        const cleanedLine = sLine
-          .replace(/^[-•*▪–—●◦○✓>]\s*/, '')
+        const cleanedLine = ResumeEnhancementService.sanitizeBulletText(sLine)
           .replace(/^[A-Za-z0-9 &/+()-]{2,28}:\s*/, '');
         const tokens = cleanedLine
           .split(/[,•|·;▪●]+/)
-          .map((s) => s.replace(/^[-•*]\s*/, '').trim())
+          .map((s) => ResumeEnhancementService.sanitizeBulletText(s))
           .filter((s) => s.length >= 2 && s.length <= 48 && !/^\d+$/.test(s));
         for (const t of tokens) skillSet.add(t);
       }
@@ -328,7 +341,9 @@ export class ResumeEnhancementService {
     const dateRangeRegex =
       /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4}|\b(?:19|20)\d{2}\b)\s*(?:[-–—]|to)\s*((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4}|\b(?:19|20)\d{2}\b|Present|Current|Now)/i;
 
-    const isBulletLine = (l: string) => /^[-•*▪–—●◦○✓>]\s+/.test(l) || /^\d+\.\s+/.test(l);
+    const isBulletLine = (l: string) =>
+      /^[\s]*[\-–—•‣⁃∙·*●◦○▪▫■□▸▹►▻➤➢➣✓✔✗✘>\u25A0-\u27BF\uE000-\uF8FF\u{1F000}-\u{1FAFF}]+/u.test(l) ||
+      /^\d+\.\s+/.test(l);
 
     // --- Experience ---
     if (sections.experience.length > 0) {
@@ -346,7 +361,7 @@ export class ResumeEnhancementService {
         const el = sections.experience[i];
 
         if (isBulletLine(el)) {
-          const bullet = el.replace(/^(?:[-•*▪–—●◦○✓>]|\d+\.)\s*/, '').trim();
+          const bullet = ResumeEnhancementService.sanitizeBulletText(el.replace(/^\d+\.\s*/, ''));
           if (currentExp && bullet) {
             currentExp.achievements.push(bullet);
           } else if (bullet) {

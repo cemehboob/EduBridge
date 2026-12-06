@@ -49,6 +49,7 @@ interface CareerPortfolioViewProps {
   certificates: CertificateItem[];
   onUpdateResume: (updated: ResumeData) => void;
   onAskCareerAdvisor: (careerTitle: string) => void;
+  onUnsavedChangesChange?: (dirty: boolean) => void;
 }
 
 export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
@@ -56,7 +57,8 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
   resume,
   certificates,
   onUpdateResume,
-  onAskCareerAdvisor
+  onAskCareerAdvisor,
+  onUnsavedChangesChange
 }) => {
   const [subTab, setSubTab] = useState<'navigator' | 'freelance' | 'resume' | 'certificates'>('navigator');
   const [selectedRoadmapId, setSelectedRoadmapId] = useState<string>(roadmaps[0]?.id || '');
@@ -85,7 +87,8 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
     const initial = loadUserScopedResume();
     return !initial.headline && !initial.summary;
   });
-  const [portfolioSaveNotice, setPortfolioSaveNotice] = useState<string>('');
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const initialSnapshotRef = useRef<string>(JSON.stringify(loadUserScopedResume()));
   const [skillsInput, setSkillsInput] = useState<string>(() => (loadUserScopedResume().skills || []).join(', '));
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
   const [showPhotoControls, setShowPhotoControls] = useState<boolean>(false);
@@ -127,7 +130,40 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
     setEnhancedResume(scoped);
     setSkillsInput((scoped.skills || []).join(', '));
     setAiAudit(ResumeEnhancementService.analyzeAndGenerateEnhancements(scoped));
+    initialSnapshotRef.current = JSON.stringify(scoped);
+    setHasUnsavedChanges(false);
+    onUnsavedChangesChange?.(false);
   }, [activeUser?.id]);
+
+  // Track unsaved CV/Portfolio edits until user downloads Word (.doc) or PDF
+  useEffect(() => {
+    const currentSnapshot = JSON.stringify({
+      ...enhancedResume,
+      skills: skillsInput.split(',').map((s) => s.trim()).filter(Boolean)
+    });
+    const dirty = currentSnapshot !== initialSnapshotRef.current;
+    setHasUnsavedChanges(dirty);
+    onUnsavedChangesChange?.(dirty);
+  }, [enhancedResume, skillsInput]);
+
+  // Browser reload/close guard when CV has unsaved, undownloaded changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) return;
+      e.preventDefault();
+      e.returnValue = 'You have unsaved CV changes that have not been downloaded. You will lose your changes if you leave.';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    return () => {
+      onUnsavedChangesChange?.(false);
+    };
+  }, []);
 
   // Privacy filter: user can only see their own certificates
   const userCertificates = certificates.filter(
@@ -141,12 +177,22 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
 
   const handlePrint = () => {
     sound.playClick();
-    ResumeExportService.exportToPDF(enhancedResume);
+    const parsedSkills = skillsInput.split(',').map((s) => s.trim()).filter(Boolean);
+    const exportReady = { ...enhancedResume, skills: parsedSkills.length > 0 ? parsedSkills : enhancedResume.skills };
+    ResumeExportService.exportToPDF(exportReady);
+    initialSnapshotRef.current = JSON.stringify(exportReady);
+    setHasUnsavedChanges(false);
+    onUnsavedChangesChange?.(false);
   };
 
   const handleExportWord = () => {
     sound.playClick();
-    ResumeExportService.exportToWord(enhancedResume);
+    const parsedSkills = skillsInput.split(',').map((s) => s.trim()).filter(Boolean);
+    const exportReady = { ...enhancedResume, skills: parsedSkills.length > 0 ? parsedSkills : enhancedResume.skills };
+    ResumeExportService.exportToWord(exportReady);
+    initialSnapshotRef.current = JSON.stringify(exportReady);
+    setHasUnsavedChanges(false);
+    onUnsavedChangesChange?.(false);
   };
 
   const handleRegionSwitch = (region: CVRegionPattern) => {
@@ -779,28 +825,18 @@ Let's schedule a 10-minute discovery call to align on your hardware requirements
                   </span>
                   <h4 className="text-lg font-black text-slate-900">Create &amp; Customize Your Own Portfolio &amp; CV</h4>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    const parsedSkills = skillsInput.split(',').map((s) => s.trim()).filter(Boolean);
-                    const updated = { ...enhancedResume, skills: parsedSkills };
-                    persistUserPortfolio(updated);
-                    setPortfolioSaveNotice('Your personal Portfolio & CV has been saved privately to your account!');
-                    setTimeout(() => setPortfolioSaveNotice(''), 4000);
-                  }}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                <div
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${
+                    hasUnsavedChanges
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-slate-50 border-slate-200 text-slate-600'
+                  }`}
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Save My Portfolio &amp; CV</span>
-                </button>
-              </div>
-
-              {portfolioSaveNotice && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
-                  {portfolioSaveNotice}
+                  {hasUnsavedChanges
+                    ? 'Unsaved edits — download Word (.doc) or PDF before leaving'
+                    : 'Download Word (.doc) or PDF to keep your CV'}
                 </div>
-              )}
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
@@ -1427,9 +1463,12 @@ Let's schedule a 10-minute discovery call to align on your hardware requirements
                     <span className="font-mono text-slate-500">{exp.period}</span>
                   </div>
                   <ul className="list-disc list-inside space-y-0.5 text-slate-700">
-                    {exp.achievements.map((ach, aIdx) => (
-                      <li key={aIdx}>{ach}</li>
-                    ))}
+                    {exp.achievements
+                      .map((ach) => ResumeEnhancementService.sanitizeBulletText(ach))
+                      .filter(Boolean)
+                      .map((cleanAch, aIdx) => (
+                        <li key={aIdx}>{cleanAch}</li>
+                      ))}
                   </ul>
                 </div>
               ))}

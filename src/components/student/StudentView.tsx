@@ -102,6 +102,7 @@ interface StudentViewProps {
   onTabChange?: (tab: StudentTab) => void;
   resetTrigger?: number;
   onOpenELearning?: () => void;
+  onUnsavedCvChange?: (dirty: boolean) => void;
 }
 
 export const StudentView: React.FC<StudentViewProps> = ({
@@ -136,7 +137,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
   activeTab: propActiveTab,
   onTabChange,
   resetTrigger,
-  onOpenELearning
+  onOpenELearning,
+  onUnsavedCvChange
 }) => {
   const isKidMode = profile.simplifiedInterface !== undefined
     ? profile.simplifiedInterface
@@ -1047,6 +1049,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
               certificates={certificates}
               onUpdateResume={onUpdateResume}
               onAskCareerAdvisor={handleAskCareerAdvisor}
+              onUnsavedChangesChange={onUnsavedCvChange}
             />
           )
         )}

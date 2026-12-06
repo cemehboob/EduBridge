@@ -6,6 +6,7 @@
  */
 
 import { EnhancedResumeData, CVRegionPattern } from '../types/career';
+import { ResumeEnhancementService } from './resumeEnhancementService';
 
 export class ResumeExportService {
   /**
@@ -137,7 +138,7 @@ export class ResumeExportService {
             </tr>
           </table>
           <ul>
-            ${exp.achievements.map(a => `<li>${this.escapeHtml(a)}</li>`).join('')}
+            ${exp.achievements.map(a => ResumeEnhancementService.sanitizeBulletText(a)).filter(Boolean).map(a => `<li>${this.escapeHtml(a)}</li>`).join('')}
           </ul>
         </div>
       `).join('')}
@@ -390,7 +391,7 @@ export class ResumeExportService {
               <span class="period">${this.escapeHtml(exp.period)}</span>
             </div>
             <ul>
-              ${exp.achievements.map(a => `<li>${this.escapeHtml(a)}</li>`).join('')}
+              ${exp.achievements.map(a => ResumeEnhancementService.sanitizeBulletText(a)).filter(Boolean).map(a => `<li>${this.escapeHtml(a)}</li>`).join('')}
             </ul>
           </div>
         `).join('')}

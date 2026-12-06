@@ -240,6 +240,19 @@ export default function App() {
   const [studentTab, setStudentTab] = useState<StudentTab>('dashboard');
   const [homeResetKey, setHomeResetKey] = useState<number>(0);
   const [isELearningView, setIsELearningView] = useState<boolean>(false);
+  const [hasUnsavedCvChanges, setHasUnsavedCvChanges] = useState<boolean>(false);
+
+  const confirmLeaveUnsavedCv = (): boolean => {
+    if (!hasUnsavedCvChanges) return true;
+    if (typeof window === 'undefined') return true;
+    const confirmed = window.confirm(
+      'You have unsaved CV/Portfolio changes that have not been downloaded. If you switch to another interface without downloading Word (.doc) or PDF, you will lose your changes. Are you sure you want to leave?'
+    );
+    if (confirmed) {
+      setHasUnsavedCvChanges(false);
+    }
+    return confirmed;
+  };
   const [studentPortalLock, setStudentPortalLock] = useState<{
     hasGuardianLink: boolean;
     portalLocked: boolean;
@@ -1370,6 +1383,7 @@ export default function App() {
         currentUser={currentUser}
         activeRole={effectiveRole}
         onRoleChange={(newRole) => {
+          if (newRole !== activeRole && !confirmLeaveUnsavedCv()) return;
           const isGuardian = currentUser?.role === 'parent' || currentUser?.role === 'teacher';
           if (isUserAdmin || newRole === currentUser?.role || (isGuardian && newRole === 'student')) {
             setIsELearningView(false);
@@ -1377,10 +1391,14 @@ export default function App() {
           }
         }}
         isELearningActive={isELearningView}
-        onOpenELearning={() => setIsELearningView(true)}
+        onOpenELearning={() => {
+          if (!isELearningView && !confirmLeaveUnsavedCv()) return;
+          setIsELearningView(true);
+        }}
         studentPortalLocked={studentPortalLock.portalLocked}
         onOpenStudentPortal={() => {
           if (!studentPortalLock.portalLocked) {
+            if ((isELearningView || activeRole !== 'student') && !confirmLeaveUnsavedCv()) return;
             setIsELearningView(false);
             setActiveRole('student');
           }
@@ -1399,7 +1417,10 @@ export default function App() {
         onOpenResourceVault={() => setIsResourceVaultOpen(true)}
         fontScale={fontScale}
         onFontScaleChange={handleFontScaleChange}
-        onLogout={handleLogout}
+        onLogout={() => {
+          if (!confirmLeaveUnsavedCv()) return;
+          handleLogout();
+        }}
         isKidMode={currentUser?.preferences?.simplifiedInterface ?? (profile.ageCohort === 'early')}
         onToggleKidMode={() => handleToggleSimplifiedInterface(!(currentUser?.preferences?.simplifiedInterface ?? (profile.ageCohort === 'early')))}
         feedbackTicketCount={
@@ -1416,7 +1437,10 @@ export default function App() {
             subtitle: 'Your daily learning habit is unbroken. Keep crushing your goals!'
           });
         }}
-        onNavigateHome={handleNavigateHome}
+        onNavigateHome={() => {
+          if (!confirmLeaveUnsavedCv()) return;
+          handleNavigateHome();
+        }}
         availableUsers={users}
         onSwitchUser={handleLogin}
         onOpenRegister={() => {
@@ -1475,7 +1499,11 @@ export default function App() {
               <StudentView
                 key={`${currentUser?.id || 'guest'}_${homeResetKey}`}
                 activeTab={studentTab}
-                onTabChange={setStudentTab}
+                onTabChange={(nextTab) => {
+                  if (studentTab === 'career' && nextTab !== 'career' && !confirmLeaveUnsavedCv()) return;
+                  setStudentTab(nextTab);
+                }}
+                onUnsavedCvChange={setHasUnsavedCvChanges}
                 resetTrigger={homeResetKey}
                 profile={profile}
                 currentUser={currentUser}
@@ -1741,6 +1769,7 @@ export default function App() {
             setIsAuthModalOpen(true);
             return;
           }
+          if (!confirmLeaveUnsavedCv()) return;
           if (target.portal === 'elearning') {
             setIsELearningView(true);
             return;
