@@ -56,6 +56,27 @@ interface Props {
   onOpenFeedbackModal: () => void;
 }
 
+function renderFormattedText(text: string): React.ReactNode {
+  const lines = String(text || '').split('\n');
+  return lines.map((line, lineIdx) => {
+    const parts = line.split(/(\*\*[^*]+\*\*)/g);
+    return (
+      <React.Fragment key={lineIdx}>
+        {parts.map((part, pIdx) =>
+          part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+            <strong key={pIdx} className="font-bold text-slate-900">
+              {part.slice(2, -2)}
+            </strong>
+          ) : (
+            <React.Fragment key={pIdx}>{part}</React.Fragment>
+          )
+        )}
+        {lineIdx < lines.length - 1 && <br />}
+      </React.Fragment>
+    );
+  });
+}
+
 export const BridgieAssistantWidget: React.FC<Props> = ({
   isAuthenticated,
   userRole,
@@ -479,7 +500,9 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
                       : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm space-y-2'
                   }`}
                 >
-                  <div className="whitespace-pre-line">{msg.content}</div>
+                  <div className="leading-relaxed">
+                    {msg.senderType === 'assistant' ? renderFormattedText(msg.content) : msg.content}
+                  </div>
 
                   {/* Verified Navigation Links */}
                   {msg.senderType === 'assistant' && msg.navLinks && msg.navLinks.length > 0 && (

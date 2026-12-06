@@ -547,7 +547,13 @@ function chunkMarkdownDocument(docName: string, rawContent: string): Array<{ sec
 
   const flush = () => {
     const text = buf.join('\n').trim();
-    if (text.length >= 30) {
+    // Strip markdown heading + metadata blockquote lines to check if real body content exists
+    const substantiveText = text
+      .split('\n')
+      .filter(l => !/^#{1,3}\s+/.test(l.trim()) && !/^>\s*\*\*/.test(l.trim()) && !/^---+$/.test(l.trim()))
+      .join('\n')
+      .trim();
+    if (substantiveText.length >= 45) {
       // Split very long sections into ~1100-char sub-chunks
       if (text.length <= 1300) {
         sections.push({ sectionTitle: currentTitle, content: text });
@@ -1199,7 +1205,7 @@ export async function reindexKnowledgeBase(
 
   for (const item of fileEntries) {
     scanned++;
-    const hash = crypto.createHash('sha256').update(item.rawContent).digest('hex');
+    const hash = crypto.createHash('sha256').update(`v2:${item.rawContent}`).digest('hex');
     const prev = existingMap.get(item.id);
     if (!force && prev && prev.contentHash === hash && prev.chunkCount > 0) {
       skippedUnchanged++;
@@ -1465,7 +1471,8 @@ export async function retrieveRelevantChunks(
   await ensureVirtualAssistantTables();
   if (!kbAutoIndexed) {
     const docs = await listKnowledgeDocuments(false);
-    if (docs.length === 0) {
+    const needsUpgrade = docs.length === 0 || docs.some(d => d.version === 1);
+    if (needsUpgrade) {
       await reindexKnowledgeBase({ id: 'system', name: 'System Auto-Index', role: 'system' }, false);
     } else {
       kbAutoIndexed = true;
@@ -1718,8 +1725,13 @@ function synthesizeLocalRagAnswer(
   const top = chunks.slice(0, 2);
   const parts: string[] = [];
   for (const ch of top) {
-    const clean = ch.content.replace(/^#{1,3}\s+.*\n?/, '').trim();
-    parts.push(`**${ch.sectionTitle}** (${ch.docName})\n${clean.slice(0, 560)}`);
+    const clean = ch.content
+      .replace(/^#{1,3}\s+.*\n?/gm, '')
+      .replace(/^>\s*\*\*.*$/gm, '')
+      .replace(/^---+$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    parts.push(`**${ch.sectionTitle}**\n${clean.slice(0, 560)}`);
   }
   if (navLinks.length > 0) {
     parts.push(`Use the verified **Go to This Page** link${navLinks.length > 1 ? 's' : ''} below to open the relevant EduBridge screen directly.`);
