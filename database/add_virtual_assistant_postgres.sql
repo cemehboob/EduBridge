@@ -1,0 +1,147 @@
+-- ============================================================================
+-- EduBridge Virtual Assistant (Bridgie) Migration Script — PostgreSQL 15+
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS va_config (
+  id                       VARCHAR(64) PRIMARY KEY,
+  display_name             VARCHAR(120) NOT NULL DEFAULT 'Bridgie',
+  short_name               VARCHAR(64) NOT NULL DEFAULT 'Bridgie',
+  description              VARCHAR(255) NOT NULL DEFAULT 'Your EduBridge Learning Assistant',
+  welcome_message          TEXT NOT NULL,
+  avatar_url               TEXT NOT NULL,
+  enabled                  BOOLEAN NOT NULL DEFAULT TRUE,
+  show_on_public           BOOLEAN NOT NULL DEFAULT TRUE,
+  show_for_authenticated   BOOLEAN NOT NULL DEFAULT TRUE,
+  history_enabled          BOOLEAN NOT NULL DEFAULT TRUE,
+  feedback_prompt_enabled  BOOLEAN NOT NULL DEFAULT TRUE,
+  rating_style             VARCHAR(32) NOT NULL DEFAULT 'both',
+  default_language         VARCHAR(32) NOT NULL DEFAULT 'en',
+  support_contact          VARCHAR(255) DEFAULT '',
+  free_models_json         TEXT NOT NULL,
+  created_by               VARCHAR(128) DEFAULT 'system',
+  created_at               VARCHAR(64) NOT NULL,
+  updated_by               VARCHAR(128) DEFAULT 'system',
+  updated_at               VARCHAR(64) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS va_conversations (
+  id                       VARCHAR(128) PRIMARY KEY,
+  user_id                  VARCHAR(128) DEFAULT NULL,
+  user_role                VARCHAR(32) NOT NULL DEFAULT 'public',
+  session_ref              VARCHAR(128) DEFAULT NULL,
+  title                    VARCHAR(255) DEFAULT 'New Conversation',
+  status                   VARCHAR(32) NOT NULL DEFAULT 'active',
+  started_at               VARCHAR(64) NOT NULL,
+  last_activity_at         VARCHAR(64) NOT NULL,
+  deleted_at               VARCHAR(64) DEFAULT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_conv_user ON va_conversations (user_id, last_activity_at);
+CREATE INDEX IF NOT EXISTS idx_va_conv_role ON va_conversations (user_role);
+
+CREATE TABLE IF NOT EXISTS va_messages (
+  id                       VARCHAR(128) PRIMARY KEY,
+  conversation_id          VARCHAR(128) NOT NULL REFERENCES va_conversations(id) ON DELETE CASCADE,
+  sender_type              VARCHAR(16) NOT NULL,
+  content                  TEXT NOT NULL,
+  citations_json           TEXT DEFAULT NULL,
+  nav_links_json           TEXT DEFAULT NULL,
+  model_used               VARCHAR(160) DEFAULT NULL,
+  provider_used            VARCHAR(64) DEFAULT NULL,
+  confidence_score         NUMERIC(5,4) DEFAULT NULL,
+  page_context_json        TEXT DEFAULT NULL,
+  created_at               VARCHAR(64) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_msg_conv ON va_messages (conversation_id, created_at);
+
+CREATE TABLE IF NOT EXISTS va_knowledge_documents (
+  id                       VARCHAR(128) PRIMARY KEY,
+  doc_name                 VARCHAR(255) NOT NULL,
+  doc_type                 VARCHAR(32) NOT NULL DEFAULT 'markdown',
+  source_path              VARCHAR(255) DEFAULT NULL,
+  module_name              VARCHAR(128) NOT NULL DEFAULT 'General',
+  allowed_roles_json       VARCHAR(255) NOT NULL DEFAULT '["public","student","parent","teacher","admin"]',
+  version                  INTEGER NOT NULL DEFAULT 1,
+  content_hash             VARCHAR(128) NOT NULL,
+  raw_content              TEXT NOT NULL,
+  enabled                  BOOLEAN NOT NULL DEFAULT TRUE,
+  indexing_status          VARCHAR(32) NOT NULL DEFAULT 'indexed',
+  indexing_error           TEXT DEFAULT NULL,
+  chunk_count              INTEGER NOT NULL DEFAULT 0,
+  last_indexed_at          VARCHAR(64) NOT NULL,
+  created_at               VARCHAR(64) NOT NULL,
+  updated_at               VARCHAR(64) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_doc_status ON va_knowledge_documents (enabled, indexing_status);
+
+CREATE TABLE IF NOT EXISTS va_knowledge_chunks (
+  id                       VARCHAR(128) PRIMARY KEY,
+  document_id              VARCHAR(128) NOT NULL REFERENCES va_knowledge_documents(id) ON DELETE CASCADE,
+  doc_name                 VARCHAR(255) NOT NULL,
+  section_title            VARCHAR(255) NOT NULL,
+  module_name              VARCHAR(128) NOT NULL DEFAULT 'General',
+  allowed_roles_json       VARCHAR(255) NOT NULL DEFAULT '["public","student","parent","teacher","admin"]',
+  chunk_index              INTEGER NOT NULL DEFAULT 0,
+  content                  TEXT NOT NULL,
+  embedding_json           TEXT NOT NULL,
+  created_at               VARCHAR(64) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_chunk_doc ON va_knowledge_chunks (document_id);
+
+CREATE TABLE IF NOT EXISTS va_feedback (
+  id                       VARCHAR(128) PRIMARY KEY,
+  user_id                  VARCHAR(128) DEFAULT NULL,
+  user_name                VARCHAR(191) DEFAULT 'EduBridge Visitor',
+  user_role                VARCHAR(32) NOT NULL DEFAULT 'public',
+  feedback_category        VARCHAR(64) NOT NULL DEFAULT 'both',
+  app_effectiveness_score  INTEGER DEFAULT NULL,
+  app_effectiveness_stars  INTEGER DEFAULT NULL,
+  rating_type              VARCHAR(32) DEFAULT 'both',
+  chatbot_helpfulness      VARCHAR(32) DEFAULT NULL,
+  chatbot_star_rating      INTEGER DEFAULT NULL,
+  comments                 TEXT DEFAULT NULL,
+  related_module           VARCHAR(128) DEFAULT 'General',
+  conversation_id          VARCHAR(128) DEFAULT NULL,
+  message_id               VARCHAR(128) DEFAULT NULL,
+  feedback_ticket_id       VARCHAR(128) DEFAULT NULL,
+  submission_source        VARCHAR(32) NOT NULL DEFAULT 'chatbot',
+  review_status            VARCHAR(32) NOT NULL DEFAULT 'pending',
+  reviewed_by              VARCHAR(128) DEFAULT NULL,
+  reviewed_at              VARCHAR(64) DEFAULT NULL,
+  admin_notes              TEXT DEFAULT NULL,
+  created_at               VARCHAR(64) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_fb_role ON va_feedback (user_role);
+CREATE INDEX IF NOT EXISTS idx_va_fb_status ON va_feedback (review_status);
+CREATE INDEX IF NOT EXISTS idx_va_fb_created ON va_feedback (created_at);
+
+CREATE TABLE IF NOT EXISTS va_unanswered_questions (
+  id                       VARCHAR(128) PRIMARY KEY,
+  user_id                  VARCHAR(128) DEFAULT NULL,
+  user_role                VARCHAR(32) NOT NULL DEFAULT 'public',
+  conversation_id          VARCHAR(128) DEFAULT NULL,
+  question_text            TEXT NOT NULL,
+  bot_response             TEXT DEFAULT NULL,
+  module_name              VARCHAR(128) DEFAULT 'General',
+  review_status            VARCHAR(32) NOT NULL DEFAULT 'open',
+  resolution_note          TEXT DEFAULT NULL,
+  resolved_by              VARCHAR(128) DEFAULT NULL,
+  created_at               VARCHAR(64) NOT NULL,
+  resolved_at              VARCHAR(64) DEFAULT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_unans_status ON va_unanswered_questions (review_status, created_at);
+
+CREATE TABLE IF NOT EXISTS va_audit_logs (
+  id                       VARCHAR(128) PRIMARY KEY,
+  actor_id                 VARCHAR(128) DEFAULT NULL,
+  actor_name               VARCHAR(191) DEFAULT NULL,
+  actor_role               VARCHAR(32) DEFAULT NULL,
+  event_type               VARCHAR(96) NOT NULL,
+  summary                  VARCHAR(255) NOT NULL,
+  details_json             TEXT DEFAULT NULL,
+  created_at               VARCHAR(64) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_va_audit_event ON va_audit_logs (event_type, created_at);
+
+-- Verification Queries:
+-- SELECT COUNT(*) AS config_rows FROM va_config;
+-- SELECT doc_name, version, chunk_count, indexing_status FROM va_knowledge_documents;

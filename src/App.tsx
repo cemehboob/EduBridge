@@ -47,6 +47,7 @@ import { AuthModal } from './components/auth/AuthModal';
 import { ELearningHub } from './components/elearning/ELearningHub';
 import { ProfileSetupModal } from './components/auth/ProfileSetupModal';
 import { FeedbackModal } from './components/feedback/FeedbackModal';
+import { BridgieAssistantWidget, AssistantNavTarget } from './components/assistant/BridgieAssistantWidget';
 import { UserGuideModal } from './components/guide/UserGuideModal';
 import { ResourceVaultModal } from './components/cohorts/ResourceVaultModal';
 import { triggerCelebration } from './utils/celebration';
@@ -1649,6 +1650,132 @@ export default function App() {
       <ResourceVaultModal
         isOpen={isResourceVaultOpen}
         onClose={() => setIsResourceVaultOpen(false)}
+      />
+
+      {/* Bridgie — Application-Aware Virtual Assistant & Helpdesk */}
+      <BridgieAssistantWidget
+        isAuthenticated={Boolean(currentUser)}
+        userRole={currentUser?.role || 'public'}
+        pageContext={(() => {
+          if (!currentUser) {
+            return {
+              portal: 'public',
+              pageTitle: 'EduBridge Public Home Page',
+              moduleName: 'Public Landing',
+              isPublic: true
+            };
+          }
+          if (isELearningView) {
+            return {
+              portal: 'elearning',
+              pageTitle: 'eLearning Hub & Smart Assessment Builder',
+              moduleName: 'eLearning Hub',
+              isPublic: false
+            };
+          }
+          if (activeRole === 'admin') {
+            return {
+              portal: 'admin',
+              pageTitle: 'Admin Cluster',
+              moduleName: 'Admin Portal',
+              isPublic: false
+            };
+          }
+          if (activeRole === 'parent') {
+            return {
+              portal: 'parent',
+              pageTitle: 'Parent Portal',
+              moduleName: 'Parent Oversight',
+              isPublic: false
+            };
+          }
+          if (activeRole === 'teacher') {
+            return {
+              portal: 'teacher',
+              pageTitle: 'Teacher Studio',
+              moduleName: 'Teacher Studio',
+              isPublic: false
+            };
+          }
+          const tabLabels: Record<string, string> = {
+            dashboard: 'Activity Board & History',
+            universal_arena: 'Universal Arena (5–100+)',
+            solver: 'AI Question Solver',
+            lessons: 'Language Trees',
+            vocab: 'Vocab Quiz',
+            exams: 'Exam Prep (IELTS/PTE)',
+            badges: 'Badges & Honors',
+            ai_tutor: 'AI Mentor Bridge (STEM Tutor)',
+            academics: 'STEM Academics',
+            leaderboard: 'Leaderboard & XP',
+            planner: 'Study Planner',
+            career: 'Career & Portfolio (CV Builder)'
+          };
+          return {
+            portal: 'student',
+            tab: studentTab,
+            pageTitle: tabLabels[studentTab] || 'Learning App',
+            moduleName: tabLabels[studentTab] || 'Learning App',
+            isPublic: false
+          };
+        })()}
+        onNavigate={(target: AssistantNavTarget) => {
+          if (target.modal === 'feedback') {
+            if (currentUser) {
+              setIsFeedbackModalOpen(true);
+            } else {
+              const fbEl = document.getElementById('feedback-section') || document.querySelector('form');
+              if (fbEl) fbEl.scrollIntoView({ behavior: 'smooth' });
+            }
+            return;
+          }
+          if (target.modal === 'guide') {
+            setIsGuideModalOpen(true);
+            return;
+          }
+          if (target.modal === 'resources') {
+            setIsResourceVaultOpen(true);
+            return;
+          }
+          if (!currentUser) {
+            setIsAuthModalOpen(true);
+            return;
+          }
+          if (target.portal === 'elearning') {
+            setIsELearningView(true);
+            return;
+          }
+          if (target.portal === 'admin' && currentUser.role === 'admin') {
+            setIsELearningView(false);
+            setActiveRole('admin');
+            return;
+          }
+          if (target.portal === 'parent' && (currentUser.role === 'parent' || currentUser.role === 'admin')) {
+            setIsELearningView(false);
+            setActiveRole('parent');
+            return;
+          }
+          if (target.portal === 'teacher' && (currentUser.role === 'teacher' || currentUser.role === 'admin')) {
+            setIsELearningView(false);
+            setActiveRole('teacher');
+            return;
+          }
+          if (target.portal === 'student') {
+            setIsELearningView(false);
+            setActiveRole('student');
+            if (target.studentTab) {
+              setStudentTab(target.studentTab as StudentTab);
+            }
+          }
+        }}
+        onOpenFeedbackModal={() => {
+          if (currentUser) {
+            setIsFeedbackModalOpen(true);
+          } else {
+            const fbEl = document.querySelector('form');
+            if (fbEl) fbEl.scrollIntoView({ behavior: 'smooth' });
+          }
+        }}
       />
 
     </div>

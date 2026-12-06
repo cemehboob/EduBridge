@@ -1156,6 +1156,84 @@ class ApiService {
       }
     }
   };
+
+  virtualAssistant = {
+    getConfig: async (): Promise<any> => this.request('/assistant/config'),
+    chat: async (payload: {
+      message: string;
+      conversationId?: string | null;
+      pageContext?: { portal?: string; tab?: string; pageTitle?: string; moduleName?: string; isPublic?: boolean };
+      explainPage?: boolean;
+    }): Promise<any> =>
+      this.request('/assistant/chat', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    getConversations: async (): Promise<any> => this.request('/assistant/conversations'),
+    getConversationMessages: async (conversationId: string): Promise<any> =>
+      this.request(`/assistant/conversations/${encodeURIComponent(conversationId)}/messages`),
+    submitFeedback: async (payload: {
+      feedbackCategory?: 'chatbot_helpfulness' | 'app_effectiveness' | 'both' | 'unanswered';
+      appEffectivenessScore?: number | null;
+      appEffectivenessStars?: number | null;
+      ratingType?: 'numeric_10' | 'stars_5' | 'both';
+      chatbotHelpfulness?: 'yes' | 'partially' | 'no' | null;
+      chatbotStarRating?: number | null;
+      comments?: string;
+      relatedModule?: string;
+      conversationId?: string | null;
+      messageId?: string | null;
+      alsoCreateTicket?: boolean;
+    }): Promise<any> =>
+      this.request('/assistant/feedback', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    admin: {
+      getOverview: async (): Promise<any> => this.request('/admin/assistant/overview'),
+      updateConfig: async (patch: any): Promise<any> =>
+        this.request('/admin/assistant/config', {
+          method: 'PUT',
+          body: JSON.stringify(patch)
+        }),
+      resetModelQuotas: async (): Promise<any> =>
+        this.request('/admin/assistant/models/reset-quotas', {
+          method: 'POST'
+        }),
+      reindexKnowledge: async (force = false): Promise<any> =>
+        this.request('/admin/assistant/knowledge/reindex', {
+          method: 'POST',
+          body: JSON.stringify({ force })
+        }),
+      saveDocument: async (payload: {
+        id?: string;
+        docName: string;
+        moduleName?: string;
+        allowedRoles?: string[];
+        rawContent: string;
+        enabled?: boolean;
+      }): Promise<any> =>
+        this.request('/admin/assistant/knowledge/documents', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        }),
+      toggleDocument: async (id: string, enabled: boolean): Promise<any> =>
+        this.request(`/admin/assistant/knowledge/documents/${encodeURIComponent(id)}/toggle`, {
+          method: 'PUT',
+          body: JSON.stringify({ enabled })
+        }),
+      reviewFeedback: async (id: string, reviewStatus: string, adminNotes: string): Promise<any> =>
+        this.request(`/admin/assistant/feedback/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ reviewStatus, adminNotes })
+        }),
+      resolveUnanswered: async (id: string, reviewStatus: string, resolutionNote: string): Promise<any> =>
+        this.request(`/admin/assistant/unanswered/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ reviewStatus, resolutionNote })
+        })
+    }
+  };
 }
 
 export const apiService = new ApiService();

@@ -8,6 +8,25 @@ import { UserAccount, UserActivityRecord } from '../src/types';
 import { EmailService } from './emailService';
 import { QuestionSolverService } from '../src/services/questionSolverService';
 import { QuotaRecoveryService } from './quotaRecoveryService';
+import {
+  ensureVirtualAssistantTables,
+  getVirtualAssistantConfig,
+  updateVirtualAssistantConfig,
+  formatWelcomeMessage,
+  getSuggestedQuestionsForRole,
+  getVerifiedRoutesForRole,
+  normalizeRole,
+  processAssistantChat,
+  getUserConversations,
+  getConversationMessages,
+  submitAssistantFeedback,
+  reviewAssistantFeedback,
+  resolveUnansweredQuestion,
+  reindexKnowledgeBase,
+  upsertSupplementaryDocument,
+  toggleKnowledgeDocument,
+  getAdminVirtualAssistantOverview
+} from './virtualAssistantService';
 
 // Lazy / background initialization of Prisma Postgres database on server startup
 let dbInitialized = false;
@@ -18,6 +37,7 @@ export async function ensureDbInitialized(): Promise<void> {
     await seedInitialData();
     await EmailService.initialize();
     await QuotaRecoveryService.ensureTables();
+    await ensureVirtualAssistantTables();
     dbInitialized = true;
   } catch (err: any) {
     console.warn('[EduBridge DB Init Note]', err.message);
@@ -4500,6 +4520,238 @@ serverApp.use(
     withScopeLock
   })
 );
+
+// ============================================================================
+// BRIDGIE — VIRTUAL ASSISTANT, RAG KNOWLEDGE BASE, FREE MULTI-MODEL FAILOVER & FEEDBACK
+// ============================================================================
+
+serverApp.get('/api/assistant/config', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const cfg = await getVirtualAssistantConfig();
+    const role = normalizeRole(req.user?.role || 'public');
+    const isAuthenticated = Boolean(req.user?.id);
+    const visible = cfg.enabled && (isAuthenticated ? cfg.showForAuthenticated : cfg.showOnPublic);
+    res.json({
+      success: true,
+      visible,
+      role,
+      config: {
+        displayName: cfg.displayName,
+        shortName: cfg.shortName,
+        description: cfg.description,
+        welcomeMessage: formatWelcomeMessage(cfg),
+        avatarUrl: cfg.avatarUrl,
+        enabled: cfg.enabled,
+        showOnPublic: cfg.showOnPublic,
+        showForAuthenticated: cfg.showForAuthenticated,
+        historyEnabled: cfg.historyEnabled,
+        feedbackPromptEnabled: cfg.feedbackPromptEnabled,
+        ratingStyle: cfg.ratingStyle,
+        defaultLanguage: cfg.defaultLanguage,
+        supportContact: cfg.supportContact
+      },
+      suggestedQuestions: getSuggestedQuestionsForRole(role),
+      verifiedRoutes: getVerifiedRoutesForRole(role).map(r => ({
+        routeKey: r.routeKey,
+        label: r.label,
+        description: r.description,
+        portal: r.portal,
+        studentTab: r.studentTab,
+        adminTab: r.adminTab,
+        modal: r.modal
+      }))
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load virtual assistant config.' });
+  }
+});
+
+serverApp.post('/api/assistant/chat', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const cfg = await getVirtualAssistantConfig();
+    if (!cfg.enabled) {
+      res.status(403).json({ success: false, error: 'Virtual assistant is currently disabled by administrator.' });
+      return;
+    }
+    const role = normalizeRole(req.user?.role || 'public');
+    const { message, conversationId, pageContext, explainPage } = req.body || {};
+    const result = await processAssistantChat({
+      message: String(message || ''),
+      conversationId: conversationId ? String(conversationId) : null,
+      userId: req.user?.id || null,
+      userName: req.user?.name || null,
+      userRole: role,
+      pageContext: pageContext && typeof pageContext === 'object' ? pageContext : undefined,
+      explainPage: Boolean(explainPage)
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to process assistant request.' });
+  }
+});
+
+serverApp.get('/api/assistant/conversations', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const list = await getUserConversations(String(req.user!.id), 25);
+    res.json({ success: true, conversations: list });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load conversations.' });
+  }
+});
+
+serverApp.get('/api/assistant/conversations/:id/messages', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const isAdmin = req.user?.role === 'admin';
+    const messages = await getConversationMessages(String(req.params.id), 50, isAdmin ? null : String(req.user!.id));
+    res.json({ success: true, messages });
+  } catch (err: any) {
+    const status = String(err?.message || '').includes('Forbidden') ? 403 : 500;
+    res.status(status).json({ success: false, error: err?.message || 'Failed to load conversation messages.' });
+  }
+});
+
+serverApp.post('/api/assistant/feedback', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = normalizeRole(req.user?.role || 'public');
+    const body = req.body || {};
+    const result = await submitAssistantFeedback({
+      userId: req.user?.id || null,
+      userName: req.user?.name || body.userName || 'EduBridge Visitor',
+      userEmail: req.user?.email || body.userEmail || '',
+      userRole: role,
+      feedbackCategory: body.feedbackCategory,
+      appEffectivenessScore: body.appEffectivenessScore,
+      appEffectivenessStars: body.appEffectivenessStars,
+      ratingType: body.ratingType,
+      chatbotHelpfulness: body.chatbotHelpfulness,
+      chatbotStarRating: body.chatbotStarRating,
+      comments: body.comments,
+      relatedModule: body.relatedModule,
+      conversationId: body.conversationId,
+      messageId: body.messageId,
+      submissionSource: body.submissionSource === 'homepage' ? 'homepage' : 'chatbot',
+      alsoCreateTicket: body.alsoCreateTicket !== false
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to submit feedback.' });
+  }
+});
+
+// Admin-only Virtual Assistant Management Endpoints
+serverApp.get('/api/admin/assistant/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const overview = await getAdminVirtualAssistantOverview();
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load assistant overview.' });
+  }
+});
+
+serverApp.put('/api/admin/assistant/config', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const updated = await updateVirtualAssistantConfig(req.body || {}, {
+      id: String(req.user!.id),
+      name: String(req.user!.name || 'Admin'),
+      role: 'admin'
+    });
+    res.json({ success: true, config: updated });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update virtual assistant config.' });
+  }
+});
+
+serverApp.post('/api/admin/assistant/models/reset-quotas', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const cfg = await getVirtualAssistantConfig();
+    const today = new Date().toISOString().slice(0, 10);
+    const resetModels = cfg.freeModels.map(m => ({
+      ...m,
+      usedToday: 0,
+      quotaDate: today,
+      cooldownUntil: null,
+      lastError: null
+    }));
+    const updated = await updateVirtualAssistantConfig({ freeModels: resetModels }, {
+      id: String(req.user!.id),
+      name: String(req.user!.name || 'Admin'),
+      role: 'admin'
+    });
+    res.json({ success: true, config: updated });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to reset free model quotas.' });
+  }
+});
+
+serverApp.post('/api/admin/assistant/knowledge/reindex', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const force = Boolean(req.body?.force);
+    const result = await reindexKnowledgeBase({
+      id: String(req.user!.id),
+      name: String(req.user!.name || 'Admin'),
+      role: 'admin'
+    }, force);
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to re-index knowledge base.' });
+  }
+});
+
+serverApp.post('/api/admin/assistant/knowledge/documents', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id, docName, moduleName, allowedRoles, rawContent, enabled } = req.body || {};
+    if (!docName || !rawContent) {
+      res.status(400).json({ success: false, error: 'Document name and content are required.' });
+      return;
+    }
+    const result = await upsertSupplementaryDocument(
+      { id, docName: String(docName), moduleName: moduleName ? String(moduleName) : undefined, allowedRoles, rawContent: String(rawContent), enabled },
+      { id: String(req.user!.id), name: String(req.user!.name || 'Admin'), role: 'admin' }
+    );
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save knowledge document.' });
+  }
+});
+
+serverApp.put('/api/admin/assistant/knowledge/documents/:id/toggle', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await toggleKnowledgeDocument(String(req.params.id), Boolean(req.body?.enabled), {
+      id: String(req.user!.id),
+      name: String(req.user!.name || 'Admin'),
+      role: 'admin'
+    });
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to toggle knowledge document.' });
+  }
+});
+
+serverApp.put('/api/admin/assistant/feedback/:id', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await reviewAssistantFeedback(
+      String(req.params.id),
+      { reviewStatus: req.body?.reviewStatus || 'reviewed', adminNotes: req.body?.adminNotes },
+      { id: String(req.user!.id), name: String(req.user!.name || 'Admin'), role: 'admin' }
+    );
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to review feedback.' });
+  }
+});
+
+serverApp.put('/api/admin/assistant/unanswered/:id', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await resolveUnansweredQuestion(
+      String(req.params.id),
+      { reviewStatus: req.body?.reviewStatus || 'resolved', resolutionNote: req.body?.resolutionNote },
+      { id: String(req.user!.id), name: String(req.user!.name || 'Admin'), role: 'admin' }
+    );
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update unanswered question.' });
+  }
+});
 
 // Global Express error handler: prevent any route error from crashing the serverless worker
 serverApp.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
