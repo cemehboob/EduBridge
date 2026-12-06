@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AIQuotaBanner } from '../common/AIQuotaBanner';
 import {
   GraduationCap,
   Users,
@@ -329,6 +330,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
 
   return (
     <div className="w-full space-y-6 pb-12">
+      <AIQuotaBanner feature="all" />
       {/* Top Header */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

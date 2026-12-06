@@ -10,6 +10,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { AIQuotaBanner } from '../common/AIQuotaBanner';
 import {
   Brain,
   Keyboard,
@@ -719,6 +720,7 @@ export const QuestionSolverView: React.FC<QuestionSolverViewProps> = ({
 
   return (
     <div className="w-full space-y-6 pb-12">
+      <AIQuotaBanner feature="solver" />
       
       {/* Top Banner - AI Universal Problem Solver */}
       <div className="bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-indigo-500/20 relative overflow-hidden">

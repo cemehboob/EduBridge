@@ -1073,6 +1073,84 @@ class ApiService {
       });
     }
   };
+
+  public quotaRecovery = {
+    getMyStatus: async (): Promise<any> => {
+      return this.request('/quota-recovery/me');
+    },
+    requestTask: async (configId?: string): Promise<any> => {
+      return this.request('/quota-recovery/request', {
+        method: 'POST',
+        body: JSON.stringify({ configId })
+      });
+    },
+    startAttempt: async (assignmentId: string): Promise<any> => {
+      return this.request(`/quota-recovery/assignments/${encodeURIComponent(assignmentId)}/start`, {
+        method: 'POST'
+      });
+    },
+    submitAttempt: async (assignmentId: string, answers: Record<string, string>, clientRequestId?: string): Promise<any> => {
+      return this.request(`/quota-recovery/assignments/${encodeURIComponent(assignmentId)}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ answers, clientRequestId })
+      });
+    },
+    getLinkedStudentsProgress: async (): Promise<any> => {
+      return this.request('/quota-recovery/linked-students');
+    },
+    admin: {
+      listConfigs: async (): Promise<any> => this.request('/admin/quota-recovery/configs'),
+      getCatalog: async (): Promise<any> => this.request('/admin/quota-recovery/catalog'),
+      saveConfig: async (payload: any): Promise<any> =>
+        this.request('/admin/quota-recovery/configs', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        }),
+      updateConfig: async (id: string, payload: any): Promise<any> =>
+        this.request(`/admin/quota-recovery/configs/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload)
+        }),
+      getMonitoring: async (params?: Record<string, string | number | undefined>): Promise<any> => {
+        const sp = new URLSearchParams();
+        if (params) {
+          for (const [k, v] of Object.entries(params)) {
+            if (v !== undefined && v !== '') sp.set(k, String(v));
+          }
+        }
+        const qs = sp.toString() ? `?${sp.toString()}` : '';
+        return this.request(`/admin/quota-recovery/monitoring${qs}`);
+      },
+      resetAttempts: async (assignmentId: string, payload: { extraAttempts?: number; resetToZero?: boolean }): Promise<any> =>
+        this.request(`/admin/quota-recovery/assignments/${encodeURIComponent(assignmentId)}/reset-attempts`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        }),
+      adjustUserQuota: async (userId: string, amount: number, reason: string): Promise<any> =>
+        this.request(`/admin/quota-recovery/users/${encodeURIComponent(userId)}/adjust-quota`, {
+          method: 'POST',
+          body: JSON.stringify({ amount, reason })
+        }),
+      getTransactions: async (params?: { userId?: string; transactionType?: string; limit?: number; offset?: number }): Promise<any> => {
+        const sp = new URLSearchParams();
+        if (params?.userId) sp.set('userId', params.userId);
+        if (params?.transactionType) sp.set('transactionType', params.transactionType);
+        if (params?.limit) sp.set('limit', String(params.limit));
+        if (params?.offset) sp.set('offset', String(params.offset));
+        const qs = sp.toString() ? `?${sp.toString()}` : '';
+        return this.request(`/admin/quota-recovery/transactions${qs}`);
+      },
+      getAuditLogs: async (params?: { eventType?: string; targetUserId?: string; limit?: number; offset?: number }): Promise<any> => {
+        const sp = new URLSearchParams();
+        if (params?.eventType) sp.set('eventType', params.eventType);
+        if (params?.targetUserId) sp.set('targetUserId', params.targetUserId);
+        if (params?.limit) sp.set('limit', String(params.limit));
+        if (params?.offset) sp.set('offset', String(params.offset));
+        const qs = sp.toString() ? `?${sp.toString()}` : '';
+        return this.request(`/admin/quota-recovery/audit-logs${qs}`);
+      }
+    }
+  };
 }
 
 export const apiService = new ApiService();

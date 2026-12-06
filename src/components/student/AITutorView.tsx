@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { AIQuotaBanner } from '../common/AIQuotaBanner';
 import {
   Send,
   Volume2,
@@ -149,6 +150,7 @@ export const AITutorView: React.FC<AITutorViewProps> = ({
 
   return (
     <div className="w-full space-y-6 pb-12">
+      <AIQuotaBanner feature="tutor" />
       
       {/* Top Banner & Model Selector */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-4">

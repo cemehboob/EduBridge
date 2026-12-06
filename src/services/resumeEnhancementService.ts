@@ -105,126 +105,490 @@ export class ResumeEnhancementService {
 
   /**
    * Parses uploaded raw resume text or JSON into structured EnhancedResumeData.
+   * Supports full ATS CV extraction across Name, Headline, Contact, Links, Summary,
+   * Skills, Experience, Education, Projects, Certifications, and Languages.
    */
   public static parseUploadedResume(text: string, current: EnhancedResumeData): EnhancedResumeData {
+    const cleanText = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+    if (!cleanText) return current;
+
     // 1. Try JSON parsing
     try {
-      const parsed = JSON.parse(text);
-      if (parsed.fullName || parsed.name) {
+      const parsed = JSON.parse(cleanText);
+      if (parsed && typeof parsed === 'object' && (parsed.fullName || parsed.name || parsed.skills || parsed.experiences)) {
         return {
           ...current,
           fullName: parsed.fullName || parsed.name || current.fullName,
-          headline: parsed.headline || parsed.title || current.headline,
+          headline: parsed.headline || parsed.title || parsed.role || current.headline,
           email: parsed.email || current.email,
           phone: parsed.phone || current.phone,
           location: parsed.location || current.location,
+          nationality: parsed.nationality || current.nationality,
+          visaStatus: parsed.visaStatus || current.visaStatus,
+          linkedin: parsed.linkedin || current.linkedin,
+          github: parsed.github || current.github,
+          portfolioUrl: parsed.portfolioUrl || parsed.website || current.portfolioUrl,
           summary: parsed.summary || parsed.about || current.summary,
           skills: Array.isArray(parsed.skills) ? parsed.skills : current.skills,
           experiences: Array.isArray(parsed.experiences) ? parsed.experiences : current.experiences,
-          education: Array.isArray(parsed.education) ? parsed.education : current.education
+          education: Array.isArray(parsed.education) ? parsed.education : current.education,
+          projects: Array.isArray(parsed.projects) ? parsed.projects : current.projects,
+          languages: Array.isArray(parsed.languages) ? parsed.languages : current.languages,
+          verifiedCertificates: Array.isArray(parsed.verifiedCertificates) ? parsed.verifiedCertificates : current.verifiedCertificates
         };
       }
     } catch {
-      // Continue to natural language / text parsing
+      // Continue to structured plain-text / CV heuristic parser
     }
 
-    // 2. Natural language / Line-by-line heuristic parser
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = cleanText
+      .split('\n')
+      .map((l) => l.replace(/\t+/g, ' | ').replace(/\s{2,}/g, ' ').trim())
+      .filter(Boolean);
     if (lines.length === 0) return current;
 
     const extracted: Partial<EnhancedResumeData> = {};
 
-    // First non-empty line is likely the name if < 40 chars
-    if (lines[0] && lines[0].length < 40 && !lines[0].includes('@')) {
-      extracted.fullName = lines[0].replace(/^(name\s*:\s*)/i, '');
+    type SectionKey =
+      | 'header'
+      | 'summary'
+      | 'skills'
+      | 'experience'
+      | 'education'
+      | 'projects'
+      | 'certifications'
+      | 'languages'
+      | 'references';
+
+    const detectSectionHeader = (line: string): { key: SectionKey; inlineRest: string } | null => {
+      const stripped = line
+        .replace(/^[#*_=\-•▪●]+\s*/, '')
+        .replace(/[*_=]+$/, '')
+        .trim();
+      const match = stripped.match(/^([A-Za-z &/+\-]{3,42}?)(?:\s*:\s*(.*))?$/);
+      if (!match) return null;
+      const heading = match[1].trim().toLowerCase();
+      const inlineRest = (match[2] || '').trim();
+      // Only treat as header if the line is short or explicitly followed by colon
+      if (!inlineRest && stripped.length > 45) return null;
+
+      if (/^(professional summary|executive summary|career summary|career objective|summary|profile|professional profile|about me|about|objective)$/.test(heading)) {
+        return { key: 'summary', inlineRest };
+      }
+      if (/^(skills|technical skills|core competencies|competencies|key skills|skills & competencies|technologies|tools & technologies|areas of expertise|expertise|skill set)$/.test(heading)) {
+        return { key: 'skills', inlineRest };
+      }
+      if (/^(experience|work experience|professional experience|employment history|employment|career history|work history|relevant experience)$/.test(heading)) {
+        return { key: 'experience', inlineRest };
+      }
+      if (/^(education|academic background|academic qualifications|qualifications|education & training|educational background|degrees)$/.test(heading)) {
+        return { key: 'education', inlineRest };
+      }
+      if (/^(projects|key projects|selected projects|personal projects|academic projects|portfolio projects)$/.test(heading)) {
+        return { key: 'projects', inlineRest };
+      }
+      if (/^(certifications|certificates|licenses & certifications|licenses|courses & certifications|credentials|awards & certifications|honors & awards)$/.test(heading)) {
+        return { key: 'certifications', inlineRest };
+      }
+      if (/^(languages|language proficiency|spoken languages)$/.test(heading)) {
+        return { key: 'languages', inlineRest };
+      }
+      if (/^(references|referees)$/.test(heading)) {
+        return { key: 'references', inlineRest };
+      }
+      return null;
+    };
+
+    const sections: Record<SectionKey, string[]> = {
+      header: [],
+      summary: [],
+      skills: [],
+      experience: [],
+      education: [],
+      projects: [],
+      certifications: [],
+      languages: [],
+      references: []
+    };
+
+    let activeSection: SectionKey = 'header';
+    for (const line of lines) {
+      const hdr = detectSectionHeader(line);
+      if (hdr) {
+        activeSection = hdr.key;
+        if (hdr.inlineRest) {
+          sections[activeSection].push(hdr.inlineRest);
+        }
+        continue;
+      }
+      sections[activeSection].push(line);
     }
 
-    // Find email and phone
-    const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    // --- Contact & Identity Extraction (full text + header block) ---
+    const emailMatch = cleanText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     if (emailMatch) extracted.email = emailMatch[0];
 
-    const phoneMatch = text.match(/(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-    if (phoneMatch) extracted.phone = phoneMatch[0];
-
-    // Find summary block
-    const summaryHeaderIdx = lines.findIndex((l) => /^(summary|profile|about me|objective|professional summary)/i.test(l));
-    if (summaryHeaderIdx !== -1 && lines[summaryHeaderIdx + 1]) {
-      extracted.summary = lines.slice(summaryHeaderIdx + 1, summaryHeaderIdx + 4).join(' ');
+    const phoneMatch = cleanText.match(/(?:\+?\d{1,4}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?)?\d{2,4}[\s.-]\d{3,4}[\s.-]?\d{3,4}/);
+    if (phoneMatch && phoneMatch[0].replace(/\D/g, '').length >= 8) {
+      extracted.phone = phoneMatch[0].trim();
     }
 
-    // Find skills block (either "Skills: React, Node" on same line or header followed by items)
-    const skillsLineIdx = lines.findIndex((l) => /^(skills|technical skills|competencies|technologies)/i.test(l));
-    if (skillsLineIdx !== -1) {
-      const line = lines[skillsLineIdx];
-      let skillsStr = '';
-      if (line.includes(':')) {
-        skillsStr = line.split(':')[1];
-      } else if (lines[skillsLineIdx + 1]) {
-        skillsStr = lines[skillsLineIdx + 1];
-      }
+    const linkedinMatch = cleanText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9._%-]+/i);
+    if (linkedinMatch) extracted.linkedin = linkedinMatch[0].replace(/^https?:\/\//i, '');
 
-      if (skillsStr) {
-        const rawSkills = skillsStr
-          .split(/[,•|·]/)
-          .map((s) => s.trim())
-          .filter((s) => s.length > 1);
-        if (rawSkills.length > 0) extracted.skills = rawSkills;
+    const githubMatch = cleanText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9._-]+/i);
+    if (githubMatch) extracted.github = githubMatch[0].replace(/^https?:\/\//i, '');
+
+    const portfolioMatch = cleanText.match(/https?:\/\/(?!(?:www\.)?(?:linkedin|github)\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?:\/[^\s|,]*)?/i);
+    if (portfolioMatch) extracted.portfolioUrl = portfolioMatch[0];
+
+    const nationalityMatch = cleanText.match(/nationality\s*[:\-]\s*([A-Za-z ]{2,40})/i);
+    if (nationalityMatch) extracted.nationality = nationalityMatch[1].trim();
+
+    const visaMatch = cleanText.match(/visa(?:\s*status)?\s*[:\-]\s*([A-Za-z0-9 /()-]{2,50})/i);
+    if (visaMatch) extracted.visaStatus = visaMatch[1].trim();
+
+    // Parse header lines for Full Name, Headline/Role, Location, and unheaded summary
+    const headerLines = sections.header.length > 0 ? sections.header : lines.slice(0, 6);
+    const isContactLine = (l: string) =>
+      /@/.test(l) ||
+      /linkedin\.com|github\.com|https?:\/\//i.test(l) ||
+      /(?:\+?\d{1,4}[\s.-]?)?\(?\d{2,4}\)?[\s.-]\d{3,4}[\s.-]?\d{3,4}/.test(l);
+
+    const nonContactHeader: string[] = [];
+    for (const hl of headerLines) {
+      if (/^(name|full name)\s*:/i.test(hl)) {
+        extracted.fullName = hl.replace(/^(name|full name)\s*:\s*/i, '').trim();
+        continue;
+      }
+      if (/^(headline|title|role|position)\s*:/i.test(hl)) {
+        extracted.headline = hl.replace(/^(headline|title|role|position)\s*:\s*/i, '').trim();
+        continue;
+      }
+      if (/^(location|address|city)\s*:/i.test(hl)) {
+        extracted.location = hl.replace(/^(location|address|city)\s*:\s*/i, '').trim();
+        continue;
+      }
+      if (isContactLine(hl)) {
+        // Check if location is embedded in a pipe-separated contact bar
+        if (!extracted.location && hl.includes('|')) {
+          const parts = hl.split('|').map((p) => p.trim()).filter(Boolean);
+          const locPart = parts.find(
+            (p) => !isContactLine(p) && /^[A-Za-z .'-]+,\s*[A-Za-z .'-]+$/.test(p) && p.length <= 50
+          );
+          if (locPart) extracted.location = locPart;
+        }
+        continue;
+      }
+      nonContactHeader.push(hl);
+    }
+
+    if (!extracted.fullName && nonContactHeader[0]) {
+      const firstCandidate = nonContactHeader[0].split('|')[0].trim();
+      if (firstCandidate.length <= 55 && firstCandidate.split(/\s+/).length <= 5) {
+        extracted.fullName = firstCandidate;
       }
     }
 
-    // Find experience block
-    const expLineIdx = lines.findIndex((l) => /^(experience|work experience|employment history|career history)/i.test(l));
-    if (expLineIdx !== -1) {
-      const expLines = lines.slice(expLineIdx + 1);
+    const remainingHeader = nonContactHeader.filter((l) => l !== extracted.fullName);
+    for (const hl of remainingHeader) {
+      if (!extracted.location && /^[A-Za-z .'-]+,\s*[A-Za-z .'-]+$/.test(hl) && hl.length <= 55) {
+        extracted.location = hl;
+      } else if (!extracted.headline && hl.length <= 100 && !/[.!?]$/.test(hl)) {
+        extracted.headline = hl;
+      } else if (sections.summary.length === 0 && hl.length > 45) {
+        sections.summary.push(hl);
+      }
+    }
+
+    // --- Summary ---
+    if (sections.summary.length > 0) {
+      extracted.summary = sections.summary.join(' ').replace(/\s{2,}/g, ' ').trim();
+    }
+
+    // --- Skills (supports single-line, multi-line, bulleted, and "Category: a, b, c" lines) ---
+    if (sections.skills.length > 0) {
+      const skillSet = new Set<string>();
+      for (const sLine of sections.skills) {
+        const cleanedLine = sLine
+          .replace(/^[-•*▪–—●◦○✓>]\s*/, '')
+          .replace(/^[A-Za-z0-9 &/+()-]{2,28}:\s*/, '');
+        const tokens = cleanedLine
+          .split(/[,•|·;▪●]+/)
+          .map((s) => s.replace(/^[-•*]\s*/, '').trim())
+          .filter((s) => s.length >= 2 && s.length <= 48 && !/^\d+$/.test(s));
+        for (const t of tokens) skillSet.add(t);
+      }
+      if (skillSet.size > 0) {
+        extracted.skills = Array.from(skillSet);
+      }
+    }
+
+    // --- Date-range helper for Experience & Education ---
+    const dateRangeRegex =
+      /((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4}|\b(?:19|20)\d{2}\b)\s*(?:[-–—]|to)\s*((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{1,2}\/\d{4}|\b(?:19|20)\d{2}\b|Present|Current|Now)/i;
+
+    const isBulletLine = (l: string) => /^[-•*▪–—●◦○✓>]\s+/.test(l) || /^\d+\.\s+/.test(l);
+
+    // --- Experience ---
+    if (sections.experience.length > 0) {
       const parsedExperiences: ResumeExperience[] = [];
       let currentExp: ResumeExperience | null = null;
 
-      for (const el of expLines) {
-        if (/^(education|certifications|credentials|projects|languages|references)/i.test(el)) {
-          break; // Next section reached
+      const pushCurrent = () => {
+        if (currentExp && (currentExp.role || currentExp.company)) {
+          parsedExperiences.push(currentExp);
         }
+        currentExp = null;
+      };
 
-        if (el.startsWith('-') || el.startsWith('•') || el.startsWith('*')) {
-          const bullet = el.replace(/^[-•*]\s*/, '').trim();
+      for (let i = 0; i < sections.experience.length; i++) {
+        const el = sections.experience[i];
+
+        if (isBulletLine(el)) {
+          const bullet = el.replace(/^(?:[-•*▪–—●◦○✓>]|\d+\.)\s*/, '').trim();
           if (currentExp && bullet) {
             currentExp.achievements.push(bullet);
+          } else if (bullet) {
+            currentExp = { role: 'Professional Role', company: 'Organization', period: 'Recent', achievements: [bullet] };
           }
-        } else if (el.includes(' at ') || el.includes(' - ') || el.includes('|') || el.includes('(')) {
-          if (currentExp) {
-            parsedExperiences.push(currentExp);
-          }
-          
-          let role = el;
-          let company = 'Company';
-          let period = 'Recent';
+          continue;
+        }
 
-          if (el.includes(' at ')) {
-            const parts = el.split(' at ');
+        const dateMatch = el.match(dateRangeRegex);
+        const parenPeriod = el.match(/\(([^)]*(?:\d{4}|Present|Current)[^)]*)\)/i);
+        const hasAt = /\s+at\s+/i.test(el);
+        const hasSep = /\s+(?:\||—|–|-)\s+/.test(el);
+
+        // Case 1: Line has explicit separator ("Role at Company (2021 - Present)", "Role | Company | 2021 - 2023", "Role — Company")
+        if (hasAt || hasSep || parenPeriod || dateMatch) {
+          // If currentExp exists with NO company yet and this line looks like "Company · Period" or pure date/company metadata
+          if (
+            currentExp &&
+            currentExp.company === 'Organization' &&
+            currentExp.achievements.length === 0 &&
+            !hasAt &&
+            (dateMatch || el.length < 75)
+          ) {
+            const periodStr = (parenPeriod?.[1] || dateMatch?.[0] || '').trim();
+            const companyStr = el
+              .replace(parenPeriod?.[0] || '', '')
+              .replace(dateMatch?.[0] || '', '')
+              .replace(/^[\s|•·—–,-]+|[\s|•·—–,-]+$/g, '')
+              .trim();
+            if (companyStr) currentExp.company = companyStr;
+            if (periodStr) currentExp.period = periodStr;
+            continue;
+          }
+
+          pushCurrent();
+          let period = (parenPeriod?.[1] || dateMatch?.[0] || 'Recent').trim();
+          let stripped = el;
+          if (parenPeriod) stripped = stripped.replace(parenPeriod[0], '').trim();
+          else if (dateMatch) stripped = stripped.replace(dateMatch[0], '').trim();
+          stripped = stripped.replace(/^[\s|•·—–,-]+|[\s|•·—–,-]+$/g, '').trim();
+
+          let role = stripped;
+          let company = 'Organization';
+          let location = '';
+
+          if (/\s+at\s+/i.test(stripped)) {
+            const parts = stripped.split(/\s+at\s+/i);
             role = parts[0].trim();
-            company = parts[1].split('(')[0].trim();
-          }
-
-          const periodMatch = el.match(/\(([^)]+)\)/);
-          if (periodMatch) {
-            period = periodMatch[1].trim();
+            company = parts.slice(1).join(' at ').trim();
+          } else if (/\s*\|\s*/.test(stripped)) {
+            const parts = stripped.split(/\s*\|\s*/).map((p) => p.trim()).filter(Boolean);
+            role = parts[0] || stripped;
+            company = parts[1] || 'Organization';
+            if (parts[2]) location = parts[2];
+          } else if (/\s+[—–-]\s+/.test(stripped)) {
+            const parts = stripped.split(/\s+[—–-]\s+/).map((p) => p.trim()).filter(Boolean);
+            role = parts[0] || stripped;
+            company = parts[1] || 'Organization';
+            if (parts[2]) location = parts[2];
+          } else if (stripped.includes(',') && stripped.length < 90) {
+            const parts = stripped.split(',').map((p) => p.trim()).filter(Boolean);
+            role = parts[0] || stripped;
+            company = parts[1] || 'Organization';
           }
 
           currentExp = {
-            role,
-            company,
+            role: role || 'Professional Role',
+            company: company || 'Organization',
+            location,
             period,
+            achievements: []
+          };
+          continue;
+        }
+
+        // Case 2: Short title line followed by a company/date line or bullets
+        const nextLine = sections.experience[i + 1] || '';
+        const looksLikeRoleTitle =
+          el.length <= 75 &&
+          !/[.!?]$/.test(el) &&
+          (dateRangeRegex.test(nextLine) || isBulletLine(nextLine) || /\s+(?:\||—|–|-)\s+/.test(nextLine));
+
+        if (looksLikeRoleTitle) {
+          pushCurrent();
+          currentExp = {
+            role: el,
+            company: 'Organization',
+            location: '',
+            period: 'Recent',
+            achievements: []
+          };
+        } else if (currentExp) {
+          currentExp.achievements.push(el);
+        } else {
+          currentExp = {
+            role: el.slice(0, 80),
+            company: 'Organization',
+            period: 'Recent',
             achievements: []
           };
         }
       }
 
-      if (currentExp) {
-        parsedExperiences.push(currentExp);
-      }
-
+      pushCurrent();
       if (parsedExperiences.length > 0) {
         extracted.experiences = parsedExperiences;
       }
+    }
+
+    // --- Education ---
+    if (sections.education.length > 0) {
+      const parsedEducation: EnhancedResumeData['education'] = [];
+      const degreeKeyword =
+        /\b(b\.?s\.?c?|b\.?a\.?|b\.?tech|b\.?eng|bachelor|m\.?s\.?c?|m\.?a\.?|m\.?b\.?a|m\.?tech|master|ph\.?d|doctorate|diploma|associate|certificate|high school|a-levels|o-levels|gcse|fsc|matric|bs\s|ms\s|be\s)\b/i;
+      const yearRegex = /\b(?:19|20)\d{2}(?:\s*[-–—]\s*(?:(?:19|20)\d{2}|Present|Current))?\b/i;
+
+      let curEd: EnhancedResumeData['education'][number] | null = null;
+      const pushEd = () => {
+        if (curEd && (curEd.degree || curEd.institution)) {
+          parsedEducation.push(curEd);
+        }
+        curEd = null;
+      };
+
+      for (const rawLine of sections.education) {
+        const line = rawLine.replace(/^[-•*▪–—●◦○✓>]\s*/, '').trim();
+        if (!line) continue;
+
+        const yrMatch = line.match(yearRegex);
+        const yearStr = yrMatch ? yrMatch[0].trim() : '';
+        const withoutYear = yrMatch
+          ? line.replace(yrMatch[0], '').replace(/[()]/g, '').replace(/^[\s|•·—–,-]+|[\s|•·—–,-]+$/g, '').trim()
+          : line;
+
+        const hasSep = /\s*(?:\||—|–| - | at |,)\s*/.test(withoutYear);
+
+        if (hasSep) {
+          pushEd();
+          const parts = withoutYear
+            .split(/\s*(?:\||—|–| - | at )\s*/i)
+            .map((p) => p.trim())
+            .filter(Boolean);
+          let degree = parts[0] || withoutYear;
+          let institution = parts[1] || '';
+          let honors = parts[2] || '';
+
+          if (!institution && withoutYear.includes(',')) {
+            const cParts = withoutYear.split(',').map((p) => p.trim()).filter(Boolean);
+            degree = cParts[0] || withoutYear;
+            institution = cParts[1] || '';
+            honors = cParts.slice(2).join(', ');
+          }
+
+          curEd = {
+            degree: degree || 'Degree / Qualification',
+            institution: institution || 'Academic Institution',
+            location: '',
+            year: yearStr || 'Completed',
+            honors
+          };
+        } else if (curEd && (!curEd.institution || curEd.institution === 'Academic Institution') && !degreeKeyword.test(line)) {
+          if (withoutYear) curEd.institution = withoutYear;
+          if (yearStr && (!curEd.year || curEd.year === 'Completed')) curEd.year = yearStr;
+        } else if (curEd && /(gpa|cgpa|grade|honors|honours|distinction|first class|cum laude)/i.test(line)) {
+          curEd.honors = curEd.honors ? `${curEd.honors} · ${line}` : line;
+        } else {
+          pushEd();
+          curEd = {
+            degree: withoutYear || line,
+            institution: 'Academic Institution',
+            location: '',
+            year: yearStr || 'Completed',
+            honors: ''
+          };
+        }
+      }
+      pushEd();
+      if (parsedEducation.length > 0) {
+        extracted.education = parsedEducation;
+      }
+    }
+
+    // --- Projects ---
+    if (sections.projects.length > 0) {
+      const parsedProjects: NonNullable<EnhancedResumeData['projects']> = [];
+      let curProj: NonNullable<EnhancedResumeData['projects']>[number] | null = null;
+      for (const pLine of sections.projects) {
+        if (isBulletLine(pLine) && curProj) {
+          const b = pLine.replace(/^(?:[-•*▪–—●◦○✓>]|\d+\.)\s*/, '').trim();
+          curProj.description = curProj.description ? `${curProj.description} ${b}` : b;
+        } else {
+          if (curProj) parsedProjects.push(curProj);
+          const parts = pLine.split(/\s*(?:\||—|–|:)\s*/);
+          curProj = {
+            title: (parts[0] || pLine).replace(/^[-•*]\s*/, '').trim(),
+            description: parts.slice(1).join(' — ').trim(),
+            techStack: []
+          };
+        }
+      }
+      if (curProj) parsedProjects.push(curProj);
+      if (parsedProjects.length > 0) extracted.projects = parsedProjects;
+    }
+
+    // --- Certifications ---
+    if (sections.certifications.length > 0) {
+      const certs = sections.certifications
+        .map((c) => c.replace(/^(?:[-•*▪–—●◦○✓>]|\d+\.)\s*/, '').trim())
+        .filter((c) => c.length >= 3)
+        .map((c, idx) => {
+          const parts = c.split(/\s*(?:\||—|–|-|,)\s*/);
+          return {
+            title: parts[0] || c,
+            issuer: parts[1] || 'Verified Credential',
+            issuedDate: c.match(/\b(?:19|20)\d{2}\b/)?.[0] || 'Verified',
+            credentialId: `CV-CERT-${idx + 1}`
+          };
+        });
+      if (certs.length > 0) extracted.verifiedCertificates = certs;
+    }
+
+    // --- Languages ---
+    if (sections.languages.length > 0) {
+      const parsedLangs: NonNullable<EnhancedResumeData['languages']> = [];
+      for (const lLine of sections.languages) {
+        const chunks = lLine.replace(/^[-•*▪–—●◦○✓>]\s*/, '').split(/[,;|·]+/);
+        for (const ch of chunks) {
+          const item = ch.trim();
+          if (!item) continue;
+          const m = item.match(/^([A-Za-z ]+?)(?:\s*[-:(]\s*([A-Za-z0-9 +/]+)\)?)?$/);
+          if (m && m[1].trim().length >= 2) {
+            const prof = (m[2] || 'Proficient').trim();
+            const cefrMatch = prof.match(/\b(A1|A2|B1|B2|C1|C2)\b/i);
+            parsedLangs.push({
+              language: m[1].trim(),
+              proficiency: prof,
+              cefrLevel: (cefrMatch ? cefrMatch[1].toUpperCase() : undefined) as any
+            });
+          }
+        }
+      }
+      if (parsedLangs.length > 0) extracted.languages = parsedLangs;
     }
 
     return {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AIQuotaBanner } from '../common/AIQuotaBanner';
 import {
   Sparkles,
   FileSpreadsheet,
@@ -505,6 +506,7 @@ export const SmartAssessmentBuilder: React.FC<SmartAssessmentBuilderProps> = ({
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-5">
+      <AIQuotaBanner feature="all" compact />
       {editingAssessment && (
         <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>

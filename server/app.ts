@@ -7,6 +7,7 @@ import { createELearningRouter } from './elearningRoutes';
 import { UserAccount, UserActivityRecord } from '../src/types';
 import { EmailService } from './emailService';
 import { QuestionSolverService } from '../src/services/questionSolverService';
+import { QuotaRecoveryService } from './quotaRecoveryService';
 
 // Lazy / background initialization of Prisma Postgres database on server startup
 let dbInitialized = false;
@@ -16,6 +17,7 @@ export async function ensureDbInitialized(): Promise<void> {
     await initializeDatabase();
     await seedInitialData();
     await EmailService.initialize();
+    await QuotaRecoveryService.ensureTables();
     dbInitialized = true;
   } catch (err: any) {
     console.warn('[EduBridge DB Init Note]', err.message);
@@ -2380,18 +2382,56 @@ async function buildFeatureQuota(userId: string, userRole: string, feature: AiFe
   const config = await getAiLimitConfigForFeature(feature);
   const isExempt = Boolean(config.exemptAdmins && userRole === 'admin');
   const usedToday = await getUserAiFeatureUsageToday(userId, feature);
+  const earnedBonus = await QuotaRecoveryService.getUserEarnedBonusToday(userId, feature);
+  const effectiveLimit = config.dailyLimitPerUser + earnedBonus;
   const remaining = !config.enabled || isExempt
-    ? config.dailyLimitPerUser
-    : Math.max(0, config.dailyLimitPerUser - usedToday);
+    ? effectiveLimit
+    : Math.max(0, effectiveLimit - usedToday);
   return {
     feature,
     enabled: config.enabled,
-    dailyLimitPerUser: config.dailyLimitPerUser,
+    baseLimitPerUser: config.dailyLimitPerUser,
+    earnedBonus,
+    dailyLimitPerUser: effectiveLimit,
     exemptAdmins: config.exemptAdmins,
     usedToday,
     remaining,
     isExempt,
+    unit: 'Credits',
     userId
+  };
+}
+
+async function buildUnifiedQuotaSummary(userId: string, userRole: string) {
+  const [vision, solver, tutor, earnedAllToday] = await Promise.all([
+    buildFeatureQuota(userId, userRole, 'vision'),
+    buildFeatureQuota(userId, userRole, 'solver'),
+    buildFeatureQuota(userId, userRole, 'tutor'),
+    QuotaRecoveryService.getUserEarnedBonusToday(userId, 'all')
+  ]);
+  const isExempt = vision.isExempt && solver.isExempt && tutor.isExempt;
+  const originalQuota = vision.baseLimitPerUser + solver.baseLimitPerUser + tutor.baseLimitPerUser;
+  const consumedQuota = vision.usedToday + solver.usedToday + tutor.usedToday;
+  const earnedQuota = earnedAllToday;
+  const totalAllocated = originalQuota + earnedQuota;
+  const remainingQuota = isExempt ? totalAllocated : Math.max(0, totalAllocated - consumedQuota);
+  const anyFeatureExhausted = !isExempt && (
+    (vision.enabled && vision.remaining <= 0) ||
+    (solver.enabled && solver.remaining <= 0) ||
+    (tutor.enabled && tutor.remaining <= 0)
+  );
+  return {
+    userId,
+    userRole,
+    unit: 'Credits',
+    isExempt,
+    originalQuota,
+    earnedQuota,
+    consumedQuota,
+    totalAllocated,
+    remainingQuota,
+    exhausted: !isExempt && (remainingQuota <= 0 || anyFeatureExhausted),
+    perFeature: { vision, solver, tutor }
   };
 }
 
@@ -4057,6 +4097,353 @@ serverApp.get('/api/admin/ai-token-usage', authenticateTokenOptional, async (req
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to load AI token usage.' });
+  }
+});
+
+// ==================== AI USAGE QUOTA RECOVERY THROUGH LEARNING TASKS ====================
+
+serverApp.get('/api/quota-recovery/me', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const resolved = req.user
+      ? { userId: req.user.id, userRole: req.user.role, userName: req.user.name }
+      : await resolveOcrRequestUser(req);
+
+    const quota = await buildUnifiedQuotaSummary(resolved.userId, resolved.userRole);
+    const eligibleConfig = await QuotaRecoveryService.getEligibleConfigForUser(resolved.userRole);
+    const assignments = await QuotaRecoveryService.getUserAssignments(resolved.userId);
+    let activeAssignment = assignments.find((a) => a.status === 'pending' || a.status === 'in_progress') || assignments[0] || null;
+
+    if (
+      quota.exhausted &&
+      eligibleConfig &&
+      eligibleConfig.enabled &&
+      eligibleConfig.triggerMode === 'auto' &&
+      (!activeAssignment || (activeAssignment.status === 'passed' && eligibleConfig.reusable))
+    ) {
+      const created = await QuotaRecoveryService.getOrCreateAssignmentForUser(
+        { id: resolved.userId, role: resolved.userRole, name: resolved.userName },
+        eligibleConfig.id
+      );
+      if (created) activeAssignment = created.assignment;
+    }
+
+    const activeAttempts = activeAssignment
+      ? await QuotaRecoveryService.getAssignmentAttempts(activeAssignment.id)
+      : [];
+    const { items: transactions } = await QuotaRecoveryService.listTransactions({
+      userId: resolved.userId,
+      limit: 20
+    });
+
+    const recoveryAvailable = Boolean(
+      eligibleConfig &&
+      eligibleConfig.enabled &&
+      (!activeAssignment ||
+        activeAssignment.status === 'pending' ||
+        activeAssignment.status === 'in_progress' ||
+        (activeAssignment.status === 'passed' && eligibleConfig.reusable))
+    );
+
+    res.json({
+      success: true,
+      quota,
+      recoveryAvailable,
+      config: eligibleConfig
+        ? {
+            id: eligibleConfig.id,
+            name: eligibleConfig.name,
+            enabled: eligibleConfig.enabled,
+            triggerMode: eligibleConfig.triggerMode,
+            taskSource: eligibleConfig.taskSource,
+            taskId: eligibleConfig.taskId,
+            taskTitle: eligibleConfig.taskTitle,
+            taskDescription: eligibleConfig.taskDescription,
+            subject: eligibleConfig.subject,
+            topic: eligibleConfig.topic,
+            assessmentType: eligibleConfig.assessmentType,
+            difficulty: eligibleConfig.difficulty,
+            passingPercentage: eligibleConfig.passingPercentage,
+            maxAttempts: eligibleConfig.maxAttempts,
+            rewardAmount: eligibleConfig.rewardAmount,
+            quotaUnit: eligibleConfig.quotaUnit,
+            reusable: eligibleConfig.reusable
+          }
+        : null,
+      activeAssignment: activeAssignment
+        ? {
+            ...activeAssignment,
+            attemptsRemaining: Math.max(0, activeAssignment.maxAttemptsSnapshot - activeAssignment.attemptsUsed),
+            attempts: activeAttempts.map((a) => ({
+              id: a.id,
+              attemptNumber: a.attemptNumber,
+              scoreObtained: a.scoreObtained,
+              totalMarks: a.totalMarks,
+              percentage: a.percentage,
+              passed: a.passed,
+              submittedAt: a.submittedAt
+            }))
+          }
+        : null,
+      transactions
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load AI quota recovery status.' });
+  }
+});
+
+serverApp.post('/api/quota-recovery/request', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const quota = await buildUnifiedQuotaSummary(user.id, user.role);
+    const result = await QuotaRecoveryService.getOrCreateAssignmentForUser(
+      { id: user.id, role: user.role, name: user.name },
+      typeof req.body?.configId === 'string' ? req.body.configId : undefined
+    );
+    if (!result) {
+      res.status(400).json({
+        success: false,
+        error: 'AI Quota Recovery is currently disabled or no eligible learning task is configured for your role.'
+      });
+      return;
+    }
+    const attempts = await QuotaRecoveryService.getAssignmentAttempts(result.assignment.id);
+    res.json({
+      success: true,
+      quota,
+      config: result.config,
+      assignment: {
+        ...result.assignment,
+        attemptsRemaining: Math.max(0, result.assignment.maxAttemptsSnapshot - result.assignment.attemptsUsed),
+        attempts
+      }
+    });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to assign quota recovery task.' });
+  }
+});
+
+serverApp.post('/api/quota-recovery/assignments/:id/start', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const out = await QuotaRecoveryService.startAssignmentAttempt(req.params.id, {
+      id: user.id,
+      role: user.role,
+      name: user.name
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    const msg = err?.message || 'Unable to start recovery attempt.';
+    res.status(msg.startsWith('Forbidden') ? 403 : 400).json({ success: false, error: msg });
+  }
+});
+
+serverApp.post('/api/quota-recovery/assignments/:id/submit', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const user = req.user!;
+    const answers = req.body?.answers;
+    const clientRequestId = typeof req.body?.clientRequestId === 'string' ? req.body.clientRequestId.slice(0, 64) : undefined;
+
+    const result = await withScopeLock(`qr:${user.id}:${req.params.id}`, async () => {
+      const beforeQuota = await buildUnifiedQuotaSummary(user.id, user.role);
+      const outcome = await QuotaRecoveryService.submitAssignmentAttempt(
+        req.params.id,
+        { id: user.id, role: user.role, name: user.name },
+        answers,
+        beforeQuota.remainingQuota,
+        clientRequestId
+      );
+      const afterQuota = await buildUnifiedQuotaSummary(user.id, user.role);
+      return { outcome, quota: afterQuota };
+    });
+
+    res.json({
+      success: true,
+      ...result.outcome,
+      quota: result.quota
+    });
+  } catch (err: any) {
+    const msg = err?.message || 'Failed to submit quota recovery attempt.';
+    res.status(msg.startsWith('Forbidden') ? 403 : 400).json({ success: false, error: msg });
+  }
+});
+
+serverApp.get('/api/quota-recovery/linked-students', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actor = req.user!;
+    if (!['parent', 'teacher', 'admin'].includes(actor.role)) {
+      res.status(403).json({ success: false, error: 'Forbidden: Guardian or Teacher access required.' });
+      return;
+    }
+    const linksMap = await getUserStudentLinksMap();
+    const linkedIds = actor.role === 'admin'
+      ? (await DbStorage.getUsers()).filter((u) => u.role === 'student' && isUserActive(u)).map((u) => u.id)
+      : Array.isArray(linksMap[actor.id])
+      ? linksMap[actor.id]
+      : [];
+
+    const report = await QuotaRecoveryService.getMonitoringReport({ limit: 200 });
+    const filtered = report.items.filter((row) => linkedIds.includes(row.userId));
+    res.json({ success: true, items: filtered, total: filtered.length });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load linked students recovery progress.' });
+  }
+});
+
+serverApp.get('/api/admin/quota-recovery/configs', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const items = await QuotaRecoveryService.listConfigs();
+    res.json({ success: true, items });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to list recovery configurations.' });
+  }
+});
+
+serverApp.get('/api/admin/quota-recovery/catalog', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const items = await QuotaRecoveryService.getTaskCatalog();
+    res.json({ success: true, items });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load task catalog.' });
+  }
+});
+
+serverApp.post('/api/admin/quota-recovery/configs', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const admin = req.user!;
+    const saved = await QuotaRecoveryService.saveConfig(req.body || {}, {
+      id: admin.id,
+      role: admin.role,
+      name: admin.name
+    });
+    res.json({ success: true, config: saved });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save recovery configuration.' });
+  }
+});
+
+serverApp.put('/api/admin/quota-recovery/configs/:id', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const admin = req.user!;
+    const saved = await QuotaRecoveryService.saveConfig(
+      { ...(req.body || {}), id: req.params.id },
+      { id: admin.id, role: admin.role, name: admin.name }
+    );
+    res.json({ success: true, config: saved });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update recovery configuration.' });
+  }
+});
+
+serverApp.get('/api/admin/quota-recovery/monitoring', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const report = await QuotaRecoveryService.getMonitoringReport({
+      student: typeof req.query.student === 'string' ? req.query.student : undefined,
+      task: typeof req.query.task === 'string' ? req.query.task : undefined,
+      subject: typeof req.query.subject === 'string' ? req.query.subject : undefined,
+      status: typeof req.query.status === 'string' ? req.query.status : undefined,
+      dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
+      dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
+      limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 25,
+      offset: req.query.offset ? parseInt(String(req.query.offset), 10) : 0
+    });
+    res.json({ success: true, ...report });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load quota recovery monitoring report.' });
+  }
+});
+
+serverApp.post('/api/admin/quota-recovery/assignments/:id/reset-attempts', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const admin = req.user!;
+    const extraAttempts = req.body?.extraAttempts ? parseInt(String(req.body.extraAttempts), 10) : undefined;
+    const resetToZero = Boolean(req.body?.resetToZero);
+    const updated = await QuotaRecoveryService.resetAssignmentAttempts(
+      req.params.id,
+      extraAttempts,
+      resetToZero,
+      { id: admin.id, role: admin.role, name: admin.name }
+    );
+    res.json({ success: true, assignment: updated });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to reset attempts.' });
+  }
+});
+
+serverApp.post('/api/admin/quota-recovery/users/:userId/adjust-quota', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const admin = req.user!;
+    const targetUserId = req.params.userId;
+    const amount = parseInt(String(req.body?.amount ?? 0), 10);
+    const reason = String(req.body?.reason || 'Administrative quota adjustment').trim();
+    if (!targetUserId || !Number.isFinite(amount) || amount === 0) {
+      res.status(400).json({ success: false, error: 'Valid target userId and non-zero integer amount are required.' });
+      return;
+    }
+    const targetUser = await DbStorage.getUserById(targetUserId);
+    if (!targetUser) {
+      res.status(404).json({ success: false, error: 'Target user not found.' });
+      return;
+    }
+    const before = await buildUnifiedQuotaSummary(targetUser.id, targetUser.role);
+    const txRes = await QuotaRecoveryService.recordTransactionIdempotent({
+      userId: targetUser.id,
+      transactionType: 'admin_adjustment',
+      featureModule: 'all',
+      amount,
+      previousBalance: before.remainingQuota,
+      newBalance: Math.max(0, before.remainingQuota + amount),
+      unit: 'credits',
+      referenceType: 'admin_manual_adjustment',
+      referenceId: admin.id,
+      status: 'completed',
+      initiatedBy: admin.id,
+      correlationId: `adm_adj_${targetUser.id}_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      description: `${reason} (by ${admin.name})`
+    });
+    await QuotaRecoveryService.recordAudit({
+      actorId: admin.id,
+      actorRole: admin.role,
+      actorName: admin.name,
+      targetUserId: targetUser.id,
+      eventType: 'ADMIN_QUOTA_ADJUSTMENT',
+      entityType: 'ai_quota_transaction',
+      entityId: txRes.transaction.id,
+      previousValueJson: JSON.stringify({ remainingQuota: before.remainingQuota }),
+      newValueJson: JSON.stringify({ amount, newBalance: txRes.transaction.newBalance }),
+      details: `Admin ${admin.name} adjusted quota for ${targetUser.name} by ${amount > 0 ? '+' : ''}${amount} credits: ${reason}`
+    });
+    const after = await buildUnifiedQuotaSummary(targetUser.id, targetUser.role);
+    res.json({ success: true, transaction: txRes.transaction, quota: after });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to adjust user quota.' });
+  }
+});
+
+serverApp.get('/api/admin/quota-recovery/transactions', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const out = await QuotaRecoveryService.listTransactions({
+      userId: typeof req.query.userId === 'string' ? req.query.userId : undefined,
+      transactionType: typeof req.query.transactionType === 'string' ? req.query.transactionType : undefined,
+      limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 50,
+      offset: req.query.offset ? parseInt(String(req.query.offset), 10) : 0
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load quota transactions.' });
+  }
+});
+
+serverApp.get('/api/admin/quota-recovery/audit-logs', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const out = await QuotaRecoveryService.listAuditLogs({
+      eventType: typeof req.query.eventType === 'string' ? req.query.eventType : undefined,
+      targetUserId: typeof req.query.targetUserId === 'string' ? req.query.targetUserId : undefined,
+      limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 50,
+      offset: req.query.offset ? parseInt(String(req.query.offset), 10) : 0
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load quota audit logs.' });
   }
 });
 

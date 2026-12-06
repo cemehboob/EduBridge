@@ -10709,6 +10709,81 @@ var ApiService = class {
 				});
 			}
 		};
+		this.quotaRecovery = {
+			getMyStatus: async () => {
+				return this.request("/quota-recovery/me");
+			},
+			requestTask: async (configId) => {
+				return this.request("/quota-recovery/request", {
+					method: "POST",
+					body: JSON.stringify({ configId })
+				});
+			},
+			startAttempt: async (assignmentId) => {
+				return this.request(`/quota-recovery/assignments/${encodeURIComponent(assignmentId)}/start`, { method: "POST" });
+			},
+			submitAttempt: async (assignmentId, answers, clientRequestId) => {
+				return this.request(`/quota-recovery/assignments/${encodeURIComponent(assignmentId)}/submit`, {
+					method: "POST",
+					body: JSON.stringify({
+						answers,
+						clientRequestId
+					})
+				});
+			},
+			getLinkedStudentsProgress: async () => {
+				return this.request("/quota-recovery/linked-students");
+			},
+			admin: {
+				listConfigs: async () => this.request("/admin/quota-recovery/configs"),
+				getCatalog: async () => this.request("/admin/quota-recovery/catalog"),
+				saveConfig: async (payload) => this.request("/admin/quota-recovery/configs", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				}),
+				updateConfig: async (id, payload) => this.request(`/admin/quota-recovery/configs/${encodeURIComponent(id)}`, {
+					method: "PUT",
+					body: JSON.stringify(payload)
+				}),
+				getMonitoring: async (params) => {
+					const sp = new URLSearchParams();
+					if (params) {
+						for (const [k, v] of Object.entries(params)) if (v !== void 0 && v !== "") sp.set(k, String(v));
+					}
+					const qs = sp.toString() ? `?${sp.toString()}` : "";
+					return this.request(`/admin/quota-recovery/monitoring${qs}`);
+				},
+				resetAttempts: async (assignmentId, payload) => this.request(`/admin/quota-recovery/assignments/${encodeURIComponent(assignmentId)}/reset-attempts`, {
+					method: "POST",
+					body: JSON.stringify(payload)
+				}),
+				adjustUserQuota: async (userId, amount, reason) => this.request(`/admin/quota-recovery/users/${encodeURIComponent(userId)}/adjust-quota`, {
+					method: "POST",
+					body: JSON.stringify({
+						amount,
+						reason
+					})
+				}),
+				getTransactions: async (params) => {
+					const sp = new URLSearchParams();
+					if (params?.userId) sp.set("userId", params.userId);
+					if (params?.transactionType) sp.set("transactionType", params.transactionType);
+					if (params?.limit) sp.set("limit", String(params.limit));
+					if (params?.offset) sp.set("offset", String(params.offset));
+					const qs = sp.toString() ? `?${sp.toString()}` : "";
+					return this.request(`/admin/quota-recovery/transactions${qs}`);
+				},
+				getAuditLogs: async (params) => {
+					const sp = new URLSearchParams();
+					if (params?.eventType) sp.set("eventType", params.eventType);
+					if (params?.targetUserId) sp.set("targetUserId", params.targetUserId);
+					if (params?.limit) sp.set("limit", String(params.limit));
+					if (params?.offset) sp.set("offset", String(params.offset));
+					const qs = sp.toString() ? `?${sp.toString()}` : "";
+					return this.request(`/admin/quota-recovery/audit-logs${qs}`);
+				}
+			}
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -31062,6 +31137,1333 @@ function createELearningRouter(deps) {
 	}));
 	return router;
 }
+// server/quotaRecoveryService.ts
+/**
+* Centralized AI Usage Quota Recovery Through Learning Tasks Service
+* Supports PostgreSQL & MySQL via server/db.ts (with safe in-memory fallback).
+*/
+var nowIso = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+var uid = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+var memConfigs = /* @__PURE__ */ new Map();
+var memAssignments = /* @__PURE__ */ new Map();
+var memAttempts = /* @__PURE__ */ new Map();
+var memTransactions = /* @__PURE__ */ new Map();
+var memAuditLogs = [];
+var tablesInitialized = false;
+function parseJsonArray(val, fallback) {
+	if (Array.isArray(val)) return val.map(String);
+	if (typeof val === "string") try {
+		const parsed = JSON.parse(val);
+		if (Array.isArray(parsed)) return parsed.map(String);
+	} catch {}
+	return fallback;
+}
+function rowToConfig(r) {
+	return {
+		id: String(r.id),
+		name: String(r.name || "AI Quota Recovery Task"),
+		enabled: Boolean(r.enabled),
+		triggerMode: r.trigger_mode === "request" ? "request" : "auto",
+		targetRoles: parseJsonArray(r.target_roles_json, [
+			"student",
+			"parent",
+			"teacher"
+		]),
+		targetModules: parseJsonArray(r.target_modules_json, [
+			"all",
+			"vision",
+			"solver",
+			"tutor"
+		]),
+		taskSource: r.task_source || "quiz",
+		taskId: String(r.task_id || ""),
+		taskTitle: String(r.task_title || ""),
+		taskDescription: String(r.task_description || ""),
+		subject: String(r.subject || "General"),
+		topic: String(r.topic || ""),
+		assessmentType: String(r.assessment_type || "quiz"),
+		difficulty: String(r.difficulty || "Intermediate"),
+		totalMarks: Number(r.total_marks ?? 100),
+		passingPercentage: Number(r.passing_percentage ?? 70),
+		maxAttempts: Math.max(1, parseInt(String(r.max_attempts ?? 3), 10) || 3),
+		rewardAmount: Math.max(1, parseInt(String(r.reward_amount ?? 10), 10) || 10),
+		quotaUnit: String(r.quota_unit || "credits"),
+		reusable: r.reusable !== void 0 ? Boolean(r.reusable) : true,
+		expiresAt: r.expires_at || null,
+		createdBy: String(r.created_by || "admin"),
+		createdAt: String(r.created_at || nowIso()),
+		updatedBy: r.updated_by || null,
+		updatedAt: String(r.updated_at || nowIso())
+	};
+}
+function rowToAssignment(r) {
+	return {
+		id: String(r.id),
+		userId: String(r.user_id),
+		configId: String(r.config_id),
+		taskSource: r.task_source || "quiz",
+		taskId: String(r.task_id),
+		taskTitle: String(r.task_title),
+		subject: String(r.subject || "General"),
+		assessmentType: String(r.assessment_type || "quiz"),
+		passingPercentageSnapshot: Number(r.passing_percentage_snapshot ?? 70),
+		maxAttemptsSnapshot: Math.max(1, parseInt(String(r.max_attempts_snapshot ?? 3), 10) || 3),
+		rewardAmountSnapshot: Math.max(1, parseInt(String(r.reward_amount_snapshot ?? 10), 10) || 10),
+		quotaUnit: String(r.quota_unit || "credits"),
+		attemptsUsed: Math.max(0, parseInt(String(r.attempts_used ?? 0), 10) || 0),
+		status: r.status || "pending",
+		assignedBy: String(r.assigned_by || "system"),
+		assignedAt: String(r.assigned_at || nowIso()),
+		completedAt: r.completed_at || null,
+		awardedTransactionId: r.awarded_transaction_id || null,
+		updatedAt: String(r.updated_at || nowIso())
+	};
+}
+function rowToAttempt(r) {
+	return {
+		id: String(r.id),
+		assignmentId: String(r.assignment_id),
+		userId: String(r.user_id),
+		configId: String(r.config_id),
+		taskId: String(r.task_id),
+		attemptNumber: parseInt(String(r.attempt_number || 1), 10),
+		answersJson: r.answers_json || void 0,
+		scoreObtained: Number(r.score_obtained ?? 0),
+		totalMarks: Number(r.total_marks ?? 100),
+		percentage: Number(r.percentage ?? 0),
+		passed: Boolean(r.passed),
+		validationStatus: r.validation_status || "valid",
+		submittedAt: String(r.submitted_at || nowIso()),
+		evaluatedAt: String(r.evaluated_at || nowIso()),
+		idempotencyKey: String(r.idempotency_key || "")
+	};
+}
+function rowToTransaction(r) {
+	return {
+		id: String(r.id),
+		userId: String(r.user_id),
+		transactionType: r.transaction_type || "recovery_award",
+		featureModule: String(r.feature_module || "all"),
+		amount: parseInt(String(r.amount ?? 0), 10),
+		previousBalance: parseInt(String(r.previous_balance ?? 0), 10),
+		newBalance: parseInt(String(r.new_balance ?? 0), 10),
+		unit: String(r.unit || "credits"),
+		referenceType: r.reference_type || null,
+		referenceId: r.reference_id || null,
+		assignmentId: r.assignment_id || null,
+		attemptId: r.attempt_id || null,
+		configId: r.config_id || null,
+		status: r.status || "completed",
+		initiatedBy: String(r.initiated_by || "system"),
+		correlationId: String(r.correlation_id || ""),
+		description: String(r.description || ""),
+		createdAt: String(r.created_at || nowIso())
+	};
+}
+function rowToAudit(r) {
+	return {
+		id: String(r.id),
+		actorId: String(r.actor_id),
+		actorRole: String(r.actor_role),
+		actorName: String(r.actor_name || ""),
+		targetUserId: r.target_user_id || null,
+		eventType: String(r.event_type),
+		entityType: String(r.entity_type),
+		entityId: String(r.entity_id),
+		previousValueJson: r.previous_value_json || null,
+		newValueJson: r.new_value_json || null,
+		details: String(r.details || ""),
+		createdAt: String(r.created_at || nowIso())
+	};
+}
+async function ensureQuotaRecoveryTables() {
+	if (tablesInitialized) return;
+	if (!isDbConfigured()) {
+		tablesInitialized = true;
+		ensureDefaultMemoryConfig();
+		return;
+	}
+	try {
+		const sql = getSql();
+		if (isMysql()) {
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_recovery_configs (
+          id VARCHAR(191) PRIMARY KEY,
+          name VARCHAR(255) NOT NULL,
+          enabled TINYINT(1) NOT NULL DEFAULT 1,
+          trigger_mode VARCHAR(32) NOT NULL DEFAULT 'auto',
+          target_roles_json TEXT NOT NULL,
+          target_modules_json TEXT NOT NULL,
+          task_source VARCHAR(64) NOT NULL DEFAULT 'quiz',
+          task_id VARCHAR(191) NOT NULL,
+          task_title VARCHAR(255) NOT NULL,
+          task_description TEXT,
+          subject VARCHAR(128) NOT NULL DEFAULT 'General',
+          topic VARCHAR(191),
+          assessment_type VARCHAR(64) NOT NULL DEFAULT 'quiz',
+          difficulty VARCHAR(64) NOT NULL DEFAULT 'Intermediate',
+          total_marks DOUBLE NOT NULL DEFAULT 100,
+          passing_percentage DOUBLE NOT NULL DEFAULT 70,
+          max_attempts INT NOT NULL DEFAULT 3,
+          reward_amount INT NOT NULL DEFAULT 10,
+          quota_unit VARCHAR(32) NOT NULL DEFAULT 'credits',
+          reusable TINYINT(1) NOT NULL DEFAULT 1,
+          expires_at VARCHAR(64),
+          created_by VARCHAR(191) NOT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_by VARCHAR(191),
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_recovery_assignments (
+          id VARCHAR(191) PRIMARY KEY,
+          user_id VARCHAR(191) NOT NULL,
+          config_id VARCHAR(191) NOT NULL,
+          task_source VARCHAR(64) NOT NULL,
+          task_id VARCHAR(191) NOT NULL,
+          task_title VARCHAR(255) NOT NULL,
+          subject VARCHAR(128) NOT NULL DEFAULT 'General',
+          assessment_type VARCHAR(64) NOT NULL DEFAULT 'quiz',
+          passing_percentage_snapshot DOUBLE NOT NULL DEFAULT 70,
+          max_attempts_snapshot INT NOT NULL DEFAULT 3,
+          reward_amount_snapshot INT NOT NULL DEFAULT 10,
+          quota_unit VARCHAR(32) NOT NULL DEFAULT 'credits',
+          attempts_used INT NOT NULL DEFAULT 0,
+          status VARCHAR(32) NOT NULL DEFAULT 'pending',
+          assigned_by VARCHAR(191) NOT NULL,
+          assigned_at VARCHAR(64) NOT NULL,
+          completed_at VARCHAR(64),
+          awarded_transaction_id VARCHAR(191),
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_recovery_attempts (
+          id VARCHAR(191) PRIMARY KEY,
+          assignment_id VARCHAR(191) NOT NULL,
+          user_id VARCHAR(191) NOT NULL,
+          config_id VARCHAR(191) NOT NULL,
+          task_id VARCHAR(191) NOT NULL,
+          attempt_number INT NOT NULL,
+          answers_json LONGTEXT,
+          score_obtained DOUBLE NOT NULL DEFAULT 0,
+          total_marks DOUBLE NOT NULL DEFAULT 100,
+          percentage DOUBLE NOT NULL DEFAULT 0,
+          passed TINYINT(1) NOT NULL DEFAULT 0,
+          validation_status VARCHAR(32) NOT NULL DEFAULT 'valid',
+          submitted_at VARCHAR(64) NOT NULL,
+          evaluated_at VARCHAR(64) NOT NULL,
+          idempotency_key VARCHAR(191) NOT NULL,
+          UNIQUE KEY uq_aqr_att_asg_num (assignment_id, attempt_number),
+          UNIQUE KEY uq_aqr_att_idem (idempotency_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_transactions (
+          id VARCHAR(191) PRIMARY KEY,
+          user_id VARCHAR(191) NOT NULL,
+          transaction_type VARCHAR(64) NOT NULL,
+          feature_module VARCHAR(64) NOT NULL DEFAULT 'all',
+          amount INT NOT NULL,
+          previous_balance INT NOT NULL DEFAULT 0,
+          new_balance INT NOT NULL DEFAULT 0,
+          unit VARCHAR(32) NOT NULL DEFAULT 'credits',
+          reference_type VARCHAR(64),
+          reference_id VARCHAR(191),
+          assignment_id VARCHAR(191),
+          attempt_id VARCHAR(191),
+          config_id VARCHAR(191),
+          status VARCHAR(32) NOT NULL DEFAULT 'completed',
+          initiated_by VARCHAR(191) NOT NULL,
+          correlation_id VARCHAR(191) NOT NULL,
+          description TEXT,
+          created_at VARCHAR(64) NOT NULL,
+          UNIQUE KEY uq_aqt_corr (correlation_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_audit_logs (
+          id VARCHAR(191) PRIMARY KEY,
+          actor_id VARCHAR(191) NOT NULL,
+          actor_role VARCHAR(32) NOT NULL,
+          actor_name VARCHAR(255),
+          target_user_id VARCHAR(191),
+          event_type VARCHAR(64) NOT NULL,
+          entity_type VARCHAR(64) NOT NULL,
+          entity_id VARCHAR(191) NOT NULL,
+          previous_value_json LONGTEXT,
+          new_value_json LONGTEXT,
+          details TEXT,
+          created_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `;
+		} else {
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_recovery_configs (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          trigger_mode TEXT NOT NULL DEFAULT 'auto',
+          target_roles_json TEXT NOT NULL DEFAULT '["student","parent","teacher"]',
+          target_modules_json TEXT NOT NULL DEFAULT '["all","vision","solver","tutor"]',
+          task_source TEXT NOT NULL DEFAULT 'quiz',
+          task_id TEXT NOT NULL,
+          task_title TEXT NOT NULL,
+          task_description TEXT,
+          subject TEXT NOT NULL DEFAULT 'General',
+          topic TEXT,
+          assessment_type TEXT NOT NULL DEFAULT 'quiz',
+          difficulty TEXT NOT NULL DEFAULT 'Intermediate',
+          total_marks DOUBLE PRECISION NOT NULL DEFAULT 100,
+          passing_percentage DOUBLE PRECISION NOT NULL DEFAULT 70,
+          max_attempts INTEGER NOT NULL DEFAULT 3,
+          reward_amount INTEGER NOT NULL DEFAULT 10,
+          quota_unit TEXT NOT NULL DEFAULT 'credits',
+          reusable BOOLEAN NOT NULL DEFAULT TRUE,
+          expires_at TEXT,
+          created_by TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_by TEXT,
+          updated_at TEXT NOT NULL
+        )
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_recovery_assignments (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          config_id TEXT NOT NULL,
+          task_source TEXT NOT NULL,
+          task_id TEXT NOT NULL,
+          task_title TEXT NOT NULL,
+          subject TEXT NOT NULL DEFAULT 'General',
+          assessment_type TEXT NOT NULL DEFAULT 'quiz',
+          passing_percentage_snapshot DOUBLE PRECISION NOT NULL DEFAULT 70,
+          max_attempts_snapshot INTEGER NOT NULL DEFAULT 3,
+          reward_amount_snapshot INTEGER NOT NULL DEFAULT 10,
+          quota_unit TEXT NOT NULL DEFAULT 'credits',
+          attempts_used INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'pending',
+          assigned_by TEXT NOT NULL,
+          assigned_at TEXT NOT NULL,
+          completed_at TEXT,
+          awarded_transaction_id TEXT,
+          updated_at TEXT NOT NULL
+        )
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_recovery_attempts (
+          id TEXT PRIMARY KEY,
+          assignment_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          config_id TEXT NOT NULL,
+          task_id TEXT NOT NULL,
+          attempt_number INTEGER NOT NULL,
+          answers_json TEXT,
+          score_obtained DOUBLE PRECISION NOT NULL DEFAULT 0,
+          total_marks DOUBLE PRECISION NOT NULL DEFAULT 100,
+          percentage DOUBLE PRECISION NOT NULL DEFAULT 0,
+          passed BOOLEAN NOT NULL DEFAULT FALSE,
+          validation_status TEXT NOT NULL DEFAULT 'valid',
+          submitted_at TEXT NOT NULL,
+          evaluated_at TEXT NOT NULL,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          UNIQUE(assignment_id, attempt_number)
+        )
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_transactions (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          transaction_type TEXT NOT NULL,
+          feature_module TEXT NOT NULL DEFAULT 'all',
+          amount INTEGER NOT NULL,
+          previous_balance INTEGER NOT NULL DEFAULT 0,
+          new_balance INTEGER NOT NULL DEFAULT 0,
+          unit TEXT NOT NULL DEFAULT 'credits',
+          reference_type TEXT,
+          reference_id TEXT,
+          assignment_id TEXT,
+          attempt_id TEXT,
+          config_id TEXT,
+          status TEXT NOT NULL DEFAULT 'completed',
+          initiated_by TEXT NOT NULL,
+          correlation_id TEXT NOT NULL UNIQUE,
+          description TEXT,
+          created_at TEXT NOT NULL
+        )
+      `;
+			await sql`
+        CREATE TABLE IF NOT EXISTS ai_quota_audit_logs (
+          id TEXT PRIMARY KEY,
+          actor_id TEXT NOT NULL,
+          actor_role TEXT NOT NULL,
+          actor_name TEXT,
+          target_user_id TEXT,
+          event_type TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          previous_value_json TEXT,
+          new_value_json TEXT,
+          details TEXT,
+          created_at TEXT NOT NULL
+        )
+      `;
+			await sql`CREATE INDEX IF NOT EXISTS idx_aqr_asg_user_status ON ai_quota_recovery_assignments(user_id, status)`;
+			await sql`CREATE INDEX IF NOT EXISTS idx_aqt_user_date ON ai_quota_transactions(user_id, created_at)`;
+			await sql`CREATE INDEX IF NOT EXISTS idx_aqa_event ON ai_quota_audit_logs(event_type, created_at)`;
+		}
+		tablesInitialized = true;
+		const existing = await sql`SELECT COUNT(*) AS cnt FROM ai_quota_recovery_configs`;
+		if (parseInt(String(existing[0]?.cnt || 0), 10) === 0) {
+			const ts = nowIso();
+			await sql`
+        INSERT INTO ai_quota_recovery_configs (
+          id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
+          task_source, task_id, task_title, task_description, subject, topic,
+          assessment_type, difficulty, total_marks, passing_percentage, max_attempts,
+          reward_amount, quota_unit, reusable, expires_at, created_by, created_at, updated_by, updated_at
+        ) VALUES (
+          'qrc_default_academy',
+          'Academic Knowledge Booster (AI Credit Recovery)',
+          ${true},
+          'auto',
+          ${JSON.stringify([
+				"student",
+				"parent",
+				"teacher"
+			])},
+          ${JSON.stringify([
+				"all",
+				"vision",
+				"solver",
+				"tutor"
+			])},
+          'quiz',
+          'cohort_quiz_academy',
+          'Academy Multi-Subject Knowledge Quiz',
+          'Complete this published EduBridge quiz with at least 70% accuracy to automatically unlock +10 additional AI Credits.',
+          'Academic Foundations',
+          'Core Reasoning & Comprehension',
+          'quiz',
+          'Intermediate',
+          50,
+          70,
+          3,
+          10,
+          'credits',
+          ${true},
+          ${null},
+          'system',
+          ${ts},
+          'system',
+          ${ts}
+        )
+      `;
+		}
+	} catch (err) {
+		console.warn("[QuotaRecovery] Table init fallback:", err?.message);
+		tablesInitialized = true;
+		ensureDefaultMemoryConfig();
+	}
+}
+function ensureDefaultMemoryConfig() {
+	if (memConfigs.size > 0) return;
+	const ts = nowIso();
+	memConfigs.set("qrc_default_academy", {
+		id: "qrc_default_academy",
+		name: "Academic Knowledge Booster (AI Credit Recovery)",
+		enabled: true,
+		triggerMode: "auto",
+		targetRoles: [
+			"student",
+			"parent",
+			"teacher"
+		],
+		targetModules: [
+			"all",
+			"vision",
+			"solver",
+			"tutor"
+		],
+		taskSource: "quiz",
+		taskId: "cohort_quiz_academy",
+		taskTitle: "Academy Multi-Subject Knowledge Quiz",
+		taskDescription: "Complete this published EduBridge quiz with at least 70% accuracy to unlock +10 additional AI Credits.",
+		subject: "Academic Foundations",
+		topic: "Core Reasoning & Comprehension",
+		assessmentType: "quiz",
+		difficulty: "Intermediate",
+		totalMarks: 50,
+		passingPercentage: 70,
+		maxAttempts: 3,
+		rewardAmount: 10,
+		quotaUnit: "credits",
+		reusable: true,
+		expiresAt: null,
+		createdBy: "system",
+		createdAt: ts,
+		updatedBy: "system",
+		updatedAt: ts
+	});
+}
+var QuotaRecoveryService = {
+	ensureTables: ensureQuotaRecoveryTables,
+	recordAudit: async (entry) => {
+		await ensureQuotaRecoveryTables();
+		const record = {
+			id: uid("qaud"),
+			...entry,
+			createdAt: nowIso()
+		};
+		if (!isDbConfigured()) {
+			memAuditLogs.unshift(record);
+			if (memAuditLogs.length > 500) memAuditLogs.pop();
+			return record;
+		}
+		try {
+			await getSql()`
+        INSERT INTO ai_quota_audit_logs (
+          id, actor_id, actor_role, actor_name, target_user_id, event_type,
+          entity_type, entity_id, previous_value_json, new_value_json, details, created_at
+        ) VALUES (
+          ${record.id}, ${record.actorId}, ${record.actorRole}, ${record.actorName},
+          ${record.targetUserId || null}, ${record.eventType}, ${record.entityType}, ${record.entityId},
+          ${record.previousValueJson || null}, ${record.newValueJson || null}, ${record.details}, ${record.createdAt}
+        )
+      `;
+		} catch (err) {
+			console.warn("[QuotaRecovery] Audit log note:", err?.message);
+		}
+		return record;
+	},
+	listAuditLogs: async (filter) => {
+		await ensureQuotaRecoveryTables();
+		const limit = Math.min(Math.max(filter?.limit || 50, 1), 200);
+		const offset = Math.max(filter?.offset || 0, 0);
+		if (!isDbConfigured()) {
+			let list = [...memAuditLogs];
+			if (filter?.eventType) list = list.filter((a) => a.eventType === filter.eventType);
+			if (filter?.targetUserId) list = list.filter((a) => a.targetUserId === filter.targetUserId);
+			return {
+				items: list.slice(offset, offset + limit),
+				total: list.length
+			};
+		}
+		const sql = getSql();
+		let q = sql`SELECT * FROM ai_quota_audit_logs WHERE 1=1`;
+		if (filter?.eventType) q = sql`${q} AND event_type = ${filter.eventType}`;
+		if (filter?.targetUserId) q = sql`${q} AND target_user_id = ${filter.targetUserId}`;
+		const countRows = await sql`SELECT COUNT(*) AS cnt FROM (${q}) AS sub`;
+		const total = parseInt(String(countRows[0]?.cnt || 0), 10);
+		return {
+			items: (await sql`${q} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`).map(rowToAudit),
+			total
+		};
+	},
+	getUserEarnedBonusToday: async (userId, featureModule = "all") => {
+		await ensureQuotaRecoveryTables();
+		const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+		if (!isDbConfigured()) {
+			let sum = 0;
+			for (const tx of memTransactions.values()) if (tx.userId === userId && tx.status === "completed" && (tx.transactionType === "recovery_award" || tx.transactionType === "admin_adjustment") && tx.createdAt.startsWith(todayPrefix) && (tx.featureModule === "all" || tx.featureModule === featureModule)) sum += tx.amount;
+			return Math.max(0, sum);
+		}
+		try {
+			const rows = await getSql()`
+        SELECT COALESCE(SUM(amount), 0) AS total_bonus
+        FROM ai_quota_transactions
+        WHERE user_id = ${userId}
+          AND status = 'completed'
+          AND transaction_type IN ('recovery_award', 'admin_adjustment')
+          AND created_at LIKE ${`${todayPrefix}%`}
+          AND (feature_module = 'all' OR feature_module = ${featureModule})
+      `;
+			return Math.max(0, parseInt(String(rows[0]?.total_bonus || 0), 10));
+		} catch {
+			return 0;
+		}
+	},
+	recordTransactionIdempotent: async (tx) => {
+		await ensureQuotaRecoveryTables();
+		const record = {
+			id: uid("qtx"),
+			...tx,
+			createdAt: nowIso()
+		};
+		if (!isDbConfigured()) {
+			for (const existing of memTransactions.values()) if (existing.correlationId === record.correlationId) return {
+				transaction: existing,
+				duplicate: true
+			};
+			memTransactions.set(record.id, record);
+			return {
+				transaction: record,
+				duplicate: false
+			};
+		}
+		const sql = getSql();
+		const existingRows = await sql`SELECT * FROM ai_quota_transactions WHERE correlation_id = ${record.correlationId} LIMIT 1`;
+		if (existingRows.length > 0) return {
+			transaction: rowToTransaction(existingRows[0]),
+			duplicate: true
+		};
+		try {
+			await sql`
+        INSERT INTO ai_quota_transactions (
+          id, user_id, transaction_type, feature_module, amount, previous_balance, new_balance,
+          unit, reference_type, reference_id, assignment_id, attempt_id, config_id,
+          status, initiated_by, correlation_id, description, created_at
+        ) VALUES (
+          ${record.id}, ${record.userId}, ${record.transactionType}, ${record.featureModule},
+          ${record.amount}, ${record.previousBalance}, ${record.newBalance}, ${record.unit},
+          ${record.referenceType || null}, ${record.referenceId || null}, ${record.assignmentId || null},
+          ${record.attemptId || null}, ${record.configId || null}, ${record.status},
+          ${record.initiatedBy}, ${record.correlationId}, ${record.description}, ${record.createdAt}
+        )
+      `;
+			return {
+				transaction: record,
+				duplicate: false
+			};
+		} catch (err) {
+			const retryRows = await sql`SELECT * FROM ai_quota_transactions WHERE correlation_id = ${record.correlationId} LIMIT 1`;
+			if (retryRows.length > 0) return {
+				transaction: rowToTransaction(retryRows[0]),
+				duplicate: true
+			};
+			throw err;
+		}
+	},
+	listTransactions: async (filter) => {
+		await ensureQuotaRecoveryTables();
+		const limit = Math.min(Math.max(filter?.limit || 50, 1), 200);
+		const offset = Math.max(filter?.offset || 0, 0);
+		if (!isDbConfigured()) {
+			let list = Array.from(memTransactions.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+			if (filter?.userId) list = list.filter((t) => t.userId === filter.userId);
+			if (filter?.transactionType) list = list.filter((t) => t.transactionType === filter.transactionType);
+			return {
+				items: list.slice(offset, offset + limit),
+				total: list.length
+			};
+		}
+		const sql = getSql();
+		let q = sql`SELECT * FROM ai_quota_transactions WHERE 1=1`;
+		if (filter?.userId) q = sql`${q} AND user_id = ${filter.userId}`;
+		if (filter?.transactionType) q = sql`${q} AND transaction_type = ${filter.transactionType}`;
+		const countRows = await sql`SELECT COUNT(*) AS cnt FROM (${q}) AS sub`;
+		const total = parseInt(String(countRows[0]?.cnt || 0), 10);
+		return {
+			items: (await sql`${q} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`).map(rowToTransaction),
+			total
+		};
+	},
+	listConfigs: async () => {
+		await ensureQuotaRecoveryTables();
+		if (!isDbConfigured()) return Array.from(memConfigs.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+		return (await getSql()`SELECT * FROM ai_quota_recovery_configs ORDER BY updated_at DESC LIMIT 100`).map(rowToConfig);
+	},
+	getConfigById: async (id) => {
+		await ensureQuotaRecoveryTables();
+		if (!isDbConfigured()) return memConfigs.get(id) || null;
+		const rows = await getSql()`SELECT * FROM ai_quota_recovery_configs WHERE id = ${id} LIMIT 1`;
+		return rows.length > 0 ? rowToConfig(rows[0]) : null;
+	},
+	saveConfig: async (input, actor) => {
+		await ensureQuotaRecoveryTables();
+		const existing = input.id ? await QuotaRecoveryService.getConfigById(input.id) : null;
+		const ts = nowIso();
+		const cfg = {
+			id: existing?.id || input.id || uid("qrc"),
+			name: String(input.name || existing?.name || input.taskTitle || "AI Quota Recovery Task").trim(),
+			enabled: input.enabled !== void 0 ? Boolean(input.enabled) : existing?.enabled ?? true,
+			triggerMode: input.triggerMode === "request" ? "request" : existing?.triggerMode || "auto",
+			targetRoles: Array.isArray(input.targetRoles) && input.targetRoles.length > 0 ? input.targetRoles : existing?.targetRoles || [
+				"student",
+				"parent",
+				"teacher"
+			],
+			targetModules: Array.isArray(input.targetModules) && input.targetModules.length > 0 ? input.targetModules : existing?.targetModules || [
+				"all",
+				"vision",
+				"solver",
+				"tutor"
+			],
+			taskSource: input.taskSource || existing?.taskSource || "quiz",
+			taskId: String(input.taskId || existing?.taskId || "cohort_quiz_academy"),
+			taskTitle: String(input.taskTitle || existing?.taskTitle || "Academy Multi-Subject Knowledge Quiz"),
+			taskDescription: String(input.taskDescription ?? existing?.taskDescription ?? ""),
+			subject: String(input.subject || existing?.subject || "General"),
+			topic: String(input.topic ?? existing?.topic ?? ""),
+			assessmentType: String(input.assessmentType || existing?.assessmentType || "quiz"),
+			difficulty: String(input.difficulty || existing?.difficulty || "Intermediate"),
+			totalMarks: Math.max(1, Number(input.totalMarks ?? existing?.totalMarks ?? 50)),
+			passingPercentage: Math.min(100, Math.max(10, Number(input.passingPercentage ?? existing?.passingPercentage ?? 70))),
+			maxAttempts: Math.min(20, Math.max(1, parseInt(String(input.maxAttempts ?? existing?.maxAttempts ?? 3), 10) || 3)),
+			rewardAmount: Math.min(5e4, Math.max(1, parseInt(String(input.rewardAmount ?? existing?.rewardAmount ?? 10), 10) || 10)),
+			quotaUnit: String(input.quotaUnit || existing?.quotaUnit || "credits"),
+			reusable: input.reusable !== void 0 ? Boolean(input.reusable) : existing?.reusable ?? true,
+			expiresAt: input.expiresAt !== void 0 ? input.expiresAt : existing?.expiresAt ?? null,
+			createdBy: existing?.createdBy || actor.id,
+			createdAt: existing?.createdAt || ts,
+			updatedBy: actor.id,
+			updatedAt: ts
+		};
+		if (!isDbConfigured()) memConfigs.set(cfg.id, cfg);
+		else {
+			const sql = getSql();
+			if (existing) await sql`
+          UPDATE ai_quota_recovery_configs SET
+            name = ${cfg.name}, enabled = ${cfg.enabled}, trigger_mode = ${cfg.triggerMode},
+            target_roles_json = ${JSON.stringify(cfg.targetRoles)},
+            target_modules_json = ${JSON.stringify(cfg.targetModules)},
+            task_source = ${cfg.taskSource}, task_id = ${cfg.taskId}, task_title = ${cfg.taskTitle},
+            task_description = ${cfg.taskDescription}, subject = ${cfg.subject}, topic = ${cfg.topic},
+            assessment_type = ${cfg.assessmentType}, difficulty = ${cfg.difficulty},
+            total_marks = ${cfg.totalMarks}, passing_percentage = ${cfg.passingPercentage},
+            max_attempts = ${cfg.maxAttempts}, reward_amount = ${cfg.rewardAmount},
+            quota_unit = ${cfg.quotaUnit}, reusable = ${cfg.reusable},
+            expires_at = ${cfg.expiresAt || null}, updated_by = ${actor.id}, updated_at = ${ts}
+          WHERE id = ${cfg.id}
+        `;
+			else await sql`
+          INSERT INTO ai_quota_recovery_configs (
+            id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
+            task_source, task_id, task_title, task_description, subject, topic,
+            assessment_type, difficulty, total_marks, passing_percentage, max_attempts,
+            reward_amount, quota_unit, reusable, expires_at, created_by, created_at, updated_by, updated_at
+          ) VALUES (
+            ${cfg.id}, ${cfg.name}, ${cfg.enabled}, ${cfg.triggerMode},
+            ${JSON.stringify(cfg.targetRoles)}, ${JSON.stringify(cfg.targetModules)},
+            ${cfg.taskSource}, ${cfg.taskId}, ${cfg.taskTitle}, ${cfg.taskDescription},
+            ${cfg.subject}, ${cfg.topic}, ${cfg.assessmentType}, ${cfg.difficulty},
+            ${cfg.totalMarks}, ${cfg.passingPercentage}, ${cfg.maxAttempts}, ${cfg.rewardAmount},
+            ${cfg.quotaUnit}, ${cfg.reusable}, ${cfg.expiresAt || null},
+            ${cfg.createdBy}, ${cfg.createdAt}, ${cfg.updatedBy || null}, ${cfg.updatedAt}
+          )
+        `;
+		}
+		await QuotaRecoveryService.recordAudit({
+			actorId: actor.id,
+			actorRole: actor.role,
+			actorName: actor.name,
+			eventType: existing ? "RECOVERY_CONFIG_UPDATED" : "RECOVERY_CONFIG_CREATED",
+			entityType: "ai_quota_recovery_config",
+			entityId: cfg.id,
+			previousValueJson: existing ? JSON.stringify(existing) : null,
+			newValueJson: JSON.stringify(cfg),
+			details: `${existing ? "Updated" : "Created"} recovery rule "${cfg.name}" (${cfg.taskTitle}, pass >= ${cfg.passingPercentage}%, max ${cfg.maxAttempts} attempts, reward +${cfg.rewardAmount} ${cfg.quotaUnit}, enabled=${cfg.enabled}).`
+		});
+		return cfg;
+	},
+	getTaskCatalog: async () => {
+		const items = [];
+		for (const c of [
+			{
+				id: "early",
+				title: "Early Primary Phonics & Counting Quiz",
+				subject: "Foundations (Ages 5–8)",
+				difficulty: "Beginner"
+			},
+			{
+				id: "junior",
+				title: "Junior STEM & English Quiz",
+				subject: "Middle School (Ages 9–14)",
+				difficulty: "Intermediate"
+			},
+			{
+				id: "academy",
+				title: "Academy Multi-Subject Knowledge Quiz",
+				subject: "Academic Foundations",
+				difficulty: "Intermediate"
+			},
+			{
+				id: "pro",
+				title: "Professional & Career Mastery Quiz",
+				subject: "Career & Reasoning",
+				difficulty: "Advanced"
+			},
+			{
+				id: "senior",
+				title: "Lifelong Learning & General Knowledge Quiz",
+				subject: "General Studies",
+				difficulty: "Intermediate"
+			}
+		]) {
+			const qs = cohortQuizQuestions.filter((q) => q.cohort === c.id);
+			if (qs.length > 0) {
+				const count = Math.min(qs.length, 5);
+				items.push({
+					taskSource: "quiz",
+					taskId: `cohort_quiz_${c.id}`,
+					title: c.title,
+					description: `Published ${c.title} (${count} multiple-choice questions).`,
+					subject: c.subject,
+					topic: qs[0]?.category || "General",
+					assessmentType: "quiz",
+					difficulty: c.difficulty,
+					questionCount: count,
+					totalMarks: count * 10
+				});
+			}
+		}
+		try {
+			const dbTests = await DbStorage.getStandardTests({ limit: 40 });
+			const sourceTests = dbTests.length > 0 ? dbTests : multiExamMockTests.slice(0, 10);
+			for (const t of sourceTests) {
+				const qList = extractQuestionsFromStandardTest(t);
+				if (qList.length === 0) continue;
+				items.push({
+					taskSource: "standard_test",
+					taskId: String(t.id),
+					title: String(t.title || t.subject || t.id),
+					description: String(t.description || `${t.exam || t.testStandard || "Standard"} ${t.testType || "practice"} assessment`),
+					subject: String(t.subject || t.exam || t.category || "Exam Prep"),
+					topic: String(t.category || t.module || "Practice"),
+					assessmentType: String(t.testType || "practice_test"),
+					difficulty: String(t.difficulty || "Intermediate"),
+					questionCount: qList.length,
+					totalMarks: qList.reduce((s, q) => s + q.marks, 0)
+				});
+			}
+		} catch {}
+		if (isDbConfigured()) try {
+			const rows = await getSql()`
+          SELECT a.id, a.title, a.description, a.subject, a.topic, a.assessment_type, a.difficulty, a.total_marks,
+                 v.questions_json
+          FROM elearning_assessments a
+          LEFT JOIN elearning_assessment_versions v
+            ON v.assessment_id = a.id AND v.version_number = a.latest_version
+          WHERE a.approval_status IN ('approved', 'published')
+          ORDER BY a.updated_at DESC
+          LIMIT 30
+        `;
+			for (const r of rows) {
+				const parsedQs = parseELearningQuestions(r.questions_json);
+				if (parsedQs.length === 0) continue;
+				items.push({
+					taskSource: "elearning_assessment",
+					taskId: String(r.id),
+					title: String(r.title || "eLearning Assessment"),
+					description: String(r.description || ""),
+					subject: String(r.subject || "General"),
+					topic: String(r.topic || ""),
+					assessmentType: String(r.assessment_type || "mcq"),
+					difficulty: String(r.difficulty || "Intermediate"),
+					questionCount: parsedQs.length,
+					totalMarks: parsedQs.reduce((s, q) => s + q.marks, 0)
+				});
+			}
+		} catch {}
+		return items;
+	},
+	loadInternalQuestions: async (taskSource, taskId) => {
+		if (taskSource === "quiz") {
+			const cohortId = taskId.replace(/^cohort_quiz_/, "") || "academy";
+			const qs = cohortQuizQuestions.filter((q) => q.cohort === cohortId);
+			return (qs.length > 0 ? qs : cohortQuizQuestions).slice(0, 5).map((q) => ({
+				id: q.id,
+				prompt: q.prompt,
+				type: "mcq",
+				options: q.options,
+				marks: 10,
+				correctAnswer: q.correctAnswer
+			}));
+		}
+		if (taskSource === "elearning_assessment" && isDbConfigured()) try {
+			const rows = await getSql()`
+          SELECT v.questions_json
+          FROM elearning_assessments a
+          INNER JOIN elearning_assessment_versions v
+            ON v.assessment_id = a.id AND v.version_number = a.latest_version
+          WHERE a.id = ${taskId}
+          LIMIT 1
+        `;
+			if (rows.length > 0) {
+				const parsed = parseELearningQuestions(rows[0].questions_json);
+				if (parsed.length > 0) return parsed;
+			}
+		} catch {}
+		if (taskSource === "standard_test") try {
+			const test = await DbStorage.getStandardTestById(taskId) || multiExamMockTests.find((t) => t.id === taskId);
+			if (test) {
+				const parsed = extractQuestionsFromStandardTest(test);
+				if (parsed.length > 0) return parsed;
+			}
+		} catch {}
+		return cohortQuizQuestions.slice(0, 5).map((q) => ({
+			id: q.id,
+			prompt: q.prompt,
+			type: "mcq",
+			options: q.options,
+			marks: 10,
+			correctAnswer: q.correctAnswer
+		}));
+	},
+	getSanitizedQuestions: async (taskSource, taskId) => {
+		return (await QuotaRecoveryService.loadInternalQuestions(taskSource, taskId)).map(({ correctAnswer: _hidden, ...safe }) => safe);
+	},
+	getEligibleConfigForUser: async (userRole) => {
+		const configs = await QuotaRecoveryService.listConfigs();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const roleLower = userRole.toLowerCase();
+		for (const c of configs) {
+			if (!c.enabled) continue;
+			if (c.expiresAt && c.expiresAt < now) continue;
+			if (c.targetRoles.length > 0 && !c.targetRoles.includes(roleLower) && !c.targetRoles.includes("all")) continue;
+			return c;
+		}
+		return null;
+	},
+	getUserAssignments: async (userId) => {
+		await ensureQuotaRecoveryTables();
+		if (!isDbConfigured()) return Array.from(memAssignments.values()).filter((a) => a.userId === userId).sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));
+		return (await getSql()`
+      SELECT * FROM ai_quota_recovery_assignments
+      WHERE user_id = ${userId}
+      ORDER BY assigned_at DESC
+      LIMIT 50
+    `).map(rowToAssignment);
+	},
+	getAssignmentById: async (assignmentId) => {
+		await ensureQuotaRecoveryTables();
+		if (!isDbConfigured()) return memAssignments.get(assignmentId) || null;
+		const rows = await getSql()`SELECT * FROM ai_quota_recovery_assignments WHERE id = ${assignmentId} LIMIT 1`;
+		return rows.length > 0 ? rowToAssignment(rows[0]) : null;
+	},
+	getAssignmentAttempts: async (assignmentId) => {
+		await ensureQuotaRecoveryTables();
+		if (!isDbConfigured()) return Array.from(memAttempts.values()).filter((a) => a.assignmentId === assignmentId).sort((a, b) => a.attemptNumber - b.attemptNumber);
+		return (await getSql()`
+      SELECT * FROM ai_quota_recovery_attempts
+      WHERE assignment_id = ${assignmentId}
+      ORDER BY attempt_number ASC
+    `).map(rowToAttempt);
+	},
+	getOrCreateAssignmentForUser: async (user, configId) => {
+		await ensureQuotaRecoveryTables();
+		const config = configId ? await QuotaRecoveryService.getConfigById(configId) : await QuotaRecoveryService.getEligibleConfigForUser(user.role);
+		if (!config || !config.enabled) return null;
+		const existingList = await QuotaRecoveryService.getUserAssignments(user.id);
+		const active = existingList.find((a) => a.configId === config.id && (a.status === "pending" || a.status === "in_progress"));
+		if (active) return {
+			assignment: active,
+			config,
+			created: false
+		};
+		const latestSameConfig = existingList.find((a) => a.configId === config.id);
+		if (latestSameConfig && !config.reusable) return {
+			assignment: latestSameConfig,
+			config,
+			created: false
+		};
+		const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+		if (latestSameConfig && latestSameConfig.status === "exhausted" && latestSameConfig.assignedAt.startsWith(todayPrefix)) return {
+			assignment: latestSameConfig,
+			config,
+			created: false
+		};
+		const ts = nowIso();
+		const assignment = {
+			id: uid("qasg"),
+			userId: user.id,
+			configId: config.id,
+			taskSource: config.taskSource,
+			taskId: config.taskId,
+			taskTitle: config.taskTitle,
+			subject: config.subject,
+			assessmentType: config.assessmentType,
+			passingPercentageSnapshot: config.passingPercentage,
+			maxAttemptsSnapshot: config.maxAttempts,
+			rewardAmountSnapshot: config.rewardAmount,
+			quotaUnit: config.quotaUnit,
+			attemptsUsed: 0,
+			status: "pending",
+			assignedBy: "system",
+			assignedAt: ts,
+			completedAt: null,
+			awardedTransactionId: null,
+			updatedAt: ts
+		};
+		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
+		else await getSql()`
+        INSERT INTO ai_quota_recovery_assignments (
+          id, user_id, config_id, task_source, task_id, task_title, subject, assessment_type,
+          passing_percentage_snapshot, max_attempts_snapshot, reward_amount_snapshot, quota_unit,
+          attempts_used, status, assigned_by, assigned_at, completed_at, awarded_transaction_id, updated_at
+        ) VALUES (
+          ${assignment.id}, ${assignment.userId}, ${assignment.configId}, ${assignment.taskSource},
+          ${assignment.taskId}, ${assignment.taskTitle}, ${assignment.subject}, ${assignment.assessmentType},
+          ${assignment.passingPercentageSnapshot}, ${assignment.maxAttemptsSnapshot}, ${assignment.rewardAmountSnapshot},
+          ${assignment.quotaUnit}, 0, 'pending', 'system', ${ts}, ${null}, ${null}, ${ts}
+        )
+      `;
+		await QuotaRecoveryService.recordAudit({
+			actorId: user.id,
+			actorRole: user.role,
+			actorName: user.name,
+			targetUserId: user.id,
+			eventType: "RECOVERY_TASK_ASSIGNED",
+			entityType: "ai_quota_recovery_assignment",
+			entityId: assignment.id,
+			newValueJson: JSON.stringify(assignment),
+			details: `Assigned quota recovery task "${assignment.taskTitle}" (pass >= ${assignment.passingPercentageSnapshot}%, max ${assignment.maxAttemptsSnapshot} attempts, reward +${assignment.rewardAmountSnapshot} ${assignment.quotaUnit}).`
+		});
+		return {
+			assignment,
+			config,
+			created: true
+		};
+	},
+	startAssignmentAttempt: async (assignmentId, user) => {
+		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
+		if (!assignment) throw new Error("Recovery assignment not found.");
+		if (assignment.userId !== user.id) throw new Error("Forbidden: You can only start your own quota recovery task.");
+		if (assignment.status === "passed") throw new Error("This recovery task has already been completed and rewarded.");
+		if (assignment.status === "exhausted" || assignment.attemptsUsed >= assignment.maxAttemptsSnapshot) throw new Error("All permitted attempts for this quota recovery task have been exhausted.");
+		const ts = nowIso();
+		assignment.status = "in_progress";
+		assignment.updatedAt = ts;
+		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
+		else await getSql()`
+        UPDATE ai_quota_recovery_assignments
+        SET status = 'in_progress', updated_at = ${ts}
+        WHERE id = ${assignment.id}
+      `;
+		await QuotaRecoveryService.recordAudit({
+			actorId: user.id,
+			actorRole: user.role,
+			actorName: user.name,
+			targetUserId: user.id,
+			eventType: "RECOVERY_TASK_STARTED",
+			entityType: "ai_quota_recovery_assignment",
+			entityId: assignment.id,
+			details: `Started attempt #${assignment.attemptsUsed + 1} of ${assignment.maxAttemptsSnapshot} for "${assignment.taskTitle}".`
+		});
+		return {
+			assignment,
+			questions: await QuotaRecoveryService.getSanitizedQuestions(assignment.taskSource, assignment.taskId),
+			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
+		};
+	},
+	submitAssignmentAttempt: async (assignmentId, user, answers, currentAvailableBalance, clientRequestId) => {
+		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
+		if (!assignment) throw new Error("Recovery assignment not found.");
+		if (assignment.userId !== user.id) throw new Error("Forbidden: Cannot submit a quota recovery task belonging to another user.");
+		if (assignment.status === "passed" && assignment.awardedTransactionId) {
+			const attempts = await QuotaRecoveryService.getAssignmentAttempts(assignment.id);
+			return {
+				assignment,
+				attempt: attempts[attempts.length - 1],
+				passed: true,
+				awarded: false,
+				duplicatePrevented: true,
+				rewardAmount: assignment.rewardAmountSnapshot,
+				message: "This recovery task was already completed and your additional AI credits have already been awarded.",
+				attemptsRemaining: 0
+			};
+		}
+		if (assignment.status === "exhausted" || assignment.attemptsUsed >= assignment.maxAttemptsSnapshot) throw new Error("You have used all available attempts for this quota recovery task. Additional AI credits have not been awarded.");
+		if (!answers || typeof answers !== "object" || Object.keys(answers).length === 0) throw new Error("Please answer the assessment questions before submitting.");
+		const questions = await QuotaRecoveryService.loadInternalQuestions(assignment.taskSource, assignment.taskId);
+		if (questions.length === 0) throw new Error("Task questions could not be loaded for evaluation.");
+		let scoreObtained = 0;
+		let totalMarks = 0;
+		for (const q of questions) {
+			totalMarks += q.marks;
+			const submitted = String(answers[q.id] || "").trim().toLowerCase();
+			const expected = String(q.correctAnswer || "").trim().toLowerCase();
+			if (submitted && expected && submitted === expected) scoreObtained += q.marks;
+		}
+		const percentage = totalMarks > 0 ? Math.round(scoreObtained / totalMarks * 1e3) / 10 : 0;
+		const passed = percentage >= assignment.passingPercentageSnapshot;
+		const nextAttemptNumber = assignment.attemptsUsed + 1;
+		const ts = nowIso();
+		const idempotencyKey = clientRequestId ? `qr_req_${assignment.id}_${clientRequestId}` : `qr_att_${assignment.id}_${nextAttemptNumber}`;
+		const dupAttempt = (await QuotaRecoveryService.getAssignmentAttempts(assignment.id)).find((a) => a.idempotencyKey === idempotencyKey);
+		if (dupAttempt) return {
+			assignment,
+			attempt: dupAttempt,
+			passed: dupAttempt.passed,
+			awarded: false,
+			duplicatePrevented: true,
+			rewardAmount: dupAttempt.passed ? assignment.rewardAmountSnapshot : 0,
+			message: dupAttempt.passed ? "This submission was already processed and your additional AI credits were credited once." : "This submission was already recorded.",
+			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
+		};
+		const attempt = {
+			id: uid("qatt"),
+			assignmentId: assignment.id,
+			userId: user.id,
+			configId: assignment.configId,
+			taskId: assignment.taskId,
+			attemptNumber: nextAttemptNumber,
+			answersJson: JSON.stringify(answers),
+			scoreObtained,
+			totalMarks,
+			percentage,
+			passed,
+			validationStatus: "valid",
+			submittedAt: ts,
+			evaluatedAt: ts,
+			idempotencyKey
+		};
+		if (!isDbConfigured()) memAttempts.set(attempt.id, attempt);
+		else await getSql()`
+        INSERT INTO ai_quota_recovery_attempts (
+          id, assignment_id, user_id, config_id, task_id, attempt_number, answers_json,
+          score_obtained, total_marks, percentage, passed, validation_status,
+          submitted_at, evaluated_at, idempotency_key
+        ) VALUES (
+          ${attempt.id}, ${attempt.assignmentId}, ${attempt.userId}, ${attempt.configId},
+          ${attempt.taskId}, ${attempt.attemptNumber}, ${attempt.answersJson || null},
+          ${attempt.scoreObtained}, ${attempt.totalMarks}, ${attempt.percentage},
+          ${attempt.passed}, 'valid', ${ts}, ${ts}, ${attempt.idempotencyKey}
+        )
+      `;
+		assignment.attemptsUsed = nextAttemptNumber;
+		assignment.updatedAt = ts;
+		let awarded = false;
+		let duplicatePrevented = false;
+		let transaction;
+		let message = "";
+		if (passed) {
+			const correlationId = `qr_award_${assignment.id}`;
+			const txRes = await QuotaRecoveryService.recordTransactionIdempotent({
+				userId: user.id,
+				transactionType: "recovery_award",
+				featureModule: "all",
+				amount: assignment.rewardAmountSnapshot,
+				previousBalance: currentAvailableBalance,
+				newBalance: currentAvailableBalance + assignment.rewardAmountSnapshot,
+				unit: assignment.quotaUnit,
+				referenceType: "quota_recovery_assignment",
+				referenceId: assignment.id,
+				assignmentId: assignment.id,
+				attemptId: attempt.id,
+				configId: assignment.configId,
+				status: "completed",
+				initiatedBy: "system",
+				correlationId,
+				description: `Earned +${assignment.rewardAmountSnapshot} ${assignment.quotaUnit} by passing "${assignment.taskTitle}" (${percentage}% >= ${assignment.passingPercentageSnapshot}%).`
+			});
+			transaction = txRes.transaction;
+			duplicatePrevented = txRes.duplicate;
+			awarded = !txRes.duplicate;
+			assignment.status = "passed";
+			assignment.completedAt = ts;
+			assignment.awardedTransactionId = txRes.transaction.id;
+			message = `Congratulations! You have successfully completed "${assignment.taskTitle}" (${percentage}%) and earned additional AI credits. Your AI usage quota has been increased by ${assignment.rewardAmountSnapshot} ${assignment.quotaUnit}.`;
+		} else if (nextAttemptNumber >= assignment.maxAttemptsSnapshot) {
+			assignment.status = "exhausted";
+			assignment.completedAt = ts;
+			message = "You have used all available attempts for this quota recovery task. Additional AI credits have not been awarded.";
+		} else {
+			assignment.status = "in_progress";
+			const remaining = assignment.maxAttemptsSnapshot - nextAttemptNumber;
+			message = `Your assessment score (${percentage}%) is below the required passing percentage (${assignment.passingPercentageSnapshot}%). You have not earned additional AI credits yet. You have ${remaining} attempt${remaining === 1 ? "" : "s"} remaining to complete this task successfully.`;
+		}
+		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
+		else await getSql()`
+        UPDATE ai_quota_recovery_assignments
+        SET attempts_used = ${assignment.attemptsUsed},
+            status = ${assignment.status},
+            completed_at = ${assignment.completedAt || null},
+            awarded_transaction_id = ${assignment.awardedTransactionId || null},
+            updated_at = ${ts}
+        WHERE id = ${assignment.id}
+      `;
+		await QuotaRecoveryService.recordAudit({
+			actorId: user.id,
+			actorRole: user.role,
+			actorName: user.name,
+			targetUserId: user.id,
+			eventType: passed ? "QUOTA_AWARDED" : assignment.status === "exhausted" ? "RECOVERY_ATTEMPTS_EXHAUSTED" : "RECOVERY_TASK_FAILED",
+			entityType: "ai_quota_recovery_attempt",
+			entityId: attempt.id,
+			newValueJson: JSON.stringify({
+				assignmentId: assignment.id,
+				attemptNumber: nextAttemptNumber,
+				scoreObtained,
+				totalMarks,
+				percentage,
+				passed,
+				rewardAmount: awarded ? assignment.rewardAmountSnapshot : 0,
+				transactionId: transaction?.id || null
+			}),
+			details: message
+		});
+		try {
+			await DbStorage.saveActivity({
+				id: `act_qrec_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`,
+				userId: user.id,
+				userName: user.name,
+				userRole: user.role,
+				type: "quiz",
+				category: "AI Quota Recovery",
+				title: `Quota Recovery: ${assignment.taskTitle}`,
+				timestamp: ts,
+				status: passed ? "completed" : "in_progress",
+				score: `${percentage}%${passed ? ` (+${assignment.rewardAmountSnapshot} AI Credits)` : ""}`,
+				details: message,
+				relativeTime: "Just now"
+			});
+		} catch {}
+		return {
+			assignment,
+			attempt,
+			passed,
+			awarded,
+			duplicatePrevented,
+			rewardAmount: awarded ? assignment.rewardAmountSnapshot : 0,
+			transaction,
+			message,
+			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
+		};
+	},
+	resetAssignmentAttempts: async (assignmentId, extraAttempts, resetToZero, actor) => {
+		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
+		if (!assignment) throw new Error("Assignment not found.");
+		const prev = { ...assignment };
+		const ts = nowIso();
+		if (resetToZero) assignment.attemptsUsed = 0;
+		if (extraAttempts && extraAttempts > 0) assignment.maxAttemptsSnapshot += Math.min(extraAttempts, 10);
+		if (assignment.status === "exhausted") {
+			assignment.status = "pending";
+			assignment.completedAt = null;
+		}
+		assignment.updatedAt = ts;
+		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
+		else await getSql()`
+        UPDATE ai_quota_recovery_assignments
+        SET attempts_used = ${assignment.attemptsUsed},
+            max_attempts_snapshot = ${assignment.maxAttemptsSnapshot},
+            status = ${assignment.status},
+            completed_at = ${assignment.completedAt || null},
+            updated_at = ${ts}
+        WHERE id = ${assignment.id}
+      `;
+		await QuotaRecoveryService.recordAudit({
+			actorId: actor.id,
+			actorRole: actor.role,
+			actorName: actor.name,
+			targetUserId: assignment.userId,
+			eventType: "ADMIN_ATTEMPTS_RESET",
+			entityType: "ai_quota_recovery_assignment",
+			entityId: assignment.id,
+			previousValueJson: JSON.stringify(prev),
+			newValueJson: JSON.stringify(assignment),
+			details: `Admin ${actor.name} updated attempts for assignment ${assignment.id} (used=${assignment.attemptsUsed}, max=${assignment.maxAttemptsSnapshot}, status=${assignment.status}).`
+		});
+		return assignment;
+	},
+	getMonitoringReport: async (filter) => {
+		await ensureQuotaRecoveryTables();
+		const limit = Math.min(Math.max(filter?.limit || 25, 1), 200);
+		const offset = Math.max(filter?.offset || 0, 0);
+		let assignments = [];
+		if (!isDbConfigured()) assignments = Array.from(memAssignments.values()).sort((a, b) => b.assignedAt.localeCompare(a.assignedAt));
+		else assignments = (await getSql()`SELECT * FROM ai_quota_recovery_assignments ORDER BY assigned_at DESC LIMIT 500`).map(rowToAssignment);
+		const users = await DbStorage.getUsers().catch(() => []);
+		const userMap = new Map(users.map((u) => [u.id, u]));
+		const decorated = await Promise.all(assignments.map(async (asg) => {
+			const u = userMap.get(asg.userId);
+			const attempts = await QuotaRecoveryService.getAssignmentAttempts(asg.id);
+			const earnedToday = await QuotaRecoveryService.getUserEarnedBonusToday(asg.userId, "all");
+			return {
+				...asg,
+				studentName: u?.name || asg.userId,
+				studentEmail: u?.email || "",
+				studentCohort: u?.cohort || u?.preferences?.ageCohort || "academy",
+				attemptsRemaining: Math.max(0, asg.maxAttemptsSnapshot - asg.attemptsUsed),
+				attemptScores: attempts.map((a) => ({
+					attemptNumber: a.attemptNumber,
+					percentage: a.percentage,
+					passed: a.passed,
+					submittedAt: a.submittedAt
+				})),
+				quotaAwarded: asg.status === "passed" ? asg.rewardAmountSnapshot : 0,
+				earnedToday
+			};
+		}));
+		const sQuery = (filter?.student || "").trim().toLowerCase();
+		const tQuery = (filter?.task || "").trim().toLowerCase();
+		const subQuery = (filter?.subject || "").trim().toLowerCase();
+		const stFilter = (filter?.status || "").trim().toLowerCase();
+		const filtered = decorated.filter((row) => {
+			if (sQuery && !row.studentName.toLowerCase().includes(sQuery) && !row.userId.toLowerCase().includes(sQuery) && !row.studentEmail.toLowerCase().includes(sQuery)) return false;
+			if (tQuery && !row.taskTitle.toLowerCase().includes(tQuery) && !row.taskId.toLowerCase().includes(tQuery)) return false;
+			if (subQuery && !row.subject.toLowerCase().includes(subQuery)) return false;
+			if (stFilter && stFilter !== "all") {
+				if (stFilter === "awarded" && !row.awardedTransactionId) return false;
+				else if (stFilter === "not_awarded" && row.awardedTransactionId) return false;
+				else if (stFilter !== "awarded" && stFilter !== "not_awarded" && row.status !== stFilter) return false;
+			}
+			if (filter?.dateFrom && row.assignedAt.slice(0, 10) < filter.dateFrom) return false;
+			if (filter?.dateTo && row.assignedAt.slice(0, 10) > filter.dateTo) return false;
+			return true;
+		});
+		return {
+			items: filtered.slice(offset, offset + limit),
+			total: filtered.length
+		};
+	}
+};
+function extractQuestionsFromStandardTest(test) {
+	const out = [];
+	if (Array.isArray(test.questions)) for (const q of test.questions.slice(0, 10)) {
+		if (!q?.prompt && !q?.question) continue;
+		if (!q.correctAnswer && !q.answer) continue;
+		out.push({
+			id: String(q.id || `q_${out.length + 1}`),
+			prompt: String(q.prompt || q.question),
+			type: Array.isArray(q.options) && q.options.length > 0 ? "mcq" : "short_answer",
+			options: Array.isArray(q.options) ? q.options.map(String) : void 0,
+			marks: Number(q.marks || 10),
+			correctAnswer: String(q.correctAnswer || q.answer)
+		});
+	}
+	if (out.length === 0 && Array.isArray(test.sections)) for (const sec of test.sections) {
+		if (!Array.isArray(sec.questions)) continue;
+		for (const q of sec.questions) {
+			if (out.length >= 10) break;
+			if (!q?.prompt && !q?.question) continue;
+			if (!q.correctAnswer && !q.answer) continue;
+			out.push({
+				id: String(q.id || `sq_${out.length + 1}`),
+				prompt: String(q.prompt || q.question),
+				type: Array.isArray(q.options) && q.options.length > 0 ? "mcq" : "short_answer",
+				options: Array.isArray(q.options) ? q.options.map(String) : void 0,
+				marks: Number(q.marks || 10),
+				correctAnswer: String(q.correctAnswer || q.answer)
+			});
+		}
+	}
+	return out;
+}
+function parseELearningQuestions(raw) {
+	try {
+		const arr = typeof raw === "string" ? JSON.parse(raw) : Array.isArray(raw) ? raw : [];
+		const out = [];
+		for (const q of arr) {
+			const ans = q.correctAnswer || q.expectedAnswer || q.answer || "";
+			if (!q.prompt || !ans) continue;
+			const qType = String(q.type || "mcq").toLowerCase();
+			out.push({
+				id: String(q.id || `eq_${out.length + 1}`),
+				prompt: String(q.prompt),
+				type: qType === "true_false" ? "true_false" : Array.isArray(q.options) && q.options.length > 0 ? "mcq" : "short_answer",
+				options: qType === "true_false" ? ["True", "False"] : Array.isArray(q.options) && q.options.length > 0 ? q.options.map(String) : void 0,
+				marks: Number(q.marks || 10),
+				correctAnswer: String(ans)
+			});
+		}
+		return out;
+	} catch {
+		return [];
+	}
+}
 // server/app.ts
 var dbInitialized = false;
 async function ensureDbInitialized() {
@@ -31070,6 +32472,7 @@ async function ensureDbInitialized() {
 		await initializeDatabase();
 		await seedInitialData();
 		await EmailService.initialize();
+		await QuotaRecoveryService.ensureTables();
 		dbInitialized = true;
 	} catch (err) {
 		console.warn("[EduBridge DB Init Note]", err.message);
@@ -33369,16 +34772,53 @@ async function buildFeatureQuota(userId, userRole, feature) {
 	const config = await getAiLimitConfigForFeature(feature);
 	const isExempt = Boolean(config.exemptAdmins && userRole === "admin");
 	const usedToday = await getUserAiFeatureUsageToday(userId, feature);
-	const remaining = !config.enabled || isExempt ? config.dailyLimitPerUser : Math.max(0, config.dailyLimitPerUser - usedToday);
+	const earnedBonus = await QuotaRecoveryService.getUserEarnedBonusToday(userId, feature);
+	const effectiveLimit = config.dailyLimitPerUser + earnedBonus;
+	const remaining = !config.enabled || isExempt ? effectiveLimit : Math.max(0, effectiveLimit - usedToday);
 	return {
 		feature,
 		enabled: config.enabled,
-		dailyLimitPerUser: config.dailyLimitPerUser,
+		baseLimitPerUser: config.dailyLimitPerUser,
+		earnedBonus,
+		dailyLimitPerUser: effectiveLimit,
 		exemptAdmins: config.exemptAdmins,
 		usedToday,
 		remaining,
 		isExempt,
+		unit: "Credits",
 		userId
+	};
+}
+async function buildUnifiedQuotaSummary(userId, userRole) {
+	const [vision, solver, tutor, earnedAllToday] = await Promise.all([
+		buildFeatureQuota(userId, userRole, "vision"),
+		buildFeatureQuota(userId, userRole, "solver"),
+		buildFeatureQuota(userId, userRole, "tutor"),
+		QuotaRecoveryService.getUserEarnedBonusToday(userId, "all")
+	]);
+	const isExempt = vision.isExempt && solver.isExempt && tutor.isExempt;
+	const originalQuota = vision.baseLimitPerUser + solver.baseLimitPerUser + tutor.baseLimitPerUser;
+	const consumedQuota = vision.usedToday + solver.usedToday + tutor.usedToday;
+	const earnedQuota = earnedAllToday;
+	const totalAllocated = originalQuota + earnedQuota;
+	const remainingQuota = isExempt ? totalAllocated : Math.max(0, totalAllocated - consumedQuota);
+	const anyFeatureExhausted = !isExempt && (vision.enabled && vision.remaining <= 0 || solver.enabled && solver.remaining <= 0 || tutor.enabled && tutor.remaining <= 0);
+	return {
+		userId,
+		userRole,
+		unit: "Credits",
+		isExempt,
+		originalQuota,
+		earnedQuota,
+		consumedQuota,
+		totalAllocated,
+		remainingQuota,
+		exhausted: !isExempt && (remainingQuota <= 0 || anyFeatureExhausted),
+		perFeature: {
+			vision,
+			solver,
+			tutor
+		}
 	};
 }
 async function recordAiFeatureUsage(user, feature, title, details) {
@@ -35068,6 +36508,404 @@ serverApp.get("/api/admin/ai-token-usage", authenticateTokenOptional, async (req
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Failed to load AI token usage."
+		});
+	}
+});
+serverApp.get("/api/quota-recovery/me", authenticateTokenOptional, async (req, res) => {
+	try {
+		const resolved = req.user ? {
+			userId: req.user.id,
+			userRole: req.user.role,
+			userName: req.user.name
+		} : await resolveOcrRequestUser(req);
+		const quota = await buildUnifiedQuotaSummary(resolved.userId, resolved.userRole);
+		const eligibleConfig = await QuotaRecoveryService.getEligibleConfigForUser(resolved.userRole);
+		const assignments = await QuotaRecoveryService.getUserAssignments(resolved.userId);
+		let activeAssignment = assignments.find((a) => a.status === "pending" || a.status === "in_progress") || assignments[0] || null;
+		if (quota.exhausted && eligibleConfig && eligibleConfig.enabled && eligibleConfig.triggerMode === "auto" && (!activeAssignment || activeAssignment.status === "passed" && eligibleConfig.reusable)) {
+			const created = await QuotaRecoveryService.getOrCreateAssignmentForUser({
+				id: resolved.userId,
+				role: resolved.userRole,
+				name: resolved.userName
+			}, eligibleConfig.id);
+			if (created) activeAssignment = created.assignment;
+		}
+		const activeAttempts = activeAssignment ? await QuotaRecoveryService.getAssignmentAttempts(activeAssignment.id) : [];
+		const { items: transactions } = await QuotaRecoveryService.listTransactions({
+			userId: resolved.userId,
+			limit: 20
+		});
+		const recoveryAvailable = Boolean(eligibleConfig && eligibleConfig.enabled && (!activeAssignment || activeAssignment.status === "pending" || activeAssignment.status === "in_progress" || activeAssignment.status === "passed" && eligibleConfig.reusable));
+		res.json({
+			success: true,
+			quota,
+			recoveryAvailable,
+			config: eligibleConfig ? {
+				id: eligibleConfig.id,
+				name: eligibleConfig.name,
+				enabled: eligibleConfig.enabled,
+				triggerMode: eligibleConfig.triggerMode,
+				taskSource: eligibleConfig.taskSource,
+				taskId: eligibleConfig.taskId,
+				taskTitle: eligibleConfig.taskTitle,
+				taskDescription: eligibleConfig.taskDescription,
+				subject: eligibleConfig.subject,
+				topic: eligibleConfig.topic,
+				assessmentType: eligibleConfig.assessmentType,
+				difficulty: eligibleConfig.difficulty,
+				passingPercentage: eligibleConfig.passingPercentage,
+				maxAttempts: eligibleConfig.maxAttempts,
+				rewardAmount: eligibleConfig.rewardAmount,
+				quotaUnit: eligibleConfig.quotaUnit,
+				reusable: eligibleConfig.reusable
+			} : null,
+			activeAssignment: activeAssignment ? {
+				...activeAssignment,
+				attemptsRemaining: Math.max(0, activeAssignment.maxAttemptsSnapshot - activeAssignment.attemptsUsed),
+				attempts: activeAttempts.map((a) => ({
+					id: a.id,
+					attemptNumber: a.attemptNumber,
+					scoreObtained: a.scoreObtained,
+					totalMarks: a.totalMarks,
+					percentage: a.percentage,
+					passed: a.passed,
+					submittedAt: a.submittedAt
+				}))
+			} : null,
+			transactions
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load AI quota recovery status."
+		});
+	}
+});
+serverApp.post("/api/quota-recovery/request", authenticateToken, async (req, res) => {
+	try {
+		const user = req.user;
+		const quota = await buildUnifiedQuotaSummary(user.id, user.role);
+		const result = await QuotaRecoveryService.getOrCreateAssignmentForUser({
+			id: user.id,
+			role: user.role,
+			name: user.name
+		}, typeof req.body?.configId === "string" ? req.body.configId : void 0);
+		if (!result) {
+			res.status(400).json({
+				success: false,
+				error: "AI Quota Recovery is currently disabled or no eligible learning task is configured for your role."
+			});
+			return;
+		}
+		const attempts = await QuotaRecoveryService.getAssignmentAttempts(result.assignment.id);
+		res.json({
+			success: true,
+			quota,
+			config: result.config,
+			assignment: {
+				...result.assignment,
+				attemptsRemaining: Math.max(0, result.assignment.maxAttemptsSnapshot - result.assignment.attemptsUsed),
+				attempts
+			}
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to assign quota recovery task."
+		});
+	}
+});
+serverApp.post("/api/quota-recovery/assignments/:id/start", authenticateToken, async (req, res) => {
+	try {
+		const user = req.user;
+		const out = await QuotaRecoveryService.startAssignmentAttempt(req.params.id, {
+			id: user.id,
+			role: user.role,
+			name: user.name
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		const msg = err?.message || "Unable to start recovery attempt.";
+		res.status(msg.startsWith("Forbidden") ? 403 : 400).json({
+			success: false,
+			error: msg
+		});
+	}
+});
+serverApp.post("/api/quota-recovery/assignments/:id/submit", authenticateToken, async (req, res) => {
+	try {
+		const user = req.user;
+		const answers = req.body?.answers;
+		const clientRequestId = typeof req.body?.clientRequestId === "string" ? req.body.clientRequestId.slice(0, 64) : void 0;
+		const result = await withScopeLock(`qr:${user.id}:${req.params.id}`, async () => {
+			const beforeQuota = await buildUnifiedQuotaSummary(user.id, user.role);
+			return {
+				outcome: await QuotaRecoveryService.submitAssignmentAttempt(req.params.id, {
+					id: user.id,
+					role: user.role,
+					name: user.name
+				}, answers, beforeQuota.remainingQuota, clientRequestId),
+				quota: await buildUnifiedQuotaSummary(user.id, user.role)
+			};
+		});
+		res.json({
+			success: true,
+			...result.outcome,
+			quota: result.quota
+		});
+	} catch (err) {
+		const msg = err?.message || "Failed to submit quota recovery attempt.";
+		res.status(msg.startsWith("Forbidden") ? 403 : 400).json({
+			success: false,
+			error: msg
+		});
+	}
+});
+serverApp.get("/api/quota-recovery/linked-students", authenticateToken, async (req, res) => {
+	try {
+		const actor = req.user;
+		if (![
+			"parent",
+			"teacher",
+			"admin"
+		].includes(actor.role)) {
+			res.status(403).json({
+				success: false,
+				error: "Forbidden: Guardian or Teacher access required."
+			});
+			return;
+		}
+		const linksMap = await getUserStudentLinksMap();
+		const linkedIds = actor.role === "admin" ? (await DbStorage.getUsers()).filter((u) => u.role === "student" && isUserActive(u)).map((u) => u.id) : Array.isArray(linksMap[actor.id]) ? linksMap[actor.id] : [];
+		const filtered = (await QuotaRecoveryService.getMonitoringReport({ limit: 200 })).items.filter((row) => linkedIds.includes(row.userId));
+		res.json({
+			success: true,
+			items: filtered,
+			total: filtered.length
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load linked students recovery progress."
+		});
+	}
+});
+serverApp.get("/api/admin/quota-recovery/configs", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const items = await QuotaRecoveryService.listConfigs();
+		res.json({
+			success: true,
+			items
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to list recovery configurations."
+		});
+	}
+});
+serverApp.get("/api/admin/quota-recovery/catalog", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const items = await QuotaRecoveryService.getTaskCatalog();
+		res.json({
+			success: true,
+			items
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load task catalog."
+		});
+	}
+});
+serverApp.post("/api/admin/quota-recovery/configs", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const admin = req.user;
+		const saved = await QuotaRecoveryService.saveConfig(req.body || {}, {
+			id: admin.id,
+			role: admin.role,
+			name: admin.name
+		});
+		res.json({
+			success: true,
+			config: saved
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save recovery configuration."
+		});
+	}
+});
+serverApp.put("/api/admin/quota-recovery/configs/:id", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const admin = req.user;
+		const saved = await QuotaRecoveryService.saveConfig({
+			...req.body || {},
+			id: req.params.id
+		}, {
+			id: admin.id,
+			role: admin.role,
+			name: admin.name
+		});
+		res.json({
+			success: true,
+			config: saved
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update recovery configuration."
+		});
+	}
+});
+serverApp.get("/api/admin/quota-recovery/monitoring", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const report = await QuotaRecoveryService.getMonitoringReport({
+			student: typeof req.query.student === "string" ? req.query.student : void 0,
+			task: typeof req.query.task === "string" ? req.query.task : void 0,
+			subject: typeof req.query.subject === "string" ? req.query.subject : void 0,
+			status: typeof req.query.status === "string" ? req.query.status : void 0,
+			dateFrom: typeof req.query.dateFrom === "string" ? req.query.dateFrom : void 0,
+			dateTo: typeof req.query.dateTo === "string" ? req.query.dateTo : void 0,
+			limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 25,
+			offset: req.query.offset ? parseInt(String(req.query.offset), 10) : 0
+		});
+		res.json({
+			success: true,
+			...report
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load quota recovery monitoring report."
+		});
+	}
+});
+serverApp.post("/api/admin/quota-recovery/assignments/:id/reset-attempts", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const admin = req.user;
+		const extraAttempts = req.body?.extraAttempts ? parseInt(String(req.body.extraAttempts), 10) : void 0;
+		const resetToZero = Boolean(req.body?.resetToZero);
+		const updated = await QuotaRecoveryService.resetAssignmentAttempts(req.params.id, extraAttempts, resetToZero, {
+			id: admin.id,
+			role: admin.role,
+			name: admin.name
+		});
+		res.json({
+			success: true,
+			assignment: updated
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to reset attempts."
+		});
+	}
+});
+serverApp.post("/api/admin/quota-recovery/users/:userId/adjust-quota", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const admin = req.user;
+		const targetUserId = req.params.userId;
+		const amount = parseInt(String(req.body?.amount ?? 0), 10);
+		const reason = String(req.body?.reason || "Administrative quota adjustment").trim();
+		if (!targetUserId || !Number.isFinite(amount) || amount === 0) {
+			res.status(400).json({
+				success: false,
+				error: "Valid target userId and non-zero integer amount are required."
+			});
+			return;
+		}
+		const targetUser = await DbStorage.getUserById(targetUserId);
+		if (!targetUser) {
+			res.status(404).json({
+				success: false,
+				error: "Target user not found."
+			});
+			return;
+		}
+		const before = await buildUnifiedQuotaSummary(targetUser.id, targetUser.role);
+		const txRes = await QuotaRecoveryService.recordTransactionIdempotent({
+			userId: targetUser.id,
+			transactionType: "admin_adjustment",
+			featureModule: "all",
+			amount,
+			previousBalance: before.remainingQuota,
+			newBalance: Math.max(0, before.remainingQuota + amount),
+			unit: "credits",
+			referenceType: "admin_manual_adjustment",
+			referenceId: admin.id,
+			status: "completed",
+			initiatedBy: admin.id,
+			correlationId: `adm_adj_${targetUser.id}_${Date.now()}_${crypto.randomBytes(2).toString("hex")}`,
+			description: `${reason} (by ${admin.name})`
+		});
+		await QuotaRecoveryService.recordAudit({
+			actorId: admin.id,
+			actorRole: admin.role,
+			actorName: admin.name,
+			targetUserId: targetUser.id,
+			eventType: "ADMIN_QUOTA_ADJUSTMENT",
+			entityType: "ai_quota_transaction",
+			entityId: txRes.transaction.id,
+			previousValueJson: JSON.stringify({ remainingQuota: before.remainingQuota }),
+			newValueJson: JSON.stringify({
+				amount,
+				newBalance: txRes.transaction.newBalance
+			}),
+			details: `Admin ${admin.name} adjusted quota for ${targetUser.name} by ${amount > 0 ? "+" : ""}${amount} credits: ${reason}`
+		});
+		const after = await buildUnifiedQuotaSummary(targetUser.id, targetUser.role);
+		res.json({
+			success: true,
+			transaction: txRes.transaction,
+			quota: after
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to adjust user quota."
+		});
+	}
+});
+serverApp.get("/api/admin/quota-recovery/transactions", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const out = await QuotaRecoveryService.listTransactions({
+			userId: typeof req.query.userId === "string" ? req.query.userId : void 0,
+			transactionType: typeof req.query.transactionType === "string" ? req.query.transactionType : void 0,
+			limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 50,
+			offset: req.query.offset ? parseInt(String(req.query.offset), 10) : 0
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load quota transactions."
+		});
+	}
+});
+serverApp.get("/api/admin/quota-recovery/audit-logs", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const out = await QuotaRecoveryService.listAuditLogs({
+			eventType: typeof req.query.eventType === "string" ? req.query.eventType : void 0,
+			targetUserId: typeof req.query.targetUserId === "string" ? req.query.targetUserId : void 0,
+			limit: req.query.limit ? parseInt(String(req.query.limit), 10) : 50,
+			offset: req.query.offset ? parseInt(String(req.query.offset), 10) : 0
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load quota audit logs."
 		});
 	}
 });

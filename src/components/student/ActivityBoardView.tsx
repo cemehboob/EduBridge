@@ -34,6 +34,7 @@ import { ShowAttemptModal } from '../common/ShowAttemptModal';
 import { PaginationBar } from '../common/PaginationBar';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
+import { AIQuotaBanner } from '../common/AIQuotaBanner';
 import { StudentTaskRunnerModal } from '../elearning/StudentTaskRunnerModal';
 import { getActivityQuestionStats, isAppInteractionActivity } from '../../utils/activityStats';
 import { formatLocalDateTime, getLocalDateKey, parseUtcAwareDate } from '../../utils/dateTime';
@@ -330,6 +331,7 @@ export const ActivityBoardView: React.FC<ActivityBoardViewProps> = ({
 
   return (
     <div className="space-y-6">
+      <AIQuotaBanner feature="all" />
       <CentralizedTaskWidget
         viewerRole={currentUser?.role || 'student'}
         onOpenTask={(t) => {

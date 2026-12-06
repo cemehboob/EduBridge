@@ -37,6 +37,8 @@ import {
   PhotoShape
 } from '../../types/career';
 import { ResumeEnhancementService } from '../../services/resumeEnhancementService';
+import { extractTextFromCvFile } from '../../utils/cvDocumentExtractor';
+import { AIQuotaBanner } from '../common/AIQuotaBanner';
 import { ResumeExportService } from '../../services/resumeExportService';
 import { StorageService } from '../../services/storage';
 import { sound } from '../../utils/audio';
@@ -165,21 +167,41 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
     persistUserPortfolio(updated);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [uploadStatusMsg, setUploadStatusMsg] = useState<string | null>(null);
+  const [uploadErrorMsg, setUploadErrorMsg] = useState<string | null>(null);
+  const [isExtractingFile, setIsExtractingFile] = useState(false);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
+    setIsExtractingFile(true);
+    setUploadErrorMsg(null);
+    setUploadStatusMsg(`Reading ${file.name}...`);
+
+    try {
+      const content = await extractTextFromCvFile(file);
+      if (!content || !content.trim()) {
+        setUploadErrorMsg(`Could not extract readable text from "${file.name}". Please ensure it is not a scanned image PDF, or paste your CV text below.`);
+        setUploadStatusMsg(null);
+      } else {
         setRawCvText(content);
         const parsed = ResumeEnhancementService.parseUploadedResume(content, enhancedResume);
         persistUserPortfolio(parsed);
-        setShowUploadModal(false);
+        setShowPortfolioEditor(true);
+        setUploadStatusMsg(
+          `Uploaded "${file.name}" (${content.length.toLocaleString()} chars) — detected ${parsed.skills.length} skills, ${parsed.experiences.length} experience(s), and ${parsed.education.length} education item(s). Review below or click "Parse & Convert Profile" to finalize.`
+        );
+        sound.playSuccess();
       }
-    };
-    reader.readAsText(file);
+    } catch (err: any) {
+      setUploadErrorMsg(err?.message || `Failed to read "${file.name}". Try saving as .pdf, .docx, or .txt.`);
+      setUploadStatusMsg(null);
+      sound.playError();
+    } finally {
+      setIsExtractingFile(false);
+      if (e.target) e.target.value = '';
+    }
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -205,7 +227,11 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
     if (!rawCvText.trim()) return;
     const parsed = ResumeEnhancementService.parseUploadedResume(rawCvText, enhancedResume);
     persistUserPortfolio(parsed);
+    setShowPortfolioEditor(true);
+    setUploadStatusMsg(null);
+    setUploadErrorMsg(null);
     setShowUploadModal(false);
+    sound.playSuccess();
   };
 
   const loadMyAccountTemplate = () => {
@@ -232,6 +258,7 @@ export const CareerPortfolioView: React.FC<CareerPortfolioViewProps> = ({
 
   return (
     <div className="w-full space-y-8 pb-12">
+      <AIQuotaBanner feature="all" compact />
       
       {/* Top Banner & Sub-Nav */}
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-4">
@@ -1142,24 +1169,44 @@ Let's schedule a 10-minute discovery call to align on your hardware requirements
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".txt,.json,.doc,.docx"
+                    accept=".pdf,.docx,.doc,.txt,.json,.rtf,.md"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
                   <div
                     onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => { e.preventDefault(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const droppedFile = e.dataTransfer?.files?.[0];
+                      if (droppedFile) {
+                        handleFileUpload({ target: { files: [droppedFile] } } as any);
+                      }
+                    }}
                     className="border-2 border-dashed border-indigo-200 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/30 transition-all space-y-2"
                   >
                     <div className="w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
                       <FileCode className="w-5 h-5" />
                     </div>
                     <div className="text-xs font-bold text-slate-800">
-                      Click to browse or drop your CV file (.txt, .json, .doc)
+                      {isExtractingFile
+                        ? 'Extracting full CV content...'
+                        : 'Click to browse or drop your CV file (.pdf, .docx, .doc, .txt, .json)'}
                     </div>
                     <p className="text-[10px] text-slate-400">
-                      Instant client-side parsing without server transmission
+                      Extracts Name, Headline, Contact, Summary, Skills, Experience, Education, Projects &amp; Certifications
                     </p>
                   </div>
+                  {uploadStatusMsg && (
+                    <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                      {uploadStatusMsg}
+                    </div>
+                  )}
+                  {uploadErrorMsg && (
+                    <div className="mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold">
+                      {uploadErrorMsg}
+                    </div>
+                  )}
                 </div>
 
                 {/* User-Scoped Template Reset */}

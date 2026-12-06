@@ -3904,6 +3904,206 @@ async function runTests() {
     console.log('PASS: Server memory bounds, idle/crash session sweeper, aggregated queries, reduced polling, and logout cache clearing verified.');
   }
 
+  // Test 120: Full ATS CV Parser & PDF/DOCX/DOC Document Extraction
+  console.log('\n[Test 120] Full ATS CV Parser (Skills, Experience, Education, Headline, Links) & Document Extractor');
+  const sampleFullCv = `Ejaz Mehboob
+Senior Cloud & AI Solutions Architect
+Riyadh, Saudi Arabia
+cemehboob@gmail.com | +966 50 123 4567 | linkedin.com/in/ejaz-mehboob | github.com/cemehboob
+
+Professional Summary
+Seasoned enterprise architect with 12+ years delivering distributed web platforms, AI workflows, and high-availability cloud infrastructure.
+
+Technical Skills
+Frontend: React, TypeScript, Tailwind CSS
+Backend: Node.js, PostgreSQL, MySQL, Python, Docker
+
+Work Experience
+Principal Solutions Architect | Help&Educate Systems (2022 - Present)
+- Architected unified eLearning and assessment platform serving 50,000+ active learners
+- Reduced server memory usage by 65% via bounded queries and session lifecycle sweeps
+Senior Software Engineer at TechBridge Corp (2018 - 2022)
+- Led full-stack engineering for multi-tenant analytics dashboards
+
+Education
+Master of Science in Computer Science | National University of Sciences & Technology | 2016
+Bachelor of Science in Software Engineering, University of Engineering & Technology (2014)
+
+Certifications
+- AWS Certified Solutions Architect
+- Certified Kubernetes Administrator
+
+Languages
+English (C2 Fluent), Urdu (Native), Arabic (B1)`;
+
+  const emptyBase = ResumeEnhancementService.initializeEnhancedResume(
+    { fullName: '', headline: '', summary: '', skills: [], experiences: [], education: [], verifiedCertificates: [] },
+    null
+  );
+  const parsedCv = ResumeEnhancementService.parseUploadedResume(sampleFullCv, emptyBase);
+  const cvExtractorSrc = fs.readFileSync(path.join(process.cwd(), 'src/utils/cvDocumentExtractor.ts'), 'utf-8');
+  const careerViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/student/CareerPortfolioView.tsx'), 'utf-8');
+
+  const test120Ok =
+    parsedCv.fullName === 'Ejaz Mehboob' &&
+    parsedCv.headline.includes('Architect') &&
+    parsedCv.email === 'cemehboob@gmail.com' &&
+    parsedCv.phone.includes('966') &&
+    parsedCv.location.includes('Riyadh') &&
+    (parsedCv.linkedin || '').includes('linkedin.com/in/ejaz-mehboob') &&
+    (parsedCv.github || '').includes('github.com/cemehboob') &&
+    parsedCv.summary.includes('12+ years') &&
+    parsedCv.skills.includes('React') &&
+    parsedCv.skills.includes('PostgreSQL') &&
+    parsedCv.skills.length >= 6 &&
+    parsedCv.experiences.length === 2 &&
+    parsedCv.experiences[0].achievements.length >= 2 &&
+    parsedCv.education.length === 2 &&
+    parsedCv.education[0].degree.includes('Master of Science') &&
+    (parsedCv.verifiedCertificates || []).length >= 2 &&
+    (parsedCv.languages || []).length >= 2 &&
+    cvExtractorSrc.includes('extractTextFromPdfArrayBuffer') &&
+    cvExtractorSrc.includes('extractTextFromDocxArrayBuffer') &&
+    careerViewSrc.includes('extractTextFromCvFile') &&
+    careerViewSrc.includes('.pdf,.docx,.doc');
+
+  if (!test120Ok) {
+    console.error('FAIL: Test 120 Full ATS CV Parser verification failed', {
+      fullName: parsedCv.fullName,
+      headline: parsedCv.headline,
+      skillsCount: parsedCv.skills.length,
+      expCount: parsedCv.experiences.length,
+      edCount: parsedCv.education.length
+    });
+    failures++;
+  } else {
+    console.log('PASS: Full ATS CV parser extracted Name, Headline, Contact, Links, Summary, Skills, Experience, Education, Certifications, and Languages.');
+  }
+
+  // Test 121: AI Usage Quota Recovery Through Learning Tasks (End-to-End Backend & UI Integration)
+  console.log('\n[Test 121] AI Usage Quota Recovery (Admin Config, Strict Grading, Idempotency, Max Attempts & UI)');
+  const { QuotaRecoveryService } = await import('../../server/quotaRecoveryService');
+  const mysqlMigExists = fs.existsSync(path.join(process.cwd(), 'database/add_ai_quota_recovery_mysql.sql'));
+  const mysqlRollExists = fs.existsSync(path.join(process.cwd(), 'database/rollback_ai_quota_recovery_mysql.sql'));
+  const pgMigExists = fs.existsSync(path.join(process.cwd(), 'database/add_ai_quota_recovery_postgres.sql'));
+  const pgRollExists = fs.existsSync(path.join(process.cwd(), 'database/rollback_ai_quota_recovery_postgres.sql'));
+
+  const qrTestUser = { id: 'usr_student_01', role: 'student', name: 'Educator Rivera' };
+  const qrAdmin = { id: 'usr_admin_04', role: 'admin', name: 'System Administrator' };
+  const testCfg = await QuotaRecoveryService.saveConfig(
+    {
+      name: 'Test 121 Recovery Rule',
+      enabled: true,
+      triggerMode: 'auto',
+      taskSource: 'quiz',
+      taskId: 'cohort_quiz_academy',
+      taskTitle: 'Academy Multi-Subject Knowledge Quiz',
+      subject: 'Academic Foundations',
+      passingPercentage: 80,
+      maxAttempts: 2,
+      rewardAmount: 15,
+      quotaUnit: 'credits',
+      reusable: true
+    },
+    qrAdmin
+  );
+  const createdAsg = await QuotaRecoveryService.getOrCreateAssignmentForUser(qrTestUser, testCfg.id);
+  let qrFlowOk = false;
+  if (createdAsg) {
+    const startRes = await QuotaRecoveryService.startAssignmentAttempt(createdAsg.assignment.id, qrTestUser);
+    const hasHiddenAnswers = startRes.questions.every((q: any) => !('correctAnswer' in q));
+    const internalQs = await QuotaRecoveryService.loadInternalQuestions(testCfg.taskSource, testCfg.taskId);
+
+    // 1. Failing attempt -> 0 credits awarded, 1 attempt remaining
+    const wrongAnswers: Record<string, string> = {};
+    for (const q of internalQs) wrongAnswers[q.id] = '__wrong_answer__';
+    const failRes = await QuotaRecoveryService.submitAssignmentAttempt(createdAsg.assignment.id, qrTestUser, wrongAnswers, 0, 'req_fail_1');
+
+    // 2. Passing attempt -> +15 credits awarded
+    const rightAnswers: Record<string, string> = {};
+    for (const q of internalQs) rightAnswers[q.id] = q.correctAnswer;
+    const passRes = await QuotaRecoveryService.submitAssignmentAttempt(createdAsg.assignment.id, qrTestUser, rightAnswers, 0, 'req_pass_2');
+
+    // 3. Duplicate submission on same passing assignment -> duplicatePrevented, no second award
+    const dupRes = await QuotaRecoveryService.submitAssignmentAttempt(createdAsg.assignment.id, qrTestUser, rightAnswers, 15, 'req_pass_2_retry');
+
+    // 4. Cross-user unauthorized submission must throw Forbidden
+    let crossUserBlocked = false;
+    try {
+      await QuotaRecoveryService.submitAssignmentAttempt(
+        createdAsg.assignment.id,
+        { id: 'usr_student_junior', role: 'student', name: 'Other Student' },
+        rightAnswers,
+        0
+      );
+    } catch (e: any) {
+      crossUserBlocked = String(e?.message || '').includes('Forbidden');
+    }
+
+    qrFlowOk =
+      hasHiddenAnswers &&
+      !failRes.passed &&
+      !failRes.awarded &&
+      failRes.attemptsRemaining === 1 &&
+      passRes.passed &&
+      passRes.awarded &&
+      passRes.rewardAmount === 15 &&
+      dupRes.duplicatePrevented &&
+      !dupRes.awarded &&
+      crossUserBlocked;
+
+    // Clean up test recovery rows from DB if configured
+    if (dbConnectionString) {
+      try {
+        const sqlClean = (await import('postgres')).default(dbConnectionString, { ssl: 'require' });
+        await sqlClean`DELETE FROM ai_quota_recovery_attempts WHERE assignment_id = ${createdAsg.assignment.id}`;
+        await sqlClean`DELETE FROM ai_quota_transactions WHERE assignment_id = ${createdAsg.assignment.id}`;
+        await sqlClean`DELETE FROM ai_quota_recovery_assignments WHERE id = ${createdAsg.assignment.id}`;
+        await sqlClean`DELETE FROM ai_quota_recovery_configs WHERE id = ${testCfg.id}`;
+        await sqlClean`DELETE FROM ai_quota_audit_logs WHERE entity_id = ${testCfg.id} OR entity_id = ${createdAsg.assignment.id}`;
+        await sqlClean.end();
+      } catch {}
+    }
+  }
+
+  const uiQuotaIntegrated = [
+    'src/components/student/AITutorView.tsx',
+    'src/components/solver/QuestionSolverView.tsx',
+    'src/components/elearning/SmartAssessmentBuilder.tsx',
+    'src/components/student/ExamPrepView.tsx',
+    'src/components/elearning/ELearningHub.tsx',
+    'src/components/student/CareerPortfolioView.tsx',
+    'src/components/student/ActivityBoardView.tsx'
+  ].every((p) => fs.readFileSync(path.join(process.cwd(), p), 'utf-8').includes('AIQuotaBanner'));
+
+  const adminQuotaIntegrated = fs
+    .readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8')
+    .includes('AIQuotaRecoveryManager');
+
+  const test121Ok =
+    mysqlMigExists &&
+    mysqlRollExists &&
+    pgMigExists &&
+    pgRollExists &&
+    qrFlowOk &&
+    uiQuotaIntegrated &&
+    adminQuotaIntegrated;
+
+  if (!test121Ok) {
+    console.error('FAIL: Test 121 AI Usage Quota Recovery verification failed', {
+      mysqlMigExists,
+      mysqlRollExists,
+      pgMigExists,
+      pgRollExists,
+      qrFlowOk,
+      uiQuotaIntegrated,
+      adminQuotaIntegrated
+    });
+    failures++;
+  } else {
+    console.log('PASS: AI Usage Quota Recovery (DB scripts, Admin config, sanitized questions, strict grading, idempotent single award, security & app-wide AIQuotaBanner) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -3920,7 +4120,7 @@ async function runTests() {
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 119 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 121 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

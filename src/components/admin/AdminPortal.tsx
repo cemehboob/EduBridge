@@ -60,6 +60,7 @@ import {
 import { sound } from '../../utils/audio';
 import { formatLocalDateTime, parseUtcAwareDate } from '../../utils/dateTime';
 import { PaginationBar } from '../common/PaginationBar';
+import { AIQuotaRecoveryManager } from './AIQuotaRecoveryManager';
 import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
@@ -3495,9 +3496,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
       )}
 
-      {/* 5. Ollama AI Models Configuration */}
+      {/* 5. Ollama AI Models & AI Quota Recovery Management */}
       {activeAdminTab === 'models' && (
         <div className="space-y-6">
+          <AIQuotaRecoveryManager />
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-extrabold text-slate-900 text-lg">Self-Hosted Ollama Model Engines</h3>
