@@ -7,6 +7,8 @@ import { getSql, isDbConfigured, isMysql, DbStorage } from './db';
 import { cohortQuizQuestions } from '../src/data/cohortQuizzesData';
 import { multiExamMockTests } from '../src/data/multiExamMockTestsData';
 
+export type RecoveryPeriodType = 'daily' | 'weekly' | 'monthly' | 'custom_days' | 'one_time';
+
 export interface QuotaRecoveryConfig {
   id: string;
   name: string;
@@ -27,6 +29,11 @@ export interface QuotaRecoveryConfig {
   maxAttempts: number;
   rewardAmount: number;
   quotaUnit: string;
+  recoveryPeriodType: RecoveryPeriodType;
+  recoveryPeriodDays: number;
+  maxAwardsPerTask: number;
+  maxAwardsPerPeriod: number;
+  requireAdminForRepeat: boolean;
   reusable: boolean;
   expiresAt?: string | null;
   createdBy: string;
@@ -48,6 +55,12 @@ export interface QuotaRecoveryAssignment {
   maxAttemptsSnapshot: number;
   rewardAmountSnapshot: number;
   quotaUnit: string;
+  recoveryPeriodTypeSnapshot: RecoveryPeriodType;
+  recoveryPeriodDaysSnapshot: number;
+  maxAwardsPerTaskSnapshot: number;
+  maxAwardsPerPeriodSnapshot: number;
+  adminAuthorizedRepeat: boolean;
+  nextEligibleAt?: string | null;
   attemptsUsed: number;
   status: 'pending' | 'in_progress' | 'passed' | 'exhausted' | 'expired';
   assignedBy: string;
@@ -79,6 +92,7 @@ export interface QuotaTransaction {
   id: string;
   userId: string;
   transactionType: 'initial_allocation' | 'ai_consumption' | 'recovery_award' | 'admin_adjustment' | 'reversal';
+  quotaSource?: 'original' | 'earned' | 'administrative' | 'consumption' | 'reversal';
   featureModule: string;
   amount: number;
   previousBalance: number;
@@ -180,6 +194,13 @@ function rowToConfig(r: any): QuotaRecoveryConfig {
     maxAttempts: Math.max(1, parseInt(String(r.max_attempts ?? 3), 10) || 3),
     rewardAmount: Math.max(1, parseInt(String(r.reward_amount ?? 10), 10) || 10),
     quotaUnit: String(r.quota_unit || 'credits'),
+    recoveryPeriodType: (['daily', 'weekly', 'monthly', 'custom_days', 'one_time'].includes(String(r.recovery_period_type))
+      ? String(r.recovery_period_type)
+      : 'weekly') as RecoveryPeriodType,
+    recoveryPeriodDays: Math.max(0, parseInt(String(r.recovery_period_days ?? 7), 10) || 0),
+    maxAwardsPerTask: Math.max(1, parseInt(String(r.max_awards_per_task ?? 1), 10) || 1),
+    maxAwardsPerPeriod: Math.max(1, parseInt(String(r.max_awards_per_period ?? 1), 10) || 1),
+    requireAdminForRepeat: r.require_admin_for_repeat !== undefined ? Boolean(r.require_admin_for_repeat) : true,
     reusable: r.reusable !== undefined ? Boolean(r.reusable) : true,
     expiresAt: r.expires_at || null,
     createdBy: String(r.created_by || 'admin'),
@@ -203,6 +224,14 @@ function rowToAssignment(r: any): QuotaRecoveryAssignment {
     maxAttemptsSnapshot: Math.max(1, parseInt(String(r.max_attempts_snapshot ?? 3), 10) || 3),
     rewardAmountSnapshot: Math.max(1, parseInt(String(r.reward_amount_snapshot ?? 10), 10) || 10),
     quotaUnit: String(r.quota_unit || 'credits'),
+    recoveryPeriodTypeSnapshot: (['daily', 'weekly', 'monthly', 'custom_days', 'one_time'].includes(String(r.recovery_period_type_snapshot))
+      ? String(r.recovery_period_type_snapshot)
+      : 'weekly') as RecoveryPeriodType,
+    recoveryPeriodDaysSnapshot: Math.max(0, parseInt(String(r.recovery_period_days_snapshot ?? 7), 10) || 0),
+    maxAwardsPerTaskSnapshot: Math.max(1, parseInt(String(r.max_awards_per_task_snapshot ?? 1), 10) || 1),
+    maxAwardsPerPeriodSnapshot: Math.max(1, parseInt(String(r.max_awards_per_period_snapshot ?? 1), 10) || 1),
+    adminAuthorizedRepeat: Boolean(r.admin_authorized_repeat),
+    nextEligibleAt: r.next_eligible_at || null,
     attemptsUsed: Math.max(0, parseInt(String(r.attempts_used ?? 0), 10) || 0),
     status: (r.status || 'pending') as any,
     assignedBy: String(r.assigned_by || 'system'),
@@ -238,6 +267,7 @@ function rowToTransaction(r: any): QuotaTransaction {
     id: String(r.id),
     userId: String(r.user_id),
     transactionType: (r.transaction_type || 'recovery_award') as any,
+    quotaSource: (r.quota_source || (r.transaction_type === 'recovery_award' ? 'earned' : r.transaction_type === 'admin_adjustment' ? 'administrative' : r.transaction_type === 'ai_consumption' ? 'consumption' : 'original')) as any,
     featureModule: String(r.feature_module || 'all'),
     amount: parseInt(String(r.amount ?? 0), 10),
     previousBalance: parseInt(String(r.previous_balance ?? 0), 10),
@@ -513,6 +543,42 @@ export async function ensureQuotaRecoveryTables(): Promise<void> {
 
     tablesInitialized = true;
 
+    // Idempotent policy-column upgrades for existing installations
+    const alterStatements = isMysql()
+      ? [
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN recovery_period_type VARCHAR(32) NOT NULL DEFAULT 'weekly'`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN recovery_period_days INT NOT NULL DEFAULT 7`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN max_awards_per_task INT NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN max_awards_per_period INT NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN require_admin_for_repeat TINYINT(1) NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN recovery_period_type_snapshot VARCHAR(32) NOT NULL DEFAULT 'weekly'`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN recovery_period_days_snapshot INT NOT NULL DEFAULT 7`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN max_awards_per_task_snapshot INT NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN max_awards_per_period_snapshot INT NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN admin_authorized_repeat TINYINT(1) NOT NULL DEFAULT 0`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN next_eligible_at VARCHAR(64)`,
+          sql`ALTER TABLE ai_quota_transactions ADD COLUMN quota_source VARCHAR(32) NOT NULL DEFAULT 'earned'`
+        ]
+      : [
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN IF NOT EXISTS recovery_period_type TEXT NOT NULL DEFAULT 'weekly'`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN IF NOT EXISTS recovery_period_days INTEGER NOT NULL DEFAULT 7`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN IF NOT EXISTS max_awards_per_task INTEGER NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN IF NOT EXISTS max_awards_per_period INTEGER NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_configs ADD COLUMN IF NOT EXISTS require_admin_for_repeat BOOLEAN NOT NULL DEFAULT TRUE`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN IF NOT EXISTS recovery_period_type_snapshot TEXT NOT NULL DEFAULT 'weekly'`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN IF NOT EXISTS recovery_period_days_snapshot INTEGER NOT NULL DEFAULT 7`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN IF NOT EXISTS max_awards_per_task_snapshot INTEGER NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN IF NOT EXISTS max_awards_per_period_snapshot INTEGER NOT NULL DEFAULT 1`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN IF NOT EXISTS admin_authorized_repeat BOOLEAN NOT NULL DEFAULT FALSE`,
+          sql`ALTER TABLE ai_quota_recovery_assignments ADD COLUMN IF NOT EXISTS next_eligible_at TEXT`,
+          sql`ALTER TABLE ai_quota_transactions ADD COLUMN IF NOT EXISTS quota_source TEXT NOT NULL DEFAULT 'earned'`
+        ];
+    for (const stmt of alterStatements) {
+      try {
+        await stmt;
+      } catch {}
+    }
+
     // Seed one default recovery configuration from existing published quizzes if empty
     const existing = await sql`SELECT COUNT(*) AS cnt FROM ai_quota_recovery_configs`;
     if (parseInt(String(existing[0]?.cnt || 0), 10) === 0) {
@@ -582,6 +648,11 @@ function ensureDefaultMemoryConfig() {
     maxAttempts: 3,
     rewardAmount: 10,
     quotaUnit: 'credits',
+    recoveryPeriodType: 'weekly',
+    recoveryPeriodDays: 7,
+    maxAwardsPerTask: 1,
+    maxAwardsPerPeriod: 1,
+    requireAdminForRepeat: true,
     reusable: true,
     expiresAt: null,
     createdBy: 'system',
@@ -706,14 +777,27 @@ export const QuotaRecoveryService = {
       return { transaction: rowToTransaction(existingRows[0]), duplicate: true };
     }
 
+    const quotaSource =
+      record.quotaSource ||
+      (record.transactionType === 'recovery_award'
+        ? 'earned'
+        : record.transactionType === 'admin_adjustment'
+        ? 'administrative'
+        : record.transactionType === 'ai_consumption'
+        ? 'consumption'
+        : record.transactionType === 'reversal'
+        ? 'reversal'
+        : 'original');
+    record.quotaSource = quotaSource;
+
     try {
       await sql`
         INSERT INTO ai_quota_transactions (
-          id, user_id, transaction_type, feature_module, amount, previous_balance, new_balance,
+          id, user_id, transaction_type, quota_source, feature_module, amount, previous_balance, new_balance,
           unit, reference_type, reference_id, assignment_id, attempt_id, config_id,
           status, initiated_by, correlation_id, description, created_at
         ) VALUES (
-          ${record.id}, ${record.userId}, ${record.transactionType}, ${record.featureModule},
+          ${record.id}, ${record.userId}, ${record.transactionType}, ${quotaSource}, ${record.featureModule},
           ${record.amount}, ${record.previousBalance}, ${record.newBalance}, ${record.unit},
           ${record.referenceType || null}, ${record.referenceId || null}, ${record.assignmentId || null},
           ${record.attemptId || null}, ${record.configId || null}, ${record.status},
@@ -797,6 +881,34 @@ export const QuotaRecoveryService = {
       maxAttempts: Math.min(20, Math.max(1, parseInt(String(input.maxAttempts ?? existing?.maxAttempts ?? 3), 10) || 3)),
       rewardAmount: Math.min(50000, Math.max(1, parseInt(String(input.rewardAmount ?? existing?.rewardAmount ?? 10), 10) || 10)),
       quotaUnit: String(input.quotaUnit || existing?.quotaUnit || 'credits'),
+      recoveryPeriodType: (['daily', 'weekly', 'monthly', 'custom_days', 'one_time'].includes(String(input.recoveryPeriodType))
+        ? String(input.recoveryPeriodType)
+        : existing?.recoveryPeriodType || 'weekly') as RecoveryPeriodType,
+      recoveryPeriodDays: Math.min(
+        365,
+        Math.max(
+          0,
+          parseInt(
+            String(
+              input.recoveryPeriodDays ??
+                (input.recoveryPeriodType === 'daily'
+                  ? 1
+                  : input.recoveryPeriodType === 'weekly'
+                  ? 7
+                  : input.recoveryPeriodType === 'monthly'
+                  ? 30
+                  : input.recoveryPeriodType === 'one_time'
+                  ? 0
+                  : existing?.recoveryPeriodDays ?? 7)
+            ),
+            10
+          ) || 0
+        )
+      ),
+      maxAwardsPerTask: Math.min(50, Math.max(1, parseInt(String(input.maxAwardsPerTask ?? existing?.maxAwardsPerTask ?? 1), 10) || 1)),
+      maxAwardsPerPeriod: Math.min(50, Math.max(1, parseInt(String(input.maxAwardsPerPeriod ?? existing?.maxAwardsPerPeriod ?? 1), 10) || 1)),
+      requireAdminForRepeat:
+        input.requireAdminForRepeat !== undefined ? Boolean(input.requireAdminForRepeat) : existing?.requireAdminForRepeat ?? true,
       reusable: input.reusable !== undefined ? Boolean(input.reusable) : existing?.reusable ?? true,
       expiresAt: input.expiresAt !== undefined ? input.expiresAt : existing?.expiresAt ?? null,
       createdBy: existing?.createdBy || actor.id,
@@ -820,7 +932,10 @@ export const QuotaRecoveryService = {
             assessment_type = ${cfg.assessmentType}, difficulty = ${cfg.difficulty},
             total_marks = ${cfg.totalMarks}, passing_percentage = ${cfg.passingPercentage},
             max_attempts = ${cfg.maxAttempts}, reward_amount = ${cfg.rewardAmount},
-            quota_unit = ${cfg.quotaUnit}, reusable = ${cfg.reusable},
+            quota_unit = ${cfg.quotaUnit}, recovery_period_type = ${cfg.recoveryPeriodType},
+            recovery_period_days = ${cfg.recoveryPeriodDays}, max_awards_per_task = ${cfg.maxAwardsPerTask},
+            max_awards_per_period = ${cfg.maxAwardsPerPeriod}, require_admin_for_repeat = ${cfg.requireAdminForRepeat},
+            reusable = ${cfg.reusable},
             expires_at = ${cfg.expiresAt || null}, updated_by = ${actor.id}, updated_at = ${ts}
           WHERE id = ${cfg.id}
         `;
@@ -830,14 +945,18 @@ export const QuotaRecoveryService = {
             id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
             task_source, task_id, task_title, task_description, subject, topic,
             assessment_type, difficulty, total_marks, passing_percentage, max_attempts,
-            reward_amount, quota_unit, reusable, expires_at, created_by, created_at, updated_by, updated_at
+            reward_amount, quota_unit, recovery_period_type, recovery_period_days,
+            max_awards_per_task, max_awards_per_period, require_admin_for_repeat,
+            reusable, expires_at, created_by, created_at, updated_by, updated_at
           ) VALUES (
             ${cfg.id}, ${cfg.name}, ${cfg.enabled}, ${cfg.triggerMode},
             ${JSON.stringify(cfg.targetRoles)}, ${JSON.stringify(cfg.targetModules)},
             ${cfg.taskSource}, ${cfg.taskId}, ${cfg.taskTitle}, ${cfg.taskDescription},
             ${cfg.subject}, ${cfg.topic}, ${cfg.assessmentType}, ${cfg.difficulty},
             ${cfg.totalMarks}, ${cfg.passingPercentage}, ${cfg.maxAttempts}, ${cfg.rewardAmount},
-            ${cfg.quotaUnit}, ${cfg.reusable}, ${cfg.expiresAt || null},
+            ${cfg.quotaUnit}, ${cfg.recoveryPeriodType}, ${cfg.recoveryPeriodDays},
+            ${cfg.maxAwardsPerTask}, ${cfg.maxAwardsPerPeriod}, ${cfg.requireAdminForRepeat},
+            ${cfg.reusable}, ${cfg.expiresAt || null},
             ${cfg.createdBy}, ${cfg.createdAt}, ${cfg.updatedBy || null}, ${cfg.updatedAt}
           )
         `;
@@ -1069,10 +1188,169 @@ export const QuotaRecoveryService = {
     return rows.map(rowToAttempt);
   },
 
+  // ── Recovery Policy Engine (Server-Authoritative Eligibility & Anti-Loop Controls) ──
+  checkRecoveryEligibility: async (
+    userId: string,
+    config: QuotaRecoveryConfig
+  ): Promise<{
+    eligible: boolean;
+    reason?: string;
+    nextEligibleAt: string | null;
+    awardsForTask: number;
+    awardsInPeriod: number;
+  }> => {
+    const existingList = await QuotaRecoveryService.getUserAssignments(userId);
+    const passedAll = existingList.filter((a) => a.status === 'passed' && Boolean(a.awardedTransactionId));
+    const passedForTask = passedAll.filter((a) => a.taskId === config.taskId);
+
+    const periodDays =
+      config.recoveryPeriodType === 'daily'
+        ? 1
+        : config.recoveryPeriodType === 'weekly'
+        ? 7
+        : config.recoveryPeriodType === 'monthly'
+        ? 30
+        : config.recoveryPeriodType === 'custom_days'
+        ? Math.max(1, config.recoveryPeriodDays || 7)
+        : 0; // one_time
+
+    const nowMs = Date.now();
+    const cutoffMs = periodDays > 0 ? nowMs - periodDays * 24 * 60 * 60 * 1000 : 0;
+
+    const passedInPeriod = passedAll.filter((a) => {
+      if (periodDays === 0) return true; // one_time = lifetime
+      const ts = Date.parse((a.completedAt || a.assignedAt).replace(' ', 'T') + (a.completedAt?.includes('T') ? '' : 'Z'));
+      return Number.isFinite(ts) && ts >= cutoffMs;
+    });
+
+    // Check one-time or per-task limit
+    if (passedForTask.length >= config.maxAwardsPerTask && (!config.reusable || config.requireAdminForRepeat)) {
+      const latest = passedForTask[0];
+      const latestMs = latest ? Date.parse((latest.completedAt || latest.assignedAt).replace(' ', 'T') + 'Z') : nowMs;
+      const nextIso =
+        periodDays > 0 && Number.isFinite(latestMs)
+          ? new Date(latestMs + periodDays * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19)
+          : null;
+      return {
+        eligible: false,
+        reason:
+          'You have already received the available quota recovery reward for this task or recovery period. You can check your next eligible recovery date or contact your administrator.',
+        nextEligibleAt: nextIso,
+        awardsForTask: passedForTask.length,
+        awardsInPeriod: passedInPeriod.length
+      };
+    }
+
+    // Check per-period limit
+    if (passedInPeriod.length >= config.maxAwardsPerPeriod) {
+      const latest = passedInPeriod[0];
+      const latestMs = latest ? Date.parse((latest.completedAt || latest.assignedAt).replace(' ', 'T') + 'Z') : nowMs;
+      const nextIso =
+        periodDays > 0 && Number.isFinite(latestMs)
+          ? new Date(latestMs + periodDays * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19)
+          : null;
+      return {
+        eligible: false,
+        reason:
+          'You have already received the available quota recovery reward for this task or recovery period. You can check your next eligible recovery date or contact your administrator.',
+        nextEligibleAt: nextIso,
+        awardsForTask: passedForTask.length,
+        awardsInPeriod: passedInPeriod.length
+      };
+    }
+
+    return {
+      eligible: true,
+      nextEligibleAt: null,
+      awardsForTask: passedForTask.length,
+      awardsInPeriod: passedInPeriod.length
+    };
+  },
+
+  authorizeRepeatAssignment: async (
+    targetUserId: string,
+    configId: string | undefined,
+    actor: { id: string; role: string; name: string }
+  ): Promise<{ assignment: QuotaRecoveryAssignment; config: QuotaRecoveryConfig }> => {
+    await ensureQuotaRecoveryTables();
+    const targetUser = await DbStorage.getUserById(targetUserId);
+    const role = targetUser?.role || 'student';
+    const config = configId
+      ? await QuotaRecoveryService.getConfigById(configId)
+      : await QuotaRecoveryService.getEligibleConfigForUser(role);
+    if (!config) throw new Error('No recovery configuration found.');
+
+    const ts = nowIso();
+    const assignment: QuotaRecoveryAssignment = {
+      id: uid('qasg'),
+      userId: targetUserId,
+      configId: config.id,
+      taskSource: config.taskSource,
+      taskId: config.taskId,
+      taskTitle: config.taskTitle,
+      subject: config.subject,
+      assessmentType: config.assessmentType,
+      passingPercentageSnapshot: config.passingPercentage,
+      maxAttemptsSnapshot: config.maxAttempts,
+      rewardAmountSnapshot: config.rewardAmount,
+      quotaUnit: config.quotaUnit,
+      recoveryPeriodTypeSnapshot: config.recoveryPeriodType,
+      recoveryPeriodDaysSnapshot: config.recoveryPeriodDays,
+      maxAwardsPerTaskSnapshot: config.maxAwardsPerTask,
+      maxAwardsPerPeriodSnapshot: config.maxAwardsPerPeriod,
+      adminAuthorizedRepeat: true,
+      nextEligibleAt: null,
+      attemptsUsed: 0,
+      status: 'pending',
+      assignedBy: actor.id,
+      assignedAt: ts,
+      completedAt: null,
+      awardedTransactionId: null,
+      updatedAt: ts
+    };
+
+    if (!isDbConfigured()) {
+      memAssignments.set(assignment.id, assignment);
+    } else {
+      const sql = getSql();
+      await sql`
+        INSERT INTO ai_quota_recovery_assignments (
+          id, user_id, config_id, task_source, task_id, task_title, subject, assessment_type,
+          passing_percentage_snapshot, max_attempts_snapshot, reward_amount_snapshot, quota_unit,
+          recovery_period_type_snapshot, recovery_period_days_snapshot,
+          max_awards_per_task_snapshot, max_awards_per_period_snapshot,
+          admin_authorized_repeat, next_eligible_at,
+          attempts_used, status, assigned_by, assigned_at, completed_at, awarded_transaction_id, updated_at
+        ) VALUES (
+          ${assignment.id}, ${assignment.userId}, ${assignment.configId}, ${assignment.taskSource},
+          ${assignment.taskId}, ${assignment.taskTitle}, ${assignment.subject}, ${assignment.assessmentType},
+          ${assignment.passingPercentageSnapshot}, ${assignment.maxAttemptsSnapshot}, ${assignment.rewardAmountSnapshot},
+          ${assignment.quotaUnit}, ${assignment.recoveryPeriodTypeSnapshot}, ${assignment.recoveryPeriodDaysSnapshot},
+          ${assignment.maxAwardsPerTaskSnapshot}, ${assignment.maxAwardsPerPeriodSnapshot},
+          ${true}, ${null}, 0, 'pending', ${actor.id}, ${ts}, ${null}, ${null}, ${ts}
+        )
+      `;
+    }
+
+    await QuotaRecoveryService.recordAudit({
+      actorId: actor.id,
+      actorRole: actor.role,
+      actorName: actor.name,
+      targetUserId,
+      eventType: 'ADMIN_AUTHORIZED_REPEAT_RECOVERY',
+      entityType: 'ai_quota_recovery_assignment',
+      entityId: assignment.id,
+      newValueJson: JSON.stringify(assignment),
+      details: `Admin ${actor.name} explicitly authorized a repeat quota recovery assignment "${assignment.taskTitle}" for user ${targetUserId}.`
+    });
+
+    return { assignment, config };
+  },
+
   getOrCreateAssignmentForUser: async (
     user: { id: string; role: string; name: string },
     configId?: string
-  ): Promise<{ assignment: QuotaRecoveryAssignment; config: QuotaRecoveryConfig; created: boolean } | null> => {
+  ): Promise<{ assignment: QuotaRecoveryAssignment; config: QuotaRecoveryConfig; created: boolean; policyRestricted?: boolean; policyReason?: string; nextEligibleAt?: string | null } | null> => {
     await ensureQuotaRecoveryTables();
     const config = configId
       ? await QuotaRecoveryService.getConfigById(configId)
@@ -1088,11 +1366,33 @@ export const QuotaRecoveryService = {
       return { assignment: active, config, created: false };
     }
 
-    // If not reusable and already passed/exhausted for this config, return latest
+    // Check Recovery Policy Engine before creating a new assignment (prevents unlimited reward loops)
+    const eligibility = await QuotaRecoveryService.checkRecoveryEligibility(user.id, config);
     const latestSameConfig = existingList.find((a) => a.configId === config.id);
-    if (latestSameConfig && !config.reusable) {
-      return { assignment: latestSameConfig, config, created: false };
+    if (!eligibility.eligible) {
+      await QuotaRecoveryService.recordAudit({
+        actorId: user.id,
+        actorRole: user.role,
+        actorName: user.name,
+        targetUserId: user.id,
+        eventType: 'RECOVERY_POLICY_RESTRICTED',
+        entityType: 'ai_quota_recovery_config',
+        entityId: config.id,
+        details: eligibility.reason || 'Recovery period or award limit reached.'
+      });
+      if (latestSameConfig) {
+        return {
+          assignment: { ...latestSameConfig, nextEligibleAt: eligibility.nextEligibleAt },
+          config,
+          created: false,
+          policyRestricted: true,
+          policyReason: eligibility.reason,
+          nextEligibleAt: eligibility.nextEligibleAt
+        };
+      }
+      return null;
     }
+
     // If latest same config was exhausted today, do not let student self-reset exhausted attempts!
     const todayPrefix = new Date().toISOString().slice(0, 10);
     if (latestSameConfig && latestSameConfig.status === 'exhausted' && latestSameConfig.assignedAt.startsWith(todayPrefix)) {
@@ -1113,6 +1413,12 @@ export const QuotaRecoveryService = {
       maxAttemptsSnapshot: config.maxAttempts,
       rewardAmountSnapshot: config.rewardAmount,
       quotaUnit: config.quotaUnit,
+      recoveryPeriodTypeSnapshot: config.recoveryPeriodType,
+      recoveryPeriodDaysSnapshot: config.recoveryPeriodDays,
+      maxAwardsPerTaskSnapshot: config.maxAwardsPerTask,
+      maxAwardsPerPeriodSnapshot: config.maxAwardsPerPeriod,
+      adminAuthorizedRepeat: false,
+      nextEligibleAt: null,
       attemptsUsed: 0,
       status: 'pending',
       assignedBy: 'system',
@@ -1130,12 +1436,17 @@ export const QuotaRecoveryService = {
         INSERT INTO ai_quota_recovery_assignments (
           id, user_id, config_id, task_source, task_id, task_title, subject, assessment_type,
           passing_percentage_snapshot, max_attempts_snapshot, reward_amount_snapshot, quota_unit,
+          recovery_period_type_snapshot, recovery_period_days_snapshot,
+          max_awards_per_task_snapshot, max_awards_per_period_snapshot,
+          admin_authorized_repeat, next_eligible_at,
           attempts_used, status, assigned_by, assigned_at, completed_at, awarded_transaction_id, updated_at
         ) VALUES (
           ${assignment.id}, ${assignment.userId}, ${assignment.configId}, ${assignment.taskSource},
           ${assignment.taskId}, ${assignment.taskTitle}, ${assignment.subject}, ${assignment.assessmentType},
           ${assignment.passingPercentageSnapshot}, ${assignment.maxAttemptsSnapshot}, ${assignment.rewardAmountSnapshot},
-          ${assignment.quotaUnit}, 0, 'pending', 'system', ${ts}, ${null}, ${null}, ${ts}
+          ${assignment.quotaUnit}, ${assignment.recoveryPeriodTypeSnapshot}, ${assignment.recoveryPeriodDaysSnapshot},
+          ${assignment.maxAwardsPerTaskSnapshot}, ${assignment.maxAwardsPerPeriodSnapshot},
+          ${false}, ${null}, 0, 'pending', 'system', ${ts}, ${null}, ${null}, ${ts}
         )
       `;
     }
@@ -1334,10 +1645,38 @@ export const QuotaRecoveryService = {
     let message = '';
 
     if (passed) {
+      // Re-validate recovery policy before awarding (unless explicitly Admin-authorized repeat)
+      const cfgForCheck = await QuotaRecoveryService.getConfigById(assignment.configId);
+      if (cfgForCheck && !assignment.adminAuthorizedRepeat) {
+        const elig = await QuotaRecoveryService.checkRecoveryEligibility(user.id, cfgForCheck);
+        if (!elig.eligible) {
+          throw new Error(
+            elig.reason ||
+              'You have already received the available quota recovery reward for this task or recovery period. You can check your next eligible recovery date or contact your administrator.'
+          );
+        }
+      }
+
+      const periodDays =
+        assignment.recoveryPeriodTypeSnapshot === 'daily'
+          ? 1
+          : assignment.recoveryPeriodTypeSnapshot === 'weekly'
+          ? 7
+          : assignment.recoveryPeriodTypeSnapshot === 'monthly'
+          ? 30
+          : assignment.recoveryPeriodTypeSnapshot === 'custom_days'
+          ? Math.max(1, assignment.recoveryPeriodDaysSnapshot || 7)
+          : 0;
+      const nextEligibleIso =
+        periodDays > 0
+          ? new Date(Date.now() + periodDays * 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19)
+          : null;
+
       const correlationId = `qr_award_${assignment.id}`;
       const txRes = await QuotaRecoveryService.recordTransactionIdempotent({
         userId: user.id,
         transactionType: 'recovery_award',
+        quotaSource: 'earned',
         featureModule: 'all',
         amount: assignment.rewardAmountSnapshot,
         previousBalance: currentAvailableBalance,
@@ -1359,9 +1698,10 @@ export const QuotaRecoveryService = {
       awarded = !txRes.duplicate;
       assignment.status = 'passed';
       assignment.completedAt = ts;
+      assignment.nextEligibleAt = nextEligibleIso;
       assignment.awardedTransactionId = txRes.transaction.id;
 
-      message = `Congratulations! You have successfully completed "${assignment.taskTitle}" (${percentage}%) and earned additional AI credits. Your AI usage quota has been increased by ${assignment.rewardAmountSnapshot} ${assignment.quotaUnit}.`;
+      message = `Congratulations! You have successfully completed "${assignment.taskTitle}" (${percentage}%) and earned additional AI credits. Your AI usage quota has been increased by ${assignment.rewardAmountSnapshot} ${assignment.quotaUnit}.${nextEligibleIso ? ` Next eligible recovery date: ${nextEligibleIso}.` : ''}`;
     } else if (nextAttemptNumber >= assignment.maxAttemptsSnapshot) {
       assignment.status = 'exhausted';
       assignment.completedAt = ts;
@@ -1381,6 +1721,7 @@ export const QuotaRecoveryService = {
         SET attempts_used = ${assignment.attemptsUsed},
             status = ${assignment.status},
             completed_at = ${assignment.completedAt || null},
+            next_eligible_at = ${assignment.nextEligibleAt || null},
             awarded_transaction_id = ${assignment.awardedTransactionId || null},
             updated_at = ${ts}
         WHERE id = ${assignment.id}

@@ -1126,6 +1126,11 @@ class ApiService {
           method: 'POST',
           body: JSON.stringify(payload)
         }),
+      authorizeRepeat: async (userId: string, configId?: string): Promise<any> =>
+        this.request(`/admin/quota-recovery/users/${encodeURIComponent(userId)}/authorize-repeat`, {
+          method: 'POST',
+          body: JSON.stringify({ configId })
+        }),
       adjustUserQuota: async (userId: string, amount: number, reason: string): Promise<any> =>
         this.request(`/admin/quota-recovery/users/${encodeURIComponent(userId)}/adjust-quota`, {
           method: 'POST',

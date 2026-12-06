@@ -44,6 +44,11 @@ export const AIQuotaRecoveryManager: React.FC = () => {
     maxAttempts: 3,
     rewardAmount: 10,
     quotaUnit: 'credits',
+    recoveryPeriodType: 'weekly' as 'daily' | 'weekly' | 'monthly' | 'custom_days' | 'one_time',
+    recoveryPeriodDays: 7,
+    maxAwardsPerTask: 1,
+    maxAwardsPerPeriod: 1,
+    requireAdminForRepeat: true,
     reusable: true,
     expiresAt: ''
   });
@@ -101,6 +106,11 @@ export const AIQuotaRecoveryManager: React.FC = () => {
           maxAttempts: Number(first.maxAttempts || 3),
           rewardAmount: Number(first.rewardAmount || 10),
           quotaUnit: first.quotaUnit || 'credits',
+          recoveryPeriodType: first.recoveryPeriodType || 'weekly',
+          recoveryPeriodDays: Number(first.recoveryPeriodDays ?? 7),
+          maxAwardsPerTask: Number(first.maxAwardsPerTask ?? 1),
+          maxAwardsPerPeriod: Number(first.maxAwardsPerPeriod ?? 1),
+          requireAdminForRepeat: first.requireAdminForRepeat !== undefined ? Boolean(first.requireAdminForRepeat) : true,
           reusable: Boolean(first.reusable),
           expiresAt: first.expiresAt || ''
         });
@@ -204,6 +214,19 @@ export const AIQuotaRecoveryManager: React.FC = () => {
     } catch (err: any) {
       sound.playError();
       setFeedback({ type: 'error', text: err?.message || 'Failed to update attempts.' });
+    }
+  };
+
+  const handleAuthorizeRepeat = async (userId: string, configId?: string) => {
+    sound.playClick();
+    try {
+      await apiService.quotaRecovery.admin.authorizeRepeat(userId, configId);
+      sound.playSuccess();
+      setFeedback({ type: 'success', text: `Authorized repeat quota recovery assignment for ${userId} & logged in audit trail.` });
+      await loadMonitoring();
+    } catch (err: any) {
+      sound.playError();
+      setFeedback({ type: 'error', text: err?.message || 'Failed to authorize repeat recovery.' });
     }
   };
 
@@ -314,6 +337,15 @@ export const AIQuotaRecoveryManager: React.FC = () => {
                   />
                   <span>Reusable Task</span>
                 </label>
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.requireAdminForRepeat}
+                    onChange={(e) => setForm((p) => ({ ...p, requireAdminForRepeat: e.target.checked }))}
+                    className="w-4 h-4 rounded text-indigo-600"
+                  />
+                  <span>Require Admin Authorization for Repeat</span>
+                </label>
               </div>
               <button
                 type="button"
@@ -399,6 +431,62 @@ export const AIQuotaRecoveryManager: React.FC = () => {
               />
             </div>
 
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 block mb-1">Recovery Eligibility Period</label>
+              <select
+                value={form.recoveryPeriodType}
+                onChange={(e) => {
+                  const t = e.target.value as any;
+                  const days = t === 'daily' ? 1 : t === 'weekly' ? 7 : t === 'monthly' ? 30 : t === 'one_time' ? 0 : form.recoveryPeriodDays || 7;
+                  setForm((p) => ({ ...p, recoveryPeriodType: t, recoveryPeriodDays: days }));
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+              >
+                <option value="daily">Once per Day (1 day)</option>
+                <option value="weekly">Once per Week (7 days)</option>
+                <option value="monthly">Once per Month (30 days)</option>
+                <option value="custom_days">Custom Number of Days</option>
+                <option value="one_time">One-Time Award Only</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                {form.recoveryPeriodType === 'custom_days' ? 'Custom Recovery Period (Days)' : 'Max Successful Awards / Task'}
+              </label>
+              {form.recoveryPeriodType === 'custom_days' ? (
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={form.recoveryPeriodDays}
+                  onChange={(e) => setForm((p) => ({ ...p, recoveryPeriodDays: Math.max(1, parseInt(e.target.value, 10) || 7) }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-black"
+                />
+              ) : (
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={form.maxAwardsPerTask}
+                  onChange={(e) => setForm((p) => ({ ...p, maxAwardsPerTask: Math.max(1, parseInt(e.target.value, 10) || 1) }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-black"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-600 block mb-1">Max Successful Awards / Period</label>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={form.maxAwardsPerPeriod}
+                onChange={(e) => setForm((p) => ({ ...p, maxAwardsPerPeriod: Math.max(1, parseInt(e.target.value, 10) || 1) }))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-black"
+              />
+            </div>
+
             <div className="lg:col-span-2">
               <label className="text-[11px] font-bold text-slate-600 block mb-1">Task Description (Shown to Students)</label>
               <input
@@ -435,7 +523,7 @@ export const AIQuotaRecoveryManager: React.FC = () => {
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        Task: <strong>{c.taskTitle}</strong> ({c.subject}) · Pass ≥ {c.passingPercentage}% · Max {c.maxAttempts} attempts · Reward +{c.rewardAmount} {c.quotaUnit}
+                        Task: <strong>{c.taskTitle}</strong> ({c.subject}) · Pass ≥ {c.passingPercentage}% · Max {c.maxAttempts} attempts · Reward +{c.rewardAmount} {c.quotaUnit} · Policy: {c.recoveryPeriodType} ({c.maxAwardsPerTask}/task, {c.maxAwardsPerPeriod}/period)
                       </div>
                     </div>
                     <button
@@ -461,6 +549,11 @@ export const AIQuotaRecoveryManager: React.FC = () => {
                           maxAttempts: Number(c.maxAttempts || 3),
                           rewardAmount: Number(c.rewardAmount || 10),
                           quotaUnit: c.quotaUnit || 'credits',
+                          recoveryPeriodType: c.recoveryPeriodType || 'weekly',
+                          recoveryPeriodDays: Number(c.recoveryPeriodDays ?? 7),
+                          maxAwardsPerTask: Number(c.maxAwardsPerTask ?? 1),
+                          maxAwardsPerPeriod: Number(c.maxAwardsPerPeriod ?? 1),
+                          requireAdminForRepeat: c.requireAdminForRepeat !== undefined ? Boolean(c.requireAdminForRepeat) : true,
                           reusable: Boolean(c.reusable),
                           expiresAt: c.expiresAt || ''
                         })
@@ -585,10 +678,13 @@ export const AIQuotaRecoveryManager: React.FC = () => {
                         </span>
                       </td>
                       <td className="p-3 font-black text-emerald-700">
-                        {row.quotaAwarded > 0 ? `+${row.quotaAwarded} ${row.quotaUnit}` : '—'}
+                        <div>{row.quotaAwarded > 0 ? `+${row.quotaAwarded} ${row.quotaUnit}` : '—'}</div>
+                        {row.nextEligibleAt && (
+                          <div className="text-[10px] font-normal text-slate-500 font-mono">Next: {row.nextEligibleAt}</div>
+                        )}
                       </td>
                       <td className="p-3">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleResetAttempts(row.id, true)}
@@ -604,6 +700,14 @@ export const AIQuotaRecoveryManager: React.FC = () => {
                             title="Grant +1 additional attempt"
                           >
                             +1 Attempt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleAuthorizeRepeat(row.userId, row.configId)}
+                            className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold cursor-pointer"
+                            title="Explicitly authorize another recovery assignment"
+                          >
+                            Authorize Repeat
                           </button>
                         </div>
                       </td>
@@ -671,7 +775,12 @@ export const AIQuotaRecoveryManager: React.FC = () => {
                     <tr key={tx.id}>
                       <td className="p-3 font-mono text-[10px] text-slate-500">{tx.createdAt}</td>
                       <td className="p-3 font-mono font-bold">{tx.userId}</td>
-                      <td className="p-3 uppercase text-[10px] font-black">{tx.transactionType}</td>
+                      <td className="p-3 uppercase text-[10px] font-black">
+                        <div>{tx.transactionType}</div>
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px]">
+                          source: {tx.quotaSource || 'earned'}
+                        </span>
+                      </td>
                       <td className={`p-3 font-black ${tx.amount > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                         {tx.amount > 0 ? `+${tx.amount}` : tx.amount} {tx.unit}
                       </td>

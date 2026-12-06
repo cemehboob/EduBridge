@@ -4104,6 +4104,80 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: AI Usage Quota Recovery (DB scripts, Admin config, sanitized questions, strict grading, idempotent single award, security & app-wide AIQuotaBanner) verified.');
   }
 
+  // Test 122: AI Quota Recovery Policy Engine (Anti-Loop, Recovery Period, Admin Explicit Repeat Auth & Quota Source Ledger)
+  console.log('\n[Test 122] AI Quota Recovery Policy Engine (Anti-Loop, Recovery Period & Admin Repeat Authorization)');
+  const policyCfg = await QuotaRecoveryService.saveConfig(
+    {
+      name: 'Test 122 Anti-Loop Policy Rule',
+      enabled: true,
+      triggerMode: 'auto',
+      taskSource: 'quiz',
+      taskId: 'cohort_quiz_junior',
+      taskTitle: 'Junior STEM & English Quiz',
+      subject: 'Middle School',
+      passingPercentage: 80,
+      maxAttempts: 2,
+      rewardAmount: 20,
+      quotaUnit: 'credits',
+      recoveryPeriodType: 'weekly',
+      recoveryPeriodDays: 7,
+      maxAwardsPerTask: 1,
+      maxAwardsPerPeriod: 1,
+      requireAdminForRepeat: true,
+      reusable: true
+    },
+    qrAdmin
+  );
+  const firstAsg = await QuotaRecoveryService.getOrCreateAssignmentForUser(qrTestUser, policyCfg.id);
+  let test122Ok = false;
+  let repeatAsgId = '';
+  if (firstAsg) {
+    const pQs = await QuotaRecoveryService.loadInternalQuestions(policyCfg.taskSource, policyCfg.taskId);
+    const allRight: Record<string, string> = {};
+    for (const q of pQs) allRight[q.id] = q.correctAnswer;
+    const pass1 = await QuotaRecoveryService.submitAssignmentAttempt(firstAsg.assignment.id, qrTestUser, allRight, 0, 'req_p1');
+
+    // Second request by same student within 7-day period must be policy-restricted!
+    const blockedReq = await QuotaRecoveryService.getOrCreateAssignmentForUser(qrTestUser, policyCfg.id);
+    const eligCheck = await QuotaRecoveryService.checkRecoveryEligibility(qrTestUser.id, policyCfg);
+
+    // Explicit Admin repeat authorization must succeed and allow another award!
+    const adminRepeat = await QuotaRecoveryService.authorizeRepeatAssignment(qrTestUser.id, policyCfg.id, qrAdmin);
+    repeatAsgId = adminRepeat.assignment.id;
+    const pass2 = await QuotaRecoveryService.submitAssignmentAttempt(repeatAsgId, qrTestUser, allRight, 20, 'req_p2_admin');
+
+    test122Ok =
+      pass1.passed &&
+      pass1.awarded &&
+      pass1.transaction?.quotaSource === 'earned' &&
+      Boolean(pass1.assignment.nextEligibleAt) &&
+      !eligCheck.eligible &&
+      Boolean(blockedReq?.policyRestricted) &&
+      adminRepeat.assignment.adminAuthorizedRepeat === true &&
+      pass2.passed &&
+      pass2.awarded &&
+      pass2.rewardAmount === 20;
+
+    if (dbConnectionString) {
+      try {
+        const sqlClean2 = (await import('postgres')).default(dbConnectionString, { ssl: 'require' });
+        await sqlClean2`DELETE FROM ai_quota_recovery_attempts WHERE assignment_id IN (${firstAsg.assignment.id}, ${repeatAsgId})`;
+        await sqlClean2`DELETE FROM ai_quota_transactions WHERE assignment_id IN (${firstAsg.assignment.id}, ${repeatAsgId})`;
+        await sqlClean2`DELETE FROM ai_quota_recovery_assignments WHERE id IN (${firstAsg.assignment.id}, ${repeatAsgId})`;
+        await sqlClean2`DELETE FROM ai_quota_recovery_configs WHERE id = ${policyCfg.id}`;
+        await sqlClean2`DELETE FROM ai_quota_audit_logs WHERE entity_id IN (${policyCfg.id}, ${firstAsg.assignment.id}, ${repeatAsgId})`;
+        await sqlClean2.end();
+      } catch {}
+    }
+  }
+
+  if (!test122Ok) {
+    console.error('FAIL: Test 122 AI Quota Recovery Policy Engine verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Recovery Policy Engine prevents unlimited reward loops, calculates next eligible date, enforces earned quota source, and supports explicit Admin repeat authorization.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -4120,7 +4194,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 121 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 122 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

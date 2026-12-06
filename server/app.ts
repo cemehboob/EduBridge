@@ -2457,6 +2457,23 @@ async function recordAiFeatureUsage(
       details,
       relativeTime: 'Just now'
     });
+    // Also record consumption in centralized AI quota transaction ledger
+    await QuotaRecoveryService.recordTransactionIdempotent({
+      userId: user.userId,
+      transactionType: 'ai_consumption',
+      quotaSource: 'consumption',
+      featureModule: feature,
+      amount: -1,
+      previousBalance: 0,
+      newBalance: 0,
+      unit: 'credits',
+      referenceType: 'ai_feature_usage',
+      referenceId: feature,
+      status: 'completed',
+      initiatedBy: user.userId,
+      correlationId: `ai_use_${feature}_${user.userId}_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      description: `${meta.label}: ${title}`
+    }).catch(() => {});
   } catch (e: any) {
     console.warn(`[AI ${feature} Usage Record Note]`, e?.message);
   }
@@ -4135,19 +4152,22 @@ serverApp.get('/api/quota-recovery/me', authenticateTokenOptional, async (req: A
       limit: 20
     });
 
+    const eligibility = eligibleConfig
+      ? await QuotaRecoveryService.checkRecoveryEligibility(resolved.userId, eligibleConfig)
+      : { eligible: false, nextEligibleAt: null, awardsForTask: 0, awardsInPeriod: 0 };
+
     const recoveryAvailable = Boolean(
       eligibleConfig &&
       eligibleConfig.enabled &&
-      (!activeAssignment ||
-        activeAssignment.status === 'pending' ||
-        activeAssignment.status === 'in_progress' ||
-        (activeAssignment.status === 'passed' && eligibleConfig.reusable))
+      ((activeAssignment && (activeAssignment.status === 'pending' || activeAssignment.status === 'in_progress')) ||
+        eligibility.eligible)
     );
 
     res.json({
       success: true,
       quota,
       recoveryAvailable,
+      eligibility,
       config: eligibleConfig
         ? {
             id: eligibleConfig.id,
@@ -4166,6 +4186,11 @@ serverApp.get('/api/quota-recovery/me', authenticateTokenOptional, async (req: A
             maxAttempts: eligibleConfig.maxAttempts,
             rewardAmount: eligibleConfig.rewardAmount,
             quotaUnit: eligibleConfig.quotaUnit,
+            recoveryPeriodType: eligibleConfig.recoveryPeriodType,
+            recoveryPeriodDays: eligibleConfig.recoveryPeriodDays,
+            maxAwardsPerTask: eligibleConfig.maxAwardsPerTask,
+            maxAwardsPerPeriod: eligibleConfig.maxAwardsPerPeriod,
+            requireAdminForRepeat: eligibleConfig.requireAdminForRepeat,
             reusable: eligibleConfig.reusable
           }
         : null,
@@ -4211,6 +4236,9 @@ serverApp.post('/api/quota-recovery/request', authenticateToken, async (req: Aut
       success: true,
       quota,
       config: result.config,
+      policyRestricted: Boolean(result.policyRestricted),
+      policyReason: result.policyReason || null,
+      nextEligibleAt: result.nextEligibleAt || null,
       assignment: {
         ...result.assignment,
         attemptsRemaining: Math.max(0, result.assignment.maxAttemptsSnapshot - result.assignment.attemptsUsed),
@@ -4366,6 +4394,21 @@ serverApp.post('/api/admin/quota-recovery/assignments/:id/reset-attempts', authe
     res.json({ success: true, assignment: updated });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to reset attempts.' });
+  }
+});
+
+// Admin: explicitly authorize a repeat recovery assignment (bypasses period/per-task cap with full audit log)
+serverApp.post('/api/admin/quota-recovery/users/:userId/authorize-repeat', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const admin = req.user!;
+    const out = await QuotaRecoveryService.authorizeRepeatAssignment(
+      req.params.userId,
+      typeof req.body?.configId === 'string' ? req.body.configId : undefined,
+      { id: admin.id, role: admin.role, name: admin.name }
+    );
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to authorize repeat recovery.' });
   }
 });
 

@@ -63,6 +63,7 @@ export const AIQuotaRecoveryModal: React.FC<AIQuotaRecoveryModalProps> = ({
   const activeAssignment = statusData?.activeAssignment;
   const config = statusData?.config;
   const quota = statusData?.quota;
+  const eligibility = statusData?.eligibility;
   const transactions = Array.isArray(statusData?.transactions) ? statusData.transactions : [];
 
   const handleStartTask = async () => {
@@ -240,11 +241,23 @@ export const AIQuotaRecoveryModal: React.FC<AIQuotaRecoveryModalProps> = ({
                     <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
                       You have used all available attempts for this quota recovery task. Additional AI credits have not been awarded. Please contact an Administrator if you need additional attempts.
                     </div>
+                  ) : eligibility && !eligibility.eligible && (!activeAssignment || activeAssignment.status === 'passed') ? (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold space-y-1">
+                      <div>
+                        {eligibility.reason ||
+                          'You have already received the available quota recovery reward for this task or recovery period. You can check your next eligible recovery date or contact your administrator.'}
+                      </div>
+                      {eligibility.nextEligibleAt && (
+                        <div className="text-[11px] font-mono text-amber-800">
+                          Next eligible recovery date (UTC): {eligibility.nextEligibleAt}
+                        </div>
+                      )}
+                    </div>
                   ) : (
-                    <div className="flex items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       <span className="text-[11px] text-slate-500 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                        Server-verified evaluation · Answers remain hidden until graded
+                        Server-verified evaluation · Policy: {config.recoveryPeriodType || 'weekly'} ({config.maxAwardsPerTask || 1}/task)
                       </span>
                       <button
                         type="button"
