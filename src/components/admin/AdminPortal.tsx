@@ -1054,9 +1054,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           </div>
         </div>
 
-        {/* Full-Width Menu Under Title: Squeezed spacing horizontally, avoids scrollbar, horizontal scroll only when screen is narrower */}
-        <div className="w-full overflow-x-auto pb-0.5 scrollbar-thin">
-          <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/90 w-full min-w-max lg:min-w-0">
+        {/* Full-Width Two-Row Menu Under Title (7 items per row on desktop with comfortable spacing) */}
+        <div className="w-full pb-0.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-2 bg-slate-100/90 rounded-2xl border border-slate-200/90 w-full">
             <button
               type="button"
               onClick={() => { sound.playClick(); setActiveAdminTab('dashboard'); }}
