@@ -61,8 +61,12 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
   const [enrollGroupId, setEnrollGroupId] = useState('');
 
   // Assessments & AI Builder state
+  const ITEMS_PER_PAGE = 5;
   const [ownedAssessments, setOwnedAssessments] = useState<any[]>([]);
   const [sharedAssessments, setSharedAssessments] = useState<any[]>([]);
+  const [ownedAsmPage, setOwnedAsmPage] = useState<number>(1);
+  const [sharedAsmPage, setSharedAsmPage] = useState<number>(1);
+  const [tasksPage, setTasksPage] = useState<number>(1);
   const [asmTitle, setAsmTitle] = useState('');
   const [asmSubject, setAsmSubject] = useState('Mathematics');
   const [asmTopic, setAsmTopic] = useState('Algebra');
@@ -678,8 +682,20 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
           {/* Owned & Shared Assessments */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
-              <h4 className="font-black text-slate-900 text-sm">My Assessments ({ownedAssessments.length})</h4>
-              {ownedAssessments.map((a) => {
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-black text-slate-900 text-sm">My Assessments ({ownedAssessments.length})</h4>
+                {ownedAssessments.length > ITEMS_PER_PAGE && (
+                  <span className="text-[11px] font-bold text-slate-500">
+                    Page {Math.min(ownedAsmPage, Math.ceil(ownedAssessments.length / ITEMS_PER_PAGE))} of {Math.ceil(ownedAssessments.length / ITEMS_PER_PAGE)}
+                  </span>
+                )}
+              </div>
+              {ownedAssessments
+                .slice(
+                  (Math.min(ownedAsmPage, Math.max(1, Math.ceil(ownedAssessments.length / ITEMS_PER_PAGE))) - 1) * ITEMS_PER_PAGE,
+                  Math.min(ownedAsmPage, Math.max(1, Math.ceil(ownedAssessments.length / ITEMS_PER_PAGE))) * ITEMS_PER_PAGE
+                )
+                .map((a) => {
                 const statusStr = String(a.status || 'draft').toLowerCase();
                 const statusBadgeCls =
                   statusStr === 'published'
@@ -786,11 +802,46 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                 </div>
                 );
               })}
+              {ownedAssessments.length > ITEMS_PER_PAGE && (
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={ownedAsmPage <= 1}
+                    onClick={() => setOwnedAsmPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    Showing {(ownedAsmPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(ownedAsmPage * ITEMS_PER_PAGE, ownedAssessments.length)} of {ownedAssessments.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={ownedAsmPage >= Math.ceil(ownedAssessments.length / ITEMS_PER_PAGE)}
+                    onClick={() => setOwnedAsmPage((p) => Math.min(Math.ceil(ownedAssessments.length / ITEMS_PER_PAGE), p + 1))}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
-              <h4 className="font-black text-slate-900 text-sm">Shared With Me ({sharedAssessments.length})</h4>
-              {sharedAssessments.map((sa) => (
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-black text-slate-900 text-sm">Shared With Me ({sharedAssessments.length})</h4>
+                {sharedAssessments.length > ITEMS_PER_PAGE && (
+                  <span className="text-[11px] font-bold text-slate-500">
+                    Page {Math.min(sharedAsmPage, Math.ceil(sharedAssessments.length / ITEMS_PER_PAGE))} of {Math.ceil(sharedAssessments.length / ITEMS_PER_PAGE)}
+                  </span>
+                )}
+              </div>
+              {sharedAssessments
+                .slice(
+                  (Math.min(sharedAsmPage, Math.max(1, Math.ceil(sharedAssessments.length / ITEMS_PER_PAGE))) - 1) * ITEMS_PER_PAGE,
+                  Math.min(sharedAsmPage, Math.max(1, Math.ceil(sharedAssessments.length / ITEMS_PER_PAGE))) * ITEMS_PER_PAGE
+                )
+                .map((sa) => (
                 <div key={sa.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
                     <div className="flex items-center gap-1.5">
@@ -823,6 +874,29 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                   )}
                 </div>
               ))}
+              {sharedAssessments.length > ITEMS_PER_PAGE && (
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={sharedAsmPage <= 1}
+                    onClick={() => setSharedAsmPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    Showing {(sharedAsmPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(sharedAsmPage * ITEMS_PER_PAGE, sharedAssessments.length)} of {sharedAssessments.length}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={sharedAsmPage >= Math.ceil(sharedAssessments.length / ITEMS_PER_PAGE)}
+                    onClick={() => setSharedAsmPage((p) => Math.min(Math.ceil(sharedAssessments.length / ITEMS_PER_PAGE), p + 1))}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -957,8 +1031,20 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
 
           {/* Task Lifecycle & Evaluation Queue */}
           <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-3">
-            <h4 className="font-black text-slate-900 text-sm">Manage Tasks, Deadlines &amp; Submissions ({tasks.length})</h4>
-            {tasks.map((t) => (
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-black text-slate-900 text-sm">Manage Tasks, Deadlines &amp; Submissions ({tasks.length})</h4>
+              {tasks.length > ITEMS_PER_PAGE && (
+                <span className="text-[11px] font-bold text-slate-500">
+                  Page {Math.min(tasksPage, Math.ceil(tasks.length / ITEMS_PER_PAGE))} of {Math.ceil(tasks.length / ITEMS_PER_PAGE)}
+                </span>
+              )}
+            </div>
+            {tasks
+              .slice(
+                (Math.min(tasksPage, Math.max(1, Math.ceil(tasks.length / ITEMS_PER_PAGE))) - 1) * ITEMS_PER_PAGE,
+                Math.min(tasksPage, Math.max(1, Math.ceil(tasks.length / ITEMS_PER_PAGE))) * ITEMS_PER_PAGE
+              )
+              .map((t) => (
               <div key={t.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="font-black text-slate-900 block">{t.title}</span>
@@ -1004,6 +1090,29 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
                 </div>
               </div>
             ))}
+            {tasks.length > ITEMS_PER_PAGE && (
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={tasksPage <= 1}
+                  onClick={() => setTasksPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <span className="text-[11px] font-bold text-slate-500">
+                  Showing {(tasksPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(tasksPage * ITEMS_PER_PAGE, tasks.length)} of {tasks.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={tasksPage >= Math.ceil(tasks.length / ITEMS_PER_PAGE)}
+                  onClick={() => setTasksPage((p) => Math.min(Math.ceil(tasks.length / ITEMS_PER_PAGE), p + 1))}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
 
           {selectedTaskForEval && (
