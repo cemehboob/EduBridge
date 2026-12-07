@@ -342,6 +342,7 @@ export default function App() {
 
   // Stop any active test/practice/quiz/speech and route directly to homepage
   const handleNavigateHome = () => {
+    if (!confirmLeaveUnsavedCv()) return;
     sound.playClick();
 
     // 1. Immediately stop any active audio / speech recitation
@@ -1432,10 +1433,7 @@ export default function App() {
             subtitle: 'Your daily learning habit is unbroken. Keep crushing your goals!'
           });
         }}
-        onNavigateHome={() => {
-          if (!confirmLeaveUnsavedCv()) return;
-          handleNavigateHome();
-        }}
+        onNavigateHome={handleNavigateHome}
         availableUsers={users}
         onSwitchUser={handleLogin}
         onOpenRegister={() => {

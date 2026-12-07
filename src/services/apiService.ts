@@ -1234,6 +1234,52 @@ class ApiService {
         })
     }
   };
+
+  aiVideo = {
+    getQuota: async (): Promise<any> => this.request('/ai-video/quota'),
+    generate: async (payload: {
+      taskId?: string;
+      topic: string;
+      script?: string;
+      style?: string;
+      manualSourceUrl?: string;
+    }): Promise<any> =>
+      this.request('/ai-video/generate', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    getJob: async (jobId: string): Promise<any> =>
+      this.request(`/ai-video/jobs/${encodeURIComponent(jobId)}`),
+    getTaskVideo: async (taskId: string): Promise<any> =>
+      this.request(`/ai-video/task/${encodeURIComponent(taskId)}`),
+    admin: {
+      getOverview: async (): Promise<any> => this.request('/admin/ai-video/overview'),
+      updateSettings: async (patch: {
+        enabled?: boolean;
+        dailyLimitPerUser?: number;
+        maxRetries?: number;
+        storageProvider?: string;
+      }): Promise<any> =>
+        this.request('/admin/ai-video/settings', {
+          method: 'PUT',
+          body: JSON.stringify(patch)
+        }),
+      saveProvider: async (payload: any): Promise<any> =>
+        this.request('/admin/ai-video/providers', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        }),
+      resetProviderQuota: async (providerCode: string): Promise<any> =>
+        this.request(`/admin/ai-video/providers/${encodeURIComponent(providerCode)}/reset-quota`, {
+          method: 'POST'
+        }),
+      saveStorageProvider: async (payload: any): Promise<any> =>
+        this.request('/admin/ai-video/storage-providers', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        })
+    }
+  };
 }
 
 export const apiService = new ApiService();

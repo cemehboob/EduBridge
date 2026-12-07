@@ -62,6 +62,7 @@ import { formatLocalDateTime, parseUtcAwareDate } from '../../utils/dateTime';
 import { PaginationBar } from '../common/PaginationBar';
 import { AIQuotaRecoveryManager } from './AIQuotaRecoveryManager';
 import { AdminVirtualAssistantPortal } from './AdminVirtualAssistantPortal';
+import { AdminAiVideoPanel } from './AdminAiVideoPanel';
 import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
@@ -117,7 +118,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onRespondFeedback
 }) => {
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'dashboard' | 'users' | 'cohorts' | 'activities' | 'feedback' | 'jobs' | 'models' | 'virtual_assistant' | 'telemetry' | 'audit' | 'vocab' | 'smtp' | 'database'
+    'dashboard' | 'users' | 'cohorts' | 'activities' | 'feedback' | 'jobs' | 'models' | 'virtual_assistant' | 'ai_video' | 'telemetry' | 'audit' | 'vocab' | 'smtp' | 'database'
   >('dashboard');
 
   const [dbHealth, setDbHealth] = useState<any>(null);
@@ -1181,6 +1182,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Virtual Assistant</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { sound.playClick(); setActiveAdminTab('ai_video'); }}
+              className={`flex-1 min-w-[78px] px-2 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                activeAdminTab === 'ai_video' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="AI Animated Video Provider Failover Chain, Quota & Cloud Storage"
+            >
+              <Play className="w-3.5 h-3.5 shrink-0" />
+              <span>AI Video</span>
             </button>
 
             <button
@@ -3512,6 +3525,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {/* 5. Ollama AI Models & AI Quota Recovery Management */}
       {activeAdminTab === 'virtual_assistant' && (
         <AdminVirtualAssistantPortal />
+      )}
+
+      {activeAdminTab === 'ai_video' && (
+        <AdminAiVideoPanel />
       )}
 
       {activeAdminTab === 'models' && (

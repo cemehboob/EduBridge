@@ -4332,6 +4332,176 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Bridgie Virtual Assistant (dynamic name/mascot, 7 docs, SHA-256 RAG, RBAC, prompt-injection guard, free model quota failover & dual feedback) verified.');
   }
 
+  // Test 124: AI Video Generation Provider Chain (Failover, AES-256-GCM Keys, Quota, Idempotency & Cloud Upload Retry)
+  console.log('\n[Test 124] AI Video Generation Provider Chain (Failover, AES-256-GCM, Quota, Idempotency & Cloud Upload)');
+  let test124Ok = false;
+  try {
+    const fs124 = await import('fs');
+    const vault = await import('../../server/video/cryptoVault');
+    const videoSvc = await import('../../server/video/videoGenerationService');
+    const videoReg = await import('../../server/video/plugins/video');
+    const storageReg = await import('../../server/video/plugins/storage');
+
+    const sqlFilesPresent = [
+      'database/add_ai_video_generation_mysql.sql',
+      'database/rollback_ai_video_generation_mysql.sql',
+      'database/add_ai_video_generation_postgres.sql',
+      'database/rollback_ai_video_generation_postgres.sql'
+    ].every(f => fs124.existsSync(f));
+
+    // 1. AES-256-GCM key encryption at rest
+    const plainSecret = 'sk_test_video_secret_98765';
+    const encSecret = vault.encryptSecret(plainSecret);
+    const decSecret = vault.decryptSecret(encSecret);
+    const encOk = Boolean(encSecret && encSecret.startsWith('enc:v1:') && !encSecret.includes(plainSecret) && decSecret === plainSecret);
+
+    // 2. Register deterministic test plugins to verify failover chain & cloud upload retry
+    let p1Calls = 0;
+    let p2Calls = 0;
+    let uploadAttempts = 0;
+    const origSettings = await videoSvc.getAiVideoSettings();
+    await videoSvc.updateAiVideoSettings({ enabled: true, dailyLimitPerUser: 1, maxRetries: 1, storageProvider: 'cloudinary' });
+
+    await videoSvc.saveVideoProvider({
+      providerCode: 'test_vid_p1',
+      displayName: 'Test Failover Provider 1',
+      apiEndpoint: 'https://example.invalid/p1',
+      apiKey: plainSecret,
+      priority: 1,
+      isEnabled: true,
+      dailyQuotaLimit: 5,
+      configJson: { mode: 'api' }
+    });
+    await videoSvc.saveVideoProvider({
+      providerCode: 'test_vid_p2',
+      displayName: 'Test Failover Provider 2',
+      apiEndpoint: 'https://example.invalid/p2',
+      apiKey: 'sk_test_p2_key',
+      priority: 2,
+      isEnabled: true,
+      dailyQuotaLimit: 5,
+      configJson: { mode: 'api' }
+    });
+
+    videoReg.registerVideoProviderPlugin({
+      providerCode: 'test_vid_p1',
+      async generateVideo() {
+        p1Calls++;
+        return { success: false, errorCode: 'QUOTA_EXHAUSTED', errorMessage: 'Simulated P1 quota exhausted' };
+      }
+    });
+    videoReg.registerVideoProviderPlugin({
+      providerCode: 'test_vid_p2',
+      async generateVideo() {
+        p2Calls++;
+        return { success: true, videoUrl: 'https://provider2.example/raw.mp4' };
+      }
+    });
+    storageReg.registerStorageProviderPlugin({
+      providerCode: 'cloudinary',
+      async uploadVideo() {
+        uploadAttempts++;
+        if (uploadAttempts === 1) {
+          return { success: false, errorCode: 'UPLOAD_FAILED', errorMessage: 'Transient upload failure' };
+        }
+        return { success: true, url: 'https://res.cloudinary.com/demo/video/upload/edubridge_test_124.mp4' };
+      }
+    });
+
+    // Overview must never leak plaintext keys
+    const ov = await videoSvc.getAdminAiVideoOverview();
+    const ovJson = JSON.stringify(ov);
+    const noKeyLeak = !ovJson.includes(plainSecret) && !ovJson.includes('sk_test_p2_key');
+
+    const testUid = `usr_vid_test_${Date.now()}`;
+    const testTaskId = `tsk_vid_test_${Date.now()}`;
+
+    // Failover from P1 (QUOTA_EXHAUSTED) -> P2 (success) + Cloud upload retry (attempt 1 fail -> attempt 2 success)
+    const run1 = await videoSvc.requestAnimatedVideoGeneration({
+      userId: testUid,
+      userName: 'Test Educator',
+      taskId: testTaskId,
+      topic: 'Photosynthesis Animation',
+      runSynchronously: true
+    });
+
+    // Idempotency: duplicate submission for same taskId reuses existing cloud URL
+    const run2 = await videoSvc.requestAnimatedVideoGeneration({
+      userId: testUid,
+      userName: 'Test Educator',
+      taskId: testTaskId,
+      topic: 'Photosynthesis Animation',
+      runSynchronously: true
+    });
+
+    // Daily limit enforcement: different task on same day must be blocked with exact message
+    const run3 = await videoSvc.requestAnimatedVideoGeneration({
+      userId: testUid,
+      userName: 'Test Educator',
+      taskId: `${testTaskId}_second`,
+      topic: 'Gravity Animation',
+      runSynchronously: true
+    });
+
+    // All providers exhausted scenario (disable P2, keep P1 failing, use fresh user)
+    await videoSvc.saveVideoProvider({ providerCode: 'test_vid_p2', isEnabled: false });
+    await videoSvc.saveVideoProvider({ providerCode: 'google_flow', isEnabled: false });
+    await videoSvc.saveVideoProvider({ providerCode: 'dreamina', isEnabled: false });
+    await videoSvc.saveVideoProvider({ providerCode: 'pixverse', isEnabled: false });
+    await videoSvc.saveVideoProvider({ providerCode: 'heygen', isEnabled: false });
+    const runAllFail = await videoSvc.requestAnimatedVideoGeneration({
+      userId: `${testUid}_2`,
+      userName: 'Test Educator 2',
+      taskId: `${testTaskId}_allfail`,
+      topic: 'Mitosis Animation',
+      runSynchronously: true
+    });
+
+    // Restore default providers & settings
+    await videoSvc.saveVideoProvider({ providerCode: 'google_flow', isEnabled: true });
+    await videoSvc.saveVideoProvider({ providerCode: 'dreamina', isEnabled: true });
+    await videoSvc.saveVideoProvider({ providerCode: 'pixverse', isEnabled: true });
+    await videoSvc.saveVideoProvider({ providerCode: 'heygen', isEnabled: true });
+    await videoSvc.updateAiVideoSettings(origSettings);
+
+    test124Ok =
+      sqlFilesPresent &&
+      encOk &&
+      noKeyLeak &&
+      run1.ok &&
+      run1.job?.providerCode === 'test_vid_p2' &&
+      run1.job?.videoUrl === 'https://res.cloudinary.com/demo/video/upload/edubridge_test_124.mp4' &&
+      p1Calls >= 1 &&
+      p2Calls === 1 &&
+      uploadAttempts === 2 &&
+      Boolean(run2.reused) &&
+      run2.job?.videoUrl === run1.job?.videoUrl &&
+      !run3.ok &&
+      Boolean(run3.error?.includes('Daily animation limit reached (1 per day). Try again tomorrow.')) &&
+      !runAllFail.ok &&
+      runAllFail.error === videoSvc.ALL_PROVIDERS_UNAVAILABLE_MSG;
+
+    // Clean up ephemeral Test 124 DB rows
+    if (dbConnectionString) {
+      try {
+        const sql124 = (await import('postgres')).default(dbConnectionString, { ssl: 'require' });
+        await sql124`DELETE FROM ai_video_usage_logs WHERE user_id LIKE 'usr_vid_test_%'`;
+        await sql124`DELETE FROM ai_video_providers WHERE provider_code IN ('test_vid_p1', 'test_vid_p2')`;
+        await sql124`DELETE FROM activities WHERE user_id LIKE 'usr_vid_test_%'`;
+        await sql124.end();
+      } catch {}
+    }
+  } catch (err: any) {
+    console.error('Test 124 error:', err?.message || err);
+  }
+
+  if (!test124Ok) {
+    console.error('FAIL: Test 124 AI Video Generation Provider Chain verification failed');
+    failures++;
+  } else {
+    console.log('PASS: AI Video Generation Provider Chain (AES-256-GCM keys, failover P1->P2, upload retry, idempotency, daily quota & all-exhausted message) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -4348,7 +4518,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 123 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 124 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

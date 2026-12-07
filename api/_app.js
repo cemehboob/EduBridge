@@ -10835,6 +10835,31 @@ var ApiService = class {
 				})
 			}
 		};
+		this.aiVideo = {
+			getQuota: async () => this.request("/ai-video/quota"),
+			generate: async (payload) => this.request("/ai-video/generate", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			}),
+			getJob: async (jobId) => this.request(`/ai-video/jobs/${encodeURIComponent(jobId)}`),
+			getTaskVideo: async (taskId) => this.request(`/ai-video/task/${encodeURIComponent(taskId)}`),
+			admin: {
+				getOverview: async () => this.request("/admin/ai-video/overview"),
+				updateSettings: async (patch) => this.request("/admin/ai-video/settings", {
+					method: "PUT",
+					body: JSON.stringify(patch)
+				}),
+				saveProvider: async (payload) => this.request("/admin/ai-video/providers", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				}),
+				resetProviderQuota: async (providerCode) => this.request(`/admin/ai-video/providers/${encodeURIComponent(providerCode)}/reset-quota`, { method: "POST" }),
+				saveStorageProvider: async (payload) => this.request("/admin/ai-video/storage-providers", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				})
+			}
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -18928,7 +18953,7 @@ async function seedInitialData() {
 	}
 	console.log("[EduBridge DB] Initial Prisma Postgres seed verified.");
 }
-function safeJsonParse(val, fallback = null) {
+function safeJsonParse$1(val, fallback = null) {
 	if (val === null || val === void 0) return fallback;
 	if (typeof val === "object") return val;
 	if (typeof val === "string") try {
@@ -18952,8 +18977,8 @@ function rowToUser(row) {
 		emailVerificationStatus: row.email_verification_status || "verified",
 		createdAt: row.created_at || "",
 		lastLoginAt: row.last_login_at || "",
-		preferences: safeJsonParse(row.preferences, {}),
-		profileStats: safeJsonParse(row.profile_stats, {})
+		preferences: safeJsonParse$1(row.preferences, {}),
+		profileStats: safeJsonParse$1(row.profile_stats, {})
 	};
 }
 function rowToActivity(row) {
@@ -18985,7 +19010,7 @@ function rowToActivity(row) {
 		percentage: row.percentage || void 0,
 		evaluation: row.evaluation || void 0,
 		feedback: row.feedback || void 0,
-		replayPayload: safeJsonParse(row.replay_payload, { tab: "" })
+		replayPayload: safeJsonParse$1(row.replay_payload, { tab: "" })
 	};
 }
 function rowToQuestionAttempt(row) {
@@ -18999,7 +19024,7 @@ function rowToQuestionAttempt(row) {
 		moduleOrSubject: row.module_or_subject || "",
 		questionNumber: row.question_number || 0,
 		questionPrompt: row.question_prompt || "",
-		options: safeJsonParse(row.options, []),
+		options: safeJsonParse$1(row.options, []),
 		userAnswer: row.user_answer || "",
 		correctAnswer: row.correct_answer || void 0,
 		isCorrect: Boolean(row.is_correct),
@@ -19029,12 +19054,12 @@ function rowToWrittenResponse(row) {
 		wordCount: row.word_count || 0,
 		characterCount: row.character_count || 0,
 		writingDurationSec: row.writing_duration_sec || void 0,
-		evaluation: safeJsonParse(row.evaluation, {}),
+		evaluation: safeJsonParse$1(row.evaluation, {}),
 		score: row.score || void 0,
 		feedback: row.feedback || void 0,
-		corrections: safeJsonParse(row.corrections, []),
-		vocabularyRecommendations: safeJsonParse(row.vocabulary_recommendations, []),
-		revisions: safeJsonParse(row.revisions, []),
+		corrections: safeJsonParse$1(row.corrections, []),
+		vocabularyRecommendations: safeJsonParse$1(row.vocabulary_recommendations, []),
+		revisions: safeJsonParse$1(row.revisions, []),
 		timestamp: row.timestamp || ""
 	};
 }
@@ -19047,14 +19072,14 @@ function rowToIncompleteAttempt(row) {
 		examType: row.exam_type || "",
 		module: row.module || "",
 		currentQuestionIndex: row.current_question_index || 0,
-		userAnswers: safeJsonParse(row.user_answers, {}),
+		userAnswers: safeJsonParse$1(row.user_answers, {}),
 		essayText: row.essay_text || void 0,
 		elapsedSeconds: row.elapsed_seconds || 0,
 		lastSavedAt: row.last_saved_at || (/* @__PURE__ */ new Date()).toISOString()
 	};
 }
 function rowToStandardTest(row) {
-	const meta = safeJsonParse(row.metadata, {});
+	const meta = safeJsonParse$1(row.metadata, {});
 	return {
 		id: row.id,
 		testStandard: row.test_standard,
@@ -19069,8 +19094,8 @@ function rowToStandardTest(row) {
 		questionCount: row.question_count,
 		targetScore: row.target_score,
 		targetBandRequirement: row.target_score,
-		sections: safeJsonParse(row.sections, []),
-		questions: safeJsonParse(row.questions, []),
+		sections: safeJsonParse$1(row.sections, []),
+		questions: safeJsonParse$1(row.questions, []),
 		metadata: meta,
 		ageCohort: meta.ageCohort,
 		minAge: meta.minAge,
@@ -19097,12 +19122,12 @@ function rowToQuiz(row) {
 		word: row.word || "",
 		phonetic: row.phonetic || "",
 		prompt: row.prompt,
-		options: safeJsonParse(row.options, []),
+		options: safeJsonParse$1(row.options, []),
 		correctAnswer: row.correct_answer,
 		explanation: row.explanation || "",
 		audioPrompt: row.audio_prompt || "",
 		praise: row.praise || "",
-		metadata: safeJsonParse(row.metadata, {}),
+		metadata: safeJsonParse$1(row.metadata, {}),
 		createdAt: row.created_at
 	};
 }
@@ -19677,7 +19702,7 @@ var DbStorage = {
 	getSmtpConfig: async () => {
 		if (!isDbConfigured()) return null;
 		const rows = await getSql()`SELECT config_json FROM smtp_config WHERE id = 1`;
-		return rows.length > 0 ? safeJsonParse(rows[0].config_json, null) : null;
+		return rows.length > 0 ? safeJsonParse$1(rows[0].config_json, null) : null;
 	},
 	saveSmtpConfig: async (config) => {
 		if (!isDbConfigured()) return;
@@ -20017,7 +20042,7 @@ var DbStorage = {
 		try {
 			const rows = await getSql()`SELECT * FROM app_configurations ORDER BY key ASC`;
 			const map = {};
-			for (const r of rows) map[r.key] = safeJsonParse(r.value, r.value);
+			for (const r of rows) map[r.key] = safeJsonParse$1(r.value, r.value);
 			return map;
 		} catch {
 			return {
@@ -20049,7 +20074,7 @@ var DbStorage = {
 		}
 		try {
 			const rows = await getSql()`SELECT value FROM app_configurations WHERE key = ${key}`;
-			return rows.length > 0 ? safeJsonParse(rows[0].value, rows[0].value) : null;
+			return rows.length > 0 ? safeJsonParse$1(rows[0].value, rows[0].value) : null;
 		} catch {
 			if (key === "exam_settings") return {
 				questionsPerTest: 10,
@@ -20123,7 +20148,7 @@ var DbStorage = {
 			createdAt: Number(r.created_at),
 			lastSentAt: Number(r.last_sent_at),
 			status: r.status,
-			metadata: typeof r.metadata === "string" ? safeJsonParse(r.metadata, {}) : r.metadata || {}
+			metadata: typeof r.metadata === "string" ? safeJsonParse$1(r.metadata, {}) : r.metadata || {}
 		};
 	},
 	incrementOtpAttempts: async (id) => {
@@ -20178,7 +20203,7 @@ var DbStorage = {
 			expiresAt: new Date(Number(r.expires_at)).toISOString(),
 			createdAt: new Date(Number(r.created_at)).toISOString(),
 			status: r.status,
-			metadata: typeof r.metadata === "string" ? safeJsonParse(r.metadata, {}) : r.metadata || {}
+			metadata: typeof r.metadata === "string" ? safeJsonParse$1(r.metadata, {}) : r.metadata || {}
 		}));
 	},
 	saveFeedbackTicket: async (ticket) => {
@@ -20218,7 +20243,7 @@ var DbStorage = {
 			description: r.description,
 			status: r.status,
 			createdAt: r.created_at,
-			adminResponse: typeof r.admin_response === "string" ? safeJsonParse(r.admin_response, void 0) : r.admin_response || void 0
+			adminResponse: typeof r.admin_response === "string" ? safeJsonParse$1(r.admin_response, void 0) : r.admin_response || void 0
 		}));
 	},
 	getResourceVaultItems: async (cohort, q) => {
@@ -20369,7 +20394,7 @@ var DbStorage = {
 				percentage: Number(r.percentage || 0),
 				finalResult: r.final_result,
 				completionStatus: r.completion_status,
-				testSettingsSnapshot: safeJsonParse(r.test_settings_snapshot, {}),
+				testSettingsSnapshot: safeJsonParse$1(r.test_settings_snapshot, {}),
 				createdAt: r.created_at
 			})),
 			total,
@@ -20391,7 +20416,7 @@ var DbStorage = {
     `;
 		const parseAns = (val) => {
 			if (typeof val !== "string") return val;
-			if (val.startsWith("[") && val.endsWith("]")) return safeJsonParse(val, val);
+			if (val.startsWith("[") && val.endsWith("]")) return safeJsonParse$1(val, val);
 			return val;
 		};
 		return {
@@ -20413,7 +20438,7 @@ var DbStorage = {
 				percentage: Number(r.percentage || 0),
 				finalResult: r.final_result,
 				completionStatus: r.completion_status,
-				testSettingsSnapshot: safeJsonParse(r.test_settings_snapshot, {}),
+				testSettingsSnapshot: safeJsonParse$1(r.test_settings_snapshot, {}),
 				createdAt: r.created_at
 			},
 			questions: qRows.map((q) => ({
@@ -20424,14 +20449,14 @@ var DbStorage = {
 				questionId: q.question_id,
 				questionText: q.question_text,
 				questionType: q.question_type || "mcq",
-				optionsSnapshot: safeJsonParse(q.options_snapshot, []),
+				optionsSnapshot: safeJsonParse$1(q.options_snapshot, []),
 				studentAnswer: parseAns(q.student_answer),
 				correctAnswer: parseAns(q.correct_answer),
 				resultStatus: q.result_status,
 				marksObtained: Number(q.marks_obtained || 0),
 				maxMarks: Number(q.max_marks || 1),
 				explanation: q.explanation,
-				aiExplanation: q.ai_explanation ? safeJsonParse(q.ai_explanation, q.ai_explanation) : null,
+				aiExplanation: q.ai_explanation ? safeJsonParse$1(q.ai_explanation, q.ai_explanation) : null,
 				createdAt: q.created_at
 			}))
 		};
@@ -23099,7 +23124,7 @@ async function getSmartBuilderUsageLimitsConfig() {
 	} catch {}
 	return DEFAULT_USAGE_LIMITS_CONFIG;
 }
-async function fetchWithTimeout(url, init, timeoutMs) {
+async function fetchWithTimeout$1(url, init, timeoutMs) {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), Math.max(3e3, Math.min(6e4, timeoutMs)));
 	try {
@@ -23167,7 +23192,7 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 				durationMs: Date.now() - started,
 				error: "HF_TOKEN is not configured on the server. Add a free Hugging Face token or write/import questions manually."
 			};
-			const res = await fetchWithTimeout(pCfg.endpoint, {
+			const res = await fetchWithTimeout$1(pCfg.endpoint, {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
@@ -23210,7 +23235,7 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 		if (providerName === "ollama") {
 			const rawEp = pCfg.endpoint && !pCfg.endpoint.includes("localhost") ? pCfg.endpoint.trim() : process.env.OLLAMA_BASE_URL ? process.env.OLLAMA_BASE_URL.trim() : pCfg.endpoint;
 			const endpoint = rawEp.endsWith("/api/chat") ? rawEp : `${rawEp.replace(/\/$/, "")}/api/chat`;
-			const res = await fetchWithTimeout(endpoint, {
+			const res = await fetchWithTimeout$1(endpoint, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
@@ -23264,7 +23289,7 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 				"gemini-2.0-flash"
 			].filter(Boolean)));
 			for (const modelName of modelsToTry) {
-				const res = await fetchWithTimeout(`${pCfg.endpoint.replace(/\/$/, "")}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+				const res = await fetchWithTimeout$1(`${pCfg.endpoint.replace(/\/$/, "")}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
@@ -23346,7 +23371,7 @@ async function invokeAiSolverText(prompt, systemInstruction) {
 	].filter(Boolean)));
 	let lastError = "AI Solver model did not respond.";
 	for (const modelName of modelsToTry) try {
-		const res = await fetchWithTimeout(`${(gCfg?.endpoint || "https://generativelanguage.googleapis.com").replace(/\/$/, "")}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+		const res = await fetchWithTimeout$1(`${(gCfg?.endpoint || "https://generativelanguage.googleapis.com").replace(/\/$/, "")}/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
@@ -23427,7 +23452,7 @@ async function invokeHuggingFaceOcr(imageDataUrl, mode = "image") {
 	const ocrPrompt = mode === "handwriting" ? "Transcribe all handwritten and printed text, questions, options, and answers from this image verbatim. Preserve line breaks and question numbering. Return ONLY the extracted text." : "Extract and transcribe all text, questions, multiple-choice options (A/B/C/D), and answer keys visible in this image verbatim. Preserve line breaks and numbering. Return ONLY the extracted text.";
 	let lastError = "Hugging Face OCR did not respond.";
 	for (const modelName of modelsToTry) try {
-		const res = await fetchWithTimeout(endpoint, {
+		const res = await fetchWithTimeout$1(endpoint, {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -31243,8 +31268,8 @@ function createELearningRouter(deps) {
 * Centralized AI Usage Quota Recovery Through Learning Tasks Service
 * Supports PostgreSQL & MySQL via server/db.ts (with safe in-memory fallback).
 */
-var nowIso$1 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-var uid$1 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+var nowIso$2 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+var uid$2 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 var memConfigs = /* @__PURE__ */ new Map();
 var memAssignments = /* @__PURE__ */ new Map();
 var memAttempts = /* @__PURE__ */ new Map();
@@ -31303,9 +31328,9 @@ function rowToConfig(r) {
 		reusable: r.reusable !== void 0 ? Boolean(r.reusable) : true,
 		expiresAt: r.expires_at || null,
 		createdBy: String(r.created_by || "admin"),
-		createdAt: String(r.created_at || nowIso$1()),
+		createdAt: String(r.created_at || nowIso$2()),
 		updatedBy: r.updated_by || null,
-		updatedAt: String(r.updated_at || nowIso$1())
+		updatedAt: String(r.updated_at || nowIso$2())
 	};
 }
 function rowToAssignment(r) {
@@ -31337,10 +31362,10 @@ function rowToAssignment(r) {
 		attemptsUsed: Math.max(0, parseInt(String(r.attempts_used ?? 0), 10) || 0),
 		status: r.status || "pending",
 		assignedBy: String(r.assigned_by || "system"),
-		assignedAt: String(r.assigned_at || nowIso$1()),
+		assignedAt: String(r.assigned_at || nowIso$2()),
 		completedAt: r.completed_at || null,
 		awardedTransactionId: r.awarded_transaction_id || null,
-		updatedAt: String(r.updated_at || nowIso$1())
+		updatedAt: String(r.updated_at || nowIso$2())
 	};
 }
 function rowToAttempt(r) {
@@ -31357,8 +31382,8 @@ function rowToAttempt(r) {
 		percentage: Number(r.percentage ?? 0),
 		passed: Boolean(r.passed),
 		validationStatus: r.validation_status || "valid",
-		submittedAt: String(r.submitted_at || nowIso$1()),
-		evaluatedAt: String(r.evaluated_at || nowIso$1()),
+		submittedAt: String(r.submitted_at || nowIso$2()),
+		evaluatedAt: String(r.evaluated_at || nowIso$2()),
 		idempotencyKey: String(r.idempotency_key || "")
 	};
 }
@@ -31382,7 +31407,7 @@ function rowToTransaction(r) {
 		initiatedBy: String(r.initiated_by || "system"),
 		correlationId: String(r.correlation_id || ""),
 		description: String(r.description || ""),
-		createdAt: String(r.created_at || nowIso$1())
+		createdAt: String(r.created_at || nowIso$2())
 	};
 }
 function rowToAudit(r) {
@@ -31398,7 +31423,7 @@ function rowToAudit(r) {
 		previousValueJson: r.previous_value_json || null,
 		newValueJson: r.new_value_json || null,
 		details: String(r.details || ""),
-		createdAt: String(r.created_at || nowIso$1())
+		createdAt: String(r.created_at || nowIso$2())
 	};
 }
 async function ensureQuotaRecoveryTables() {
@@ -31671,7 +31696,7 @@ async function ensureQuotaRecoveryTables() {
 		} catch {}
 		const existing = await sql`SELECT COUNT(*) AS cnt FROM ai_quota_recovery_configs`;
 		if (parseInt(String(existing[0]?.cnt || 0), 10) === 0) {
-			const ts = nowIso$1();
+			const ts = nowIso$2();
 			await sql`
         INSERT INTO ai_quota_recovery_configs (
           id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
@@ -31724,7 +31749,7 @@ async function ensureQuotaRecoveryTables() {
 }
 function ensureDefaultMemoryConfig() {
 	if (memConfigs.size > 0) return;
-	const ts = nowIso$1();
+	const ts = nowIso$2();
 	memConfigs.set("qrc_default_academy", {
 		id: "qrc_default_academy",
 		name: "Academic Knowledge Booster (AI Credit Recovery)",
@@ -31772,9 +31797,9 @@ var QuotaRecoveryService = {
 	recordAudit: async (entry) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$1("qaud"),
+			id: uid$2("qaud"),
 			...entry,
-			createdAt: nowIso$1()
+			createdAt: nowIso$2()
 		};
 		if (!isDbConfigured()) {
 			memAuditLogs.unshift(record);
@@ -31847,9 +31872,9 @@ var QuotaRecoveryService = {
 	recordTransactionIdempotent: async (tx) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$1("qtx"),
+			id: uid$2("qtx"),
 			...tx,
-			createdAt: nowIso$1()
+			createdAt: nowIso$2()
 		};
 		if (!isDbConfigured()) {
 			for (const existing of memTransactions.values()) if (existing.correlationId === record.correlationId) return {
@@ -31935,9 +31960,9 @@ var QuotaRecoveryService = {
 	saveConfig: async (input, actor) => {
 		await ensureQuotaRecoveryTables();
 		const existing = input.id ? await QuotaRecoveryService.getConfigById(input.id) : null;
-		const ts = nowIso$1();
+		const ts = nowIso$2();
 		const cfg = {
-			id: existing?.id || input.id || uid$1("qrc"),
+			id: existing?.id || input.id || uid$2("qrc"),
 			name: String(input.name || existing?.name || input.taskTitle || "AI Quota Recovery Task").trim(),
 			enabled: input.enabled !== void 0 ? Boolean(input.enabled) : existing?.enabled ?? true,
 			triggerMode: input.triggerMode === "request" ? "request" : existing?.triggerMode || "auto",
@@ -32266,9 +32291,9 @@ var QuotaRecoveryService = {
 		const role = (await DbStorage.getUserById(targetUserId))?.role || "student";
 		const config = configId ? await QuotaRecoveryService.getConfigById(configId) : await QuotaRecoveryService.getEligibleConfigForUser(role);
 		if (!config) throw new Error("No recovery configuration found.");
-		const ts = nowIso$1();
+		const ts = nowIso$2();
 		const assignment = {
-			id: uid$1("qasg"),
+			id: uid$2("qasg"),
 			userId: targetUserId,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32371,9 +32396,9 @@ var QuotaRecoveryService = {
 			config,
 			created: false
 		};
-		const ts = nowIso$1();
+		const ts = nowIso$2();
 		const assignment = {
-			id: uid$1("qasg"),
+			id: uid$2("qasg"),
 			userId: user.id,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32440,7 +32465,7 @@ var QuotaRecoveryService = {
 		if (assignment.userId !== user.id) throw new Error("Forbidden: You can only start your own quota recovery task.");
 		if (assignment.status === "passed") throw new Error("This recovery task has already been completed and rewarded.");
 		if (assignment.status === "exhausted" || assignment.attemptsUsed >= assignment.maxAttemptsSnapshot) throw new Error("All permitted attempts for this quota recovery task have been exhausted.");
-		const ts = nowIso$1();
+		const ts = nowIso$2();
 		assignment.status = "in_progress";
 		assignment.updatedAt = ts;
 		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
@@ -32497,7 +32522,7 @@ var QuotaRecoveryService = {
 		const percentage = totalMarks > 0 ? Math.round(scoreObtained / totalMarks * 1e3) / 10 : 0;
 		const passed = percentage >= assignment.passingPercentageSnapshot;
 		const nextAttemptNumber = assignment.attemptsUsed + 1;
-		const ts = nowIso$1();
+		const ts = nowIso$2();
 		const idempotencyKey = clientRequestId ? `qr_req_${assignment.id}_${clientRequestId}` : `qr_att_${assignment.id}_${nextAttemptNumber}`;
 		const dupAttempt = (await QuotaRecoveryService.getAssignmentAttempts(assignment.id)).find((a) => a.idempotencyKey === idempotencyKey);
 		if (dupAttempt) return {
@@ -32511,7 +32536,7 @@ var QuotaRecoveryService = {
 			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
 		};
 		const attempt = {
-			id: uid$1("qatt"),
+			id: uid$2("qatt"),
 			assignmentId: assignment.id,
 			userId: user.id,
 			configId: assignment.configId,
@@ -32654,7 +32679,7 @@ var QuotaRecoveryService = {
 		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
 		if (!assignment) throw new Error("Assignment not found.");
 		const prev = { ...assignment };
-		const ts = nowIso$1();
+		const ts = nowIso$2();
 		if (resetToZero) assignment.attemptsUsed = 0;
 		if (extraAttempts && extraAttempts > 0) assignment.maxAttemptsSnapshot += Math.min(extraAttempts, 10);
 		if (assignment.status === "exhausted") {
@@ -32791,6 +32816,1500 @@ function parseELearningQuestions(raw) {
 	} catch {
 		return [];
 	}
+}
+// server/video/cryptoVault.ts
+/**
+* AES-256-GCM Secret Vault for API Keys & Storage Credentials.
+* Keys are encrypted at rest in DB (`enc:v1:<iv>:<tag>:<ciphertext>`)
+* and decrypted ONLY in memory at call time. Never logged or exposed to frontend.
+*/
+var ENC_PREFIX = "enc:v1:";
+function deriveVaultKey() {
+	const secretSource = process.env.EDUBRIDGE_VAULT_SECRET || process.env.SESSION_SECRET || process.env.JWT_SECRET || process.env.DATABASE_URL || process.env.MYSQL_PASSWORD || "edubridge-default-vault-key-change-in-prod";
+	return crypto.createHash("sha256").update(String(secretSource)).digest();
+}
+function encryptSecret(plaintext) {
+	const clean = String(plaintext || "").trim();
+	if (!clean) return null;
+	if (clean.startsWith(ENC_PREFIX)) return clean;
+	const key = deriveVaultKey();
+	const iv = crypto.randomBytes(12);
+	const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+	const encrypted = Buffer.concat([cipher.update(clean, "utf8"), cipher.final()]);
+	const tag = cipher.getAuthTag();
+	return `${ENC_PREFIX}${iv.toString("base64")}:${tag.toString("base64")}:${encrypted.toString("base64")}`;
+}
+function decryptSecret(stored) {
+	const raw = String(stored || "").trim();
+	if (!raw) return "";
+	if (!raw.startsWith(ENC_PREFIX)) return raw;
+	try {
+		const parts = raw.slice(7).split(":");
+		if (parts.length !== 3) return "";
+		const iv = Buffer.from(parts[0], "base64");
+		const tag = Buffer.from(parts[1], "base64");
+		const ciphertext = Buffer.from(parts[2], "base64");
+		const key = deriveVaultKey();
+		const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+		decipher.setAuthTag(tag);
+		return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+	} catch {
+		return "";
+	}
+}
+function maskSecret(stored) {
+	return stored && String(stored).trim().length > 0 ? "••••••••" : "";
+}
+// server/video/plugins/video/httpHelper.ts
+function mapHttpToVideoErrorCode(status, bodyText) {
+	const lower = String(bodyText || "").toLowerCase();
+	if (status === 401 || status === 403 || /invalid.?api.?key|unauthorized|authentication|forbidden/.test(lower)) return "AUTH_FAILED";
+	if (status === 402 || /quota|insufficient.?credit|balance|out of credits|exhausted|billing/.test(lower)) return "QUOTA_EXHAUSTED";
+	if (status === 429 || /rate.?limit|too many requests/.test(lower)) return "RATE_LIMITED";
+	if (status === 400 && /policy|safety|moderation|nsfw|content.?rejected|blocked/.test(lower)) return "CONTENT_REJECTED";
+	return "UNKNOWN";
+}
+async function fetchWithTimeout(url, init, timeoutMs = 25e3) {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), Math.max(3e3, Math.min(6e4, timeoutMs)));
+	try {
+		return await fetch(url, {
+			...init,
+			signal: controller.signal
+		});
+	} finally {
+		clearTimeout(timer);
+	}
+}
+function extractVideoUrlFromPayload(data) {
+	if (!data || typeof data !== "object") return null;
+	const candidates = [
+		data.videoUrl,
+		data.video_url,
+		data.url,
+		data.data?.video_url,
+		data.data?.url,
+		data.output?.video_url,
+		data.result?.video_url,
+		data.videos?.[0]?.url,
+		data.generatedVideos?.[0]?.video?.uri
+	];
+	for (const c of candidates) if (typeof c === "string" && /^https?:\/\//i.test(c.trim())) return c.trim();
+	return null;
+}
+// server/video/plugins/video/googleFlow.ts
+/**
+* Google Flow (Veo) Video Provider Plugin
+* Note: Google Flow web credits are web-UI-only; programmatic Veo access requires a Gemini/Vertex API key
+* or config_json.mode = "manual".
+*/
+var googleFlowPlugin = {
+	providerCode: "google_flow",
+	async generateVideo(topic, script, style, ctx) {
+		if (ctx.config?.mode === "manual") return {
+			success: false,
+			errorCode: "QUOTA_EXHAUSTED",
+			errorMessage: "Google Flow is configured in manual web-UI mode; failing over to next automated API provider."
+		};
+		if (!ctx.apiKey) return {
+			success: false,
+			errorCode: "AUTH_FAILED",
+			errorMessage: "Google Flow / Veo API key is not configured."
+		};
+		const model = String(ctx.config?.model || "veo-2.0-generate-001");
+		const base = ctx.apiEndpoint.replace(/\/+$/, "");
+		const url = base.includes(":predictLongRunning") || base.includes(":generateVideos") ? `${base}?key=${encodeURIComponent(ctx.apiKey)}` : `${base}/v1beta/models/${encodeURIComponent(model)}:predictLongRunning?key=${encodeURIComponent(ctx.apiKey)}`;
+		try {
+			const res = await fetchWithTimeout(url, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					instances: [{ prompt: `Educational animated explainer video about "${topic}". Style: ${style}. Script: ${script}`.slice(0, 1500) }],
+					parameters: {
+						aspectRatio: ctx.config?.aspectRatio || "16:9",
+						personGeneration: "allow_adult"
+					}
+				})
+			}, ctx.timeoutMs);
+			const rawText = await res.text().catch(() => "");
+			if (!res.ok) return {
+				success: false,
+				errorCode: mapHttpToVideoErrorCode(res.status, rawText),
+				errorMessage: `Google Flow / Veo returned HTTP ${res.status}`
+			};
+			let data = {};
+			try {
+				data = JSON.parse(rawText);
+			} catch {}
+			const videoUrl = extractVideoUrlFromPayload(data);
+			if (videoUrl) return {
+				success: true,
+				videoUrl
+			};
+			return {
+				success: false,
+				errorCode: "UNKNOWN",
+				errorMessage: "Google Flow / Veo did not return a direct downloadable MP4 URL."
+			};
+		} catch (err) {
+			return {
+				success: false,
+				errorCode: err?.name === "AbortError" ? "RATE_LIMITED" : "UNKNOWN",
+				errorMessage: err?.name === "AbortError" ? "Google Flow request timed out" : String(err?.message || "Network error")
+			};
+		}
+	}
+};
+// server/video/plugins/video/dreamina.ts
+/**
+* Dreamina (Seedance 2.0) Video Provider Plugin
+*/
+var dreaminaPlugin = {
+	providerCode: "dreamina",
+	async generateVideo(topic, script, style, ctx) {
+		if (ctx.config?.mode === "manual") return {
+			success: false,
+			errorCode: "QUOTA_EXHAUSTED",
+			errorMessage: "Dreamina (Seedance 2.0) is in manual web-UI mode; failing over to next provider."
+		};
+		if (!ctx.apiKey) return {
+			success: false,
+			errorCode: "AUTH_FAILED",
+			errorMessage: "Dreamina (Seedance 2.0) API key is not configured."
+		};
+		try {
+			const res = await fetchWithTimeout(ctx.apiEndpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${ctx.apiKey}`
+				},
+				body: JSON.stringify({
+					model: ctx.config?.model || "seedance-2.0",
+					prompt: `Animated educational topic video: ${topic}. Style: ${style}. Narration: ${script}`.slice(0, 1500),
+					resolution: ctx.config?.resolution || "720p",
+					duration: Number(ctx.config?.durationSec || 5),
+					watermark: ctx.config?.watermark !== false
+				})
+			}, ctx.timeoutMs);
+			const rawText = await res.text().catch(() => "");
+			if (!res.ok) return {
+				success: false,
+				errorCode: mapHttpToVideoErrorCode(res.status, rawText),
+				errorMessage: `Dreamina returned HTTP ${res.status}`
+			};
+			let data = {};
+			try {
+				data = JSON.parse(rawText);
+			} catch {}
+			const videoUrl = extractVideoUrlFromPayload(data);
+			if (videoUrl) return {
+				success: true,
+				videoUrl
+			};
+			return {
+				success: false,
+				errorCode: "UNKNOWN",
+				errorMessage: "Dreamina response did not include a video URL."
+			};
+		} catch (err) {
+			return {
+				success: false,
+				errorCode: err?.name === "AbortError" ? "RATE_LIMITED" : "UNKNOWN",
+				errorMessage: err?.name === "AbortError" ? "Dreamina request timed out" : String(err?.message || "Network error")
+			};
+		}
+	}
+};
+// server/video/plugins/video/pixverse.ts
+/**
+* PixVerse Video Provider Plugin (platform.pixverse.ai)
+*/
+var pixversePlugin = {
+	providerCode: "pixverse",
+	async generateVideo(topic, script, style, ctx) {
+		if (ctx.config?.mode === "manual") return {
+			success: false,
+			errorCode: "QUOTA_EXHAUSTED",
+			errorMessage: "PixVerse is in manual web-UI mode; failing over to next provider."
+		};
+		if (!ctx.apiKey) return {
+			success: false,
+			errorCode: "AUTH_FAILED",
+			errorMessage: "PixVerse API key is not configured."
+		};
+		try {
+			const res = await fetchWithTimeout(ctx.apiEndpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"API-KEY": ctx.apiKey
+				},
+				body: JSON.stringify({
+					model: ctx.config?.model || "v3.5",
+					prompt: `Animated educational lesson on ${topic}. Style: ${style}. Script: ${script}`.slice(0, 1500),
+					aspect_ratio: ctx.config?.aspectRatio || "16:9",
+					quality: ctx.config?.resolution || "540p",
+					duration: Number(ctx.config?.durationSec || 5),
+					water_mark: ctx.config?.watermark !== false
+				})
+			}, ctx.timeoutMs);
+			const rawText = await res.text().catch(() => "");
+			if (!res.ok) return {
+				success: false,
+				errorCode: mapHttpToVideoErrorCode(res.status, rawText),
+				errorMessage: `PixVerse returned HTTP ${res.status}`
+			};
+			let data = {};
+			try {
+				data = JSON.parse(rawText);
+			} catch {}
+			const videoUrl = extractVideoUrlFromPayload(data);
+			if (videoUrl) return {
+				success: true,
+				videoUrl
+			};
+			return {
+				success: false,
+				errorCode: "UNKNOWN",
+				errorMessage: "PixVerse response did not include a video URL."
+			};
+		} catch (err) {
+			return {
+				success: false,
+				errorCode: err?.name === "AbortError" ? "RATE_LIMITED" : "UNKNOWN",
+				errorMessage: err?.name === "AbortError" ? "PixVerse request timed out" : String(err?.message || "Network error")
+			};
+		}
+	}
+};
+// server/video/plugins/video/heygen.ts
+/**
+* HeyGen Video Provider Plugin (api.heygen.com/v2/video/generate)
+*/
+var heygenPlugin = {
+	providerCode: "heygen",
+	async generateVideo(topic, script, style, ctx) {
+		if (ctx.config?.mode === "manual") return {
+			success: false,
+			errorCode: "QUOTA_EXHAUSTED",
+			errorMessage: "HeyGen is in manual web-UI mode; failing over to next provider."
+		};
+		if (!ctx.apiKey) return {
+			success: false,
+			errorCode: "AUTH_FAILED",
+			errorMessage: "HeyGen API key is not configured."
+		};
+		try {
+			const res = await fetchWithTimeout(ctx.apiEndpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"X-Api-Key": ctx.apiKey
+				},
+				body: JSON.stringify({
+					title: topic.slice(0, 120),
+					dimension: {
+						width: 1280,
+						height: 720
+					},
+					video_inputs: [{
+						character: {
+							type: "avatar",
+							avatar_id: ctx.config?.avatarId || "Angela-inTshirt-20220820",
+							avatar_style: style || "normal"
+						},
+						voice: {
+							type: "text",
+							input_text: script.slice(0, 1500),
+							voice_id: ctx.config?.voiceId || "1bd001e7e50f421d891986aad5158bc8"
+						}
+					}]
+				})
+			}, ctx.timeoutMs);
+			const rawText = await res.text().catch(() => "");
+			if (!res.ok) return {
+				success: false,
+				errorCode: mapHttpToVideoErrorCode(res.status, rawText),
+				errorMessage: `HeyGen returned HTTP ${res.status}`
+			};
+			let data = {};
+			try {
+				data = JSON.parse(rawText);
+			} catch {}
+			const videoUrl = extractVideoUrlFromPayload(data);
+			if (videoUrl) return {
+				success: true,
+				videoUrl
+			};
+			return {
+				success: false,
+				errorCode: "UNKNOWN",
+				errorMessage: "HeyGen accepted request without returning a direct video URL."
+			};
+		} catch (err) {
+			return {
+				success: false,
+				errorCode: err?.name === "AbortError" ? "RATE_LIMITED" : "UNKNOWN",
+				errorMessage: err?.name === "AbortError" ? "HeyGen request timed out" : String(err?.message || "Network error")
+			};
+		}
+	}
+};
+// server/video/plugins/video/index.ts
+var VIDEO_PLUGINS = /* @__PURE__ */ new Map([
+	[googleFlowPlugin.providerCode, googleFlowPlugin],
+	[dreaminaPlugin.providerCode, dreaminaPlugin],
+	[pixversePlugin.providerCode, pixversePlugin],
+	[heygenPlugin.providerCode, heygenPlugin]
+]);
+/**
+* Generic REST fallback plugin so any newly inserted DB provider row works immediately
+* without modifying core failover code.
+*/
+function createGenericRestPlugin(providerCode) {
+	return {
+		providerCode,
+		async generateVideo(topic, script, style, ctx) {
+			if (!ctx.apiKey) return {
+				success: false,
+				errorCode: "AUTH_FAILED",
+				errorMessage: `${providerCode} API key is not configured.`
+			};
+			try {
+				const res = await fetchWithTimeout(ctx.apiEndpoint, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${ctx.apiKey}`
+					},
+					body: JSON.stringify({
+						topic,
+						script,
+						style,
+						...ctx.config || {}
+					})
+				}, ctx.timeoutMs);
+				const rawText = await res.text().catch(() => "");
+				if (!res.ok) return {
+					success: false,
+					errorCode: mapHttpToVideoErrorCode(res.status, rawText),
+					errorMessage: `${providerCode} returned HTTP ${res.status}`
+				};
+				let data = {};
+				try {
+					data = JSON.parse(rawText);
+				} catch {}
+				const videoUrl = extractVideoUrlFromPayload(data);
+				return videoUrl ? {
+					success: true,
+					videoUrl
+				} : {
+					success: false,
+					errorCode: "UNKNOWN",
+					errorMessage: `${providerCode} did not return a video URL.`
+				};
+			} catch (err) {
+				return {
+					success: false,
+					errorCode: err?.name === "AbortError" ? "RATE_LIMITED" : "UNKNOWN",
+					errorMessage: String(err?.message || "Network error")
+				};
+			}
+		}
+	};
+}
+function getVideoProviderPlugin(providerCode) {
+	return VIDEO_PLUGINS.get(providerCode) || createGenericRestPlugin(providerCode);
+}
+// server/video/plugins/storage/cloudinary.ts
+/**
+* Cloudinary Cloud Video Storage Plugin
+* Free tier: ~25 credits/month (~25 GB storage/bandwidth), max 100 MB/file, 500 API req/hr.
+* Uploads remote provider MP4 URL directly to Cloudinary (never stores video file on EduBridge app server).
+*/
+var cloudinaryStoragePlugin = {
+	providerCode: "cloudinary",
+	async uploadVideo(sourceUrlOrPath, ctx) {
+		const cloudName = String(ctx.cloudNameOrBucket || ctx.config?.cloudName || "").trim();
+		if (!cloudName || !ctx.apiKey || !ctx.apiSecret) return {
+			success: false,
+			errorCode: "UPLOAD_FAILED",
+			errorMessage: "Cloudinary cloud_name, api_key, and api_secret must be configured in Admin → AI Video Settings."
+		};
+		const folder = String(ctx.config?.folder || "edubridge/videos").trim();
+		const timestamp = Math.floor(Date.now() / 1e3);
+		const publicId = (ctx.fileNameHint || `vid_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
+		const toSign = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${ctx.apiSecret}`;
+		const signature = crypto.createHash("sha1").update(toSign).digest("hex");
+		const form = new URLSearchParams();
+		form.set("file", sourceUrlOrPath);
+		form.set("folder", folder);
+		form.set("public_id", publicId);
+		form.set("timestamp", String(timestamp));
+		form.set("api_key", ctx.apiKey);
+		form.set("signature", signature);
+		const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/video/upload`;
+		try {
+			const res = await fetchWithTimeout(endpoint, {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: form.toString()
+			}, ctx.timeoutMs);
+			const rawText = await res.text().catch(() => "");
+			if (!res.ok) return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: `Cloudinary upload failed (HTTP ${res.status})`
+			};
+			let data = {};
+			try {
+				data = JSON.parse(rawText);
+			} catch {}
+			const secureUrl = data?.secure_url || data?.url;
+			if (typeof secureUrl === "string" && /^https?:\/\//i.test(secureUrl)) return {
+				success: true,
+				url: secureUrl
+			};
+			return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: "Cloudinary response did not contain a secure_url."
+			};
+		} catch (err) {
+			return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: err?.name === "AbortError" ? "Cloudinary upload timed out" : String(err?.message || "Upload error")
+			};
+		}
+	}
+};
+// server/video/plugins/storage/cloudflareR2.ts
+function hmacSha256(key, data) {
+	return crypto.createHmac("sha256", key).update(data, "utf8").digest();
+}
+function sha256Hex(data) {
+	return crypto.createHash("sha256").update(data).digest("hex");
+}
+/**
+* Cloudflare R2 Cloud Video Storage Plugin (S3-compatible API with AWS SigV4)
+* Free tier: 10 GB storage, ZERO egress/bandwidth fees.
+* Fetches provider MP4 in memory and streams directly via S3 PutObject (zero local disk storage).
+*/
+var cloudflareR2StoragePlugin = {
+	providerCode: "cloudflare_r2",
+	async uploadVideo(sourceUrlOrPath, ctx) {
+		const bucket = String(ctx.cloudNameOrBucket || ctx.config?.bucket || "").trim();
+		const accountId = String(ctx.config?.accountId || "").trim();
+		const publicBaseUrl = String(ctx.config?.publicBaseUrl || "").replace(/\/+$/, "");
+		if (!bucket || !accountId || !ctx.apiKey || !ctx.apiSecret) return {
+			success: false,
+			errorCode: "UPLOAD_FAILED",
+			errorMessage: "Cloudflare R2 bucket, config_json.accountId, api_key (Access Key ID), and api_secret (Secret Access Key) are required."
+		};
+		try {
+			const dlRes = await fetchWithTimeout(sourceUrlOrPath, { method: "GET" }, ctx.timeoutMs);
+			if (!dlRes.ok) return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: `Failed to fetch generated video stream (HTTP ${dlRes.status})`
+			};
+			const videoBuf = Buffer.from(await dlRes.arrayBuffer());
+			if (videoBuf.length === 0) return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: "Generated video stream was empty."
+			};
+			const objectKey = `videos/${(ctx.fileNameHint || `vid_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_")}.mp4`;
+			const host = `${accountId}.r2.cloudflarestorage.com`;
+			const canonicalUri = `/${encodeURIComponent(bucket)}/${objectKey}`;
+			const amzDate = (/* @__PURE__ */ new Date()).toISOString().replace(/[:-]|\.\d{3}/g, "");
+			const dateStamp = amzDate.slice(0, 8);
+			const region = "auto";
+			const service = "s3";
+			const payloadHash = sha256Hex(videoBuf);
+			const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
+			const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+			const canonicalRequest = [
+				"PUT",
+				canonicalUri,
+				"",
+				canonicalHeaders,
+				signedHeaders,
+				payloadHash
+			].join("\n");
+			const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+			const stringToSign = [
+				"AWS4-HMAC-SHA256",
+				amzDate,
+				credentialScope,
+				sha256Hex(canonicalRequest)
+			].join("\n");
+			const kSigning = hmacSha256(hmacSha256(hmacSha256(hmacSha256(`AWS4${ctx.apiSecret}`, dateStamp), region), service), "aws4_request");
+			const signature = crypto.createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+			const authHeader = `AWS4-HMAC-SHA256 Credential=${ctx.apiKey}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+			const putRes = await fetchWithTimeout(`https://${host}${canonicalUri}`, {
+				method: "PUT",
+				headers: {
+					Host: host,
+					"Content-Type": "video/mp4",
+					"x-amz-content-sha256": payloadHash,
+					"x-amz-date": amzDate,
+					Authorization: authHeader
+				},
+				body: videoBuf
+			}, ctx.timeoutMs);
+			if (!putRes.ok) return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: `Cloudflare R2 PutObject failed (HTTP ${putRes.status})`
+			};
+			return {
+				success: true,
+				url: publicBaseUrl ? `${publicBaseUrl}/${objectKey}` : `https://${host}${canonicalUri}`
+			};
+		} catch (err) {
+			return {
+				success: false,
+				errorCode: "UPLOAD_FAILED",
+				errorMessage: err?.name === "AbortError" ? "Cloudflare R2 upload timed out" : String(err?.message || "R2 upload error")
+			};
+		}
+	}
+};
+// server/video/plugins/storage/index.ts
+var STORAGE_PLUGINS = /* @__PURE__ */ new Map([[cloudinaryStoragePlugin.providerCode, cloudinaryStoragePlugin], [cloudflareR2StoragePlugin.providerCode, cloudflareR2StoragePlugin]]);
+function getStorageProviderPlugin(providerCode) {
+	return STORAGE_PLUGINS.get(providerCode) || null;
+}
+// server/video/videoGenerationService.ts
+/**
+* AI Video Generation Service:
+* - DB-driven multi-provider failover chain (Google Flow → Dreamina Seedance 2.0 → PixVerse → HeyGen)
+* - AES-256-GCM encrypted API keys (decrypted in memory only; never logged or exposed)
+* - Per-user daily quota control (failed attempts never consume quota) + task idempotency
+* - Background job execution with cloud upload (Cloudinary default / Cloudflare R2 fallback) + 1 retry
+* - Dual-engine MySQL & PostgreSQL support via server/db.ts
+*/
+var ALL_PROVIDERS_UNAVAILABLE_MSG = "Animation generation is temporarily unavailable. Please try again tomorrow or contact admin.";
+function nowIso$1() {
+	return (/* @__PURE__ */ new Date()).toISOString();
+}
+function todayAppDate() {
+	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+}
+function uid$1(prefix) {
+	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+}
+function safeJsonParse(raw, fallback) {
+	if (raw && typeof raw === "object") return raw;
+	if (typeof raw === "string") try {
+		return JSON.parse(raw);
+	} catch {}
+	return fallback;
+}
+function buildDefaultVideoProviders() {
+	const today = todayAppDate();
+	const now = nowIso$1();
+	return [
+		{
+			id: "avp_google_flow",
+			providerCode: "google_flow",
+			displayName: "Google Flow (Veo)",
+			apiKeyEncrypted: null,
+			hasApiKey: false,
+			apiEndpoint: "https://generativelanguage.googleapis.com",
+			priority: 1,
+			isEnabled: true,
+			dailyQuotaLimit: 10,
+			configJson: {
+				mode: "api",
+				model: "veo-2.0-generate-001",
+				aspectRatio: "16:9",
+				resolution: "720p",
+				watermark: false,
+				freeTierApiAvailable: false,
+				webUiUrl: "https://labs.google/fx/tools/flow",
+				freeTierApiNotice: "Google Flow free credits are web-UI only; programmatic Veo API requires a funded Gemini/Vertex API key or mode=\"manual\"."
+			},
+			quotaUsedToday: 0,
+			quotaResetDate: today,
+			lastUsedAt: null,
+			createdAt: now,
+			updatedAt: now
+		},
+		{
+			id: "avp_dreamina",
+			providerCode: "dreamina",
+			displayName: "Dreamina (Seedance 2.0)",
+			apiKeyEncrypted: null,
+			hasApiKey: false,
+			apiEndpoint: "https://api.dreamina.capcut.com/v1/video/generate",
+			priority: 2,
+			isEnabled: true,
+			dailyQuotaLimit: 10,
+			configJson: {
+				mode: "api",
+				model: "seedance-2.0",
+				resolution: "720p",
+				durationSec: 5,
+				watermark: true,
+				freeTierApiAvailable: false,
+				webUiUrl: "https://dreamina.capcut.com",
+				freeTierApiNotice: "Dreamina daily free credits are web-UI only; programmatic Seedance API requires a funded API key or mode=\"manual\"."
+			},
+			quotaUsedToday: 0,
+			quotaResetDate: today,
+			lastUsedAt: null,
+			createdAt: now,
+			updatedAt: now
+		},
+		{
+			id: "avp_pixverse",
+			providerCode: "pixverse",
+			displayName: "PixVerse",
+			apiKeyEncrypted: null,
+			hasApiKey: false,
+			apiEndpoint: "https://app-api.pixverse.ai/openapi/v2/video/text/generate",
+			priority: 3,
+			isEnabled: true,
+			dailyQuotaLimit: 15,
+			configJson: {
+				mode: "api",
+				model: "v3.5",
+				resolution: "540p",
+				durationSec: 5,
+				aspectRatio: "16:9",
+				watermark: true,
+				freeTierApiAvailable: false,
+				webUiUrl: "https://app.pixverse.ai",
+				freeTierApiNotice: "PixVerse daily free credits are web-UI only; platform.pixverse.ai API requires developer credits or mode=\"manual\"."
+			},
+			quotaUsedToday: 0,
+			quotaResetDate: today,
+			lastUsedAt: null,
+			createdAt: now,
+			updatedAt: now
+		},
+		{
+			id: "avp_heygen",
+			providerCode: "heygen",
+			displayName: "HeyGen",
+			apiKeyEncrypted: null,
+			hasApiKey: false,
+			apiEndpoint: "https://api.heygen.com/v2/video/generate",
+			priority: 4,
+			isEnabled: true,
+			dailyQuotaLimit: 5,
+			configJson: {
+				mode: "api",
+				avatarId: "Angela-inTshirt-20220820",
+				voiceId: "1bd001e7e50f421d891986aad5158bc8",
+				resolution: "720p",
+				watermark: true,
+				freeTierApiAvailable: false,
+				webUiUrl: "https://app.heygen.com",
+				freeTierApiNotice: "HeyGen web free plan credits cannot be used via API; programmatic API requires pay-as-you-go API credits or mode=\"manual\"."
+			},
+			quotaUsedToday: 0,
+			quotaResetDate: today,
+			lastUsedAt: null,
+			createdAt: now,
+			updatedAt: now
+		}
+	];
+}
+function buildDefaultStorageProviders() {
+	const now = nowIso$1();
+	return [{
+		id: "sp_cloudinary",
+		providerCode: "cloudinary",
+		displayName: "Cloudinary (Free ~25 Credits/mo)",
+		apiKeyEncrypted: null,
+		apiSecretEncrypted: null,
+		hasApiKey: false,
+		hasApiSecret: false,
+		cloudNameOrBucket: "",
+		isEnabled: true,
+		priority: 1,
+		configJson: {
+			folder: "edubridge/videos",
+			maxFileSizeMb: 100,
+			rateLimitPerHour: 500
+		},
+		createdAt: now,
+		updatedAt: now
+	}, {
+		id: "sp_cloudflare_r2",
+		providerCode: "cloudflare_r2",
+		displayName: "Cloudflare R2 (Free 10 GB, Zero Egress)",
+		apiKeyEncrypted: null,
+		apiSecretEncrypted: null,
+		hasApiKey: false,
+		hasApiSecret: false,
+		cloudNameOrBucket: "",
+		isEnabled: true,
+		priority: 2,
+		configJson: {
+			accountId: "",
+			publicBaseUrl: ""
+		},
+		createdAt: now,
+		updatedAt: now
+	}];
+}
+var memTablesReady = false;
+var memVideoProviders = new Map(buildDefaultVideoProviders().map((p) => [p.providerCode, p]));
+var memStorageProviders = new Map(buildDefaultStorageProviders().map((s) => [s.providerCode, s]));
+var memUsageLogs = /* @__PURE__ */ new Map();
+var memSettings = {
+	enabled: true,
+	dailyLimitPerUser: 1,
+	maxRetries: 1,
+	storageProvider: "cloudinary"
+};
+async function ensureAiVideoTables() {
+	if (memTablesReady) return;
+	if (!isDbConfigured()) {
+		memTablesReady = true;
+		return;
+	}
+	try {
+		const sql = getSql();
+		if (isMysql()) {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS ai_video_providers (
+          id VARCHAR(128) PRIMARY KEY,
+          provider_code VARCHAR(64) NOT NULL UNIQUE,
+          display_name VARCHAR(160) NOT NULL,
+          api_key TEXT DEFAULT NULL,
+          api_endpoint VARCHAR(512) NOT NULL,
+          priority INT NOT NULL DEFAULT 1,
+          is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          daily_quota_limit INT NOT NULL DEFAULT 10,
+          config_json LONGTEXT NOT NULL,
+          quota_used_today INT NOT NULL DEFAULT 0,
+          quota_reset_date VARCHAR(16) NOT NULL,
+          last_used_at VARCHAR(64) DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL,
+          INDEX idx_avp_priority (priority, is_enabled)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS storage_providers (
+          id VARCHAR(128) PRIMARY KEY,
+          provider_code VARCHAR(64) NOT NULL UNIQUE,
+          display_name VARCHAR(160) NOT NULL,
+          api_key TEXT DEFAULT NULL,
+          api_secret TEXT DEFAULT NULL,
+          cloud_name_or_bucket VARCHAR(255) DEFAULT '',
+          is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          priority INT NOT NULL DEFAULT 1,
+          config_json LONGTEXT NOT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL,
+          INDEX idx_sp_priority (priority, is_enabled)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS ai_video_usage_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          user_name VARCHAR(191) DEFAULT '',
+          task_id VARCHAR(128) DEFAULT NULL,
+          topic VARCHAR(255) DEFAULT '',
+          provider_code VARCHAR(64) DEFAULT NULL,
+          storage_provider_code VARCHAR(64) DEFAULT NULL,
+          video_url TEXT DEFAULT NULL,
+          status VARCHAR(32) NOT NULL DEFAULT 'queued',
+          error_code VARCHAR(64) DEFAULT NULL,
+          error_message TEXT DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL,
+          INDEX idx_avul_user_date (user_id, created_at),
+          INDEX idx_avul_task_status (task_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+		} else {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS ai_video_providers (
+          id VARCHAR(128) PRIMARY KEY,
+          provider_code VARCHAR(64) NOT NULL UNIQUE,
+          display_name VARCHAR(160) NOT NULL,
+          api_key TEXT DEFAULT NULL,
+          api_endpoint VARCHAR(512) NOT NULL,
+          priority INTEGER NOT NULL DEFAULT 1,
+          is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          daily_quota_limit INTEGER NOT NULL DEFAULT 10,
+          config_json TEXT NOT NULL,
+          quota_used_today INTEGER NOT NULL DEFAULT 0,
+          quota_reset_date VARCHAR(16) NOT NULL,
+          last_used_at VARCHAR(64) DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS storage_providers (
+          id VARCHAR(128) PRIMARY KEY,
+          provider_code VARCHAR(64) NOT NULL UNIQUE,
+          display_name VARCHAR(160) NOT NULL,
+          api_key TEXT DEFAULT NULL,
+          api_secret TEXT DEFAULT NULL,
+          cloud_name_or_bucket VARCHAR(255) DEFAULT '',
+          is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          priority INTEGER NOT NULL DEFAULT 1,
+          config_json TEXT NOT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS ai_video_usage_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          user_name VARCHAR(191) DEFAULT '',
+          task_id VARCHAR(128) DEFAULT NULL,
+          topic VARCHAR(255) DEFAULT '',
+          provider_code VARCHAR(64) DEFAULT NULL,
+          storage_provider_code VARCHAR(64) DEFAULT NULL,
+          video_url TEXT DEFAULT NULL,
+          status VARCHAR(32) NOT NULL DEFAULT 'queued',
+          error_code VARCHAR(64) DEFAULT NULL,
+          error_message TEXT DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+		}
+		const existingVp = await sql`SELECT COUNT(*) AS cnt FROM ai_video_providers`;
+		if (Number(existingVp?.[0]?.cnt || 0) === 0) for (const p of buildDefaultVideoProviders()) await upsertVideoProviderRow(p);
+		const existingSp = await sql`SELECT COUNT(*) AS cnt FROM storage_providers`;
+		if (Number(existingSp?.[0]?.cnt || 0) === 0) for (const s of buildDefaultStorageProviders()) await upsertStorageProviderRow(s);
+		memTablesReady = true;
+	} catch (err) {
+		console.error("[AiVideoService] Table bootstrap note:", err);
+		memTablesReady = false;
+	}
+}
+async function getAiVideoSettings() {
+	await ensureAiVideoTables();
+	if (!isDbConfigured()) return { ...memSettings };
+	try {
+		const [en, lim, ret, sp] = await Promise.all([
+			DbStorage.getConfiguration("ai_video_generation_enabled"),
+			DbStorage.getConfiguration("ai_video_daily_limit_per_user"),
+			DbStorage.getConfiguration("ai_video_max_retries"),
+			DbStorage.getConfiguration("ai_video_storage_provider")
+		]);
+		return {
+			enabled: en !== null && en !== void 0 ? Boolean(en === true || en === "true" || en === 1) : true,
+			dailyLimitPerUser: Math.max(1, parseInt(String(lim ?? 1), 10) || 1),
+			maxRetries: Math.max(0, Math.min(3, parseInt(String(ret ?? 1), 10) || 1)),
+			storageProvider: String(sp || "cloudinary").trim() || "cloudinary"
+		};
+	} catch {
+		return { ...memSettings };
+	}
+}
+async function updateAiVideoSettings(patch) {
+	const current = await getAiVideoSettings();
+	const next = {
+		enabled: patch.enabled !== void 0 ? Boolean(patch.enabled) : current.enabled,
+		dailyLimitPerUser: patch.dailyLimitPerUser !== void 0 ? Math.max(1, Math.min(50, parseInt(String(patch.dailyLimitPerUser), 10) || 1)) : current.dailyLimitPerUser,
+		maxRetries: patch.maxRetries !== void 0 ? Math.max(0, Math.min(3, parseInt(String(patch.maxRetries), 10) || 1)) : current.maxRetries,
+		storageProvider: patch.storageProvider !== void 0 ? String(patch.storageProvider).trim() || "cloudinary" : current.storageProvider
+	};
+	memSettings = next;
+	if (isDbConfigured()) await Promise.all([
+		DbStorage.setConfiguration("ai_video_generation_enabled", next.enabled),
+		DbStorage.setConfiguration("ai_video_daily_limit_per_user", next.dailyLimitPerUser),
+		DbStorage.setConfiguration("ai_video_max_retries", next.maxRetries),
+		DbStorage.setConfiguration("ai_video_storage_provider", next.storageProvider)
+	]);
+	return next;
+}
+function rowToVideoProvider(r) {
+	const today = todayAppDate();
+	const quotaUsedToday = String(r.quota_reset_date || today) === today ? Number(r.quota_used_today || 0) : 0;
+	return {
+		id: String(r.id),
+		providerCode: String(r.provider_code),
+		displayName: String(r.display_name || r.provider_code),
+		apiKeyEncrypted: r.api_key ? String(r.api_key) : null,
+		hasApiKey: Boolean(r.api_key && String(r.api_key).trim().length > 0),
+		apiEndpoint: String(r.api_endpoint || ""),
+		priority: Number(r.priority || 1),
+		isEnabled: Boolean(r.is_enabled),
+		dailyQuotaLimit: Math.max(1, Number(r.daily_quota_limit || 10)),
+		configJson: safeJsonParse(r.config_json, {}),
+		quotaUsedToday,
+		quotaResetDate: today,
+		lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
+		createdAt: String(r.created_at || nowIso$1()),
+		updatedAt: String(r.updated_at || nowIso$1())
+	};
+}
+async function upsertVideoProviderRow(p) {
+	memVideoProviders.set(p.providerCode, p);
+	if (!isDbConfigured()) return;
+	const sql = getSql();
+	const cfgStr = JSON.stringify(p.configJson || {});
+	if (isMysql()) await sql`
+      INSERT INTO ai_video_providers (
+        id, provider_code, display_name, api_key, api_endpoint, priority,
+        is_enabled, daily_quota_limit, config_json, quota_used_today,
+        quota_reset_date, last_used_at, created_at, updated_at
+      ) VALUES (
+        ${p.id}, ${p.providerCode}, ${p.displayName}, ${p.apiKeyEncrypted}, ${p.apiEndpoint},
+        ${p.priority}, ${p.isEnabled ? 1 : 0}, ${p.dailyQuotaLimit}, ${cfgStr},
+        ${p.quotaUsedToday}, ${p.quotaResetDate}, ${p.lastUsedAt}, ${p.createdAt}, ${p.updatedAt}
+      )
+      ON DUPLICATE KEY UPDATE
+        display_name = VALUES(display_name),
+        api_key = VALUES(api_key),
+        api_endpoint = VALUES(api_endpoint),
+        priority = VALUES(priority),
+        is_enabled = VALUES(is_enabled),
+        daily_quota_limit = VALUES(daily_quota_limit),
+        config_json = VALUES(config_json),
+        quota_used_today = VALUES(quota_used_today),
+        quota_reset_date = VALUES(quota_reset_date),
+        last_used_at = VALUES(last_used_at),
+        updated_at = VALUES(updated_at)
+    `;
+	else await sql`
+      INSERT INTO ai_video_providers (
+        id, provider_code, display_name, api_key, api_endpoint, priority,
+        is_enabled, daily_quota_limit, config_json, quota_used_today,
+        quota_reset_date, last_used_at, created_at, updated_at
+      ) VALUES (
+        ${p.id}, ${p.providerCode}, ${p.displayName}, ${p.apiKeyEncrypted}, ${p.apiEndpoint},
+        ${p.priority}, ${p.isEnabled}, ${p.dailyQuotaLimit}, ${cfgStr},
+        ${p.quotaUsedToday}, ${p.quotaResetDate}, ${p.lastUsedAt}, ${p.createdAt}, ${p.updatedAt}
+      )
+      ON CONFLICT (provider_code) DO UPDATE SET
+        display_name = EXCLUDED.display_name,
+        api_key = EXCLUDED.api_key,
+        api_endpoint = EXCLUDED.api_endpoint,
+        priority = EXCLUDED.priority,
+        is_enabled = EXCLUDED.is_enabled,
+        daily_quota_limit = EXCLUDED.daily_quota_limit,
+        config_json = EXCLUDED.config_json,
+        quota_used_today = EXCLUDED.quota_used_today,
+        quota_reset_date = EXCLUDED.quota_reset_date,
+        last_used_at = EXCLUDED.last_used_at,
+        updated_at = EXCLUDED.updated_at
+    `;
+}
+async function listVideoProviders() {
+	await ensureAiVideoTables();
+	const today = todayAppDate();
+	if (!isDbConfigured()) return Array.from(memVideoProviders.values()).map((p) => p.quotaResetDate !== today ? {
+		...p,
+		quotaUsedToday: 0,
+		quotaResetDate: today
+	} : p).sort((a, b) => a.priority - b.priority);
+	return (await getSql()`SELECT * FROM ai_video_providers ORDER BY priority ASC, created_at ASC`).map(rowToVideoProvider);
+}
+async function saveVideoProvider(input) {
+	await ensureAiVideoTables();
+	const code = String(input.providerCode || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+	if (!code) throw new Error("providerCode is required.");
+	const all = await listVideoProviders();
+	const existing = all.find((p) => p.providerCode === code);
+	const now = nowIso$1();
+	const today = todayAppDate();
+	let encryptedKey = existing?.apiKeyEncrypted || null;
+	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encryptedKey = encryptSecret(input.apiKey);
+	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
+	const record = {
+		id: existing?.id || uid$1("avp"),
+		providerCode: code,
+		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
+		apiKeyEncrypted: encryptedKey,
+		hasApiKey: Boolean(encryptedKey),
+		apiEndpoint: String(input.apiEndpoint ?? existing?.apiEndpoint ?? "").trim(),
+		priority: Math.max(1, parseInt(String(input.priority ?? existing?.priority ?? all.length + 1), 10) || 1),
+		isEnabled: input.isEnabled !== void 0 ? Boolean(input.isEnabled) : existing ? existing.isEnabled : true,
+		dailyQuotaLimit: Math.max(1, parseInt(String(input.dailyQuotaLimit ?? existing?.dailyQuotaLimit ?? 10), 10) || 10),
+		configJson: parsedCfg,
+		quotaUsedToday: existing?.quotaUsedToday || 0,
+		quotaResetDate: today,
+		lastUsedAt: existing?.lastUsedAt || null,
+		createdAt: existing?.createdAt || now,
+		updatedAt: now
+	};
+	await upsertVideoProviderRow(record);
+	return record;
+}
+async function resetVideoProviderQuota(providerCode) {
+	const target = (await listVideoProviders()).find((p) => p.providerCode === providerCode);
+	if (!target) return;
+	target.quotaUsedToday = 0;
+	target.quotaResetDate = todayAppDate();
+	target.updatedAt = nowIso$1();
+	await upsertVideoProviderRow(target);
+}
+function rowToStorageProvider(r) {
+	return {
+		id: String(r.id),
+		providerCode: String(r.provider_code),
+		displayName: String(r.display_name || r.provider_code),
+		apiKeyEncrypted: r.api_key ? String(r.api_key) : null,
+		apiSecretEncrypted: r.api_secret ? String(r.api_secret) : null,
+		hasApiKey: Boolean(r.api_key && String(r.api_key).trim().length > 0),
+		hasApiSecret: Boolean(r.api_secret && String(r.api_secret).trim().length > 0),
+		cloudNameOrBucket: String(r.cloud_name_or_bucket || ""),
+		isEnabled: Boolean(r.is_enabled),
+		priority: Number(r.priority || 1),
+		configJson: safeJsonParse(r.config_json, {}),
+		createdAt: String(r.created_at || nowIso$1()),
+		updatedAt: String(r.updated_at || nowIso$1())
+	};
+}
+async function upsertStorageProviderRow(s) {
+	memStorageProviders.set(s.providerCode, s);
+	if (!isDbConfigured()) return;
+	const sql = getSql();
+	const cfgStr = JSON.stringify(s.configJson || {});
+	if (isMysql()) await sql`
+      INSERT INTO storage_providers (
+        id, provider_code, display_name, api_key, api_secret,
+        cloud_name_or_bucket, is_enabled, priority, config_json, created_at, updated_at
+      ) VALUES (
+        ${s.id}, ${s.providerCode}, ${s.displayName}, ${s.apiKeyEncrypted}, ${s.apiSecretEncrypted},
+        ${s.cloudNameOrBucket}, ${s.isEnabled ? 1 : 0}, ${s.priority}, ${cfgStr}, ${s.createdAt}, ${s.updatedAt}
+      )
+      ON DUPLICATE KEY UPDATE
+        display_name = VALUES(display_name),
+        api_key = VALUES(api_key),
+        api_secret = VALUES(api_secret),
+        cloud_name_or_bucket = VALUES(cloud_name_or_bucket),
+        is_enabled = VALUES(is_enabled),
+        priority = VALUES(priority),
+        config_json = VALUES(config_json),
+        updated_at = VALUES(updated_at)
+    `;
+	else await sql`
+      INSERT INTO storage_providers (
+        id, provider_code, display_name, api_key, api_secret,
+        cloud_name_or_bucket, is_enabled, priority, config_json, created_at, updated_at
+      ) VALUES (
+        ${s.id}, ${s.providerCode}, ${s.displayName}, ${s.apiKeyEncrypted}, ${s.apiSecretEncrypted},
+        ${s.cloudNameOrBucket}, ${s.isEnabled}, ${s.priority}, ${cfgStr}, ${s.createdAt}, ${s.updatedAt}
+      )
+      ON CONFLICT (provider_code) DO UPDATE SET
+        display_name = EXCLUDED.display_name,
+        api_key = EXCLUDED.api_key,
+        api_secret = EXCLUDED.api_secret,
+        cloud_name_or_bucket = EXCLUDED.cloud_name_or_bucket,
+        is_enabled = EXCLUDED.is_enabled,
+        priority = EXCLUDED.priority,
+        config_json = EXCLUDED.config_json,
+        updated_at = EXCLUDED.updated_at
+    `;
+}
+async function listStorageProviders() {
+	await ensureAiVideoTables();
+	if (!isDbConfigured()) return Array.from(memStorageProviders.values()).sort((a, b) => a.priority - b.priority);
+	return (await getSql()`SELECT * FROM storage_providers ORDER BY priority ASC, created_at ASC`).map(rowToStorageProvider);
+}
+async function saveStorageProvider(input) {
+	await ensureAiVideoTables();
+	const code = String(input.providerCode || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+	if (!code) throw new Error("providerCode is required.");
+	const all = await listStorageProviders();
+	const existing = all.find((s) => s.providerCode === code);
+	const now = nowIso$1();
+	let encKey = existing?.apiKeyEncrypted || null;
+	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encKey = encryptSecret(input.apiKey);
+	let encSecret = existing?.apiSecretEncrypted || null;
+	if (input.apiSecret !== void 0 && input.apiSecret !== "••••••••") encSecret = encryptSecret(input.apiSecret);
+	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
+	const record = {
+		id: existing?.id || uid$1("sp"),
+		providerCode: code,
+		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
+		apiKeyEncrypted: encKey,
+		apiSecretEncrypted: encSecret,
+		hasApiKey: Boolean(encKey),
+		hasApiSecret: Boolean(encSecret),
+		cloudNameOrBucket: String(input.cloudNameOrBucket ?? existing?.cloudNameOrBucket ?? "").trim(),
+		isEnabled: input.isEnabled !== void 0 ? Boolean(input.isEnabled) : existing ? existing.isEnabled : true,
+		priority: Math.max(1, parseInt(String(input.priority ?? existing?.priority ?? all.length + 1), 10) || 1),
+		configJson: parsedCfg,
+		createdAt: existing?.createdAt || now,
+		updatedAt: now
+	};
+	await upsertStorageProviderRow(record);
+	return record;
+}
+function rowToLog(r) {
+	return {
+		id: String(r.id),
+		userId: String(r.user_id),
+		userName: String(r.user_name || ""),
+		taskId: r.task_id ? String(r.task_id) : null,
+		topic: String(r.topic || ""),
+		providerCode: r.provider_code ? String(r.provider_code) : null,
+		storageProviderCode: r.storage_provider_code ? String(r.storage_provider_code) : null,
+		videoUrl: r.video_url ? String(r.video_url) : null,
+		status: String(r.status || "queued"),
+		errorCode: r.error_code ? String(r.error_code) : null,
+		errorMessage: r.error_message ? String(r.error_message) : null,
+		createdAt: String(r.created_at || nowIso$1()),
+		updatedAt: String(r.updated_at || nowIso$1())
+	};
+}
+async function saveUsageLog(log) {
+	memUsageLogs.set(log.id, log);
+	if (!isDbConfigured()) return;
+	const sql = getSql();
+	if (isMysql()) await sql`
+      INSERT INTO ai_video_usage_logs (
+        id, user_id, user_name, task_id, topic, provider_code, storage_provider_code,
+        video_url, status, error_code, error_message, created_at, updated_at
+      ) VALUES (
+        ${log.id}, ${log.userId}, ${log.userName}, ${log.taskId}, ${log.topic},
+        ${log.providerCode}, ${log.storageProviderCode}, ${log.videoUrl},
+        ${log.status}, ${log.errorCode}, ${log.errorMessage}, ${log.createdAt}, ${log.updatedAt}
+      )
+      ON DUPLICATE KEY UPDATE
+        provider_code = VALUES(provider_code),
+        storage_provider_code = VALUES(storage_provider_code),
+        video_url = VALUES(video_url),
+        status = VALUES(status),
+        error_code = VALUES(error_code),
+        error_message = VALUES(error_message),
+        updated_at = VALUES(updated_at)
+    `;
+	else await sql`
+      INSERT INTO ai_video_usage_logs (
+        id, user_id, user_name, task_id, topic, provider_code, storage_provider_code,
+        video_url, status, error_code, error_message, created_at, updated_at
+      ) VALUES (
+        ${log.id}, ${log.userId}, ${log.userName}, ${log.taskId}, ${log.topic},
+        ${log.providerCode}, ${log.storageProviderCode}, ${log.videoUrl},
+        ${log.status}, ${log.errorCode}, ${log.errorMessage}, ${log.createdAt}, ${log.updatedAt}
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        provider_code = EXCLUDED.provider_code,
+        storage_provider_code = EXCLUDED.storage_provider_code,
+        video_url = EXCLUDED.video_url,
+        status = EXCLUDED.status,
+        error_code = EXCLUDED.error_code,
+        error_message = EXCLUDED.error_message,
+        updated_at = EXCLUDED.updated_at
+    `;
+}
+async function getUserSuccessfulGenerationsToday(userId) {
+	await ensureAiVideoTables();
+	const todayPrefix = todayAppDate();
+	if (!isDbConfigured()) {
+		let cnt = 0;
+		for (const l of memUsageLogs.values()) if (l.userId === userId && l.status === "success" && l.createdAt.startsWith(todayPrefix)) cnt++;
+		return cnt;
+	}
+	const rows = await getSql()`
+    SELECT COUNT(*) AS cnt
+    FROM ai_video_usage_logs
+    WHERE user_id = ${userId} AND status = 'success' AND created_at LIKE ${`${todayPrefix}%`}
+  `;
+	return Number(rows?.[0]?.cnt || 0);
+}
+async function getExistingTaskVideo(taskId) {
+	await ensureAiVideoTables();
+	if (!taskId) return null;
+	if (!isDbConfigured()) {
+		for (const l of memUsageLogs.values()) if (l.taskId === taskId && l.status === "success" && l.videoUrl) return l;
+		return null;
+	}
+	const rows = await getSql()`
+    SELECT * FROM ai_video_usage_logs
+    WHERE task_id = ${taskId} AND status = 'success' AND video_url IS NOT NULL
+    ORDER BY created_at DESC
+    LIMIT 1
+  `;
+	return rows.length > 0 ? rowToLog(rows[0]) : null;
+}
+async function getVideoJobById(jobId) {
+	await ensureAiVideoTables();
+	if (!isDbConfigured()) return memUsageLogs.get(jobId) || null;
+	const rows = await getSql()`SELECT * FROM ai_video_usage_logs WHERE id = ${jobId} LIMIT 1`;
+	return rows.length > 0 ? rowToLog(rows[0]) : null;
+}
+async function listVideoUsageLogs(limit = 100) {
+	await ensureAiVideoTables();
+	if (!isDbConfigured()) return Array.from(memUsageLogs.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+	return (await getSql()`
+    SELECT * FROM ai_video_usage_logs
+    ORDER BY created_at DESC
+    LIMIT ${limit}
+  `).map(rowToLog);
+}
+async function executeVideoGenerationJob(params) {
+	const settings = await getAiVideoSettings();
+	const now = nowIso$1();
+	const job = await getVideoJobById(params.jobId) || {
+		id: params.jobId,
+		userId: params.userId,
+		userName: params.userName,
+		taskId: params.taskId,
+		topic: params.topic,
+		providerCode: null,
+		storageProviderCode: settings.storageProvider,
+		videoUrl: null,
+		status: "generating",
+		errorCode: null,
+		errorMessage: null,
+		createdAt: now,
+		updatedAt: now
+	};
+	job.status = "generating";
+	job.updatedAt = nowIso$1();
+	await saveUsageLog(job);
+	let generatedSourceUrl = params.manualSourceUrl ? String(params.manualSourceUrl).trim() : null;
+	let winningProvider = null;
+	let lastErrorCode = "UNKNOWN";
+	let sawQuotaExhausted = false;
+	if (!generatedSourceUrl) {
+		const providers = (await listVideoProviders()).filter((p) => p.isEnabled);
+		const attemptedCodes = /* @__PURE__ */ new Set();
+		for (const provider of providers) {
+			if (attemptedCodes.has(provider.providerCode)) continue;
+			attemptedCodes.add(provider.providerCode);
+			if (provider.quotaUsedToday >= provider.dailyQuotaLimit) {
+				sawQuotaExhausted = true;
+				lastErrorCode = "QUOTA_EXHAUSTED";
+				await saveUsageLog({
+					id: uid$1("avul_attempt"),
+					userId: params.userId,
+					userName: params.userName,
+					taskId: params.taskId,
+					topic: params.topic,
+					providerCode: provider.providerCode,
+					storageProviderCode: settings.storageProvider,
+					videoUrl: null,
+					status: "quota_exhausted",
+					errorCode: "QUOTA_EXHAUSTED",
+					errorMessage: `${provider.displayName} daily quota (${provider.quotaUsedToday}/${provider.dailyQuotaLimit}) exhausted.`,
+					createdAt: nowIso$1(),
+					updatedAt: nowIso$1()
+				});
+				continue;
+			}
+			const plugin = getVideoProviderPlugin(provider.providerCode);
+			const decryptedKey = decryptSecret(provider.apiKeyEncrypted);
+			const genRes = await plugin.generateVideo(params.topic, params.script, params.style, {
+				apiKey: decryptedKey,
+				apiEndpoint: provider.apiEndpoint,
+				config: provider.configJson || {},
+				timeoutMs: 25e3
+			});
+			if (genRes.success && genRes.videoUrl) {
+				generatedSourceUrl = genRes.videoUrl;
+				winningProvider = provider;
+				provider.quotaUsedToday += 1;
+				provider.lastUsedAt = nowIso$1();
+				provider.updatedAt = nowIso$1();
+				await upsertVideoProviderRow(provider);
+				break;
+			}
+			const code = genRes.errorCode || "UNKNOWN";
+			lastErrorCode = code;
+			if (code === "QUOTA_EXHAUSTED" || code === "RATE_LIMITED") sawQuotaExhausted = true;
+			await saveUsageLog({
+				id: uid$1("avul_attempt"),
+				userId: params.userId,
+				userName: params.userName,
+				taskId: params.taskId,
+				topic: params.topic,
+				providerCode: provider.providerCode,
+				storageProviderCode: settings.storageProvider,
+				videoUrl: null,
+				status: code === "QUOTA_EXHAUSTED" ? "quota_exhausted" : "failed",
+				errorCode: code,
+				errorMessage: String(genRes.errorMessage || `Provider failed (${code})`).slice(0, 300),
+				createdAt: nowIso$1(),
+				updatedAt: nowIso$1()
+			});
+		}
+	}
+	if (!generatedSourceUrl) {
+		job.status = sawQuotaExhausted ? "quota_exhausted" : "failed";
+		job.errorCode = lastErrorCode;
+		job.errorMessage = ALL_PROVIDERS_UNAVAILABLE_MSG;
+		job.updatedAt = nowIso$1();
+		await saveUsageLog(job);
+		return job;
+	}
+	job.status = "uploading";
+	job.providerCode = winningProvider ? winningProvider.providerCode : "manual_upload";
+	job.updatedAt = nowIso$1();
+	await saveUsageLog(job);
+	const storageList = await listStorageProviders();
+	const activeStorage = storageList.find((s) => s.providerCode === settings.storageProvider && s.isEnabled) || storageList.find((s) => s.isEnabled);
+	let uploadedCloudUrl = null;
+	let uploadErrorMsg = "No enabled cloud storage provider configured.";
+	if (activeStorage) {
+		const storagePlugin = getStorageProviderPlugin(activeStorage.providerCode);
+		if (storagePlugin) {
+			const maxUploadAttempts = 1 + Math.max(0, settings.maxRetries);
+			for (let attempt = 1; attempt <= maxUploadAttempts; attempt++) {
+				const upRes = await storagePlugin.uploadVideo(generatedSourceUrl, {
+					apiKey: decryptSecret(activeStorage.apiKeyEncrypted),
+					apiSecret: decryptSecret(activeStorage.apiSecretEncrypted),
+					cloudNameOrBucket: activeStorage.cloudNameOrBucket,
+					config: activeStorage.configJson || {},
+					fileNameHint: `${params.taskId || "topic"}_${Date.now()}`,
+					timeoutMs: 3e4
+				});
+				if (upRes.success && upRes.url) {
+					uploadedCloudUrl = upRes.url;
+					job.storageProviderCode = activeStorage.providerCode;
+					break;
+				}
+				uploadErrorMsg = upRes.errorMessage || "Cloud storage upload failed.";
+			}
+		}
+	}
+	if (!uploadedCloudUrl) {
+		job.status = "upload_failed";
+		job.errorCode = "UPLOAD_FAILED";
+		job.errorMessage = `Video was generated but cloud upload failed: ${uploadErrorMsg}`;
+		job.updatedAt = nowIso$1();
+		await saveUsageLog(job);
+		await notifyTeacherOfVideoJob(job);
+		return job;
+	}
+	job.status = "success";
+	job.videoUrl = uploadedCloudUrl;
+	job.errorCode = null;
+	job.errorMessage = null;
+	job.updatedAt = nowIso$1();
+	await saveUsageLog(job);
+	await notifyTeacherOfVideoJob(job);
+	return job;
+}
+async function notifyTeacherOfVideoJob(job) {
+	try {
+		await DbStorage.saveActivity({
+			id: uid$1("act_vid"),
+			userId: job.userId,
+			userName: job.userName || "Educator",
+			userRole: "teacher",
+			type: "admin_action",
+			category: "AI Video Generation",
+			title: job.status === "success" ? `Animated Video Ready: ${job.topic}` : `Animated Video Upload Failed: ${job.topic}`,
+			timestamp: nowIso$1().replace("T", " ").slice(0, 19),
+			status: job.status === "success" ? "completed" : "in_progress",
+			score: job.status === "success" ? "Ready" : "Upload Failed",
+			details: job.status === "success" ? `Topic video stored on ${job.storageProviderCode} via ${job.providerCode}. Ready for students.` : job.errorMessage || "Cloud storage upload failed after retry.",
+			relativeTime: "Just now"
+		});
+	} catch {}
+}
+/**
+* Enqueues a video generation job (checks global enable, task idempotency, and per-user daily quota).
+* Returns immediately with jobId & status (runs generation + cloud upload in background).
+*/
+async function requestAnimatedVideoGeneration(params) {
+	await ensureAiVideoTables();
+	const settings = await getAiVideoSettings();
+	if (!settings.enabled) return {
+		ok: false,
+		statusCode: 403,
+		error: "AI animated video generation is currently disabled by the administrator."
+	};
+	const cleanTopic = String(params.topic || "").trim();
+	if (!cleanTopic) return {
+		ok: false,
+		statusCode: 400,
+		error: "Topic is required to generate an animated video."
+	};
+	if (params.taskId) {
+		const existing = await getExistingTaskVideo(params.taskId);
+		if (existing) return {
+			ok: true,
+			reused: true,
+			job: existing
+		};
+	}
+	if (await getUserSuccessfulGenerationsToday(params.userId) >= settings.dailyLimitPerUser) return {
+		ok: false,
+		statusCode: 429,
+		error: `Daily animation limit reached (${settings.dailyLimitPerUser} per day). Try again tomorrow.`
+	};
+	const jobId = uid$1("vjob");
+	const now = nowIso$1();
+	const initialJob = {
+		id: jobId,
+		userId: params.userId,
+		userName: params.userName || "Educator",
+		taskId: params.taskId || null,
+		topic: cleanTopic.slice(0, 255),
+		providerCode: null,
+		storageProviderCode: settings.storageProvider,
+		videoUrl: null,
+		status: "queued",
+		errorCode: null,
+		errorMessage: null,
+		createdAt: now,
+		updatedAt: now
+	};
+	await saveUsageLog(initialJob);
+	const execParams = {
+		jobId,
+		userId: params.userId,
+		userName: params.userName || "Educator",
+		taskId: params.taskId || null,
+		topic: cleanTopic,
+		script: String(params.script || `Create a clear, engaging educational explainer animation on: ${cleanTopic}`).trim(),
+		style: String(params.style || "2D Educational Animation").trim(),
+		manualSourceUrl: params.manualSourceUrl || null
+	};
+	if (params.runSynchronously) {
+		const completed = await executeVideoGenerationJob(execParams);
+		return {
+			ok: completed.status === "success",
+			job: completed,
+			error: completed.status === "success" ? void 0 : completed.errorMessage || "Animation generation is temporarily unavailable. Please try again tomorrow or contact admin."
+		};
+	}
+	setImmediate(() => {
+		executeVideoGenerationJob(execParams).catch((err) => {
+			console.error("[AiVideoService] Background job error:", err?.message || err);
+		});
+	});
+	return {
+		ok: true,
+		job: initialJob
+	};
+}
+async function getAdminAiVideoOverview() {
+	await ensureAiVideoTables();
+	const [settings, providers, storageProviders, logs] = await Promise.all([
+		getAiVideoSettings(),
+		listVideoProviders(),
+		listStorageProviders(),
+		listVideoUsageLogs(100)
+	]);
+	return {
+		settings,
+		providers: providers.map(({ apiKeyEncrypted, ...rest }) => ({
+			...rest,
+			apiKeyMasked: maskSecret(apiKeyEncrypted)
+		})),
+		storageProviders: storageProviders.map(({ apiKeyEncrypted, apiSecretEncrypted, ...rest }) => ({
+			...rest,
+			apiKeyMasked: maskSecret(apiKeyEncrypted),
+			apiSecretMasked: maskSecret(apiSecretEncrypted)
+		})),
+		logs
+	};
 }
 // server/virtualAssistantService.ts
 /**
@@ -35155,6 +36674,7 @@ async function ensureDbInitialized() {
 		await EmailService.initialize();
 		await QuotaRecoveryService.ensureTables();
 		await ensureVirtualAssistantTables();
+		await ensureAiVideoTables();
 		dbInitialized = true;
 	} catch (err) {
 		console.warn("[EduBridge DB Init Note]", err.message);
@@ -39944,6 +41464,183 @@ serverApp.put("/api/admin/assistant/unanswered/:id", authenticateToken, requireA
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to update unanswered question."
+		});
+	}
+});
+serverApp.get("/api/ai-video/quota", authenticateToken, async (req, res) => {
+	try {
+		const [settings, usedToday] = await Promise.all([getAiVideoSettings(), getUserSuccessfulGenerationsToday(String(req.user.id))]);
+		res.json({
+			success: true,
+			enabled: settings.enabled,
+			dailyLimitPerUser: settings.dailyLimitPerUser,
+			usedToday,
+			remainingToday: Math.max(0, settings.dailyLimitPerUser - usedToday),
+			storageProvider: settings.storageProvider
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load AI video quota."
+		});
+	}
+});
+serverApp.post("/api/ai-video/generate", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "").toLowerCase();
+		if (![
+			"teacher",
+			"parent",
+			"admin"
+		].includes(role)) {
+			res.status(403).json({
+				success: false,
+				error: "Only teachers, parents, and administrators can generate animated topic videos."
+			});
+			return;
+		}
+		const { taskId, topic, script, style, manualSourceUrl } = req.body || {};
+		const result = await requestAnimatedVideoGeneration({
+			userId: String(req.user.id),
+			userName: String(req.user.name || "Educator"),
+			taskId: taskId ? String(taskId) : null,
+			topic: String(topic || ""),
+			script: script ? String(script) : void 0,
+			style: style ? String(style) : void 0,
+			manualSourceUrl: manualSourceUrl ? String(manualSourceUrl) : null
+		});
+		if (!result.ok) {
+			res.status(result.statusCode || 400).json({
+				success: false,
+				error: result.error,
+				job: result.job
+			});
+			return;
+		}
+		res.status(result.reused ? 200 : 202).json({
+			success: true,
+			reused: Boolean(result.reused),
+			job: result.job
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to enqueue animated video generation."
+		});
+	}
+});
+serverApp.get("/api/ai-video/jobs/:jobId", authenticateToken, async (req, res) => {
+	try {
+		const job = await getVideoJobById(String(req.params.jobId));
+		if (!job) {
+			res.status(404).json({
+				success: false,
+				error: "Video generation job not found."
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			job
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load video job status."
+		});
+	}
+});
+serverApp.get("/api/ai-video/task/:taskId", authenticateTokenOptional, async (req, res) => {
+	try {
+		const existing = await getExistingTaskVideo(String(req.params.taskId));
+		res.json({
+			success: true,
+			hasVideo: Boolean(existing?.videoUrl),
+			videoUrl: existing?.videoUrl || null,
+			providerCode: existing?.providerCode || null,
+			storageProviderCode: existing?.storageProviderCode || null,
+			status: existing?.status || null
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load task video."
+		});
+	}
+});
+serverApp.get("/api/admin/ai-video/overview", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const overview = await getAdminAiVideoOverview();
+		res.json({
+			success: true,
+			...overview
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load AI video overview."
+		});
+	}
+});
+serverApp.put("/api/admin/ai-video/settings", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const settings = await updateAiVideoSettings(req.body || {});
+		res.json({
+			success: true,
+			settings
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update AI video settings."
+		});
+	}
+});
+serverApp.post("/api/admin/ai-video/providers", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const saved = await saveVideoProvider(req.body || {});
+		const { apiKeyEncrypted: _enc, ...safe } = saved;
+		res.json({
+			success: true,
+			provider: {
+				...safe,
+				apiKeyMasked: saved.hasApiKey ? "••••••••" : ""
+			}
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save video provider."
+		});
+	}
+});
+serverApp.post("/api/admin/ai-video/providers/:code/reset-quota", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		await resetVideoProviderQuota(String(req.params.code));
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to reset provider quota."
+		});
+	}
+});
+serverApp.post("/api/admin/ai-video/storage-providers", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const saved = await saveStorageProvider(req.body || {});
+		const { apiKeyEncrypted: _k, apiSecretEncrypted: _s, ...safe } = saved;
+		res.json({
+			success: true,
+			storageProvider: {
+				...safe,
+				apiKeyMasked: saved.hasApiKey ? "••••••••" : "",
+				apiSecretMasked: saved.hasApiSecret ? "••••••••" : ""
+			}
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save storage provider."
 		});
 	}
 });

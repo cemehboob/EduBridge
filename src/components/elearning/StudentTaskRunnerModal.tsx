@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Clock, Send, CheckCircle2, Volume2, ShieldAlert, AlertTriangle, CloudCheck, WifiOff } from 'lucide-react';
 import { apiService } from '../../services/apiService';
+import { TaskAnimatedVideoWidget } from './TaskAnimatedVideoWidget';
 import { formatLocalDateTime } from '../../utils/dateTime';
 import { sound } from '../../utils/audio';
 
@@ -576,6 +577,14 @@ export const StudentTaskRunnerModal: React.FC<StudentTaskRunnerModalProps> = ({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {task?.id && (
+                <TaskAnimatedVideoWidget
+                  mode="student"
+                  taskId={task.id}
+                  taskTitle={task.title || 'Learning Task'}
+                  subject={task.subject}
+                />
+              )}
               {assessment?.version?.instructions && (
                 <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-950">
                   <strong>Instructions:</strong> {assessment.version.instructions}

@@ -9,6 +9,19 @@ import { EmailService } from './emailService';
 import { QuestionSolverService } from '../src/services/questionSolverService';
 import { QuotaRecoveryService } from './quotaRecoveryService';
 import {
+  ensureAiVideoTables,
+  getAiVideoSettings,
+  updateAiVideoSettings,
+  saveVideoProvider,
+  resetVideoProviderQuota,
+  saveStorageProvider,
+  requestAnimatedVideoGeneration,
+  getVideoJobById,
+  getExistingTaskVideo,
+  getUserSuccessfulGenerationsToday,
+  getAdminAiVideoOverview
+} from './video/videoGenerationService';
+import {
   ensureVirtualAssistantTables,
   getVirtualAssistantConfig,
   updateVirtualAssistantConfig,
@@ -38,6 +51,7 @@ export async function ensureDbInitialized(): Promise<void> {
     await EmailService.initialize();
     await QuotaRecoveryService.ensureTables();
     await ensureVirtualAssistantTables();
+    await ensureAiVideoTables();
     dbInitialized = true;
   } catch (err: any) {
     console.warn('[EduBridge DB Init Note]', err.message);
@@ -4755,6 +4769,144 @@ serverApp.put('/api/admin/assistant/unanswered/:id', authenticateToken, requireA
     res.json({ success: true });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to update unanswered question.' });
+  }
+});
+
+// ============================================================================
+// AI VIDEO GENERATION PROVIDER CHAIN, QUOTA CONTROL & CLOUD STORAGE
+// ============================================================================
+
+serverApp.get('/api/ai-video/quota', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [settings, usedToday] = await Promise.all([
+      getAiVideoSettings(),
+      getUserSuccessfulGenerationsToday(String(req.user!.id))
+    ]);
+    res.json({
+      success: true,
+      enabled: settings.enabled,
+      dailyLimitPerUser: settings.dailyLimitPerUser,
+      usedToday,
+      remainingToday: Math.max(0, settings.dailyLimitPerUser - usedToday),
+      storageProvider: settings.storageProvider
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load AI video quota.' });
+  }
+});
+
+serverApp.post('/api/ai-video/generate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (!['teacher', 'parent', 'admin'].includes(role)) {
+      res.status(403).json({ success: false, error: 'Only teachers, parents, and administrators can generate animated topic videos.' });
+      return;
+    }
+    const { taskId, topic, script, style, manualSourceUrl } = req.body || {};
+    const result = await requestAnimatedVideoGeneration({
+      userId: String(req.user!.id),
+      userName: String(req.user!.name || 'Educator'),
+      taskId: taskId ? String(taskId) : null,
+      topic: String(topic || ''),
+      script: script ? String(script) : undefined,
+      style: style ? String(style) : undefined,
+      manualSourceUrl: manualSourceUrl ? String(manualSourceUrl) : null
+    });
+    if (!result.ok) {
+      res.status(result.statusCode || 400).json({ success: false, error: result.error, job: result.job });
+      return;
+    }
+    res.status(result.reused ? 200 : 202).json({
+      success: true,
+      reused: Boolean(result.reused),
+      job: result.job
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to enqueue animated video generation.' });
+  }
+});
+
+serverApp.get('/api/ai-video/jobs/:jobId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const job = await getVideoJobById(String(req.params.jobId));
+    if (!job) {
+      res.status(404).json({ success: false, error: 'Video generation job not found.' });
+      return;
+    }
+    res.json({ success: true, job });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load video job status.' });
+  }
+});
+
+serverApp.get('/api/ai-video/task/:taskId', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const existing = await getExistingTaskVideo(String(req.params.taskId));
+    res.json({
+      success: true,
+      hasVideo: Boolean(existing?.videoUrl),
+      videoUrl: existing?.videoUrl || null,
+      providerCode: existing?.providerCode || null,
+      storageProviderCode: existing?.storageProviderCode || null,
+      status: existing?.status || null
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load task video.' });
+  }
+});
+
+// Admin-only AI Video Providers, Settings & Cloud Storage Controls
+serverApp.get('/api/admin/ai-video/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const overview = await getAdminAiVideoOverview();
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load AI video overview.' });
+  }
+});
+
+serverApp.put('/api/admin/ai-video/settings', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await updateAiVideoSettings(req.body || {});
+    res.json({ success: true, settings });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update AI video settings.' });
+  }
+});
+
+serverApp.post('/api/admin/ai-video/providers', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const saved = await saveVideoProvider(req.body || {});
+    const { apiKeyEncrypted: _enc, ...safe } = saved;
+    res.json({ success: true, provider: { ...safe, apiKeyMasked: saved.hasApiKey ? '••••••••' : '' } });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save video provider.' });
+  }
+});
+
+serverApp.post('/api/admin/ai-video/providers/:code/reset-quota', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await resetVideoProviderQuota(String(req.params.code));
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to reset provider quota.' });
+  }
+});
+
+serverApp.post('/api/admin/ai-video/storage-providers', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const saved = await saveStorageProvider(req.body || {});
+    const { apiKeyEncrypted: _k, apiSecretEncrypted: _s, ...safe } = saved;
+    res.json({
+      success: true,
+      storageProvider: {
+        ...safe,
+        apiKeyMasked: saved.hasApiKey ? '••••••••' : '',
+        apiSecretMasked: saved.hasApiSecret ? '••••••••' : ''
+      }
+    });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save storage provider.' });
   }
 });
 

@@ -25,6 +25,7 @@ import { formatLocalDateTime } from '../../utils/dateTime';
 import { sound } from '../../utils/audio';
 import { CentralizedTaskWidget } from './CentralizedTaskWidget';
 import { StudentTaskRunnerModal } from './StudentTaskRunnerModal';
+import { TaskAnimatedVideoWidget } from './TaskAnimatedVideoWidget';
 import { AnalyticsExportPanel } from './AnalyticsExportPanel';
 import { SmartAssessmentBuilder } from './SmartAssessmentBuilder';
 import { ComprehensiveEvaluationModal } from './ComprehensiveEvaluationModal';
@@ -1007,6 +1008,12 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
 
           {selectedTaskForEval && (
             <div className="bg-white rounded-3xl p-6 border border-indigo-200 space-y-4">
+              <TaskAnimatedVideoWidget
+                mode="educator"
+                taskId={selectedTaskForEval.id}
+                taskTitle={selectedTaskForEval.title}
+                subject={selectedTaskForEval.subject}
+              />
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <h4 className="font-black text-slate-900 text-base">
                   Submissions for: {selectedTaskForEval.title} ({taskSubmissions.length})
