@@ -609,13 +609,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     // Request Registration OTP from server
     try {
-      await apiService.auth.requestRegistrationOtp(newUser);
+      const otpRes: any = await apiService.auth.requestRegistrationOtp(newUser);
       sound.playSuccess();
       setRegStep('otp');
       setResendCooldown(60);
-      setEmailDeliveryNotice(
-        `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your email inbox and enter the code below.`
-      );
+      if (otpRes?.deliveryStatus === 'failed') {
+        setEmailDeliveryNotice(
+          otpRes.message ||
+            `SMTP email delivery to ${cleanEmail} failed. Please ask the administrator to verify SMTP settings in Admin → SMTP & Email.`
+        );
+      } else {
+        setEmailDeliveryNotice(
+          otpRes?.message ||
+            `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your email inbox (and spam folder) and enter the code below.`
+        );
+      }
       setRegOtpCode('');
     } catch (err: any) {
       sound.playError();

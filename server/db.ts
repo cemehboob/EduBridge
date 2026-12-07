@@ -3163,11 +3163,20 @@ export const DbStorage = {
   saveSmtpConfig: async (config: any): Promise<void> => {
     if (!isDbConfigured()) return;
     const sql = getSql();
-    await sql`
-      INSERT INTO smtp_config (id, config_json)
-      VALUES (1, ${JSON.stringify(config)})
-      ON CONFLICT (id) DO UPDATE SET config_json = ${JSON.stringify(config)}
-    `;
+    const jsonStr = JSON.stringify(config);
+    if (isMysql()) {
+      await sql`
+        INSERT INTO smtp_config (id, config_json)
+        VALUES (1, ${jsonStr})
+        ON DUPLICATE KEY UPDATE config_json = VALUES(config_json)
+      `;
+    } else {
+      await sql`
+        INSERT INTO smtp_config (id, config_json)
+        VALUES (1, ${jsonStr})
+        ON CONFLICT (id) DO UPDATE SET config_json = ${jsonStr}
+      `;
+    }
   },
 
   // --- Email Logs ---

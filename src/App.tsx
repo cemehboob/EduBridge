@@ -1184,15 +1184,10 @@ export default function App() {
   };
 
   const handleAddUser = async (newUser: UserAccount) => {
-    let savedUser = newUser;
-    try {
-      // Create user directly at the Prisma Postgres database level
-      savedUser = await apiService.users.create(newUser);
-    } catch (err: any) {
-      console.warn('[User DB Creation Fallback]', err.message);
-    }
+    // Authoritatively persist user directly in the database (do not silently swallow DB failures)
+    const savedUser = await apiService.users.create(newUser);
 
-    const updated = [savedUser, ...users.filter((u) => u.id !== newUser.id)];
+    const updated = [savedUser, ...users.filter((u) => u.id !== savedUser.id && u.id !== newUser.id)];
     setUsers(updated);
     StorageService.saveUsers(updated);
 

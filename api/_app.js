@@ -19681,11 +19681,18 @@ var DbStorage = {
 	},
 	saveSmtpConfig: async (config) => {
 		if (!isDbConfigured()) return;
-		await getSql()`
-      INSERT INTO smtp_config (id, config_json)
-      VALUES (1, ${JSON.stringify(config)})
-      ON CONFLICT (id) DO UPDATE SET config_json = ${JSON.stringify(config)}
-    `;
+		const sql = getSql();
+		const jsonStr = JSON.stringify(config);
+		if (isMysql()) await sql`
+        INSERT INTO smtp_config (id, config_json)
+        VALUES (1, ${jsonStr})
+        ON DUPLICATE KEY UPDATE config_json = VALUES(config_json)
+      `;
+		else await sql`
+        INSERT INTO smtp_config (id, config_json)
+        VALUES (1, ${jsonStr})
+        ON CONFLICT (id) DO UPDATE SET config_json = ${jsonStr}
+      `;
 	},
 	appendEmailLog: async (log) => {
 		if (!isDbConfigured()) return;
@@ -21868,11 +21875,11 @@ var EmailService = class {
 		return {
 			...config,
 			authUser: config.auth.user,
-			authPass: config.auth.pass ? "••••••••" : "••••••••",
-			active: true,
+			authPass: config.auth.pass ? "••••••••" : "",
+			active: config.isConfigured !== false,
 			auth: {
 				user: config.auth.user,
-				pass: config.auth.pass ? "••••••••" : "••••••••"
+				pass: config.auth.pass ? "••••••••" : ""
 			}
 		};
 	}
@@ -21904,17 +21911,28 @@ var EmailService = class {
 		return this.getConfig();
 	}
 	static async saveConfigAsync(updates) {
+		if (isDbConfigured()) await this.syncFromDb();
 		const current = this.readConfig();
 		const pass = updates.authPass || updates.auth?.pass;
 		const user = updates.authUser !== void 0 ? updates.authUser : updates.auth?.user !== void 0 ? updates.auth.user : current.auth.user;
+		const resolvedPort = Number(updates.port ?? current.port ?? 587) || 587;
+		const resolvedEncryption = updates.encryption || current.encryption || (resolvedPort === 465 ? "SSL/TLS" : "STARTTLS");
+		const resolvedSecure = resolvedEncryption === "SSL/TLS" || resolvedPort === 465;
+		const resolvedConfigured = updates.active !== void 0 ? Boolean(updates.active) : true;
 		const newConfig = {
 			...current,
 			...updates,
+			host: String(updates.host ?? current.host ?? "").trim(),
+			port: resolvedPort,
+			encryption: resolvedEncryption,
+			secure: resolvedSecure,
+			fromEmail: String(updates.fromEmail ?? current.fromEmail ?? "").trim(),
+			fromName: String(updates.fromName ?? current.fromName ?? "EduBridge Learning & Exam Portal").trim(),
 			auth: {
-				user,
-				pass: pass && pass !== "••••••••" ? pass : current.auth.pass
+				user: String(user || "").trim(),
+				pass: pass && pass !== "••••••••" ? String(pass) : current.auth.pass
 			},
-			isConfigured: true
+			isConfigured: resolvedConfigured
 		};
 		this.inMemoryConfig = newConfig;
 		if (isDbConfigured()) await DbStorage.saveSmtpConfig(newConfig);
@@ -21955,10 +21973,11 @@ var EmailService = class {
 	*/
 	static async executeSmtpSend(config, options) {
 		return new Promise((resolve, reject) => {
-			const timeoutMs = (config.timeoutSec || 10) * 1e3;
+			const timeoutMs = (config.timeoutSec || 15) * 1e3;
 			const cleanHost = (config.host || "").trim();
 			const cleanUser = (config.auth?.user || "").trim();
-			const cleanPass = (config.auth?.pass || "").replace(/\s+/g, "");
+			const cleanPass = cleanHost.toLowerCase().includes("gmail.com") || cleanHost.toLowerCase().includes("google") ? (config.auth?.pass || "").replace(/\s+/g, "") : (config.auth?.pass || "").trim();
+			const senderDomain = (config.fromEmail || cleanUser || "").split("@")[1]?.trim() || "helpandeducate.com";
 			let socket;
 			let buffer = "";
 			let stage = "CONNECT";
@@ -21993,7 +22012,7 @@ var EmailService = class {
 					if (stage === "CONNECT") {
 						if (code !== 220) throw new Error(`Unexpected greeting: ${responseLine}`);
 						stage = "EHLO";
-						sendCommand(`EHLO ${net.isIP(cleanHost) ? `[${cleanHost}]` : "edubridge.portal"}`);
+						sendCommand(`EHLO ${net.isIP(cleanHost) ? `[${cleanHost}]` : senderDomain}`);
 					} else if (stage === "EHLO") {
 						if (code !== 250) throw new Error(`EHLO rejected: ${responseLine}`);
 						if (config.encryption === "STARTTLS" && !("encrypted" in socket && socket.encrypted)) {
@@ -22012,7 +22031,7 @@ var EmailService = class {
 							socket = tlsSocket;
 							tlsSocket.on("data", onDataReceived);
 							stage = "EHLO_POST_TLS";
-							sendCommand(`EHLO ${net.isIP(cleanHost) ? `[${cleanHost}]` : "edubridge.portal"}`);
+							sendCommand(`EHLO ${net.isIP(cleanHost) ? `[${cleanHost}]` : senderDomain}`);
 						});
 						tlsSocket.on("error", (err) => {
 							clearTimeout(timer);
@@ -22053,7 +22072,7 @@ var EmailService = class {
 							`To: <${options.to}>`,
 							`Subject: ${options.subject}`,
 							`Date: ${(/* @__PURE__ */ new Date()).toUTCString()}`,
-							`Message-ID: <${Date.now()}.${crypto.randomUUID()}@edubridge>`,
+							`Message-ID: <${Date.now()}.${crypto.randomUUID()}@${senderDomain}>`,
 							`MIME-Version: 1.0`,
 							`Content-Type: multipart/alternative; boundary="${boundary}"`,
 							"",
@@ -22130,10 +22149,17 @@ var EmailService = class {
 	*/
 	static async sendMail(options) {
 		const startTime = Date.now();
+		if (isDbConfigured()) await this.syncFromDb();
 		const config = this.readConfig();
-		const providerStr = `${config.host}:${config.port} (${config.encryption})`;
-		if (Boolean(config.host && config.fromEmail && (config.auth.user ? Boolean(config.auth.pass) : true)) && !process.env.EDUBRIDGE_FORCE_SIMULATE_SMTP) try {
-			const res = await this.executeSmtpSend(config, options);
+		const resolvedPort = Number(config.port) || (config.encryption === "SSL/TLS" ? 465 : 587);
+		const effectiveConfig = {
+			...config,
+			port: resolvedPort,
+			secure: config.secure || config.encryption === "SSL/TLS" || resolvedPort === 465
+		};
+		const providerStr = `${effectiveConfig.host}:${effectiveConfig.port} (${effectiveConfig.encryption})`;
+		if (Boolean(effectiveConfig.isConfigured !== false && effectiveConfig.host && effectiveConfig.fromEmail && (effectiveConfig.auth?.user ? Boolean(effectiveConfig.auth?.pass) : true)) && !process.env.EDUBRIDGE_FORCE_SIMULATE_SMTP) try {
+			const res = await this.executeSmtpSend(effectiveConfig, options);
 			this.appendLog({
 				id: `mail_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
 				timestamp: (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19),
@@ -22381,7 +22407,26 @@ var EmailService = class {
 	* Directly exercises the live SMTP handshake and returns verified delivery or real error diagnostics.
 	*/
 	static async sendTestEmail(recipientEmail, testConfig) {
-		const config = testConfig || this.readConfig();
+		if (isDbConfigured()) await this.syncFromDb();
+		const stored = this.readConfig();
+		const overridePass = testConfig?.authPass || testConfig?.auth?.pass;
+		const overrideUser = testConfig?.authUser !== void 0 ? testConfig.authUser : testConfig?.auth?.user;
+		const resolvedPort = Number(testConfig?.port ?? stored.port ?? 587) || 587;
+		const resolvedEncryption = testConfig?.encryption || stored.encryption || (resolvedPort === 465 ? "SSL/TLS" : "STARTTLS");
+		const config = {
+			...stored,
+			...testConfig || {},
+			host: String(testConfig?.host ?? stored.host ?? "").trim(),
+			port: resolvedPort,
+			encryption: resolvedEncryption,
+			secure: resolvedEncryption === "SSL/TLS" || resolvedPort === 465,
+			fromEmail: String(testConfig?.fromEmail ?? stored.fromEmail ?? "").trim(),
+			fromName: String(testConfig?.fromName ?? stored.fromName ?? "EduBridge Learning & Exam Portal").trim(),
+			auth: {
+				user: String(overrideUser !== void 0 ? overrideUser : stored.auth?.user || "").trim(),
+				pass: overridePass && overridePass !== "••••••••" ? String(overridePass) : stored.auth?.pass || ""
+			}
+		};
 		const startTime = Date.now();
 		const subject = `EduBridge SMTP Integration Test - ${(/* @__PURE__ */ new Date()).toLocaleTimeString()}`;
 		const text = `Hello Administrator,\n\nThis is an automated test message from the EduBridge Central Administrator Cluster.\n\nSMTP Host: ${config.host}:${config.port}\nEncryption: ${config.encryption}\nSender: ${config.fromEmail}\nTimestamp: ${(/* @__PURE__ */ new Date()).toISOString()}\n\nIf you received this email, your SMTP integration is correctly configured and operational.`;
@@ -22399,6 +22444,7 @@ var EmailService = class {
         </div>
       </div>
     `;
+		const isGoogleTestHost = (config.host || "").toLowerCase().includes("gmail.com") || (config.host || "").toLowerCase().includes("google");
 		const cleanConfig = {
 			...config,
 			host: (config.host || "").trim(),
@@ -22406,7 +22452,7 @@ var EmailService = class {
 			fromName: (config.fromName || "").trim(),
 			auth: {
 				user: (config.auth?.user || "").trim(),
-				pass: (config.auth?.pass || "").replace(/\s+/g, "")
+				pass: isGoogleTestHost ? (config.auth?.pass || "").replace(/\s+/g, "") : (config.auth?.pass || "").trim()
 			}
 		};
 		try {
@@ -35934,13 +35980,15 @@ serverApp.post("/api/auth/register/request-otp", async (req, res) => {
 			});
 			return;
 		}
-		const emailSent = await EmailService.sendRegistrationOtp(cleanEmail, cleanName, otp);
+		const emailResult = await EmailService.sendRegistrationOtp(cleanEmail, cleanName, otp);
+		const wasDelivered = emailResult?.status === "DELIVERED";
 		res.json({
 			success: true,
-			message: `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your inbox and enter the code to complete registration.`,
+			message: wasDelivered ? `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your inbox (and spam folder) and enter the code to complete registration.` : `Verification code generated, but live SMTP email delivery to ${cleanEmail} could not be completed (${emailResult?.info || "check SMTP settings in Admin → SMTP & Email"}).`,
 			email: cleanEmail,
 			expiresInSeconds: 600,
-			deliveryStatus: emailSent ? "dispatched" : "simulated"
+			deliveryStatus: wasDelivered ? "dispatched" : "failed",
+			smtpInfo: emailResult?.info || null
 		});
 	} catch (err) {
 		res.status(500).json({

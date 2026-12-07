@@ -1042,14 +1042,18 @@ serverApp.post('/api/auth/register/request-otp', async (req: Request, res: Respo
       return;
     }
 
-    const emailSent = await EmailService.sendRegistrationOtp(cleanEmail, cleanName, otp);
+    const emailResult = await EmailService.sendRegistrationOtp(cleanEmail, cleanName, otp);
+    const wasDelivered = emailResult?.status === 'DELIVERED';
 
     res.json({
       success: true,
-      message: `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your inbox and enter the code to complete registration.`,
+      message: wasDelivered
+        ? `A 6-digit verification code has been dispatched to ${cleanEmail}. Please check your inbox (and spam folder) and enter the code to complete registration.`
+        : `Verification code generated, but live SMTP email delivery to ${cleanEmail} could not be completed (${emailResult?.info || 'check SMTP settings in Admin → SMTP & Email'}).`,
       email: cleanEmail,
       expiresInSeconds: 600,
-      deliveryStatus: emailSent ? 'dispatched' : 'simulated'
+      deliveryStatus: wasDelivered ? 'dispatched' : 'failed',
+      smtpInfo: emailResult?.info || null
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message || 'Failed to dispatch registration OTP.' });
