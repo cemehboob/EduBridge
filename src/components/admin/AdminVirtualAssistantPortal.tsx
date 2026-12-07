@@ -56,6 +56,15 @@ export const AdminVirtualAssistantPortal: React.FC = () => {
   const [fbRoleFilter, setFbRoleFilter] = useState<string>('all');
   const [fbStatusFilter, setFbStatusFilter] = useState<string>('all');
 
+  // Unanswered questions filters & review workflow state
+  const [unansSearch, setUnansSearch] = useState<string>('');
+  const [unansRoleFilter, setUnansRoleFilter] = useState<string>('all');
+  const [unansModuleFilter, setUnansModuleFilter] = useState<string>('all');
+  const [unansReasonFilter, setUnansReasonFilter] = useState<string>('all');
+  const [unansStatusFilter, setUnansStatusFilter] = useState<string>('all');
+  const [linkedDocDrafts, setLinkedDocDrafts] = useState<Record<string, string>>({});
+  const [resolutionNoteDrafts, setResolutionNoteDrafts] = useState<Record<string, string>>({});
+
   const showMsg = (type: 'ok' | 'err', text: string) => {
     setNotice({ type, text });
     setTimeout(() => setNotice(null), 4500);
@@ -219,6 +228,32 @@ export const AdminVirtualAssistantPortal: React.FC = () => {
   const filteredFeedback = feedback.filter(f => {
     if (fbRoleFilter !== 'all' && f.userRole !== fbRoleFilter) return false;
     if (fbStatusFilter !== 'all' && f.reviewStatus !== fbStatusFilter) return false;
+    return true;
+  });
+
+  const unansweredModules = Array.from(new Set(unanswered.map(u => String(u.moduleName || 'General')))).sort();
+  const repeatedQuestionCounts: Record<string, number> = {};
+  for (const u of unanswered) {
+    const key = String(u.questionText || '').trim().toLowerCase();
+    if (key) repeatedQuestionCounts[key] = (repeatedQuestionCounts[key] || 0) + 1;
+  }
+
+  const filteredUnanswered = unanswered.filter(u => {
+    if (unansRoleFilter !== 'all' && u.userRole !== unansRoleFilter) return false;
+    if (unansModuleFilter !== 'all' && String(u.moduleName || 'General') !== unansModuleFilter) return false;
+    if (unansReasonFilter !== 'all' && String(u.reasonCategory || 'NO_RELEVANT_KNOWLEDGE') !== unansReasonFilter) return false;
+    if (unansStatusFilter !== 'all') {
+      if (unansStatusFilter === 'open') {
+        if (u.reviewStatus !== 'open' && u.reviewStatus !== 'pending') return false;
+      } else if (u.reviewStatus !== unansStatusFilter) {
+        return false;
+      }
+    }
+    if (unansSearch.trim()) {
+      const q = unansSearch.trim().toLowerCase();
+      const hay = `${u.questionText || ''} ${u.moduleName || ''} ${u.reasonCategory || ''} ${u.resolutionNote || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
@@ -862,40 +897,234 @@ export const AdminVirtualAssistantPortal: React.FC = () => {
 
       {/* 5. UNANSWERED QUESTIONS */}
       {subTab === 'unanswered' && (
-        <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-3">
-          <div className="font-extrabold text-sm text-slate-900">Unanswered & Low-Confidence Questions</div>
-          {unanswered.length === 0 ? (
-            <div className="text-xs text-slate-500 py-6 text-center">No unanswered questions logged yet.</div>
-          ) : (
-            <div className="space-y-2.5">
-              {unanswered.map(u => (
-                <div key={u.id} className="rounded-2xl p-3.5 border border-slate-200 bg-slate-50/70 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-900">{u.questionText}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold uppercase">
-                      {u.userRole} · {u.moduleName}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500">Status: <strong>{u.reviewStatus}</strong></span>
-                    {u.reviewStatus !== 'resolved' && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await apiService.virtualAssistant.admin.resolveUnanswered(u.id, 'resolved', 'Addressed in EduBridge knowledge base');
-                          showMsg('ok', 'Marked unanswered question as resolved.');
-                          loadOverview();
-                        }}
-                        className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        Mark Resolved
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+        <div className="space-y-4">
+          {/* Summary Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="bg-white rounded-2xl p-4 border border-slate-200">
+              <div className="text-[11px] font-bold text-slate-500 uppercase">Total Logged</div>
+              <div className="text-2xl font-extrabold text-slate-900 mt-1">{unanswered.length}</div>
             </div>
-          )}
+            <div className="bg-white rounded-2xl p-4 border border-slate-200">
+              <div className="text-[11px] font-bold text-slate-500 uppercase">Open / Pending</div>
+              <div className="text-2xl font-extrabold text-rose-600 mt-1">
+                {unanswered.filter(u => u.reviewStatus === 'open' || u.reviewStatus === 'pending').length}
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-slate-200">
+              <div className="text-[11px] font-bold text-slate-500 uppercase">Repeated Questions</div>
+              <div className="text-2xl font-extrabold text-amber-600 mt-1">
+                {Object.values(repeatedQuestionCounts).filter(c => c > 1).length}
+              </div>
+            </div>
+            <div className="bg-white rounded-2xl p-4 border border-slate-200">
+              <div className="text-[11px] font-bold text-slate-500 uppercase">Resolved</div>
+              <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+                {unanswered.filter(u => u.reviewStatus === 'resolved').length}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl p-5 border border-slate-200 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-extrabold text-sm text-slate-900">Unanswered & Low-Confidence Questions</div>
+                <div className="text-[11px] text-slate-500">
+                  Logged automatically whenever Bridgie returns the controlled fallback message. Internal reason codes are visible only to Admins.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSubTab('knowledge')}
+                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-bold border border-indigo-200 transition cursor-pointer"
+              >
+                Open Knowledge Base & Re-Index
+              </button>
+            </div>
+
+            {/* Search & Filters */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+              <input
+                type="text"
+                value={unansSearch}
+                onChange={e => setUnansSearch(e.target.value)}
+                placeholder="Search question, module, notes..."
+                className="rounded-xl border border-slate-300 px-3 py-1.5"
+              />
+              <select
+                value={unansRoleFilter}
+                onChange={e => setUnansRoleFilter(e.target.value)}
+                className="rounded-xl border border-slate-300 px-2.5 py-1.5"
+              >
+                <option value="all">All Roles</option>
+                <option value="public">Public</option>
+                <option value="student">Student</option>
+                <option value="parent">Parent</option>
+                <option value="teacher">Teacher</option>
+                <option value="admin">Admin</option>
+              </select>
+              <select
+                value={unansModuleFilter}
+                onChange={e => setUnansModuleFilter(e.target.value)}
+                className="rounded-xl border border-slate-300 px-2.5 py-1.5"
+              >
+                <option value="all">All Modules</option>
+                {unansweredModules.map(mod => (
+                  <option key={mod} value={mod}>{mod}</option>
+                ))}
+              </select>
+              <select
+                value={unansReasonFilter}
+                onChange={e => setUnansReasonFilter(e.target.value)}
+                className="rounded-xl border border-slate-300 px-2.5 py-1.5"
+              >
+                <option value="all">All Reason Categories</option>
+                <option value="NO_RELEVANT_KNOWLEDGE">No Relevant Knowledge</option>
+                <option value="INSUFFICIENT_KNOWLEDGE">Insufficient Knowledge</option>
+                <option value="LOW_CONFIDENCE">Low Confidence</option>
+                <option value="CONFLICTING_DOCUMENTATION">Conflicting Documentation</option>
+                <option value="OUTDATED_DOCUMENTATION">Outdated Documentation</option>
+                <option value="KNOWLEDGE_BASE_UNAVAILABLE">KB Unavailable</option>
+                <option value="AI_SERVICE_UNAVAILABLE">AI Service Unavailable</option>
+                <option value="TECHNICAL_ERROR">Technical Error</option>
+              </select>
+              <select
+                value={unansStatusFilter}
+                onChange={e => setUnansStatusFilter(e.target.value)}
+                className="rounded-xl border border-slate-300 px-2.5 py-1.5"
+              >
+                <option value="all">All Statuses</option>
+                <option value="open">Open / Pending</option>
+                <option value="reviewed">Reviewed</option>
+                <option value="in_progress">In Progress</option>
+                <option value="resolved">Resolved</option>
+              </select>
+            </div>
+
+            {filteredUnanswered.length === 0 ? (
+              <div className="text-xs text-slate-500 py-6 text-center">No unanswered questions match the current filters.</div>
+            ) : (
+              <div className="space-y-3">
+                {filteredUnanswered.map(u => {
+                  const repeatCount = repeatedQuestionCounts[String(u.questionText || '').trim().toLowerCase()] || 1;
+                  const currentLinkedDoc = linkedDocDrafts[u.id] !== undefined ? linkedDocDrafts[u.id] : (u.linkedDocumentId || '');
+                  const currentNote = resolutionNoteDrafts[u.id] !== undefined ? resolutionNoteDrafts[u.id] : (u.resolutionNote || '');
+                  return (
+                    <div key={u.id} className="rounded-2xl p-4 border border-slate-200 bg-slate-50/70 space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="font-bold text-slate-900 text-sm">{u.questionText}</div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold uppercase">
+                              {u.userRole} · {u.moduleName || 'General'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                              {u.reasonCategory || 'NO_RELEVANT_KNOWLEDGE'}
+                            </span>
+                            {u.retrievalStatus && (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-semibold">
+                                Retrieval: {u.retrievalStatus}
+                              </span>
+                            )}
+                            {repeatCount > 1 && (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">
+                                Asked {repeatCount}×
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-slate-400 shrink-0">
+                          {String(u.createdAt || '').slice(0, 16).replace('T', ' ')}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
+                        <select
+                          value={currentLinkedDoc}
+                          onChange={e => setLinkedDocDrafts(prev => ({ ...prev, [u.id]: e.target.value }))}
+                          className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="">Associate Knowledge Document (Optional)...</option>
+                          {documents.map(doc => (
+                            <option key={doc.id} value={doc.id}>
+                              {doc.docName} ({doc.moduleName})
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={currentNote}
+                          onChange={e => setResolutionNoteDrafts(prev => ({ ...prev, [u.id]: e.target.value }))}
+                          placeholder="Admin resolution / documentation note..."
+                          className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+                        <div className="text-[11px] text-slate-600">
+                          Status:{' '}
+                          <span className={`font-extrabold uppercase ${
+                            u.reviewStatus === 'resolved'
+                              ? 'text-emerald-700'
+                              : u.reviewStatus === 'in_progress'
+                              ? 'text-amber-700'
+                              : u.reviewStatus === 'reviewed'
+                              ? 'text-indigo-700'
+                              : 'text-rose-700'
+                          }`}>
+                            {String(u.reviewStatus || 'pending').replace('_', ' ')}
+                          </span>
+                          {u.linkedDocumentId && (
+                            <span className="ml-2 text-slate-500">
+                              · Linked Doc: <strong>{documents.find(d => d.id === u.linkedDocumentId)?.docName || u.linkedDocumentId}</strong>
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewDoc(prev => ({
+                                ...prev,
+                                moduleName: u.moduleName || 'Supplementary Guide',
+                                docName: prev.docName || `FAQ: ${String(u.questionText || '').slice(0, 48)}`
+                              }));
+                              setSubTab('knowledge');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-600 hover:text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            + Add Doc
+                          </button>
+                          {(['reviewed', 'in_progress', 'resolved'] as const).map(st => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={async () => {
+                                await apiService.virtualAssistant.admin.resolveUnanswered(
+                                  u.id,
+                                  st,
+                                  currentNote || `Marked ${st} by Admin`,
+                                  currentLinkedDoc || null
+                                );
+                                showMsg('ok', `Unanswered question marked as ${st.replace('_', ' ')}.`);
+                                loadOverview();
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize cursor-pointer border transition ${
+                                u.reviewStatus === st
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-600 hover:text-white'
+                              }`}
+                            >
+                              {st.replace('_', ' ')}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

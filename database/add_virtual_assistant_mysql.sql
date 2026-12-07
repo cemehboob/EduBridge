@@ -128,12 +128,17 @@ CREATE TABLE IF NOT EXISTS va_unanswered_questions (
   question_text            TEXT NOT NULL,
   bot_response             TEXT DEFAULT NULL,
   module_name              VARCHAR(128) DEFAULT 'General',
+  retrieval_status         VARCHAR(64) DEFAULT 'not_found',
+  reason_category          VARCHAR(64) DEFAULT 'NO_RELEVANT_KNOWLEDGE',
+  feedback_id              VARCHAR(128) DEFAULT NULL,
+  linked_document_id       VARCHAR(128) DEFAULT NULL,
   review_status            VARCHAR(32) NOT NULL DEFAULT 'open',
   resolution_note          LONGTEXT DEFAULT NULL,
   resolved_by              VARCHAR(128) DEFAULT NULL,
   created_at               VARCHAR(64) NOT NULL,
   resolved_at              VARCHAR(64) DEFAULT NULL,
-  INDEX idx_va_unans_status (review_status, created_at)
+  INDEX idx_va_unans_status (review_status, created_at),
+  INDEX idx_va_unans_reason (reason_category, user_role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS va_audit_logs (

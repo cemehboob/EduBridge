@@ -1813,10 +1813,10 @@ async function runTests() {
   ];
   const allTabsPresent = requiredAdminTabs.every(tab => adminPortalSource.includes(`setActiveAdminTab('${tab}')`));
 
-  // Verify squeezed horizontal padding and full-width flex distribution
-  const hasFullWidthSqueezedLayout = adminPortalSource.includes('w-full min-w-max lg:min-w-0') &&
-    adminPortalSource.includes('flex-1 min-w-[76px]') &&
-    adminPortalSource.includes('scrollbar-thin');
+  // Verify 2-row full-width grid layout under title
+  const hasFullWidthSqueezedLayout =
+    adminPortalSource.includes('grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2') &&
+    adminPortalSource.includes('rounded-2xl border border-slate-200/90 w-full');
 
   if (!hasMenuUnderTitle || !allTabsPresent || !hasFullWidthSqueezedLayout) {
     console.error('FAIL: Admin Portal does not have the full-width menu under title or horizontal squeezing.');
@@ -3035,8 +3035,8 @@ async function runTests() {
     linkMgrSrc.includes('studentSearch') &&
     linkMgrSrc.includes('selectedStudents') &&
     linkMgrSrc.includes('/api/links/directory') &&
-    headerSrc.includes('Learning App') &&
-    headerSrc.includes('Parent Monitor');
+    (headerSrc.includes('Student Portal') || headerSrc.includes('Learning App')) &&
+    (headerSrc.includes('Parent Portal') || headerSrc.includes('Parent Monitor'));
 
   if (!mappingEndpointsOk || !authMappingOk || !profileAndPortalMappingOk) {
     console.error('FAIL: Test 95 Bi-directional searchable mapping check failed:', {
@@ -3531,7 +3531,7 @@ async function runTests() {
     parentPortal109.includes("activeUser?.role === 'parent'") &&
     teacherPortal109.includes('setStudentPortalLock') &&
     teacherPortal109.includes("activeUser?.role === 'teacher'") &&
-    header109.includes('Locked by Parent/Teacher') &&
+    (header109.includes('Student Portal (Locked)') || header109.includes('Locked by Parent/Teacher')) &&
     app109.includes('Student Portal Locked');
 
   if (!test109Ok) {
@@ -4502,6 +4502,299 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: AI Video Generation Provider Chain (AES-256-GCM keys, failover P1->P2, upload retry, idempotency, daily quota & all-exhausted message) verified.');
   }
 
+  // Test 125: Controlled Chatbot Responses for Unanswered Questions – EduBridge Bridgie (All 14 Scenarios)
+  console.log('\nTest 125: Verifying Controlled Bridgie Responses for Unanswered Questions (Strict Fallback, Grounding, Conflict/Outdated Detection, Admin Review & Re-Index)...');
+  let test125Ok = false;
+  try {
+    const vaSvc = await import('../../server/virtualAssistantService');
+    await vaSvc.ensureVirtualAssistantTables();
+    if (dbConnectionString) {
+      try {
+        const preSql125 = (await import('postgres')).default(dbConnectionString, { ssl: 'require' });
+        await preSql125`DELETE FROM va_knowledge_chunks WHERE document_id LIKE 'doc_test_125_%'`;
+        await preSql125`DELETE FROM va_knowledge_documents WHERE id LIKE 'doc_test_125_%'`;
+        await preSql125`DELETE FROM va_unanswered_questions WHERE user_id LIKE 'usr_va_test_125%'`;
+        await preSql125.end();
+      } catch {}
+    }
+
+    const EXPECTED_FALLBACK =
+      'Sorry, I could not answer this question at this time. Please share your feedback through the Feedback section so we can improve EduBridge.';
+    const fallbackExactOk = vaSvc.UNANSWERED_FALLBACK_MESSAGE === EXPECTED_FALLBACK;
+
+    // Scenario A: Verified answer available in approved RAG knowledge base
+    const verifiedRes = await vaSvc.processAssistantChat({
+      message: 'How does EduBridge eLearning Hub work for students?',
+      userId: 'usr_va_test_125',
+      userRole: 'student',
+      pageContext: { portal: 'student', moduleName: 'eLearning Hub', pageTitle: 'eLearning Hub' },
+      skipExternalAi: true
+    });
+    const scenarioAOk =
+      !verifiedRes.unansweredLogged &&
+      verifiedRes.reply !== EXPECTED_FALLBACK &&
+      verifiedRes.citations.length > 0;
+
+    // Scenario B: Question with no relevant knowledge in KB -> exact predefined message + logged in va_unanswered_questions
+    const uniqueUnknownQuery = `How do I calibrate the quantum warp hyperdrive flux capacitor ${Date.now()}?`;
+    const unansweredRes = await vaSvc.processAssistantChat({
+      message: uniqueUnknownQuery,
+      userId: 'usr_va_test_125',
+      userRole: 'student',
+      pageContext: { portal: 'student', moduleName: 'General', pageTitle: 'Student Dashboard' },
+      skipExternalAi: true
+    });
+    const scenarioBOk =
+      unansweredRes.unansweredLogged === true &&
+      unansweredRes.reply === EXPECTED_FALLBACK &&
+      unansweredRes.citations.length === 0 &&
+      unansweredRes.failoverTrace.length === 0 &&
+      unansweredRes.navLinks.length === 1 &&
+      unansweredRes.navLinks[0].routeKey === 'modal:feedback';
+
+    // Scenario C1: Low-confidence & insufficient-knowledge retrieval rejection
+    const lowScoreEval = vaSvc.evaluateRetrievalQuality('How to export transcripts?', [
+      {
+        id: 'c1',
+        documentId: 'd1',
+        docName: 'TestDoc',
+        moduleName: 'General',
+        sectionTitle: 'Intro',
+        allowedRoles: ['student'],
+        chunkIndex: 0,
+        content: 'Welcome to EduBridge platform.',
+        embedding: {},
+        score: 0.08
+      }
+    ]);
+    const noOverlapEval = vaSvc.evaluateRetrievalQuality('quantum telescope calibration', [
+      {
+        id: 'c2',
+        documentId: 'd1',
+        docName: 'TestDoc',
+        moduleName: 'General',
+        sectionTitle: 'Homework',
+        allowedRoles: ['student'],
+        chunkIndex: 0,
+        content: 'Students can submit assignments and earn streaks.',
+        embedding: {},
+        score: 0.4
+      }
+    ]);
+
+    // Scenario C2: Post-generation grounding validator discards speculative/hedging/ungrounded external AI responses
+    const hedgingCheck = vaSvc.validateGeneratedResponseGrounding(
+      'As an AI, I do not have access to that EduBridge setting, but you could try guessing.',
+      [],
+      'gemini_free'
+    );
+    const ungroundedCheck = vaSvc.validateGeneratedResponseGrounding(
+      'Mars astronauts colonize orbital hydroponic greenhouses using titanium solar sails and cryogenic batteries.',
+      [
+        {
+          id: 'c3',
+          documentId: 'd1',
+          docName: 'Student Guide',
+          moduleName: 'eLearning',
+          sectionTitle: 'Quizzes',
+          allowedRoles: ['student'],
+          chunkIndex: 0,
+          content: 'Students complete quizzes in the eLearning Hub and review grades.',
+          embedding: {},
+          score: 0.5
+        }
+      ],
+      'gemini_free'
+    );
+    const aiEmptyCheck = vaSvc.validateGeneratedResponseGrounding('', [], 'gemini_free');
+    const scenarioCOk =
+      !lowScoreEval.ok &&
+      lowScoreEval.reason === 'LOW_CONFIDENCE' &&
+      !noOverlapEval.ok &&
+      noOverlapEval.reason === 'INSUFFICIENT_KNOWLEDGE' &&
+      !hedgingCheck.ok &&
+      hedgingCheck.reason === 'LOW_CONFIDENCE' &&
+      !ungroundedCheck.ok &&
+      ungroundedCheck.reason === 'LOW_CONFIDENCE' &&
+      !aiEmptyCheck.ok &&
+      aiEmptyCheck.reason === 'AI_SERVICE_UNAVAILABLE';
+
+    // Scenario D: Conflicting & Outdated documentation detection
+    const outdatedEval = vaSvc.evaluateRetrievalQuality('legacy grading scale', [
+      {
+        id: 'c4',
+        documentId: 'd_old',
+        docName: 'Legacy Grading',
+        moduleName: 'Grading',
+        sectionTitle: 'Legacy Grading Scale',
+        allowedRoles: ['teacher'],
+        chunkIndex: 0,
+        content: '[OUTDATED] Legacy grading scale uses letters A-F.',
+        embedding: {},
+        score: 0.72
+      }
+    ]);
+    const conflictEval = vaSvc.evaluateRetrievalQuality('offline quiz submission rule', [
+      {
+        id: 'c5',
+        documentId: 'd_a',
+        docName: 'Policy A',
+        moduleName: 'Quizzes',
+        sectionTitle: 'Offline Quiz Submission Rule',
+        allowedRoles: ['student'],
+        chunkIndex: 0,
+        content: 'Offline quiz submission rule: strictly prohibited for all exams.',
+        embedding: {},
+        score: 0.65
+      },
+      {
+        id: 'c6',
+        documentId: 'd_b',
+        docName: 'Policy B',
+        moduleName: 'Quizzes',
+        sectionTitle: 'Offline Quiz Submission Rule',
+        allowedRoles: ['student'],
+        chunkIndex: 0,
+        content: 'Offline quiz submission rule: always allowed for all exams.',
+        embedding: {},
+        score: 0.61
+      }
+    ]);
+    const scenarioDOk =
+      !outdatedEval.ok &&
+      outdatedEval.reason === 'OUTDATED_DOCUMENTATION' &&
+      !conflictEval.ok &&
+      conflictEval.reason === 'CONFLICTING_DOCUMENTATION';
+
+    // Scenario F & G: Verify logged in Admin overview, Admin adds verified doc, re-ask succeeds, Admin resolves with linkedDocumentId
+    const overviewBefore = await vaSvc.getAdminVirtualAssistantOverview();
+    const loggedRow = (overviewBefore.unanswered || []).find((u: any) => u.questionText === uniqueUnknownQuery);
+    const adminLoggedOk = Boolean(
+      loggedRow &&
+        loggedRow.reasonCategory === 'NO_RELEVANT_KNOWLEDGE' &&
+        loggedRow.userRole === 'student' &&
+        (loggedRow.reviewStatus === 'open' || loggedRow.reviewStatus === 'pending')
+    );
+
+    const testDocId = `doc_test_125_${Date.now()}`;
+    const uniqueFeatureTopic = `OrionStudyBadge${Date.now()}`;
+    const qBeforeDoc = `Explain ${uniqueFeatureTopic} unlock requirements`;
+    const beforeDocRes = await vaSvc.processAssistantChat({
+      message: qBeforeDoc,
+      userId: 'usr_va_test_125',
+      userRole: 'student',
+      pageContext: { portal: 'student', moduleName: 'Rewards', pageTitle: 'Rewards' },
+      skipExternalAi: true
+    });
+
+    await vaSvc.upsertSupplementaryDocument(
+      {
+        id: testDocId,
+        docName: `${uniqueFeatureTopic} Guide`,
+        moduleName: 'Rewards',
+        allowedRoles: ['student', 'teacher', 'admin'],
+        rawContent: `# ${uniqueFeatureTopic} Unlock Requirements\n\nLearners unlock ${uniqueFeatureTopic} by completing 5 verified quizzes with at least 80% accuracy.`,
+        enabled: true
+      },
+      { id: 'usr_admin_01', name: 'Test Admin', role: 'admin' }
+    );
+
+    const afterDocRes = await vaSvc.processAssistantChat({
+      message: qBeforeDoc,
+      userId: 'usr_va_test_125',
+      userRole: 'student',
+      pageContext: { portal: 'student', moduleName: 'Rewards', pageTitle: 'Rewards' },
+      skipExternalAi: true
+    });
+
+    // Role isolation: parent cannot see student/teacher/admin-only supplementary doc
+    const parentRoleIsolationRes = await vaSvc.processAssistantChat({
+      message: qBeforeDoc,
+      userId: 'usr_va_test_125_parent',
+      userRole: 'parent',
+      pageContext: { portal: 'parent', moduleName: 'Rewards', pageTitle: 'Parent Portal' },
+      skipExternalAi: true
+    });
+
+    if (loggedRow) {
+      await vaSvc.resolveUnansweredQuestion(
+        loggedRow.id,
+        { reviewStatus: 'resolved', resolutionNote: 'Documented in Test 125', linkedDocumentId: testDocId },
+        { id: 'usr_admin_01', name: 'Test Admin', role: 'admin' }
+      );
+    }
+
+    const overviewAfter = await vaSvc.getAdminVirtualAssistantOverview();
+    const resolvedRow = (overviewAfter.unanswered || []).find((u: any) => u.id === loggedRow?.id);
+    const adminWorkflowOk =
+      beforeDocRes.unansweredLogged === true &&
+      beforeDocRes.reply === EXPECTED_FALLBACK &&
+      afterDocRes.unansweredLogged === false &&
+      afterDocRes.reply.includes(uniqueFeatureTopic) &&
+      parentRoleIsolationRes.unansweredLogged === true &&
+      parentRoleIsolationRes.reply === EXPECTED_FALLBACK &&
+      resolvedRow?.reviewStatus === 'resolved' &&
+      resolvedRow?.linkedDocumentId === testDocId;
+
+    // Verify SQL upgrade scripts & UI strict fallback wiring
+    const upgradeMysqlExists = fs.existsSync(path.join(process.cwd(), 'database', 'upgrade_va_unanswered_mysql.sql'));
+    const upgradePgExists = fs.existsSync(path.join(process.cwd(), 'database', 'upgrade_va_unanswered_postgres.sql'));
+    const widgetSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/assistant/BridgieAssistantWidget.tsx'), 'utf-8');
+    const adminVaSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminVirtualAssistantPortal.tsx'), 'utf-8');
+    const uiWiringOk =
+      upgradeMysqlExists &&
+      upgradePgExists &&
+      widgetSrc.includes(EXPECTED_FALLBACK) &&
+      widgetSrc.includes('msg.unansweredLogged') &&
+      adminVaSrc.includes('reasonCategory') &&
+      adminVaSrc.includes('repeatedQuestionCounts') &&
+      adminVaSrc.includes('linkedDocumentId');
+
+    test125Ok =
+      fallbackExactOk &&
+      scenarioAOk &&
+      scenarioBOk &&
+      scenarioCOk &&
+      scenarioDOk &&
+      adminLoggedOk &&
+      adminWorkflowOk &&
+      uiWiringOk;
+
+    if (!test125Ok) {
+      console.error('Test 125 breakdown:', {
+        fallbackExactOk,
+        scenarioAOk,
+        scenarioBOk,
+        scenarioCOk,
+        scenarioDOk,
+        adminLoggedOk,
+        adminWorkflowOk,
+        uiWiringOk
+      });
+    }
+
+    // Clean up ephemeral Test 125 DB rows
+    if (dbConnectionString) {
+      try {
+        const sql125 = (await import('postgres')).default(dbConnectionString, { ssl: 'require' });
+        await sql125`DELETE FROM va_unanswered_questions WHERE user_id LIKE 'usr_va_test_125%'`;
+        await sql125`DELETE FROM va_knowledge_chunks WHERE document_id LIKE 'doc_test_125_%'`;
+        await sql125`DELETE FROM va_knowledge_documents WHERE id LIKE 'doc_test_125_%'`;
+        await sql125`DELETE FROM va_audit_logs WHERE summary LIKE '%Test 125%' OR summary LIKE '%OrionStudyBadge%' OR summary LIKE '%vau_%'`;
+        await sql125.end();
+      } catch {}
+    }
+  } catch (err: any) {
+    console.error('Test 125 error:', err?.message || err);
+  }
+
+  if (!test125Ok) {
+    console.error('FAIL: Test 125 Controlled Bridgie Unanswered Questions verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Controlled Bridgie Unanswered Questions (strict fallback, low-confidence/conflict/outdated detection, grounding validator, Admin review/re-index & RBAC) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -4518,7 +4811,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 124 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 125 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

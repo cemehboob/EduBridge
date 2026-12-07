@@ -123,6 +123,10 @@ CREATE TABLE IF NOT EXISTS va_unanswered_questions (
   question_text            TEXT NOT NULL,
   bot_response             TEXT DEFAULT NULL,
   module_name              VARCHAR(128) DEFAULT 'General',
+  retrieval_status         VARCHAR(64) DEFAULT 'not_found',
+  reason_category          VARCHAR(64) DEFAULT 'NO_RELEVANT_KNOWLEDGE',
+  feedback_id              VARCHAR(128) DEFAULT NULL,
+  linked_document_id       VARCHAR(128) DEFAULT NULL,
   review_status            VARCHAR(32) NOT NULL DEFAULT 'open',
   resolution_note          TEXT DEFAULT NULL,
   resolved_by              VARCHAR(128) DEFAULT NULL,
@@ -130,6 +134,7 @@ CREATE TABLE IF NOT EXISTS va_unanswered_questions (
   resolved_at              VARCHAR(64) DEFAULT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_va_unans_status ON va_unanswered_questions (review_status, created_at);
+CREATE INDEX IF NOT EXISTS idx_va_unans_reason ON va_unanswered_questions (reason_category, user_role);
 
 CREATE TABLE IF NOT EXISTS va_audit_logs (
   id                       VARCHAR(128) PRIMARY KEY,

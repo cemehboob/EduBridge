@@ -36,6 +36,9 @@ export interface AssistantPageContext {
   isPublic: boolean;
 }
 
+const UNANSWERED_FALLBACK_MESSAGE =
+  'Sorry, I could not answer this question at this time. Please share your feedback through the Feedback section so we can improve EduBridge.';
+
 interface ChatTurn {
   id: string;
   senderType: 'user' | 'assistant';
@@ -44,6 +47,7 @@ interface ChatTurn {
   navLinks?: AssistantNavTarget[];
   modelUsed?: string;
   providerUsed?: string;
+  unansweredLogged?: boolean;
   helpfulRated?: 'yes' | 'partially' | 'no' | null;
   createdAt: string;
 }
@@ -190,16 +194,22 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
       });
       if (res?.success) {
         if (res.conversationId) setConversationId(res.conversationId);
+        const isUnanswered = Boolean(
+          res.unansweredLogged || String(res.reply || '').trim() === UNANSWERED_FALLBACK_MESSAGE
+        );
         setMessages(prev => [
           ...prev,
           {
             id: res.messageId || `b_${Date.now()}`,
             senderType: 'assistant',
-            content: res.reply || 'I could not generate a response right now.',
-            citations: res.citations || [],
-            navLinks: res.navLinks || [],
-            modelUsed: res.modelUsed,
-            providerUsed: res.providerUsed,
+            content: isUnanswered ? UNANSWERED_FALLBACK_MESSAGE : res.reply || UNANSWERED_FALLBACK_MESSAGE,
+            citations: isUnanswered ? [] : res.citations || [],
+            navLinks: isUnanswered
+              ? [{ routeKey: 'modal:feedback', label: 'Open Feedback Section', modal: 'feedback' }]
+              : res.navLinks || [],
+            modelUsed: isUnanswered ? undefined : res.modelUsed,
+            providerUsed: isUnanswered ? undefined : res.providerUsed,
+            unansweredLogged: isUnanswered,
             createdAt: new Date().toISOString()
           }
         ]);
@@ -209,18 +219,24 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
           {
             id: `err_${Date.now()}`,
             senderType: 'assistant',
-            content: res?.error || 'Sorry, I encountered a temporary issue. Please try again.',
+            content: UNANSWERED_FALLBACK_MESSAGE,
+            citations: [],
+            navLinks: [{ routeKey: 'modal:feedback', label: 'Open Feedback Section', modal: 'feedback' }],
+            unansweredLogged: true,
             createdAt: new Date().toISOString()
           }
         ]);
       }
-    } catch (err: any) {
+    } catch {
       setMessages(prev => [
         ...prev,
         {
           id: `err_${Date.now()}`,
           senderType: 'assistant',
-          content: err?.message || 'Unable to reach the assistant right now. Please try again.',
+          content: UNANSWERED_FALLBACK_MESSAGE,
+          citations: [],
+          navLinks: [{ routeKey: 'modal:feedback', label: 'Open Feedback Section', modal: 'feedback' }],
+          unansweredLogged: true,
           createdAt: new Date().toISOString()
         }
       ]);
@@ -504,8 +520,23 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
                     {msg.senderType === 'assistant' ? renderFormattedText(msg.content) : msg.content}
                   </div>
 
-                  {/* Verified Navigation Links */}
-                  {msg.senderType === 'assistant' && msg.navLinks && msg.navLinks.length > 0 && (
+                  {/* Optional Feedback Section link for unanswered questions */}
+                  {msg.senderType === 'assistant' && msg.unansweredLogged && (
+                    <div className="pt-1.5 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => onOpenFeedbackModal()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-bold text-[11px] border border-indigo-200 transition cursor-pointer"
+                      >
+                        <MessageSquareHeart className="w-3 h-3" />
+                        <span>Feedback Section</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Verified Navigation Links (shown only for verified answers) */}
+                  {msg.senderType === 'assistant' && !msg.unansweredLogged && msg.navLinks && msg.navLinks.length > 0 && (
                     <div className="pt-1.5 border-t border-slate-100 space-y-1">
                       <div className="text-[10px] font-bold uppercase text-indigo-600">Go to This Page</div>
                       <div className="flex flex-wrap gap-1.5">
@@ -524,8 +555,8 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
                     </div>
                   )}
 
-                  {/* RAG Citations & Model Used */}
-                  {msg.senderType === 'assistant' && (msg.citations?.length || msg.modelUsed) && (
+                  {/* RAG Citations & Model Used (suppressed for unanswered fallback responses) */}
+                  {msg.senderType === 'assistant' && !msg.unansweredLogged && (msg.citations?.length || msg.modelUsed) && (
                     <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
                       {msg.citations && msg.citations.length > 0 && (
                         <span className="inline-flex items-center gap-1 truncate">
@@ -541,8 +572,8 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
                     </div>
                   )}
 
-                  {/* Inline Helpfulness Rating */}
-                  {msg.senderType === 'assistant' && config.feedbackPromptEnabled && (
+                  {/* Inline Helpfulness Rating (suppressed for unanswered fallback responses) */}
+                  {msg.senderType === 'assistant' && !msg.unansweredLogged && config.feedbackPromptEnabled && (
                     <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]">
                       <span className="text-slate-500 font-medium">Was this answer helpful?</span>
                       <div className="flex items-center gap-1">

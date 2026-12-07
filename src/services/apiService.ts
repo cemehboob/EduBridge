@@ -1227,10 +1227,15 @@ class ApiService {
           method: 'PUT',
           body: JSON.stringify({ reviewStatus, adminNotes })
         }),
-      resolveUnanswered: async (id: string, reviewStatus: string, resolutionNote: string): Promise<any> =>
+      resolveUnanswered: async (
+        id: string,
+        reviewStatus: string,
+        resolutionNote: string,
+        linkedDocumentId?: string | null
+      ): Promise<any> =>
         this.request(`/admin/assistant/unanswered/${encodeURIComponent(id)}`, {
           method: 'PUT',
-          body: JSON.stringify({ reviewStatus, resolutionNote })
+          body: JSON.stringify({ reviewStatus, resolutionNote, linkedDocumentId: linkedDocumentId ?? null })
         })
     }
   };

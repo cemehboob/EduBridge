@@ -38,7 +38,8 @@ import {
   reindexKnowledgeBase,
   upsertSupplementaryDocument,
   toggleKnowledgeDocument,
-  getAdminVirtualAssistantOverview
+  getAdminVirtualAssistantOverview,
+  UNANSWERED_FALLBACK_MESSAGE
 } from './virtualAssistantService';
 
 // Lazy / background initialization of Prisma Postgres database on server startup
@@ -4605,7 +4606,25 @@ serverApp.post('/api/assistant/chat', authenticateTokenOptional, async (req: Aut
     });
     res.json({ success: true, ...result });
   } catch (err: any) {
-    res.status(400).json({ success: false, error: err?.message || 'Failed to process assistant request.' });
+    const msg = String(err?.message || '');
+    if (msg === 'Message cannot be empty.') {
+      res.status(400).json({ success: false, error: msg });
+      return;
+    }
+    console.error('[VirtualAssistant] Chat endpoint technical error:', msg || err);
+    res.json({
+      success: true,
+      conversationId: req.body?.conversationId || `vac_${Date.now()}`,
+      messageId: `vam_${Date.now()}`,
+      reply: UNANSWERED_FALLBACK_MESSAGE,
+      citations: [],
+      navLinks: [{ routeKey: 'modal:feedback', label: 'Open Feedback Section', modal: 'feedback' }],
+      modelUsed: 'verified-policy-fallback',
+      providerUsed: 'policy_fallback',
+      failoverTrace: [],
+      confidenceScore: 0,
+      unansweredLogged: true
+    });
   }
 });
 
@@ -4763,7 +4782,11 @@ serverApp.put('/api/admin/assistant/unanswered/:id', authenticateToken, requireA
   try {
     await resolveUnansweredQuestion(
       String(req.params.id),
-      { reviewStatus: req.body?.reviewStatus || 'resolved', resolutionNote: req.body?.resolutionNote },
+      {
+        reviewStatus: req.body?.reviewStatus || 'resolved',
+        resolutionNote: req.body?.resolutionNote,
+        linkedDocumentId: req.body?.linkedDocumentId ?? null
+      },
       { id: String(req.user!.id), name: String(req.user!.name || 'Admin'), role: 'admin' }
     );
     res.json({ success: true });
