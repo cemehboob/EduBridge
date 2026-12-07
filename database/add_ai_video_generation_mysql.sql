@@ -55,11 +55,11 @@ CREATE TABLE IF NOT EXISTS ai_video_usage_logs (
   INDEX idx_avul_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Add global AI Video configuration parameters into existing configurations table
-INSERT INTO configurations (config_key, config_value, updated_at)
+-- Add global AI Video configuration parameters into existing app_configurations table
+INSERT INTO app_configurations (`key`, value, category, description, updated_at, updated_by)
 VALUES
-  ('ai_video_generation_enabled', 'true', NOW()),
-  ('ai_video_daily_limit_per_user', '1', NOW()),
-  ('ai_video_max_retries', '1', NOW()),
-  ('ai_video_storage_provider', '"cloudinary"', NOW())
-ON DUPLICATE KEY UPDATE config_key = config_key;
+  ('ai_video_generation_enabled', 'true', 'ai_video', 'Global enable/disable for AI animated video generation', NOW(), 'system'),
+  ('ai_video_daily_limit_per_user', '1', 'ai_video', 'Daily successful AI video generations allowed per teacher/parent', NOW(), 'system'),
+  ('ai_video_max_retries', '1', 'ai_video', 'Max cloud upload retry attempts on transient failure', NOW(), 'system'),
+  ('ai_video_storage_provider', '"cloudinary"', 'ai_video', 'Active free cloud storage provider code (cloudinary or cloudflare_r2)', NOW(), 'system')
+ON DUPLICATE KEY UPDATE `key` = `key`;

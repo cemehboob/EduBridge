@@ -55,10 +55,10 @@ CREATE INDEX IF NOT EXISTS idx_avul_user_date ON ai_video_usage_logs (user_id, c
 CREATE INDEX IF NOT EXISTS idx_avul_task_status ON ai_video_usage_logs (task_id, status);
 CREATE INDEX IF NOT EXISTS idx_avul_status ON ai_video_usage_logs (status);
 
-INSERT INTO configurations (config_key, config_value, updated_at)
+INSERT INTO app_configurations (key, value, category, description, updated_at, updated_by)
 VALUES
-  ('ai_video_generation_enabled', 'true', NOW()::text),
-  ('ai_video_daily_limit_per_user', '1', NOW()::text),
-  ('ai_video_max_retries', '1', NOW()::text),
-  ('ai_video_storage_provider', '"cloudinary"', NOW()::text)
-ON CONFLICT (config_key) DO NOTHING;
+  ('ai_video_generation_enabled', 'true'::jsonb, 'ai_video', 'Global enable/disable for AI animated video generation', NOW()::text, 'system'),
+  ('ai_video_daily_limit_per_user', '1'::jsonb, 'ai_video', 'Daily successful AI video generations allowed per teacher/parent', NOW()::text, 'system'),
+  ('ai_video_max_retries', '1'::jsonb, 'ai_video', 'Max cloud upload retry attempts on transient failure', NOW()::text, 'system'),
+  ('ai_video_storage_provider', '"cloudinary"'::jsonb, 'ai_video', 'Active free cloud storage provider code (cloudinary or cloudflare_r2)', NOW()::text, 'system')
+ON CONFLICT (key) DO NOTHING;
