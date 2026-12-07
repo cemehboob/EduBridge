@@ -1198,7 +1198,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    placeholder="e.g. Ejaz Mehboob"
+                    placeholder="EduBridge"
                     className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -1238,7 +1238,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       setRegUsername(val);
                       setUsernameManuallyEdited(val.trim().length > 0);
                     }}
-                    placeholder={regName ? regName.toLowerCase().replace(/\s+/g, '.') : 'ejaz.mehboob'}
+                    placeholder={regName ? regName.toLowerCase().replace(/\s+/g, '.') : 'edu.bridge'}
                     className={`w-full pl-9 pr-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 font-mono ${
                       usernameStatus.state === 'invalid'
                         ? 'border-rose-400 focus:ring-rose-500 bg-rose-50/40'
@@ -1300,7 +1300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       required
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="ejaz.mehboob@helpandeducate.com"
+                      placeholder="edubridge@helpandeducate.com"
                       className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
