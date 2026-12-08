@@ -4935,6 +4935,78 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Admin Database Backup & Restore (chunked export, SHA-256 checksum, dry-run validation & SQL injection guard) verified.');
   }
 
+  // Test 128: Duplicate Question & Quiz Prevention Across Practice Tests, Mock Tests, AI Batches & Cleanup Script
+  console.log('\nTest 128: Verifying Per-Assessment Question Uniqueness, Normalized Fingerprinting, Cross-Assessment Reuse & Cleanup SQL...');
+  let test128Ok = false;
+  try {
+    const { deduplicateQuestionList, computeQuestionFingerprint, findNearDuplicatePairs } = await import('../utils/questionDeduplicator');
+    const { generateAgeAdaptiveMockTests, generateAgeAdaptivePracticeTests } = await import('../data/ageAdaptiveBank');
+
+    // 1. Verify ALL 300 age-adaptive Mock Tests and 200 Practice Tests have 0 intra-assessment duplicate questions
+    const allMocks128 = generateAgeAdaptiveMockTests();
+    const allPractices128 = generateAgeAdaptivePracticeTests();
+    let anyMockDup = false;
+    for (const m of allMocks128) {
+      const qs = m.questions || [];
+      const res = deduplicateQuestionList(qs);
+      if (res.rejectedCount > 0) { anyMockDup = true; break; }
+    }
+    let anyPracticeDup = false;
+    for (const p of allPractices128) {
+      const qs = p.questions || [];
+      const res = deduplicateQuestionList(qs);
+      if (res.rejectedCount > 0) { anyPracticeDup = true; break; }
+    }
+
+    // 2. Normalized text + shuffled MCQ options detection
+    const dedupBatch = deduplicateQuestionList([
+      { id: 'q1', prompt: 'What is the capital of France?', options: ['Paris', 'London', 'Berlin', 'Rome'], correctAnswer: 'Paris' },
+      { id: 'q1', prompt: 'Different text same id', options: ['A', 'B'], correctAnswer: 'A' },
+      { id: 'q2', prompt: '  <b>what</b>   is the capital of france?! ', options: ['Rome', 'Berlin', 'Paris', 'London'], correctAnswer: 'paris' },
+      { id: 'q3', prompt: 'What is the capital of Japan?', options: ['Tokyo', 'Osaka', 'Kyoto', 'Nagoya'], correctAnswer: 'Tokyo' }
+    ]);
+
+    // 3. Conservative near-duplicate flagging (does not auto-delete)
+    const nearPairs = findNearDuplicatePairs([
+      { prompt: 'Explain how solar panels convert sunlight into electricity in residential homes today' },
+      { prompt: 'Explain how solar panels convert sunlight into electricity in residential homes now' }
+    ], 0.75);
+
+    // 4. Cross-assessment reuse preserved: same question fingerprint allowed across two distinct assessments
+    const sharedQ = { id: 'shared_1', prompt: 'What is 2 + 2?', options: ['3', '4', '5', '6'], correctAnswer: '4' };
+    const assessA = deduplicateQuestionList([sharedQ]);
+    const assessB = deduplicateQuestionList([sharedQ]);
+    const crossReuseOk = assessA.uniqueItems.length === 1 && assessB.uniqueItems.length === 1 && computeQuestionFingerprint(sharedQ).length === 16;
+
+    // 5. Cleanup SQL script verification (DRY RUN default + Stages A-D)
+    const cleanupSqlPath = path.join(process.cwd(), 'database/edubridge_duplicate_questions_cleanup_mysql.sql');
+    const cleanupSql = fs.existsSync(cleanupSqlPath) ? fs.readFileSync(cleanupSqlPath, 'utf-8') : '';
+    const cleanupSqlOk =
+      cleanupSql.includes('SET @EXECUTE_CLEANUP = 0;') &&
+      cleanupSql.includes('STAGE A: BACKUP') &&
+      cleanupSql.includes('STAGE B: DUPLICATE IDENTIFICATION') &&
+      cleanupSql.includes('STAGE C: PREVIEW SUMMARY') &&
+      cleanupSql.includes('STAGE D: SAFE CLEANUP EXECUTION');
+
+    test128Ok =
+      !anyMockDup &&
+      !anyPracticeDup &&
+      dedupBatch.uniqueItems.length === 2 &&
+      dedupBatch.rejectedCount === 2 &&
+      nearPairs.length === 1 &&
+      crossReuseOk &&
+      cleanupSqlOk;
+  } catch (err: any) {
+    console.error('Test 128 error:', err?.message || err);
+  }
+
+  if (!test128Ok) {
+    console.error('FAIL: Test 128 Duplicate Question & Quiz Prevention verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Per-assessment uniqueness across 300 Mock & 200 Practice tests, normalized MCQ fingerprinting, cross-assessment reuse & Dry-Run cleanup SQL verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -4951,7 +5023,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 127 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 128 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

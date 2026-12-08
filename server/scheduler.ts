@@ -10,6 +10,9 @@ import {
   generateAgeAdaptiveMockTests,
   generateAgeAdaptivePracticeTests
 } from '../src/data/ageAdaptiveBank';
+import { computeQuestionFingerprint } from '../src/utils/questionDeduplicator';
+
+const runningJobLocks = new Set<string>();
 
 /**
  * EduBridge Centralized Database Job Execution Engine
@@ -27,11 +30,29 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
   mockTestsCount: number;
   practiceTestsCount: number;
   quizzesCount: number;
+  duplicatesRejected?: number;
   timestamp: string;
   details: string;
 }> {
   const timestamp = customTimestamp || new Date().toISOString().replace('T', ' ').slice(0, 19);
 
+  if (runningJobLocks.has(jobId)) {
+    return {
+      success: false,
+      jobId,
+      jobName: 'Scheduled Job',
+      itemsGenerated: 0,
+      mockTestsCount: 0,
+      practiceTestsCount: 0,
+      quizzesCount: 0,
+      duplicatesRejected: 0,
+      timestamp,
+      details: `Skipped overlapping execution for ${jobId}: job is already running.`
+    };
+  }
+  runningJobLocks.add(jobId);
+
+  try {
   // Set job status to running in the database
   await DbStorage.updateScheduledJob(jobId, { status: 'running' });
 
@@ -39,6 +60,7 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
   let mockTestsCount = 0;
   let practiceTestsCount = 0;
   let quizzesCount = 0;
+  let duplicatesRejected = 0;
   let jobName = 'Scheduled Job';
   let details = '';
 
@@ -152,8 +174,12 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
     const batchIndex = Math.floor(Date.now() / 86400000);
     const newWords = generateOneHundredWordsBatch(batchIndex, timestamp);
 
-    // Convert scholarly vocabulary words into interactive cohort quiz questions and store in quizzes table
-    for (const w of newWords.slice(0, 15)) {
+    // Convert scholarly vocabulary words into interactive cohort quiz questions (skip existing normalized duplicates)
+    const existingQuizzes = await DbStorage.getQuizzes({ limit: 200 });
+    const seenQuizFingerprints = new Set<string>(existingQuizzes.map(q => computeQuestionFingerprint(q)));
+
+    for (const w of newWords) {
+      if (quizzesCount >= 15) break;
       const cohort = w.cefrLevel === 'C2' ? 'senior' : w.cefrLevel === 'C1' ? 'pro' : w.cefrLevel === 'B2' ? 'academy' : 'junior';
       const educationLevel = w.cefrLevel === 'C2' ? 'Graduate & Professional' : w.cefrLevel === 'C1' ? 'College & University' : 'High School';
       
@@ -196,12 +222,18 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
         praise: `Outstanding lexical accuracy! You have mastered the academic meaning of "${w.word}".`,
         metadata: { cefrLevel: w.cefrLevel, generatedAt: timestamp }
       };
+      const fp = computeQuestionFingerprint(quizItem);
+      if (seenQuizFingerprints.has(fp)) {
+        duplicatesRejected++;
+        continue;
+      }
+      seenQuizFingerprints.add(fp);
       await DbStorage.saveQuiz(quizItem);
       quizzesCount++;
     }
 
     itemsGenerated = newWords.length;
-    details = `Curated ${newWords.length} CEFR-graded words and stored ${quizzesCount} interactive quizzes in quizzes table.`;
+    details = `Curated ${newWords.length} CEFR-graded words and stored ${quizzesCount} unique interactive quizzes (${duplicatesRejected} duplicate candidates skipped).`;
 
     // Update scheduled_jobs table in database
     await DbStorage.updateScheduledJob(jobId, {
@@ -215,11 +247,21 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
     jobName = 'Daily Cohort Quiz & Diagnostic Assessment Generator';
     const cohorts: ('early' | 'junior' | 'academy' | 'pro' | 'senior')[] = ['early', 'junior', 'academy', 'pro', 'senior'];
     
-    // Select authentic, curriculum-grounded questions across each developmental cohort
+    const existingCohortQuizzes = await DbStorage.getQuizzes({ limit: 200 });
+    const seenCohortQuizFps = new Set<string>(existingCohortQuizzes.map(q => computeQuestionFingerprint(q)));
+
+    // Select authentic, curriculum-grounded unseen questions across each developmental cohort
     for (const c of cohorts) {
       const cohortPool = cohortQuizQuestions.filter((q) => q.cohort === c);
-      const chosen = cohortPool.slice(0, 2); // 2 authentic questions per cohort = 10 total
-      for (const baseQ of chosen) {
+      let addedForCohort = 0;
+      for (const baseQ of cohortPool) {
+        if (addedForCohort >= 2) break;
+        const fp = computeQuestionFingerprint(baseQ);
+        if (seenCohortQuizFps.has(fp)) {
+          duplicatesRejected++;
+          continue;
+        }
+        seenCohortQuizFps.add(fp);
         // Randomly shuffle options so the correct answer is not always in the top position
         const shuffled = [...baseQ.options];
         for (let i = shuffled.length - 1; i > 0; i--) {
@@ -234,11 +276,12 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
         };
         await DbStorage.saveQuiz(q);
         quizzesCount++;
+        addedForCohort++;
       }
     }
 
     itemsGenerated = quizzesCount;
-    details = `Generated and stored ${quizzesCount} authentic cohort curriculum quizzes in quizzes table with randomized option order.`;
+    details = `Generated and stored ${quizzesCount} unique cohort curriculum quizzes (${duplicatesRejected} duplicate candidates skipped).`;
 
     // Update scheduled_jobs table in database
     await DbStorage.updateScheduledJob(jobId, {
@@ -270,6 +313,7 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
       mockTestsCount,
       practiceTestsCount,
       quizzesCount,
+      duplicatesRejected,
       details
     };
     await DbStorage.setConfiguration(
@@ -305,9 +349,13 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
     mockTestsCount,
     practiceTestsCount,
     quizzesCount,
+    duplicatesRejected,
     timestamp,
     details
   };
+  } finally {
+    runningJobLocks.delete(jobId);
+  }
 }
 
 export async function executeAllDatabaseScheduledJobs(): Promise<{

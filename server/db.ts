@@ -31,6 +31,7 @@ import { resourceVaultItems as SEED_RESOURCE_VAULT_ITEMS } from '../src/data/age
 import { IELTSPracticeService } from '../src/services/ieltsPracticeService';
 import { ageAdaptiveMockTests, ageAdaptivePracticeTests, ageAdaptiveQuizzes } from '../src/data/ageAdaptiveBank';
 import { DEFAULT_COLOR_SCHEME } from '../src/utils/themeManager';
+import { deduplicateQuestionList, computeQuestionFingerprint } from '../src/utils/questionDeduplicator';
 import { ServerStorage } from './storage';
 
 // ─── DB Connection ───────────────────────────────────────────────────────────
@@ -2300,6 +2301,8 @@ function rowToIncompleteAttempt(row: any): IncompleteAttemptRecord {
 
 function rowToStandardTest(row: any): any {
   const meta = safeJsonParse(row.metadata, {});
+  const rawQuestions = safeJsonParse(row.questions, []);
+  const questions = Array.isArray(rawQuestions) ? deduplicateQuestionList(rawQuestions).uniqueItems : [];
   return {
     id: row.id,
     testStandard: row.test_standard,
@@ -2311,11 +2314,11 @@ function rowToStandardTest(row: any): any {
     subject: row.subject,
     durationMinutes: row.duration_minutes,
     totalDurationMin: row.duration_minutes,
-    questionCount: row.question_count,
+    questionCount: questions.length || row.question_count,
     targetScore: row.target_score,
     targetBandRequirement: row.target_score,
     sections: safeJsonParse(row.sections, []),
-    questions: safeJsonParse(row.questions, []),
+    questions,
     metadata: meta,
     ageCohort: meta.ageCohort,
     minAge: meta.minAge,
@@ -3381,7 +3384,9 @@ export const DbStorage = {
   },
 
   saveStandardTest: async (test: any): Promise<any> => {
-    const questions = test.questions || [];
+    const rawQuestions = Array.isArray(test.questions) ? test.questions : [];
+    const deduped = deduplicateQuestionList(rawQuestions);
+    const questions = deduped.uniqueItems;
     const questionCount = questions.length || test.questionCount || 10;
     const testStandard = test.testStandard || test.exam || 'General';
     const testType = test.testType || (test.exam ? 'mock' : 'practice');
@@ -3512,6 +3517,17 @@ export const DbStorage = {
     try {
       const sql = getSql();
       const now = new Date().toISOString();
+      const fp = computeQuestionFingerprint(quiz);
+      // Prevent duplicate normalized quiz prompts within the same cohort (preserves cross-cohort reuse)
+      const cohortRows: any[] = await sql`SELECT id, prompt, options, correct_answer FROM quizzes WHERE LOWER(cohort) = LOWER(${quiz.cohort}) LIMIT 200`;
+      const existingMatch = cohortRows.find(r => r.id !== quiz.id && computeQuestionFingerprint({
+        prompt: r.prompt,
+        options: safeJsonParse(r.options, []),
+        correctAnswer: r.correct_answer
+      }) === fp);
+      if (existingMatch) {
+        return DbStorage.getQuizById(existingMatch.id);
+      }
       await sql`
         INSERT INTO quizzes (
           id, cohort, education_level, category, word, phonetic,

@@ -13,6 +13,7 @@ import {
   invokeHuggingFaceOcr
 } from './aiProviderAdapter';
 import { QuestionSolverService } from '../src/services/questionSolverService';
+import { deduplicateQuestionList } from '../src/utils/questionDeduplicator';
 
 export interface SmartBuilderDeps {
   resolveActor: (req: any) => Promise<{ id: string; name: string; role: string } | null>;
@@ -575,6 +576,10 @@ Return ONLY a JSON array of objects with fields:
             error: 'Free AI response could not be parsed into structured questions. Your approved text is preserved — please retry or add questions manually.'
           };
         }
+
+        const dedupedAi = deduplicateQuestionList(parsedQuestions);
+        parsedQuestions = dedupedAi.uniqueItems;
+        const duplicatesRejected = dedupedAi.rejectedCount;
 
         await SmartBuilderStorage.recordGenerationLog({
           idempotencyKey: idempotencyKey || undefined,

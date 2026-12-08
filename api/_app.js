@@ -5264,6 +5264,79 @@ var multiExamMockTests = [
 		]
 	}
 ];
+// src/utils/questionDeduplicator.ts
+/**
+* Normalizes question text: NFKC unicode normalization, HTML tag removal,
+* whitespace collapsing, punctuation normalization, and lowercasing.
+*/
+function normalizeQuestionText(raw) {
+	return String(raw || "").normalize("NFKC").replace(/<[^>]*>/g, " ").replace(/[\r\n\t]+/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function fnv1a64Hex(input) {
+	let h1 = 2166136261;
+	let h2 = 2166136261;
+	for (let i = 0; i < input.length; i++) {
+		const c = input.charCodeAt(i);
+		h1 ^= c;
+		h1 = Math.imul(h1, 16777619);
+		h2 ^= c ^ i & 255;
+		h2 = Math.imul(h2, 16777619);
+	}
+	return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+}
+/**
+* Computes a deterministic content fingerprint for any question type (MCQ, T/F, Reading, Writing, Quiz).
+* For MCQs, includes sorted normalized options + normalized correct answer so shuffled copies match.
+*/
+function computeQuestionFingerprint(q) {
+	const stem = normalizeQuestionText(q.prompt || q.questionText || q.question || "");
+	const opts = Array.isArray(q.options) ? q.options.map((o) => normalizeQuestionText(String(o))).filter(Boolean).sort() : [];
+	const resolvedCorrect = q.correctAnswer != null ? normalizeQuestionText(String(q.correctAnswer)) : typeof q.correctIndex === "number" && Array.isArray(q.options) && q.options[q.correctIndex] ? normalizeQuestionText(String(q.options[q.correctIndex])) : "";
+	const passageHint = q.passage ? normalizeQuestionText(q.passage).slice(0, 120) : "";
+	return fnv1a64Hex(`${stem}|opts:${opts.join("~")}|ans:${resolvedCorrect}|pas:${passageHint}`);
+}
+/**
+* Deduplicates candidate questions within a single assessment.
+* Optionally seeds seen IDs and fingerprints from already-persisted questions in the same assessment.
+*/
+function deduplicateQuestionList(candidates, existingInAssessment = []) {
+	const seenIds = /* @__PURE__ */ new Set();
+	const seenFingerprints = /* @__PURE__ */ new Set();
+	for (const ex of existingInAssessment) {
+		if (ex.id) seenIds.add(String(ex.id).trim());
+		seenFingerprints.add(computeQuestionFingerprint(ex));
+	}
+	const uniqueItems = [];
+	const rejectedReasons = [];
+	candidates.forEach((item, index) => {
+		const id = item?.id ? String(item.id).trim() : "";
+		const fp = computeQuestionFingerprint(item);
+		if (id && seenIds.has(id)) {
+			rejectedReasons.push({
+				index,
+				id,
+				reason: "duplicate_id"
+			});
+			return;
+		}
+		if (seenFingerprints.has(fp)) {
+			rejectedReasons.push({
+				index,
+				id: id || void 0,
+				reason: "duplicate_content"
+			});
+			return;
+		}
+		if (id) seenIds.add(id);
+		seenFingerprints.add(fp);
+		uniqueItems.push(item);
+	});
+	return {
+		uniqueItems,
+		rejectedCount: rejectedReasons.length,
+		rejectedReasons
+	};
+}
 // src/data/ageAdaptiveBank.ts
 var AGE_COHORT_CONFIGS = {
 	early: {
@@ -7140,12 +7213,44 @@ function build10QuestionsForMock(cohort, exam, topic, variantIdx) {
 			modelAnswer: `TRUE — Directly supported by the passage on ${topic.subject}: ${f.explanation}`,
 			subject: topic.subject
 		});
+		else if (i === 1) qs.push({
+			id: `q_${cohort}_${exam.replace(/\s+/g, "")}_${variantIdx}_r${i + 1}`,
+			section: "Reading",
+			instruction: `${taskLabel} (${AGE_COHORT_CONFIGS[cohort].label}) — Identify the central idea of the passage.`,
+			passage: topic.passage,
+			questionText: `[${taskLabel}] Which core takeaway is best supported by the passage on ${topic.subject}?`,
+			options: [
+				f.explanation,
+				"Unrelated speculative claims",
+				"Contradictory historical events",
+				"None of the above"
+			],
+			correctAnswer: f.explanation,
+			modelAnswer: f.explanation,
+			subject: topic.subject
+		});
+		else if (i === 2) qs.push({
+			id: `q_${cohort}_${exam.replace(/\s+/g, "")}_${variantIdx}_r${i + 1}`,
+			section: "Reading",
+			instruction: `${taskLabel} (${AGE_COHORT_CONFIGS[cohort].label}) — Verify factual evidence in the text.`,
+			passage: topic.passage,
+			questionText: `[${taskLabel}] Based on the passage, verify: "${f.explanation}"`,
+			options: [
+				"Supported by passage",
+				"Contradicted by passage",
+				"Not mentioned",
+				"Unclear"
+			],
+			correctAnswer: "Supported by passage",
+			modelAnswer: f.explanation,
+			subject: topic.subject
+		});
 		else qs.push({
 			id: `q_${cohort}_${exam.replace(/\s+/g, "")}_${variantIdx}_r${i + 1}`,
 			section: "Reading",
 			instruction: `${taskLabel} (${AGE_COHORT_CONFIGS[cohort].label}) — Read the passage on ${topic.subject} and select the best answer.`,
 			passage: topic.passage,
-			questionText: `[${taskLabel}] ${f.prompt}`,
+			questionText: `[${taskLabel}] In ${topic.subject}, ${f.prompt.charAt(0).toLowerCase() + f.prompt.slice(1)}`,
 			options: f.options,
 			correctAnswer: f.correct,
 			modelAnswer: f.explanation,
@@ -7168,7 +7273,7 @@ function build10QuestionsForMock(cohort, exam, topic, variantIdx) {
 		modelAnswer: topic.speakingSample,
 		subject: topic.subject
 	});
-	return qs;
+	return deduplicateQuestionList(qs).uniqueItems;
 }
 function build10QuestionsForPractice(cohort, mod, topic, variantIdx) {
 	if (mod === "Writing") return [{
@@ -7180,29 +7285,39 @@ function build10QuestionsForPractice(cohort, mod, topic, variantIdx) {
 		subject: topic.subject
 	}];
 	const qs = [];
-	for (let i = 0; i < 10; i++) if (mod === "Speaking") qs.push({
-		id: `ptq_${cohort}_${mod}_${variantIdx}_${i + 1}`,
-		questionNumber: i + 1,
-		prompt: i === 0 ? topic.speakingPrompt : `Speaking Check ${i + 1} (${topic.subject}): ${topic.facts[i % topic.facts.length].prompt}`,
-		options: i === 0 ? void 0 : topic.facts[i % topic.facts.length].options,
-		correctAnswer: i === 0 ? void 0 : topic.facts[i % topic.facts.length].correct,
-		sampleAnswer: i === 0 ? topic.speakingSample : topic.facts[i % topic.facts.length].explanation,
-		explanation: topic.facts[i % topic.facts.length].explanation,
-		subject: topic.subject
-	});
-	else {
+	for (let i = 0; i < 10; i++) {
 		const f = topic.facts[i % topic.facts.length];
-		qs.push({
+		if (mod === "Speaking") qs.push({
 			id: `ptq_${cohort}_${mod}_${variantIdx}_${i + 1}`,
 			questionNumber: i + 1,
-			prompt: `${f.prompt}${i >= topic.facts.length ? ` (Check ${i + 1})` : ""}`,
-			options: f.options,
-			correctAnswer: f.correct,
+			prompt: i === 0 ? topic.speakingPrompt : i < topic.facts.length ? `Speaking Check ${i + 1} (${topic.subject}): ${f.prompt}` : `Speaking Follow-Up ${i + 1} (${topic.subject}): Explain why "${f.explanation}"`,
+			options: i === 0 ? void 0 : i < topic.facts.length ? f.options : [
+				"Accurate explanation",
+				"Unrelated statement",
+				"Contradiction",
+				"Off-topic"
+			],
+			correctAnswer: i === 0 ? void 0 : i < topic.facts.length ? f.correct : "Accurate explanation",
+			sampleAnswer: i === 0 ? topic.speakingSample : f.explanation,
+			explanation: f.explanation,
+			subject: topic.subject
+		});
+		else qs.push({
+			id: `ptq_${cohort}_${mod}_${variantIdx}_${i + 1}`,
+			questionNumber: i + 1,
+			prompt: i < topic.facts.length ? f.prompt : `Comprehension Verification ${i + 1} (${topic.subject}): Confirm whether "${f.explanation}" is supported.`,
+			options: i < topic.facts.length ? f.options : [
+				"Supported by passage",
+				"Not supported",
+				"Unrelated claim",
+				"Contradicted"
+			],
+			correctAnswer: i < topic.facts.length ? f.correct : "Supported by passage",
 			explanation: f.explanation,
 			subject: topic.subject
 		});
 	}
-	return qs;
+	return deduplicateQuestionList(qs).uniqueItems;
 }
 /**
 * Generates 10 age-matched Sample/Mock Tests for EVERY Exam Standard × EVERY Age Cohort
@@ -19144,6 +19259,8 @@ function rowToIncompleteAttempt(row) {
 }
 function rowToStandardTest(row) {
 	const meta = safeJsonParse$1(row.metadata, {});
+	const rawQuestions = safeJsonParse$1(row.questions, []);
+	const questions = Array.isArray(rawQuestions) ? deduplicateQuestionList(rawQuestions).uniqueItems : [];
 	return {
 		id: row.id,
 		testStandard: row.test_standard,
@@ -19155,11 +19272,11 @@ function rowToStandardTest(row) {
 		subject: row.subject,
 		durationMinutes: row.duration_minutes,
 		totalDurationMin: row.duration_minutes,
-		questionCount: row.question_count,
+		questionCount: questions.length || row.question_count,
 		targetScore: row.target_score,
 		targetBandRequirement: row.target_score,
 		sections: safeJsonParse$1(row.sections, []),
-		questions: safeJsonParse$1(row.questions, []),
+		questions,
 		metadata: meta,
 		ageCohort: meta.ageCohort,
 		minAge: meta.minAge,
@@ -19930,7 +20047,7 @@ var DbStorage = {
 		}
 	},
 	saveStandardTest: async (test) => {
-		const questions = test.questions || [];
+		const questions = deduplicateQuestionList(Array.isArray(test.questions) ? test.questions : []).uniqueItems;
 		const questionCount = questions.length || test.questionCount || 10;
 		const testStandard = test.testStandard || test.exam || "General";
 		const testType = test.testType || (test.exam ? "mock" : "practice");
@@ -20048,6 +20165,13 @@ var DbStorage = {
 		try {
 			const sql = getSql();
 			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const fp = computeQuestionFingerprint(quiz);
+			const existingMatch = (await sql`SELECT id, prompt, options, correct_answer FROM quizzes WHERE LOWER(cohort) = LOWER(${quiz.cohort}) LIMIT 200`).find((r) => r.id !== quiz.id && computeQuestionFingerprint({
+				prompt: r.prompt,
+				options: safeJsonParse$1(r.options, []),
+				correctAnswer: r.correct_answer
+			}) === fp);
+			if (existingMatch) return DbStorage.getQuizById(existingMatch.id);
 			await sql`
         INSERT INTO quizzes (
           id, cohort, education_level, category, word, phonetic,
@@ -20594,6 +20718,7 @@ var DbStorage = {
 	}
 };
 // server/scheduler.ts
+var runningJobLocks = /* @__PURE__ */ new Set();
 /**
 * EduBridge Centralized Database Job Execution Engine
 * Executes scheduled jobs directly against the Prisma Postgres cloud database,
@@ -20603,249 +20728,290 @@ var DbStorage = {
 */
 async function executeJobOnDatabase(jobId, customTimestamp) {
 	const timestamp = customTimestamp || (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-	await DbStorage.updateScheduledJob(jobId, { status: "running" });
-	let itemsGenerated = 0;
-	let mockTestsCount = 0;
-	let practiceTestsCount = 0;
-	let quizzesCount = 0;
-	let jobName = "Scheduled Job";
-	let details = "";
-	if (jobId === "job_exam_midnight_00") {
-		jobName = "Nightly Multi-Exam Mock & Practice Test Generator";
-		const existing = await DbStorage.getStandardTests();
-		const batchIndex = Math.floor(existing.length / 5) + 1;
-		const todayStr = timestamp.slice(0, 10);
-		const cohorts = [
-			"early",
-			"junior",
-			"academy",
-			"pro",
-			"senior"
-		];
-		const examStandards = [
-			"IELTS",
-			"PTE",
-			"TOEFL",
-			"OET",
-			"DET",
-			"Cambridge English"
-		];
-		const runNonce = Date.now();
-		const newMockTests = generateFivePracticeTestsBatch(batchIndex, timestamp);
-		for (let idx = 0; idx < newMockTests.length; idx++) {
-			const cohort = cohorts[idx % cohorts.length];
-			const cfg = AGE_COHORT_CONFIGS[cohort];
-			await DbStorage.saveStandardTest({
-				...newMockTests[idx],
-				id: `${newMockTests[idx].id}_${runNonce}`,
-				testType: "mock",
-				testStandard: newMockTests[idx].exam || examStandards[idx % examStandards.length],
-				dateAdded: todayStr,
-				timestamp,
-				ageCohort: newMockTests[idx].ageCohort || cohort,
-				minAge: newMockTests[idx].minAge ?? cfg.minAge,
-				maxAge: newMockTests[idx].maxAge ?? cfg.maxAge
-			});
-			mockTestsCount++;
-		}
-		const ageMockPool = generateAgeAdaptiveMockTests();
-		const agePracticePool = generateAgeAdaptivePracticeTests();
-		const daySeed = Math.floor(Date.now() / 864e5);
-		for (let cIdx = 0; cIdx < cohorts.length; cIdx++) {
-			const cohort = cohorts[cIdx];
-			const cfg = AGE_COHORT_CONFIGS[cohort];
-			const targetExam = examStandards[(daySeed + cIdx) % examStandards.length];
-			const cohortMocks = ageMockPool.filter((m) => m.ageCohort === cohort && m.exam === targetExam);
-			const pickedMock = cohortMocks[(batchIndex + cIdx) % Math.max(1, cohortMocks.length)];
-			if (pickedMock) {
+	if (runningJobLocks.has(jobId)) return {
+		success: false,
+		jobId,
+		jobName: "Scheduled Job",
+		itemsGenerated: 0,
+		mockTestsCount: 0,
+		practiceTestsCount: 0,
+		quizzesCount: 0,
+		duplicatesRejected: 0,
+		timestamp,
+		details: `Skipped overlapping execution for ${jobId}: job is already running.`
+	};
+	runningJobLocks.add(jobId);
+	try {
+		await DbStorage.updateScheduledJob(jobId, { status: "running" });
+		let itemsGenerated = 0;
+		let mockTestsCount = 0;
+		let practiceTestsCount = 0;
+		let quizzesCount = 0;
+		let duplicatesRejected = 0;
+		let jobName = "Scheduled Job";
+		let details = "";
+		if (jobId === "job_exam_midnight_00") {
+			jobName = "Nightly Multi-Exam Mock & Practice Test Generator";
+			const existing = await DbStorage.getStandardTests();
+			const batchIndex = Math.floor(existing.length / 5) + 1;
+			const todayStr = timestamp.slice(0, 10);
+			const cohorts = [
+				"early",
+				"junior",
+				"academy",
+				"pro",
+				"senior"
+			];
+			const examStandards = [
+				"IELTS",
+				"PTE",
+				"TOEFL",
+				"OET",
+				"DET",
+				"Cambridge English"
+			];
+			const runNonce = Date.now();
+			const newMockTests = generateFivePracticeTestsBatch(batchIndex, timestamp);
+			for (let idx = 0; idx < newMockTests.length; idx++) {
+				const cohort = cohorts[idx % cohorts.length];
+				const cfg = AGE_COHORT_CONFIGS[cohort];
 				await DbStorage.saveStandardTest({
-					...pickedMock,
-					id: `daily_mock_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, "_")}_${Date.now()}_${cIdx}`,
+					...newMockTests[idx],
+					id: `${newMockTests[idx].id}_${runNonce}`,
 					testType: "mock",
-					testStandard: pickedMock.exam || targetExam,
-					title: `${pickedMock.title} (Daily ${todayStr})`,
+					testStandard: newMockTests[idx].exam || examStandards[idx % examStandards.length],
 					dateAdded: todayStr,
-					timestamp
+					timestamp,
+					ageCohort: newMockTests[idx].ageCohort || cohort,
+					minAge: newMockTests[idx].minAge ?? cfg.minAge,
+					maxAge: newMockTests[idx].maxAge ?? cfg.maxAge
 				});
 				mockTestsCount++;
 			}
-			const cohortPractices = agePracticePool.filter((p) => p.ageCohort === cohort);
-			const pickedPractice = cohortPractices[(daySeed + batchIndex + cIdx) % Math.max(1, cohortPractices.length)];
-			if (pickedPractice) {
+			const ageMockPool = generateAgeAdaptiveMockTests();
+			const agePracticePool = generateAgeAdaptivePracticeTests();
+			const daySeed = Math.floor(Date.now() / 864e5);
+			for (let cIdx = 0; cIdx < cohorts.length; cIdx++) {
+				const cohort = cohorts[cIdx];
+				const cfg = AGE_COHORT_CONFIGS[cohort];
+				const targetExam = examStandards[(daySeed + cIdx) % examStandards.length];
+				const cohortMocks = ageMockPool.filter((m) => m.ageCohort === cohort && m.exam === targetExam);
+				const pickedMock = cohortMocks[(batchIndex + cIdx) % Math.max(1, cohortMocks.length)];
+				if (pickedMock) {
+					await DbStorage.saveStandardTest({
+						...pickedMock,
+						id: `daily_mock_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, "_")}_${Date.now()}_${cIdx}`,
+						testType: "mock",
+						testStandard: pickedMock.exam || targetExam,
+						title: `${pickedMock.title} (Daily ${todayStr})`,
+						dateAdded: todayStr,
+						timestamp
+					});
+					mockTestsCount++;
+				}
+				const cohortPractices = agePracticePool.filter((p) => p.ageCohort === cohort);
+				const pickedPractice = cohortPractices[(daySeed + batchIndex + cIdx) % Math.max(1, cohortPractices.length)];
+				if (pickedPractice) {
+					await DbStorage.saveStandardTest({
+						...pickedPractice,
+						id: `daily_pt_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, "_")}_${Date.now()}_${cIdx}`,
+						testType: "practice",
+						testStandard: targetExam,
+						category: targetExam === "IELTS" ? pickedPractice.category : `${targetExam} Practice (${cfg.label})`,
+						title: `${targetExam} ${pickedPractice.module} Practice (${cfg.label}) · Daily ${todayStr}`,
+						dateAdded: todayStr,
+						timestamp
+					});
+					practiceTestsCount++;
+				}
+			}
+			const newPracticeTests = generatePracticeTestsBatch(batchIndex, timestamp);
+			for (let idx = 0; idx < newPracticeTests.length; idx++) {
+				const cohort = cohorts[idx % cohorts.length];
+				const cfg = AGE_COHORT_CONFIGS[cohort];
 				await DbStorage.saveStandardTest({
-					...pickedPractice,
-					id: `daily_pt_${cohort}_${targetExam.toLowerCase().replace(/\s+/g, "_")}_${Date.now()}_${cIdx}`,
+					...newPracticeTests[idx],
+					id: `${newPracticeTests[idx].id}_${runNonce}`,
 					testType: "practice",
-					testStandard: targetExam,
-					category: targetExam === "IELTS" ? pickedPractice.category : `${targetExam} Practice (${cfg.label})`,
-					title: `${targetExam} ${pickedPractice.module} Practice (${cfg.label}) · Daily ${todayStr}`,
+					testStandard: newPracticeTests[idx].testStandard || examStandards[idx % examStandards.length],
 					dateAdded: todayStr,
-					timestamp
+					timestamp,
+					ageCohort: newPracticeTests[idx].ageCohort || cohort,
+					minAge: newPracticeTests[idx].minAge ?? cfg.minAge,
+					maxAge: newPracticeTests[idx].maxAge ?? cfg.maxAge
 				});
 				practiceTestsCount++;
 			}
-		}
-		const newPracticeTests = generatePracticeTestsBatch(batchIndex, timestamp);
-		for (let idx = 0; idx < newPracticeTests.length; idx++) {
-			const cohort = cohorts[idx % cohorts.length];
-			const cfg = AGE_COHORT_CONFIGS[cohort];
-			await DbStorage.saveStandardTest({
-				...newPracticeTests[idx],
-				id: `${newPracticeTests[idx].id}_${runNonce}`,
-				testType: "practice",
-				testStandard: newPracticeTests[idx].testStandard || examStandards[idx % examStandards.length],
-				dateAdded: todayStr,
-				timestamp,
-				ageCohort: newPracticeTests[idx].ageCohort || cohort,
-				minAge: newPracticeTests[idx].minAge ?? cfg.minAge,
-				maxAge: newPracticeTests[idx].maxAge ?? cfg.maxAge
+			itemsGenerated = mockTestsCount + practiceTestsCount;
+			details = `Generated and stored ${mockTestsCount} standardized mock tests and ${practiceTestsCount} age-banded practice tests across all 5 age cohorts and 6 exam types in standard_tests table.`;
+			let scheduledTime = "00:00";
+			try {
+				const schedCfg = await DbStorage.getConfiguration("daily_job_schedule");
+				if (schedCfg?.scheduledTime) scheduledTime = String(schedCfg.scheduledTime);
+			} catch {}
+			await DbStorage.updateScheduledJob(jobId, {
+				lastRunTimestamp: `Last run: ${timestamp}`,
+				nextRunTimestamp: `Tomorrow ${scheduledTime} UTC`,
+				status: "idle",
+				itemsGeneratedCount: itemsGenerated
 			});
-			practiceTestsCount++;
-		}
-		itemsGenerated = mockTestsCount + practiceTestsCount;
-		details = `Generated and stored ${mockTestsCount} standardized mock tests and ${practiceTestsCount} age-banded practice tests across all 5 age cohorts and 6 exam types in standard_tests table.`;
-		let scheduledTime = "00:00";
-		try {
-			const schedCfg = await DbStorage.getConfiguration("daily_job_schedule");
-			if (schedCfg?.scheduledTime) scheduledTime = String(schedCfg.scheduledTime);
-		} catch {}
-		await DbStorage.updateScheduledJob(jobId, {
-			lastRunTimestamp: `Last run: ${timestamp}`,
-			nextRunTimestamp: `Tomorrow ${scheduledTime} UTC`,
-			status: "idle",
-			itemsGeneratedCount: itemsGenerated
-		});
-	} else if (jobId === "job_vocab_expansion_00") {
-		jobName = "Daily Vocabulary Vault Expansion & Lexicon Quizzes";
-		const newWords = generateOneHundredWordsBatch(Math.floor(Date.now() / 864e5), timestamp);
-		for (const w of newWords.slice(0, 15)) {
-			const cohort = w.cefrLevel === "C2" ? "senior" : w.cefrLevel === "C1" ? "pro" : w.cefrLevel === "B2" ? "academy" : "junior";
-			const educationLevel = w.cefrLevel === "C2" ? "Graduate & Professional" : w.cefrLevel === "C1" ? "College & University" : "High School";
-			const chosenDistractors = newWords.filter((ow) => ow.word !== w.word && ow.definition !== w.definition).map((ow) => ow.definition).slice(0, 3);
-			if (chosenDistractors.length < 3) chosenDistractors.push(`A provisional methodology distinct from ${w.word.toLowerCase()}`, `An unverified computational simulation parameter`, `A non-standard linguistic deviation`);
-			const shuffled = [...[w.definition, ...chosenDistractors.slice(0, 3)]];
-			for (let i = shuffled.length - 1; i > 0; i--) {
-				const j = Math.floor(Math.random() * (i + 1));
-				[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-			}
-			if (shuffled[0] === w.definition && Math.random() > .35 && shuffled.length > 1) {
-				const targetIdx = 1 + Math.floor(Math.random() * (shuffled.length - 1));
-				[shuffled[0], shuffled[targetIdx]] = [shuffled[targetIdx], shuffled[0]];
-			}
-			const quizItem = {
-				id: `quiz_vocab_${w.id}_${Date.now()}`,
-				cohort,
-				educationLevel,
-				category: w.category,
-				word: w.word,
-				phonetic: w.phonetic,
-				prompt: `Select the precise definition of the academic term "${w.word}" (${w.phonetic}):`,
-				options: shuffled,
-				correctAnswer: w.definition,
-				explanation: `"${w.word}" (${w.partOfSpeech}): ${w.definition} Example: "${w.exampleSentence}"`,
-				audioPrompt: `Pronounce and explain the definition of ${w.word}`,
-				praise: `Outstanding lexical accuracy! You have mastered the academic meaning of "${w.word}".`,
-				metadata: {
-					cefrLevel: w.cefrLevel,
-					generatedAt: timestamp
-				}
-			};
-			await DbStorage.saveQuiz(quizItem);
-			quizzesCount++;
-		}
-		itemsGenerated = newWords.length;
-		details = `Curated ${newWords.length} CEFR-graded words and stored ${quizzesCount} interactive quizzes in quizzes table.`;
-		await DbStorage.updateScheduledJob(jobId, {
-			lastRunTimestamp: `Last run: ${timestamp}`,
-			nextRunTimestamp: "Tomorrow 00:00 UTC",
-			status: "idle",
-			itemsGeneratedCount: itemsGenerated
-		});
-	} else if (jobId === "job_quiz_generation_00") {
-		jobName = "Daily Cohort Quiz & Diagnostic Assessment Generator";
-		for (const c of [
-			"early",
-			"junior",
-			"academy",
-			"pro",
-			"senior"
-		]) {
-			const chosen = cohortQuizQuestions.filter((q) => q.cohort === c).slice(0, 2);
-			for (const baseQ of chosen) {
-				const shuffled = [...baseQ.options];
+		} else if (jobId === "job_vocab_expansion_00") {
+			jobName = "Daily Vocabulary Vault Expansion & Lexicon Quizzes";
+			const newWords = generateOneHundredWordsBatch(Math.floor(Date.now() / 864e5), timestamp);
+			const existingQuizzes = await DbStorage.getQuizzes({ limit: 200 });
+			const seenQuizFingerprints = new Set(existingQuizzes.map((q) => computeQuestionFingerprint(q)));
+			for (const w of newWords) {
+				if (quizzesCount >= 15) break;
+				const cohort = w.cefrLevel === "C2" ? "senior" : w.cefrLevel === "C1" ? "pro" : w.cefrLevel === "B2" ? "academy" : "junior";
+				const educationLevel = w.cefrLevel === "C2" ? "Graduate & Professional" : w.cefrLevel === "C1" ? "College & University" : "High School";
+				const chosenDistractors = newWords.filter((ow) => ow.word !== w.word && ow.definition !== w.definition).map((ow) => ow.definition).slice(0, 3);
+				if (chosenDistractors.length < 3) chosenDistractors.push(`A provisional methodology distinct from ${w.word.toLowerCase()}`, `An unverified computational simulation parameter`, `A non-standard linguistic deviation`);
+				const shuffled = [...[w.definition, ...chosenDistractors.slice(0, 3)]];
 				for (let i = shuffled.length - 1; i > 0; i--) {
 					const j = Math.floor(Math.random() * (i + 1));
 					[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
 				}
-				const q = {
-					...baseQ,
-					id: `quiz_cohort_${c}_${Date.now()}_${Math.floor(Math.random() * 1e4)}`,
+				if (shuffled[0] === w.definition && Math.random() > .35 && shuffled.length > 1) {
+					const targetIdx = 1 + Math.floor(Math.random() * (shuffled.length - 1));
+					[shuffled[0], shuffled[targetIdx]] = [shuffled[targetIdx], shuffled[0]];
+				}
+				const quizItem = {
+					id: `quiz_vocab_${w.id}_${Date.now()}`,
+					cohort,
+					educationLevel,
+					category: w.category,
+					word: w.word,
+					phonetic: w.phonetic,
+					prompt: `Select the precise definition of the academic term "${w.word}" (${w.phonetic}):`,
 					options: shuffled,
-					metadata: { generatedAt: timestamp }
+					correctAnswer: w.definition,
+					explanation: `"${w.word}" (${w.partOfSpeech}): ${w.definition} Example: "${w.exampleSentence}"`,
+					audioPrompt: `Pronounce and explain the definition of ${w.word}`,
+					praise: `Outstanding lexical accuracy! You have mastered the academic meaning of "${w.word}".`,
+					metadata: {
+						cefrLevel: w.cefrLevel,
+						generatedAt: timestamp
+					}
 				};
-				await DbStorage.saveQuiz(q);
+				const fp = computeQuestionFingerprint(quizItem);
+				if (seenQuizFingerprints.has(fp)) {
+					duplicatesRejected++;
+					continue;
+				}
+				seenQuizFingerprints.add(fp);
+				await DbStorage.saveQuiz(quizItem);
 				quizzesCount++;
 			}
+			itemsGenerated = newWords.length;
+			details = `Curated ${newWords.length} CEFR-graded words and stored ${quizzesCount} unique interactive quizzes (${duplicatesRejected} duplicate candidates skipped).`;
+			await DbStorage.updateScheduledJob(jobId, {
+				lastRunTimestamp: `Last run: ${timestamp}`,
+				nextRunTimestamp: "Tomorrow 00:00 UTC",
+				status: "idle",
+				itemsGeneratedCount: itemsGenerated
+			});
+		} else if (jobId === "job_quiz_generation_00") {
+			jobName = "Daily Cohort Quiz & Diagnostic Assessment Generator";
+			const cohorts = [
+				"early",
+				"junior",
+				"academy",
+				"pro",
+				"senior"
+			];
+			const existingCohortQuizzes = await DbStorage.getQuizzes({ limit: 200 });
+			const seenCohortQuizFps = new Set(existingCohortQuizzes.map((q) => computeQuestionFingerprint(q)));
+			for (const c of cohorts) {
+				const cohortPool = cohortQuizQuestions.filter((q) => q.cohort === c);
+				let addedForCohort = 0;
+				for (const baseQ of cohortPool) {
+					if (addedForCohort >= 2) break;
+					const fp = computeQuestionFingerprint(baseQ);
+					if (seenCohortQuizFps.has(fp)) {
+						duplicatesRejected++;
+						continue;
+					}
+					seenCohortQuizFps.add(fp);
+					const shuffled = [...baseQ.options];
+					for (let i = shuffled.length - 1; i > 0; i--) {
+						const j = Math.floor(Math.random() * (i + 1));
+						[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+					}
+					const q = {
+						...baseQ,
+						id: `quiz_cohort_${c}_${Date.now()}_${Math.floor(Math.random() * 1e4)}`,
+						options: shuffled,
+						metadata: { generatedAt: timestamp }
+					};
+					await DbStorage.saveQuiz(q);
+					quizzesCount++;
+					addedForCohort++;
+				}
+			}
+			itemsGenerated = quizzesCount;
+			details = `Generated and stored ${quizzesCount} unique cohort curriculum quizzes (${duplicatesRejected} duplicate candidates skipped).`;
+			await DbStorage.updateScheduledJob(jobId, {
+				lastRunTimestamp: `Last run: ${timestamp}`,
+				nextRunTimestamp: "Tomorrow 00:00 UTC",
+				status: "idle",
+				itemsGeneratedCount: itemsGenerated
+			});
+		} else {
+			await DbStorage.updateScheduledJob(jobId, {
+				lastRunTimestamp: `Last run: ${timestamp}`,
+				status: "idle"
+			});
+			details = `Executed scheduled job ${jobId} successfully.`;
 		}
-		itemsGenerated = quizzesCount;
-		details = `Generated and stored ${quizzesCount} authentic cohort curriculum quizzes in quizzes table with randomized option order.`;
-		await DbStorage.updateScheduledJob(jobId, {
-			lastRunTimestamp: `Last run: ${timestamp}`,
-			nextRunTimestamp: "Tomorrow 00:00 UTC",
-			status: "idle",
-			itemsGeneratedCount: itemsGenerated
-		});
-	} else {
-		await DbStorage.updateScheduledJob(jobId, {
-			lastRunTimestamp: `Last run: ${timestamp}`,
-			status: "idle"
-		});
-		details = `Executed scheduled job ${jobId} successfully.`;
-	}
-	try {
-		const existingLogs = await DbStorage.getConfiguration("application_job_logs") || [];
-		const logList = Array.isArray(existingLogs) ? existingLogs : [];
-		const newEntry = {
-			id: `jlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-			timestamp,
+		try {
+			const existingLogs = await DbStorage.getConfiguration("application_job_logs") || [];
+			const logList = Array.isArray(existingLogs) ? existingLogs : [];
+			const newEntry = {
+				id: `jlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+				timestamp,
+				jobId,
+				jobName,
+				status: "SUCCESS",
+				itemsGenerated,
+				mockTestsCount,
+				practiceTestsCount,
+				quizzesCount,
+				duplicatesRejected,
+				details
+			};
+			await DbStorage.setConfiguration("application_job_logs", [newEntry, ...logList].slice(0, 100), "scheduler", "Application-level log of automated and manual scheduled job executions", "scheduler");
+			await DbStorage.saveActivity({
+				id: `act_job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+				userId: "usr_root_admin",
+				userName: "System Scheduler",
+				userRole: "admin",
+				cohort: "academy",
+				type: "system_job",
+				category: "scheduler",
+				title: `${jobName} (+${itemsGenerated} items)`,
+				details,
+				xpEarned: 0,
+				timestamp,
+				status: "completed"
+			});
+		} catch (logErr) {
+			console.warn("[Scheduler Application Log Note]:", logErr?.message);
+		}
+		return {
+			success: true,
 			jobId,
 			jobName,
-			status: "SUCCESS",
 			itemsGenerated,
 			mockTestsCount,
 			practiceTestsCount,
 			quizzesCount,
+			duplicatesRejected,
+			timestamp,
 			details
 		};
-		await DbStorage.setConfiguration("application_job_logs", [newEntry, ...logList].slice(0, 100), "scheduler", "Application-level log of automated and manual scheduled job executions", "scheduler");
-		await DbStorage.saveActivity({
-			id: `act_job_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-			userId: "usr_root_admin",
-			userName: "System Scheduler",
-			userRole: "admin",
-			cohort: "academy",
-			type: "system_job",
-			category: "scheduler",
-			title: `${jobName} (+${itemsGenerated} items)`,
-			details,
-			xpEarned: 0,
-			timestamp,
-			status: "completed"
-		});
-	} catch (logErr) {
-		console.warn("[Scheduler Application Log Note]:", logErr?.message);
+	} finally {
+		runningJobLocks.delete(jobId);
 	}
-	return {
-		success: true,
-		jobId,
-		jobName,
-		itemsGenerated,
-		mockTestsCount,
-		practiceTestsCount,
-		quizzesCount,
-		timestamp,
-		details
-	};
 }
 async function executeAllDatabaseScheduledJobs() {
 	const timestamp = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
@@ -27026,6 +27192,9 @@ Return ONLY a JSON array of objects with fields:
 						error: "Free AI response could not be parsed into structured questions. Your approved text is preserved — please retry or add questions manually."
 					};
 				}
+				const dedupedAi = deduplicateQuestionList(parsedQuestions);
+				parsedQuestions = dedupedAi.uniqueItems;
+				dedupedAi.rejectedCount;
 				await SmartBuilderStorage.recordGenerationLog({
 					idempotencyKey: idempotencyKey || void 0,
 					userId: actor.id,

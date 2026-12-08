@@ -1,5 +1,6 @@
 import { AgeCohortId, ExamType, IELTSPracticeTest, MockTest, PracticeTestQuestion } from '../types';
 import type { CohortQuizQuestion } from './cohortQuizzesData';
+import { deduplicateQuestionList } from '../utils/questionDeduplicator';
 
 export interface AgeCohortConfig {
   id: AgeCohortId;
@@ -570,7 +571,7 @@ function build10QuestionsForMock(cohort: AgeCohortId, exam: ExamType, topic: Top
       subject: topic.subject
     });
   }
-  // 4 Reading questions following the exam standard's Reading task types (including IELTS True/False/Not Given)
+  // 4 Reading questions following the exam standard's Reading task types (distinct from Listening stems)
   for (let i = 0; i < 4; i++) {
     const f = topic.facts[(i + 1) % topic.facts.length];
     const taskLabel = bp.readingTask[i % bp.readingTask.length];
@@ -586,13 +587,37 @@ function build10QuestionsForMock(cohort: AgeCohortId, exam: ExamType, topic: Top
         modelAnswer: `TRUE — Directly supported by the passage on ${topic.subject}: ${f.explanation}`,
         subject: topic.subject
       });
+    } else if (i === 1) {
+      qs.push({
+        id: `q_${cohort}_${exam.replace(/\s+/g, '')}_${variantIdx}_r${i + 1}`,
+        section: 'Reading',
+        instruction: `${taskLabel} (${AGE_COHORT_CONFIGS[cohort].label}) — Identify the central idea of the passage.`,
+        passage: topic.passage,
+        questionText: `[${taskLabel}] Which core takeaway is best supported by the passage on ${topic.subject}?`,
+        options: [f.explanation, 'Unrelated speculative claims', 'Contradictory historical events', 'None of the above'],
+        correctAnswer: f.explanation,
+        modelAnswer: f.explanation,
+        subject: topic.subject
+      });
+    } else if (i === 2) {
+      qs.push({
+        id: `q_${cohort}_${exam.replace(/\s+/g, '')}_${variantIdx}_r${i + 1}`,
+        section: 'Reading',
+        instruction: `${taskLabel} (${AGE_COHORT_CONFIGS[cohort].label}) — Verify factual evidence in the text.`,
+        passage: topic.passage,
+        questionText: `[${taskLabel}] Based on the passage, verify: "${f.explanation}"`,
+        options: ['Supported by passage', 'Contradicted by passage', 'Not mentioned', 'Unclear'],
+        correctAnswer: 'Supported by passage',
+        modelAnswer: f.explanation,
+        subject: topic.subject
+      });
     } else {
       qs.push({
         id: `q_${cohort}_${exam.replace(/\s+/g, '')}_${variantIdx}_r${i + 1}`,
         section: 'Reading',
         instruction: `${taskLabel} (${AGE_COHORT_CONFIGS[cohort].label}) — Read the passage on ${topic.subject} and select the best answer.`,
         passage: topic.passage,
-        questionText: `[${taskLabel}] ${f.prompt}`,
+        questionText: `[${taskLabel}] In ${topic.subject}, ${f.prompt.charAt(0).toLowerCase() + f.prompt.slice(1)}`,
         options: f.options,
         correctAnswer: f.correct,
         modelAnswer: f.explanation,
@@ -617,7 +642,7 @@ function build10QuestionsForMock(cohort: AgeCohortId, exam: ExamType, topic: Top
     modelAnswer: topic.speakingSample,
     subject: topic.subject
   });
-  return qs;
+  return deduplicateQuestionList(qs).uniqueItems;
 }
 
 function build10QuestionsForPractice(
@@ -641,6 +666,7 @@ function build10QuestionsForPractice(
 
   const qs: PracticeTestQuestion[] = [];
   for (let i = 0; i < 10; i++) {
+    const f = topic.facts[i % topic.facts.length];
     if (mod === 'Speaking') {
       qs.push({
         id: `ptq_${cohort}_${mod}_${variantIdx}_${i + 1}`,
@@ -648,27 +674,31 @@ function build10QuestionsForPractice(
         prompt:
           i === 0
             ? topic.speakingPrompt
-            : `Speaking Check ${i + 1} (${topic.subject}): ${topic.facts[i % topic.facts.length].prompt}`,
-        options: i === 0 ? undefined : topic.facts[i % topic.facts.length].options,
-        correctAnswer: i === 0 ? undefined : topic.facts[i % topic.facts.length].correct,
-        sampleAnswer: i === 0 ? topic.speakingSample : topic.facts[i % topic.facts.length].explanation,
-        explanation: topic.facts[i % topic.facts.length].explanation,
+            : i < topic.facts.length
+            ? `Speaking Check ${i + 1} (${topic.subject}): ${f.prompt}`
+            : `Speaking Follow-Up ${i + 1} (${topic.subject}): Explain why "${f.explanation}"`,
+        options: i === 0 ? undefined : i < topic.facts.length ? f.options : ['Accurate explanation', 'Unrelated statement', 'Contradiction', 'Off-topic'],
+        correctAnswer: i === 0 ? undefined : i < topic.facts.length ? f.correct : 'Accurate explanation',
+        sampleAnswer: i === 0 ? topic.speakingSample : f.explanation,
+        explanation: f.explanation,
         subject: topic.subject
       });
     } else {
-      const f = topic.facts[i % topic.facts.length];
       qs.push({
         id: `ptq_${cohort}_${mod}_${variantIdx}_${i + 1}`,
         questionNumber: i + 1,
-        prompt: `${f.prompt}${i >= topic.facts.length ? ` (Check ${i + 1})` : ''}`,
-        options: f.options,
-        correctAnswer: f.correct,
+        prompt:
+          i < topic.facts.length
+            ? f.prompt
+            : `Comprehension Verification ${i + 1} (${topic.subject}): Confirm whether "${f.explanation}" is supported.`,
+        options: i < topic.facts.length ? f.options : ['Supported by passage', 'Not supported', 'Unrelated claim', 'Contradicted'],
+        correctAnswer: i < topic.facts.length ? f.correct : 'Supported by passage',
         explanation: f.explanation,
         subject: topic.subject
       });
     }
   }
-  return qs;
+  return deduplicateQuestionList(qs).uniqueItems;
 }
 
 /**
