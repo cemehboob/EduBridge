@@ -71,6 +71,14 @@ import {
   getFrameworkOverview,
   normalizeCohortId
 } from './developmentalFrameworkService';
+import {
+  ensureFamilyLearningTables,
+  getFamilyDashboardOverview,
+  getFamilyChallenges,
+  createFamilyChallenge,
+  recordChallengeContribution,
+  ComparisonPeriod
+} from './familyLearningService';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
 let dbInitialized = false;
@@ -88,6 +96,7 @@ export async function ensureDbInitialized(): Promise<void> {
       await ensureAiVideoTables();
       await ensureDailyLearningTables();
       await ensureDevelopmentalFrameworkTables();
+      await ensureFamilyLearningTables();
       dbInitialized = true;
     } catch (err: any) {
       console.warn('[EduBridge DB Init Note]', err.message);
@@ -5303,6 +5312,69 @@ serverApp.put('/api/admin/framework/cohorts/:id', authenticateToken, requireAdmi
     res.json({ success: true, config: updated });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to update developmental config.' });
+  }
+});
+
+// ============================================================================
+// GAP-05: MULTI-CHILD FAMILY DASHBOARD & SHARED CHALLENGES APIs
+// ============================================================================
+
+serverApp.get('/api/family/overview', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (!['parent', 'admin'].includes(role)) {
+      res.status(403).json({ success: false, error: 'Only parents and administrators can access family overview.' });
+      return;
+    }
+    const period = (['week', 'month', 'quarter'].includes(String(req.query.period)) ? String(req.query.period) : 'month') as ComparisonPeriod;
+    const overview = await getFamilyDashboardOverview(String(req.user!.id), period);
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load family overview.' });
+  }
+});
+
+serverApp.get('/api/family/challenges', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (!['parent', 'admin'].includes(role)) {
+      res.status(403).json({ success: false, error: 'Only parents and administrators can view family challenges.' });
+      return;
+    }
+    const challenges = await getFamilyChallenges(String(req.user!.id));
+    res.json({ success: true, challenges });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load family challenges.' });
+  }
+});
+
+serverApp.post('/api/family/challenges', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (!['parent', 'admin'].includes(role)) {
+      res.status(403).json({ success: false, error: 'Only parents and administrators can create family challenges.' });
+      return;
+    }
+    const challenge = await createFamilyChallenge(String(req.user!.id), req.body || {});
+    res.status(201).json({ success: true, challenge });
+  } catch (err: any) {
+    const status = String(err?.message || '').includes('Unauthorized') ? 403 : 400;
+    res.status(status).json({ success: false, error: err?.message || 'Failed to create family challenge.' });
+  }
+});
+
+serverApp.post('/api/family/challenges/:id/contribute', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (!['parent', 'admin'].includes(role)) {
+      res.status(403).json({ success: false, error: 'Only authorized parents can record challenge contributions.' });
+      return;
+    }
+    const result = await recordChallengeContribution(String(req.user!.id), String(req.params.id), req.body || {});
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    const status = String(err?.message || '').includes('Forbidden') ? 403 : 400;
+    res.status(status).json({ success: false, error: err?.message || 'Failed to record contribution.' });
   }
 });
 

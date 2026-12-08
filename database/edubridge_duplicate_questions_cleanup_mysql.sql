@@ -82,7 +82,8 @@ SELECT
      AND LOWER(REGEXP_REPLACE(TRIM(q.prompt), '[[:space:]]+', ' ')) = grp.norm_prompt
      AND CONCAT(COALESCE(q.created_at, '9999-99-99'), '|', q.id) <> grp.keep_key
     WHERE NOT EXISTS (
-      SELECT 1 FROM question_attempts qa WHERE qa.question_id = q.id
+      SELECT 1 FROM question_attempts qa
+      WHERE qa.test_id = q.id OR LOWER(TRIM(qa.question_prompt)) = LOWER(TRIM(q.prompt))
     )
   ) AS dup_candidates) AS quiz_duplicates_proposed_for_removal;
 
@@ -107,7 +108,8 @@ INNER JOIN (
  AND LOWER(REGEXP_REPLACE(TRIM(q.prompt), '[[:space:]]+', ' ')) = grp.norm_prompt
  AND CONCAT(COALESCE(q.created_at, '9999-99-99'), '|', q.id) <> grp.keep_key
 WHERE NOT EXISTS (
-  SELECT 1 FROM question_attempts qa WHERE qa.question_id = q.id
+  SELECT 1 FROM question_attempts qa
+  WHERE qa.test_id = q.id OR LOWER(TRIM(qa.question_prompt)) = LOWER(TRIM(q.prompt))
 );
 
 -- ============================================================================
@@ -141,7 +143,8 @@ BEGIN
      AND LOWER(REGEXP_REPLACE(TRIM(q.prompt), '[[:space:]]+', ' ')) = grp.norm_prompt
      AND CONCAT(COALESCE(q.created_at, '9999-99-99'), '|', q.id) <> grp.keep_key
     WHERE NOT EXISTS (
-      SELECT 1 FROM question_attempts qa WHERE qa.question_id = q.id
+      SELECT 1 FROM question_attempts qa
+      WHERE qa.test_id = q.id OR LOWER(TRIM(qa.question_prompt)) = LOWER(TRIM(q.prompt))
     );
 
     -- Remove only unreferenced duplicate quiz associations

@@ -11057,6 +11057,18 @@ var ApiService = class {
 				})
 			}
 		};
+		this.family = {
+			getOverview: async (period = "month") => this.request(`/family/overview?period=${encodeURIComponent(period)}`),
+			getChallenges: async () => this.request("/family/challenges"),
+			createChallenge: async (payload) => this.request("/family/challenges", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			}),
+			contribute: async (challengeId, payload) => this.request(`/family/challenges/${encodeURIComponent(challengeId)}/contribute`, {
+				method: "POST",
+				body: JSON.stringify(payload)
+			})
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -31519,8 +31531,8 @@ function createELearningRouter(deps) {
 * Centralized AI Usage Quota Recovery Through Learning Tasks Service
 * Supports PostgreSQL & MySQL via server/db.ts (with safe in-memory fallback).
 */
-var nowIso$3 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-var uid$5 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+var nowIso$4 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+var uid$6 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 var memConfigs = /* @__PURE__ */ new Map();
 var memAssignments = /* @__PURE__ */ new Map();
 var memAttempts = /* @__PURE__ */ new Map();
@@ -31579,9 +31591,9 @@ function rowToConfig(r) {
 		reusable: r.reusable !== void 0 ? Boolean(r.reusable) : true,
 		expiresAt: r.expires_at || null,
 		createdBy: String(r.created_by || "admin"),
-		createdAt: String(r.created_at || nowIso$3()),
+		createdAt: String(r.created_at || nowIso$4()),
 		updatedBy: r.updated_by || null,
-		updatedAt: String(r.updated_at || nowIso$3())
+		updatedAt: String(r.updated_at || nowIso$4())
 	};
 }
 function rowToAssignment(r) {
@@ -31613,10 +31625,10 @@ function rowToAssignment(r) {
 		attemptsUsed: Math.max(0, parseInt(String(r.attempts_used ?? 0), 10) || 0),
 		status: r.status || "pending",
 		assignedBy: String(r.assigned_by || "system"),
-		assignedAt: String(r.assigned_at || nowIso$3()),
+		assignedAt: String(r.assigned_at || nowIso$4()),
 		completedAt: r.completed_at || null,
 		awardedTransactionId: r.awarded_transaction_id || null,
-		updatedAt: String(r.updated_at || nowIso$3())
+		updatedAt: String(r.updated_at || nowIso$4())
 	};
 }
 function rowToAttempt(r) {
@@ -31633,8 +31645,8 @@ function rowToAttempt(r) {
 		percentage: Number(r.percentage ?? 0),
 		passed: Boolean(r.passed),
 		validationStatus: r.validation_status || "valid",
-		submittedAt: String(r.submitted_at || nowIso$3()),
-		evaluatedAt: String(r.evaluated_at || nowIso$3()),
+		submittedAt: String(r.submitted_at || nowIso$4()),
+		evaluatedAt: String(r.evaluated_at || nowIso$4()),
 		idempotencyKey: String(r.idempotency_key || "")
 	};
 }
@@ -31658,7 +31670,7 @@ function rowToTransaction(r) {
 		initiatedBy: String(r.initiated_by || "system"),
 		correlationId: String(r.correlation_id || ""),
 		description: String(r.description || ""),
-		createdAt: String(r.created_at || nowIso$3())
+		createdAt: String(r.created_at || nowIso$4())
 	};
 }
 function rowToAudit(r) {
@@ -31674,7 +31686,7 @@ function rowToAudit(r) {
 		previousValueJson: r.previous_value_json || null,
 		newValueJson: r.new_value_json || null,
 		details: String(r.details || ""),
-		createdAt: String(r.created_at || nowIso$3())
+		createdAt: String(r.created_at || nowIso$4())
 	};
 }
 async function ensureQuotaRecoveryTables() {
@@ -31947,7 +31959,7 @@ async function ensureQuotaRecoveryTables() {
 		} catch {}
 		const existing = await sql`SELECT COUNT(*) AS cnt FROM ai_quota_recovery_configs`;
 		if (parseInt(String(existing[0]?.cnt || 0), 10) === 0) {
-			const ts = nowIso$3();
+			const ts = nowIso$4();
 			await sql`
         INSERT INTO ai_quota_recovery_configs (
           id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
@@ -32000,7 +32012,7 @@ async function ensureQuotaRecoveryTables() {
 }
 function ensureDefaultMemoryConfig() {
 	if (memConfigs.size > 0) return;
-	const ts = nowIso$3();
+	const ts = nowIso$4();
 	memConfigs.set("qrc_default_academy", {
 		id: "qrc_default_academy",
 		name: "Academic Knowledge Booster (AI Credit Recovery)",
@@ -32048,9 +32060,9 @@ var QuotaRecoveryService = {
 	recordAudit: async (entry) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$5("qaud"),
+			id: uid$6("qaud"),
 			...entry,
-			createdAt: nowIso$3()
+			createdAt: nowIso$4()
 		};
 		if (!isDbConfigured()) {
 			memAuditLogs.unshift(record);
@@ -32123,9 +32135,9 @@ var QuotaRecoveryService = {
 	recordTransactionIdempotent: async (tx) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$5("qtx"),
+			id: uid$6("qtx"),
 			...tx,
-			createdAt: nowIso$3()
+			createdAt: nowIso$4()
 		};
 		if (!isDbConfigured()) {
 			for (const existing of memTransactions.values()) if (existing.correlationId === record.correlationId) return {
@@ -32211,9 +32223,9 @@ var QuotaRecoveryService = {
 	saveConfig: async (input, actor) => {
 		await ensureQuotaRecoveryTables();
 		const existing = input.id ? await QuotaRecoveryService.getConfigById(input.id) : null;
-		const ts = nowIso$3();
+		const ts = nowIso$4();
 		const cfg = {
-			id: existing?.id || input.id || uid$5("qrc"),
+			id: existing?.id || input.id || uid$6("qrc"),
 			name: String(input.name || existing?.name || input.taskTitle || "AI Quota Recovery Task").trim(),
 			enabled: input.enabled !== void 0 ? Boolean(input.enabled) : existing?.enabled ?? true,
 			triggerMode: input.triggerMode === "request" ? "request" : existing?.triggerMode || "auto",
@@ -32542,9 +32554,9 @@ var QuotaRecoveryService = {
 		const role = (await DbStorage.getUserById(targetUserId))?.role || "student";
 		const config = configId ? await QuotaRecoveryService.getConfigById(configId) : await QuotaRecoveryService.getEligibleConfigForUser(role);
 		if (!config) throw new Error("No recovery configuration found.");
-		const ts = nowIso$3();
+		const ts = nowIso$4();
 		const assignment = {
-			id: uid$5("qasg"),
+			id: uid$6("qasg"),
 			userId: targetUserId,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32647,9 +32659,9 @@ var QuotaRecoveryService = {
 			config,
 			created: false
 		};
-		const ts = nowIso$3();
+		const ts = nowIso$4();
 		const assignment = {
-			id: uid$5("qasg"),
+			id: uid$6("qasg"),
 			userId: user.id,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32716,7 +32728,7 @@ var QuotaRecoveryService = {
 		if (assignment.userId !== user.id) throw new Error("Forbidden: You can only start your own quota recovery task.");
 		if (assignment.status === "passed") throw new Error("This recovery task has already been completed and rewarded.");
 		if (assignment.status === "exhausted" || assignment.attemptsUsed >= assignment.maxAttemptsSnapshot) throw new Error("All permitted attempts for this quota recovery task have been exhausted.");
-		const ts = nowIso$3();
+		const ts = nowIso$4();
 		assignment.status = "in_progress";
 		assignment.updatedAt = ts;
 		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
@@ -32773,7 +32785,7 @@ var QuotaRecoveryService = {
 		const percentage = totalMarks > 0 ? Math.round(scoreObtained / totalMarks * 1e3) / 10 : 0;
 		const passed = percentage >= assignment.passingPercentageSnapshot;
 		const nextAttemptNumber = assignment.attemptsUsed + 1;
-		const ts = nowIso$3();
+		const ts = nowIso$4();
 		const idempotencyKey = clientRequestId ? `qr_req_${assignment.id}_${clientRequestId}` : `qr_att_${assignment.id}_${nextAttemptNumber}`;
 		const dupAttempt = (await QuotaRecoveryService.getAssignmentAttempts(assignment.id)).find((a) => a.idempotencyKey === idempotencyKey);
 		if (dupAttempt) return {
@@ -32787,7 +32799,7 @@ var QuotaRecoveryService = {
 			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
 		};
 		const attempt = {
-			id: uid$5("qatt"),
+			id: uid$6("qatt"),
 			assignmentId: assignment.id,
 			userId: user.id,
 			configId: assignment.configId,
@@ -32930,7 +32942,7 @@ var QuotaRecoveryService = {
 		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
 		if (!assignment) throw new Error("Assignment not found.");
 		const prev = { ...assignment };
-		const ts = nowIso$3();
+		const ts = nowIso$4();
 		if (resetToZero) assignment.attemptsUsed = 0;
 		if (extraAttempts && extraAttempts > 0) assignment.maxAttemptsSnapshot += Math.min(extraAttempts, 10);
 		if (assignment.status === "exhausted") {
@@ -33644,13 +33656,13 @@ function getStorageProviderPlugin(providerCode) {
 * - Dual-engine MySQL & PostgreSQL support via server/db.ts
 */
 var ALL_PROVIDERS_UNAVAILABLE_MSG = "Animation generation is temporarily unavailable. Please try again tomorrow or contact admin.";
-function nowIso$2() {
+function nowIso$3() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayAppDate() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function uid$4(prefix) {
+function uid$5(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 function safeJsonParse(raw, fallback) {
@@ -33662,7 +33674,7 @@ function safeJsonParse(raw, fallback) {
 }
 function buildDefaultVideoProviders() {
 	const today = todayAppDate();
-	const now = nowIso$2();
+	const now = nowIso$3();
 	return [
 		{
 			id: "avp_google_flow",
@@ -33772,7 +33784,7 @@ function buildDefaultVideoProviders() {
 	];
 }
 function buildDefaultStorageProviders() {
-	const now = nowIso$2();
+	const now = nowIso$3();
 	return [{
 		id: "sp_cloudinary",
 		providerCode: "cloudinary",
@@ -33999,8 +34011,8 @@ function rowToVideoProvider(r) {
 		quotaUsedToday,
 		quotaResetDate: today,
 		lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
-		createdAt: String(r.created_at || nowIso$2()),
-		updatedAt: String(r.updated_at || nowIso$2())
+		createdAt: String(r.created_at || nowIso$3()),
+		updatedAt: String(r.updated_at || nowIso$3())
 	};
 }
 async function upsertVideoProviderRow(p) {
@@ -34071,13 +34083,13 @@ async function saveVideoProvider(input) {
 	if (!code) throw new Error("providerCode is required.");
 	const all = await listVideoProviders();
 	const existing = all.find((p) => p.providerCode === code);
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const today = todayAppDate();
 	let encryptedKey = existing?.apiKeyEncrypted || null;
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encryptedKey = encryptSecret(input.apiKey);
 	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
 	const record = {
-		id: existing?.id || uid$4("avp"),
+		id: existing?.id || uid$5("avp"),
 		providerCode: code,
 		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
 		apiKeyEncrypted: encryptedKey,
@@ -34101,7 +34113,7 @@ async function resetVideoProviderQuota(providerCode) {
 	if (!target) return;
 	target.quotaUsedToday = 0;
 	target.quotaResetDate = todayAppDate();
-	target.updatedAt = nowIso$2();
+	target.updatedAt = nowIso$3();
 	await upsertVideoProviderRow(target);
 }
 function rowToStorageProvider(r) {
@@ -34117,8 +34129,8 @@ function rowToStorageProvider(r) {
 		isEnabled: Boolean(r.is_enabled),
 		priority: Number(r.priority || 1),
 		configJson: safeJsonParse(r.config_json, {}),
-		createdAt: String(r.created_at || nowIso$2()),
-		updatedAt: String(r.updated_at || nowIso$2())
+		createdAt: String(r.created_at || nowIso$3()),
+		updatedAt: String(r.updated_at || nowIso$3())
 	};
 }
 async function upsertStorageProviderRow(s) {
@@ -34174,14 +34186,14 @@ async function saveStorageProvider(input) {
 	if (!code) throw new Error("providerCode is required.");
 	const all = await listStorageProviders();
 	const existing = all.find((s) => s.providerCode === code);
-	const now = nowIso$2();
+	const now = nowIso$3();
 	let encKey = existing?.apiKeyEncrypted || null;
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encKey = encryptSecret(input.apiKey);
 	let encSecret = existing?.apiSecretEncrypted || null;
 	if (input.apiSecret !== void 0 && input.apiSecret !== "••••••••") encSecret = encryptSecret(input.apiSecret);
 	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
 	const record = {
-		id: existing?.id || uid$4("sp"),
+		id: existing?.id || uid$5("sp"),
 		providerCode: code,
 		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
 		apiKeyEncrypted: encKey,
@@ -34211,8 +34223,8 @@ function rowToLog(r) {
 		status: String(r.status || "queued"),
 		errorCode: r.error_code ? String(r.error_code) : null,
 		errorMessage: r.error_message ? String(r.error_message) : null,
-		createdAt: String(r.created_at || nowIso$2()),
-		updatedAt: String(r.updated_at || nowIso$2())
+		createdAt: String(r.created_at || nowIso$3()),
+		updatedAt: String(r.updated_at || nowIso$3())
 	};
 }
 async function saveUsageLog(log) {
@@ -34308,7 +34320,7 @@ async function listVideoUsageLogs(limit = 100) {
 }
 async function executeVideoGenerationJob(params) {
 	const settings = await getAiVideoSettings();
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const job = await getVideoJobById(params.jobId) || {
 		id: params.jobId,
 		userId: params.userId,
@@ -34325,7 +34337,7 @@ async function executeVideoGenerationJob(params) {
 		updatedAt: now
 	};
 	job.status = "generating";
-	job.updatedAt = nowIso$2();
+	job.updatedAt = nowIso$3();
 	await saveUsageLog(job);
 	let generatedSourceUrl = params.manualSourceUrl ? String(params.manualSourceUrl).trim() : null;
 	let winningProvider = null;
@@ -34341,7 +34353,7 @@ async function executeVideoGenerationJob(params) {
 				sawQuotaExhausted = true;
 				lastErrorCode = "QUOTA_EXHAUSTED";
 				await saveUsageLog({
-					id: uid$4("avul_attempt"),
+					id: uid$5("avul_attempt"),
 					userId: params.userId,
 					userName: params.userName,
 					taskId: params.taskId,
@@ -34352,8 +34364,8 @@ async function executeVideoGenerationJob(params) {
 					status: "quota_exhausted",
 					errorCode: "QUOTA_EXHAUSTED",
 					errorMessage: `${provider.displayName} daily quota (${provider.quotaUsedToday}/${provider.dailyQuotaLimit}) exhausted.`,
-					createdAt: nowIso$2(),
-					updatedAt: nowIso$2()
+					createdAt: nowIso$3(),
+					updatedAt: nowIso$3()
 				});
 				continue;
 			}
@@ -34369,8 +34381,8 @@ async function executeVideoGenerationJob(params) {
 				generatedSourceUrl = genRes.videoUrl;
 				winningProvider = provider;
 				provider.quotaUsedToday += 1;
-				provider.lastUsedAt = nowIso$2();
-				provider.updatedAt = nowIso$2();
+				provider.lastUsedAt = nowIso$3();
+				provider.updatedAt = nowIso$3();
 				await upsertVideoProviderRow(provider);
 				break;
 			}
@@ -34378,7 +34390,7 @@ async function executeVideoGenerationJob(params) {
 			lastErrorCode = code;
 			if (code === "QUOTA_EXHAUSTED" || code === "RATE_LIMITED") sawQuotaExhausted = true;
 			await saveUsageLog({
-				id: uid$4("avul_attempt"),
+				id: uid$5("avul_attempt"),
 				userId: params.userId,
 				userName: params.userName,
 				taskId: params.taskId,
@@ -34389,8 +34401,8 @@ async function executeVideoGenerationJob(params) {
 				status: code === "QUOTA_EXHAUSTED" ? "quota_exhausted" : "failed",
 				errorCode: code,
 				errorMessage: String(genRes.errorMessage || `Provider failed (${code})`).slice(0, 300),
-				createdAt: nowIso$2(),
-				updatedAt: nowIso$2()
+				createdAt: nowIso$3(),
+				updatedAt: nowIso$3()
 			});
 		}
 	}
@@ -34398,13 +34410,13 @@ async function executeVideoGenerationJob(params) {
 		job.status = sawQuotaExhausted ? "quota_exhausted" : "failed";
 		job.errorCode = lastErrorCode;
 		job.errorMessage = ALL_PROVIDERS_UNAVAILABLE_MSG;
-		job.updatedAt = nowIso$2();
+		job.updatedAt = nowIso$3();
 		await saveUsageLog(job);
 		return job;
 	}
 	job.status = "uploading";
 	job.providerCode = winningProvider ? winningProvider.providerCode : "manual_upload";
-	job.updatedAt = nowIso$2();
+	job.updatedAt = nowIso$3();
 	await saveUsageLog(job);
 	const storageList = await listStorageProviders();
 	const activeStorage = storageList.find((s) => s.providerCode === settings.storageProvider && s.isEnabled) || storageList.find((s) => s.isEnabled);
@@ -34436,7 +34448,7 @@ async function executeVideoGenerationJob(params) {
 		job.status = "upload_failed";
 		job.errorCode = "UPLOAD_FAILED";
 		job.errorMessage = `Video was generated but cloud upload failed: ${uploadErrorMsg}`;
-		job.updatedAt = nowIso$2();
+		job.updatedAt = nowIso$3();
 		await saveUsageLog(job);
 		await notifyTeacherOfVideoJob(job);
 		return job;
@@ -34445,7 +34457,7 @@ async function executeVideoGenerationJob(params) {
 	job.videoUrl = uploadedCloudUrl;
 	job.errorCode = null;
 	job.errorMessage = null;
-	job.updatedAt = nowIso$2();
+	job.updatedAt = nowIso$3();
 	await saveUsageLog(job);
 	await notifyTeacherOfVideoJob(job);
 	return job;
@@ -34453,14 +34465,14 @@ async function executeVideoGenerationJob(params) {
 async function notifyTeacherOfVideoJob(job) {
 	try {
 		await DbStorage.saveActivity({
-			id: uid$4("act_vid"),
+			id: uid$5("act_vid"),
 			userId: job.userId,
 			userName: job.userName || "Educator",
 			userRole: "teacher",
 			type: "admin_action",
 			category: "AI Video Generation",
 			title: job.status === "success" ? `Animated Video Ready: ${job.topic}` : `Animated Video Upload Failed: ${job.topic}`,
-			timestamp: nowIso$2().replace("T", " ").slice(0, 19),
+			timestamp: nowIso$3().replace("T", " ").slice(0, 19),
 			status: job.status === "success" ? "completed" : "in_progress",
 			score: job.status === "success" ? "Ready" : "Upload Failed",
 			details: job.status === "success" ? `Topic video stored on ${job.storageProviderCode} via ${job.providerCode}. Ready for students.` : job.errorMessage || "Cloud storage upload failed after retry.",
@@ -34499,8 +34511,8 @@ async function requestAnimatedVideoGeneration(params) {
 		statusCode: 429,
 		error: `Daily animation limit reached (${settings.dailyLimitPerUser} per day). Try again tomorrow.`
 	};
-	const jobId = uid$4("vjob");
-	const now = nowIso$2();
+	const jobId = uid$5("vjob");
+	const now = nowIso$3();
 	const initialJob = {
 		id: jobId,
 		userId: params.userId,
@@ -34576,13 +34588,13 @@ async function getAdminAiVideoOverview() {
 var UNANSWERED_FALLBACK_MESSAGE = "Sorry, I could not answer this question at this time. Please share your feedback through the Feedback section so we can improve EduBridge.";
 var CONFIG_ID = "default_va_config";
 var DOCS_DIR = path.resolve(process.cwd(), "docs/virtual-assistant");
-function nowIso$1() {
+function nowIso$2() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayUtc() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function uid$3(prefix) {
+function uid$4(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 function normalizeRole(role) {
@@ -34683,7 +34695,7 @@ var DEFAULT_FREE_MODELS = [
 	}
 ];
 function buildDefaultConfig() {
-	const now = nowIso$1();
+	const now = nowIso$2();
 	return {
 		id: CONFIG_ID,
 		displayName: "Bridgie",
@@ -35815,7 +35827,7 @@ async function updateVirtualAssistantConfig(patch, actor) {
 		allowPaidFallback: false,
 		freeModels: patch.freeModels !== void 0 ? sanitizeFreeModels(patch.freeModels) : existing.freeModels,
 		updatedBy: actor.name || actor.id || "admin",
-		updatedAt: nowIso$1()
+		updatedAt: nowIso$2()
 	};
 	await saveConfigRow(next);
 	await logAuditEvent(actor, "VA_CONFIG_UPDATED", `Updated Virtual Assistant configuration (name: ${next.displayName})`, {
@@ -35831,14 +35843,14 @@ async function logAuditEvent(actor, eventType, summary, details) {
 	await ensureVirtualAssistantTables();
 	if (!(await getVirtualAssistantConfig()).loggingEnabled) return;
 	const entry = {
-		id: uid$3("va_aud"),
+		id: uid$4("va_aud"),
 		actorId: actor.id || "system",
 		actorName: actor.name || "System",
 		actorRole: actor.role || "system",
 		eventType,
 		summary: summary.slice(0, 255),
 		detailsJson: details ? JSON.stringify(details) : null,
-		createdAt: nowIso$1()
+		createdAt: nowIso$2()
 	};
 	memAudit.unshift(entry);
 	if (memAudit.length > 200) memAudit.pop();
@@ -35925,7 +35937,7 @@ async function reindexKnowledgeBase(actor = {
 }
 async function upsertSupplementaryDocument(input, actor) {
 	await ensureVirtualAssistantTables();
-	const id = input.id || uid$3("doc_custom");
+	const id = input.id || uid$4("doc_custom");
 	const existing = (await listKnowledgeDocuments(true)).find((d) => d.id === id);
 	const version = existing ? existing.version + 1 : 1;
 	const hash = crypto.createHash("sha256").update(input.rawContent).digest("hex");
@@ -35961,7 +35973,7 @@ async function upsertSupplementaryDocument(input, actor) {
 }
 async function toggleKnowledgeDocument(docId, enabled, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const mem = memDocs.get(docId);
 	if (mem) {
 		mem.enabled = enabled;
@@ -35980,7 +35992,7 @@ async function toggleKnowledgeDocument(docId, enabled, actor) {
 }
 async function upsertDocumentAndChunks(doc) {
 	invalidateVirtualAssistantCaches();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const chunkRecords = chunkMarkdownDocument(doc.docName, doc.rawContent).map((sec, idx) => ({
 		id: `${doc.id}_ch_${idx}`,
 		documentId: doc.id,
@@ -36423,7 +36435,7 @@ async function generateWithFreeModelFailover(cfg, systemPrompt, userPrompt, fall
 		const res = await callSingleFreeModel(m, systemPrompt, userPrompt);
 		if (res.ok && res.text) {
 			m.usedToday += 1;
-			m.lastUsedAt = nowIso$1();
+			m.lastUsedAt = nowIso$2();
 			m.lastError = null;
 			configDirty = true;
 			if (configDirty) {
@@ -36537,11 +36549,11 @@ async function processAssistantChat(params) {
 	const rawMessage = String(params.message || "").trim();
 	const effectiveQuery = params.explainPage ? `Explain this page: ${params.pageContext?.pageTitle || params.pageContext?.moduleName || "Current EduBridge workspace"}` : rawMessage;
 	if (!effectiveQuery) throw new Error("Message cannot be empty.");
-	const convId = params.conversationId || uid$3("vac");
-	const now = nowIso$1();
+	const convId = params.conversationId || uid$4("vac");
+	const now = nowIso$2();
 	const shouldLog = Boolean(cfg.loggingEnabled);
 	if (shouldLog) await ensureConversationRecord(convId, params.userId || null, role, effectiveQuery.slice(0, 90), now);
-	const userMsgId = uid$3("vam");
+	const userMsgId = uid$4("vam");
 	if (shouldLog) await saveMessageRecord({
 		id: userMsgId,
 		conversationId: convId,
@@ -36552,7 +36564,7 @@ async function processAssistantChat(params) {
 	});
 	if (PROMPT_INJECTION_PATTERN.test(effectiveQuery)) {
 		const safeReply = `I'm ${cfg.displayName}, your EduBridge assistant. I can only provide verified guidance for your **${role}** permissions and cannot disclose credentials, secrets, or execute privileged changes.`;
-		const botMsgId = uid$3("vam");
+		const botMsgId = uid$4("vam");
 		if (shouldLog) await saveMessageRecord({
 			id: botMsgId,
 			conversationId: convId,
@@ -36561,7 +36573,7 @@ async function processAssistantChat(params) {
 			modelUsed: "security-policy-guard",
 			providerUsed: "local_guard",
 			confidenceScore: 1,
-			createdAt: nowIso$1()
+			createdAt: nowIso$2()
 		});
 		return {
 			conversationId: convId,
@@ -36684,7 +36696,7 @@ async function processAssistantChat(params) {
 		adminTab: n.adminTab,
 		modal: n.modal
 	}));
-	const botMsgId = uid$3("vam");
+	const botMsgId = uid$4("vam");
 	if (shouldLog) await saveMessageRecord({
 		id: botMsgId,
 		conversationId: convId,
@@ -36695,7 +36707,7 @@ async function processAssistantChat(params) {
 		modelUsed,
 		providerUsed,
 		confidenceScore: topScore,
-		createdAt: nowIso$1()
+		createdAt: nowIso$2()
 	});
 	return {
 		conversationId: convId,
@@ -36811,8 +36823,8 @@ async function getConversationMessages(conversationId, limit = 40, enforceOwnerU
 }
 async function recordUnansweredQuestion(input) {
 	await ensureVirtualAssistantTables();
-	const id = uid$3("vau");
-	const now = nowIso$1();
+	const id = uid$4("vau");
+	const now = nowIso$2();
 	const record = {
 		id,
 		userId: input.userId || null,
@@ -36850,8 +36862,8 @@ async function recordUnansweredQuestion(input) {
 }
 async function submitAssistantFeedback(input) {
 	await ensureVirtualAssistantTables();
-	const id = uid$3("vaf");
-	const now = nowIso$1();
+	const id = uid$4("vaf");
+	const now = nowIso$2();
 	const effScore = input.appEffectivenessScore != null && !Number.isNaN(Number(input.appEffectivenessScore)) ? Math.max(0, Math.min(10, Math.round(Number(input.appEffectivenessScore)))) : null;
 	const effStars = input.appEffectivenessStars != null && !Number.isNaN(Number(input.appEffectivenessStars)) ? Math.max(1, Math.min(5, Math.round(Number(input.appEffectivenessStars)))) : null;
 	const botStars = input.chatbotStarRating != null && !Number.isNaN(Number(input.chatbotStarRating)) ? Math.max(1, Math.min(5, Math.round(Number(input.chatbotStarRating)))) : null;
@@ -36929,7 +36941,7 @@ async function submitAssistantFeedback(input) {
 }
 async function reviewAssistantFeedback(feedbackId, update, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const status = [
 		"pending",
 		"reviewed",
@@ -36956,7 +36968,7 @@ async function reviewAssistantFeedback(feedbackId, update, actor) {
 }
 async function resolveUnansweredQuestion(questionId, update, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const status = [
 		"open",
 		"reviewed",
@@ -37144,10 +37156,10 @@ var AGE_COHORT_LABELS = {
 		ageRange: "Ages 55+"
 	}
 };
-function uid$2(prefix) {
+function uid$3(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
-function nowIso() {
+function nowIso$1() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayDateStr() {
@@ -38676,8 +38688,8 @@ async function consumeSeparateQuota(params) {
 		quotaExhausted: true,
 		error: `${bucket.categoryName} exhausted (${bucket.usedToday}/${bucket.dailyLimit} used today). Complete a recovery task or try again tomorrow.`
 	};
-	const txId = uid$2("dlq");
-	const now = nowIso();
+	const txId = uid$3("dlq");
+	const now = nowIso$1();
 	if (!isDbConfigured()) {
 		memIdempotencyKeys.add(params.idempotencyKey);
 		if (memIdempotencyKeys.size > 500) {
@@ -38859,7 +38871,7 @@ async function generateIntelligentAssessment(params) {
 		success: false,
 		error: "Generated assessment failed quality validation."
 	};
-	const assessmentId = uid$2("dlass");
+	const assessmentId = uid$3("dlass");
 	let txId = null;
 	if (!params.isPreview) {
 		const quotaRes = await consumeSeparateQuota({
@@ -38877,7 +38889,7 @@ async function generateIntelligentAssessment(params) {
 			quotaExhausted: quotaRes.quotaExhausted
 		};
 		txId = quotaRes.txId || null;
-		const now = nowIso();
+		const now = nowIso$1();
 		if (!isDbConfigured()) {
 			const existing = memStudentHistory.find((h) => h.userId === params.userId && h.topicId === selectedTopic.id && h.pathway === pathway);
 			if (existing) {
@@ -38885,7 +38897,7 @@ async function generateIntelligentAssessment(params) {
 				existing.lastPracticedAt = now;
 			} else {
 				memStudentHistory.unshift({
-					id: uid$2("dlh"),
+					id: uid$3("dlh"),
 					userId: params.userId,
 					topicId: selectedTopic.id,
 					categoryId: selectedTopic.categoryId,
@@ -38922,7 +38934,7 @@ async function generateIntelligentAssessment(params) {
 			if (memGenLogs.length > 500) memGenLogs.length = 500;
 		} else {
 			const sql = getSql();
-			const histId = uid$2("dlh");
+			const histId = uid$3("dlh");
 			if (isMysql()) await sql`
           INSERT INTO dl_student_topic_history (id, user_id, topic_id, category_id, pathway, age_cohort, exam_id, assessment_type, attempts_count, is_weak, last_practiced_at)
           VALUES (${histId}, ${params.userId}, ${selectedTopic.id}, ${selectedTopic.categoryId}, ${pathway}, ${ageCohort}, ${examObj?.id || null}, ${resolvedType}, 1, 0, ${now})
@@ -39009,7 +39021,7 @@ async function saveDailySchedule(schedule) {
 	const merged = {
 		...existing,
 		...schedule,
-		updatedAt: nowIso()
+		updatedAt: nowIso$1()
 	};
 	if (!isDbConfigured()) {
 		memSchedules.set(merged.id, merged);
@@ -39033,8 +39045,8 @@ async function saveDailySchedule(schedule) {
 }
 async function upsertTopic(topic) {
 	await ensureDailyLearningTables();
-	const now = nowIso();
-	const id = topic.id || uid$2("top");
+	const now = nowIso$1();
+	const id = topic.id || uid$3("top");
 	const record = {
 		id,
 		categoryId: topic.categoryId,
@@ -39075,7 +39087,7 @@ async function updateQuotaCategoryConfig(id, patch, actorName) {
 		...patch,
 		id,
 		updatedBy: actorName,
-		updatedAt: nowIso()
+		updatedAt: nowIso$1()
 	};
 	if (!isDbConfigured()) {
 		memQuotaConfigs.set(id, updated);
@@ -39097,8 +39109,8 @@ async function saveScheduleOverride(input) {
 	await ensureDailyLearningTables();
 	const rec = {
 		...input,
-		id: uid$2("dlovr"),
-		createdAt: nowIso()
+		id: uid$3("dlovr"),
+		createdAt: nowIso$1()
 	};
 	if (!isDbConfigured()) {
 		memOverrides.set(rec.id, rec);
@@ -39127,7 +39139,7 @@ var MAX_CACHED_BACKUPS = 5;
 var restoreLockActive = false;
 var SAFE_IDENTIFIER_RE = /^[a-zA-Z0-9_]{1,64}$/;
 var DANGEROUS_SQL_RE = /\b(DROP\s+DATABASE|CREATE\s+USER|ALTER\s+USER|GRANT\s+ALL|INTO\s+OUTFILE|INTO\s+DUMPFILE|LOAD_FILE|SHUTDOWN|xp_cmdshell|pg_read_file|COPY\s+.+\s+FROM\s+PROGRAM)\b/i;
-function uid$1(prefix) {
+function uid$2(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
 function sha256(text) {
@@ -39213,7 +39225,7 @@ function escapeCsvCell(v) {
 }
 async function createDatabaseBackup(params) {
 	const t0 = performance.now();
-	const id = uid$1("bkp");
+	const id = uid$2("bkp");
 	const engine = isMysql() ? "mysql" : "postgres";
 	const allTables = await listDatabaseTables();
 	const validSet = new Set(allTables.map((t) => t.tableName));
@@ -39343,7 +39355,7 @@ async function createDatabaseBackup(params) {
 }
 async function validateAndRestoreBackup(params) {
 	const t0 = performance.now();
-	const id = uid$1("rst");
+	const id = uid$2("rst");
 	if (restoreLockActive) throw new Error("Another restore operation is currently in progress. Concurrent restores are blocked.");
 	const raw = String(params.content || "");
 	if (!raw.trim() || Buffer.byteLength(raw, "utf8") > 26214400) {
@@ -39568,7 +39580,7 @@ var memCohortConfigs = new Map(DEFAULT_COHORT_CONFIGS.map((c) => [c.id, c]));
 var memConfigAudit = [];
 var dfInitPromise = null;
 var dfReady = false;
-function uid(prefix) {
+function uid$1(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
 function normalizeCohortId(raw, age) {
@@ -39857,10 +39869,10 @@ async function updateCohortConfig(id, patch, actorName) {
     `;
 		await sql`
       INSERT INTO df_config_audit_logs (id, actor_name, entity_id, summary, previous_json, new_json, created_at)
-      VALUES (${uid("dfaud")}, ${actorName}, ${id}, ${`Updated developmental config for ${updated.name}`}, ${JSON.stringify(prev)}, ${JSON.stringify(updated)}, ${updated.updatedAt})
+      VALUES (${uid$1("dfaud")}, ${actorName}, ${id}, ${`Updated developmental config for ${updated.name}`}, ${JSON.stringify(prev)}, ${JSON.stringify(updated)}, ${updated.updatedAt})
     `;
 	} else memConfigAudit.unshift({
-		id: uid("dfaud"),
+		id: uid$1("dfaud"),
 		actorName,
 		entityId: id,
 		summary: `Updated developmental config for ${updated.name}`,
@@ -39883,6 +39895,443 @@ async function getFrameworkOverview() {
 		auditLogs
 	};
 }
+// server/familyLearningService.ts
+/**
+* GAP-05: Multi-Child Family Learning Dashboard, Side-by-Side Comparison,
+* Shared Family Challenges, Separate Family XP & Family Achievements Service.
+*
+* - Reuses existing DbStorage.getLinkedStudentsForGuardian() & activities/users
+* - Enforces strict server-side parent-child authorization (IDOR protection)
+* - Keeps Family XP strictly separate from individual student XP
+* - Supports PostgreSQL & MySQL2 via server/db.ts with in-memory fallback
+*/
+var memChallenges = /* @__PURE__ */ new Map();
+var memContributions = [];
+var memAchievements = /* @__PURE__ */ new Map();
+var memContributionKeys = /* @__PURE__ */ new Set();
+var famInitPromise = null;
+var famReady = false;
+function uid(prefix) {
+	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+}
+function nowIso() {
+	return (/* @__PURE__ */ new Date()).toISOString();
+}
+async function ensureFamilyLearningTables() {
+	if (famReady) return;
+	if (famInitPromise) return famInitPromise;
+	famInitPromise = (async () => {
+		if (!isDbConfigured()) {
+			famReady = true;
+			return;
+		}
+		const sql = getSql();
+		if (isMysql()) {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_challenges (
+          id VARCHAR(64) PRIMARY KEY,
+          parent_id VARCHAR(128) NOT NULL,
+          title VARCHAR(191) NOT NULL,
+          description TEXT NOT NULL,
+          learning_objective VARCHAR(255) DEFAULT '',
+          category VARCHAR(64) NOT NULL,
+          challenge_type VARCHAR(32) NOT NULL DEFAULT 'activity_count',
+          target_value INT NOT NULL DEFAULT 10,
+          current_value INT NOT NULL DEFAULT 0,
+          unit VARCHAR(32) NOT NULL DEFAULT 'activities',
+          start_date VARCHAR(32) NOT NULL,
+          end_date VARCHAR(32) NOT NULL,
+          reward_badge VARCHAR(128) NOT NULL DEFAULT 'Learning Together',
+          reward_xp INT NOT NULL DEFAULT 100,
+          status VARCHAR(32) NOT NULL DEFAULT 'active',
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL,
+          INDEX idx_fc_parent (parent_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_challenge_participants (
+          id VARCHAR(128) PRIMARY KEY,
+          challenge_id VARCHAR(64) NOT NULL,
+          student_id VARCHAR(128) NOT NULL,
+          student_name VARCHAR(191) NOT NULL,
+          student_cohort VARCHAR(32) NOT NULL DEFAULT 'academy',
+          contributed_value INT NOT NULL DEFAULT 0,
+          xp_earned INT NOT NULL DEFAULT 0,
+          joined_at VARCHAR(64) NOT NULL,
+          UNIQUE KEY uq_fcp_ch_stu (challenge_id, student_id),
+          CONSTRAINT fk_fcp_challenge FOREIGN KEY (challenge_id) REFERENCES family_challenges(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_challenge_contributions (
+          id VARCHAR(128) PRIMARY KEY,
+          challenge_id VARCHAR(64) NOT NULL,
+          student_id VARCHAR(128) NOT NULL,
+          activity_ref VARCHAR(128) DEFAULT NULL,
+          contribution_value INT NOT NULL DEFAULT 1,
+          family_xp_awarded INT NOT NULL DEFAULT 25,
+          idempotency_key VARCHAR(128) UNIQUE,
+          note VARCHAR(255) DEFAULT '',
+          created_at VARCHAR(64) NOT NULL,
+          INDEX idx_fcc_ch (challenge_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_achievements (
+          id VARCHAR(128) PRIMARY KEY,
+          parent_id VARCHAR(128) NOT NULL,
+          achievement_code VARCHAR(64) NOT NULL,
+          title VARCHAR(191) NOT NULL,
+          description VARCHAR(255) NOT NULL,
+          badge_icon VARCHAR(32) NOT NULL DEFAULT '🏆',
+          challenge_id VARCHAR(64) DEFAULT NULL,
+          unlocked_at VARCHAR(64) NOT NULL,
+          UNIQUE KEY uq_fa_parent_code (parent_id, achievement_code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+		} else {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_challenges (
+          id VARCHAR(64) PRIMARY KEY,
+          parent_id VARCHAR(128) NOT NULL,
+          title VARCHAR(191) NOT NULL,
+          description TEXT NOT NULL,
+          learning_objective VARCHAR(255) DEFAULT '',
+          category VARCHAR(64) NOT NULL,
+          challenge_type VARCHAR(32) NOT NULL DEFAULT 'activity_count',
+          target_value INT NOT NULL DEFAULT 10,
+          current_value INT NOT NULL DEFAULT 0,
+          unit VARCHAR(32) NOT NULL DEFAULT 'activities',
+          start_date VARCHAR(32) NOT NULL,
+          end_date VARCHAR(32) NOT NULL,
+          reward_badge VARCHAR(128) NOT NULL DEFAULT 'Learning Together',
+          reward_xp INT NOT NULL DEFAULT 100,
+          status VARCHAR(32) NOT NULL DEFAULT 'active',
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_fc_parent ON family_challenges (parent_id, status)`);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_challenge_participants (
+          id VARCHAR(128) PRIMARY KEY,
+          challenge_id VARCHAR(64) NOT NULL REFERENCES family_challenges(id) ON DELETE CASCADE,
+          student_id VARCHAR(128) NOT NULL,
+          student_name VARCHAR(191) NOT NULL,
+          student_cohort VARCHAR(32) NOT NULL DEFAULT 'academy',
+          contributed_value INT NOT NULL DEFAULT 0,
+          xp_earned INT NOT NULL DEFAULT 0,
+          joined_at VARCHAR(64) NOT NULL,
+          UNIQUE (challenge_id, student_id)
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_challenge_contributions (
+          id VARCHAR(128) PRIMARY KEY,
+          challenge_id VARCHAR(64) NOT NULL,
+          student_id VARCHAR(128) NOT NULL,
+          activity_ref VARCHAR(128) DEFAULT NULL,
+          contribution_value INT NOT NULL DEFAULT 1,
+          family_xp_awarded INT NOT NULL DEFAULT 25,
+          idempotency_key VARCHAR(128) UNIQUE,
+          note VARCHAR(255) DEFAULT '',
+          created_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_fcc_ch ON family_challenge_contributions (challenge_id, created_at)`);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS family_achievements (
+          id VARCHAR(128) PRIMARY KEY,
+          parent_id VARCHAR(128) NOT NULL,
+          achievement_code VARCHAR(64) NOT NULL,
+          title VARCHAR(191) NOT NULL,
+          description VARCHAR(255) NOT NULL,
+          badge_icon VARCHAR(32) NOT NULL DEFAULT '🏆',
+          challenge_id VARCHAR(64) DEFAULT NULL,
+          unlocked_at VARCHAR(64) NOT NULL,
+          UNIQUE (parent_id, achievement_code)
+        )
+      `);
+		}
+		famReady = true;
+	})().finally(() => {
+		famInitPromise = null;
+	});
+	return famInitPromise;
+}
+function periodCutoffIso(period) {
+	const days = period === "week" ? 7 : period === "month" ? 30 : 90;
+	return (/* @__PURE__ */ new Date(Date.now() - days * 864e5)).toISOString();
+}
+async function getAuthorizedChildren(parentId) {
+	const rawLinks = await DbStorage.getConfiguration("user_student_links").catch(() => null);
+	const linksMap = rawLinks && typeof rawLinks === "object" ? rawLinks : {};
+	const studentIds = Array.isArray(linksMap[parentId]) ? linksMap[parentId] : [];
+	const children = [];
+	for (const sid of studentIds) {
+		const sUser = await DbStorage.getUserById(sid);
+		if (sUser && sUser.role === "student") children.push(sUser);
+	}
+	return children;
+}
+async function getFamilyDashboardOverview(parentId, period = "month") {
+	await ensureFamilyLearningTables();
+	const children = await getAuthorizedChildren(parentId);
+	const cutoff = periodCutoffIso(period);
+	const childSummaries = await Promise.all(children.map(async (c) => {
+		const acts = (await DbStorage.getActivities({
+			userId: c.id,
+			limit: 150
+		}))?.items || [];
+		const inPeriod = acts.filter((a) => String(a.timestamp || "") >= cutoff.slice(0, 10));
+		const assessments = inPeriod.filter((a) => a.type === "mock_test" || a.type === "vocab_quiz" || a.type === "study_task");
+		const activeDays = new Set(inPeriod.map((a) => String(a.timestamp || "").slice(0, 10)).filter(Boolean)).size;
+		const numericScores = inPeriod.map((a) => {
+			const m = String(a.score || "").match(/(\d+(?:\.\d+)?)\s*%/);
+			return m ? Number(m[1]) : null;
+		}).filter((v) => v !== null);
+		const avgScore = numericScores.length > 0 ? Math.round(numericScores.reduce((s, v) => s + v, 0) / numericScores.length) : null;
+		return {
+			studentId: c.id,
+			name: c.name,
+			email: c.email,
+			ageCohort: c.cohort || "academy",
+			gradeLevel: c.educationLevel || "",
+			portalLocked: Boolean(c.portalLocked),
+			individualXp: Number(c.xp || 0),
+			streakDays: Number(c.streak || 0),
+			activitiesInPeriod: inPeriod.length,
+			assessmentsCompleted: assessments.length,
+			activeLearningDays: activeDays,
+			avgScorePct: avgScore,
+			recentActivities: acts.slice(0, 5),
+			strengths: inPeriod.slice(0, 2).map((a) => a.category || a.title),
+			areasForImprovement: avgScore !== null && avgScore < 70 ? ["Targeted revision recommended"] : ["Maintain steady daily practice"]
+		};
+	}));
+	const [challenges, achievements] = await Promise.all([getFamilyChallenges(parentId), getFamilyAchievements(parentId)]);
+	const totalFamilyXp = challenges.reduce((sum, ch) => sum + ch.participants.reduce((pSum, p) => pSum + p.xpEarned, 0), 0);
+	return {
+		parentId,
+		period,
+		childrenCount: childSummaries.length,
+		children: childSummaries,
+		totalFamilyXp,
+		activeChallengesCount: challenges.filter((c) => c.status === "active").length,
+		completedChallengesCount: challenges.filter((c) => c.status === "completed").length,
+		challenges,
+		achievements
+	};
+}
+async function getFamilyChallenges(parentId) {
+	await ensureFamilyLearningTables();
+	if (!isDbConfigured()) return Array.from(memChallenges.values()).filter((c) => c.parentId === parentId);
+	const sql = getSql();
+	const rows = await sql`SELECT * FROM family_challenges WHERE parent_id = ${parentId} ORDER BY created_at DESC LIMIT 50`;
+	const result = [];
+	for (const r of rows) {
+		const pRows = await sql`SELECT * FROM family_challenge_participants WHERE challenge_id = ${r.id}`;
+		result.push({
+			id: r.id,
+			parentId: r.parent_id,
+			title: r.title,
+			description: r.description,
+			learningObjective: r.learning_objective || "",
+			category: r.category,
+			challengeType: r.challenge_type,
+			targetValue: Number(r.target_value),
+			currentValue: Number(r.current_value),
+			unit: r.unit,
+			startDate: r.start_date,
+			endDate: r.end_date,
+			rewardBadge: r.reward_badge,
+			rewardXp: Number(r.reward_xp),
+			status: r.status,
+			participants: pRows.map((p) => ({
+				studentId: p.student_id,
+				studentName: p.student_name,
+				studentCohort: p.student_cohort,
+				contributedValue: Number(p.contributed_value || 0),
+				xpEarned: Number(p.xp_earned || 0)
+			})),
+			createdAt: r.created_at,
+			updatedAt: r.updated_at
+		});
+	}
+	return result;
+}
+async function getFamilyAchievements(parentId) {
+	await ensureFamilyLearningTables();
+	if (!isDbConfigured()) return Array.from(memAchievements.values()).filter((a) => a.parentId === parentId);
+	return (await getSql()`SELECT * FROM family_achievements WHERE parent_id = ${parentId} ORDER BY unlocked_at DESC`).map((r) => ({
+		id: r.id,
+		parentId: r.parent_id,
+		achievementCode: r.achievement_code,
+		title: r.title,
+		description: r.description,
+		badgeIcon: r.badge_icon,
+		challengeId: r.challenge_id,
+		unlockedAt: r.unlocked_at
+	}));
+}
+async function createFamilyChallenge(parentId, input) {
+	await ensureFamilyLearningTables();
+	const authorizedChildren = await getAuthorizedChildren(parentId);
+	const authMap = new Map(authorizedChildren.map((c) => [String(c.id), c]));
+	const verifiedParticipants = (input.participantIds || []).map((id) => authMap.get(String(id))).filter(Boolean);
+	if (verifiedParticipants.length === 0) throw new Error("Unauthorized or empty participant list: you can only include children linked to your account.");
+	const id = uid("fch");
+	const now = nowIso();
+	const today = now.slice(0, 10);
+	const nextWeek = new Date(Date.now() + 6048e5).toISOString().slice(0, 10);
+	const rec = {
+		id,
+		parentId,
+		title: String(input.title || "Family Learning Quest").trim().slice(0, 191),
+		description: String(input.description || "Cooperative family learning challenge").trim(),
+		learningObjective: String(input.learningObjective || "").trim(),
+		category: String(input.category || "Reading Together").trim(),
+		challengeType: input.challengeType || "activity_count",
+		targetValue: Math.max(1, Math.min(1e3, Number(input.targetValue || 10))),
+		currentValue: 0,
+		unit: String(input.unit || "activities"),
+		startDate: input.startDate || today,
+		endDate: input.endDate || nextWeek,
+		rewardBadge: String(input.rewardBadge || "Learning Together"),
+		rewardXp: Math.max(10, Math.min(1e3, Number(input.rewardXp || 100))),
+		status: "active",
+		participants: verifiedParticipants.map((c) => ({
+			studentId: String(c.id),
+			studentName: String(c.name),
+			studentCohort: String(c.cohort || "academy"),
+			contributedValue: 0,
+			xpEarned: 0
+		})),
+		createdAt: now,
+		updatedAt: now
+	};
+	if (!isDbConfigured()) {
+		memChallenges.set(rec.id, rec);
+		return rec;
+	}
+	const sql = getSql();
+	await sql`
+    INSERT INTO family_challenges (id, parent_id, title, description, learning_objective, category, challenge_type, target_value, current_value, unit, start_date, end_date, reward_badge, reward_xp, status, created_at, updated_at)
+    VALUES (${rec.id}, ${rec.parentId}, ${rec.title}, ${rec.description}, ${rec.learningObjective}, ${rec.category}, ${rec.challengeType}, ${rec.targetValue}, 0, ${rec.unit}, ${rec.startDate}, ${rec.endDate}, ${rec.rewardBadge}, ${rec.rewardXp}, 'active', ${now}, ${now})
+  `;
+	for (const p of rec.participants) await sql`
+      INSERT INTO family_challenge_participants (id, challenge_id, student_id, student_name, student_cohort, contributed_value, xp_earned, joined_at)
+      VALUES (${uid("fcp")}, ${rec.id}, ${p.studentId}, ${p.studentName}, ${p.studentCohort}, 0, 0, ${now})
+    `;
+	return rec;
+}
+async function recordChallengeContribution(parentId, challengeId, input) {
+	await ensureFamilyLearningTables();
+	const ch = (await getFamilyChallenges(parentId)).find((c) => c.id === challengeId && c.parentId === parentId);
+	if (!ch) throw new Error("Forbidden: challenge not found or does not belong to your family.");
+	const participant = ch.participants.find((p) => p.studentId === input.studentId);
+	if (!participant) throw new Error("Forbidden: student is not an authorized participant in this family challenge.");
+	const val = Math.max(1, Math.min(50, Math.round(Number(input.contributionValue || 1))));
+	const xpAward = val * 25;
+	const idempKey = input.idempotencyKey || `${challengeId}_${input.studentId}_${input.activityRef || Date.now()}`;
+	if (memContributionKeys.has(idempKey)) return {
+		challenge: ch,
+		duplicateBlocked: true,
+		unlockedAchievement: null
+	};
+	if (isDbConfigured()) {
+		const sql = getSql();
+		if ((await sql`SELECT id FROM family_challenge_contributions WHERE idempotency_key = ${idempKey} LIMIT 1`).length > 0) return {
+			challenge: ch,
+			duplicateBlocked: true,
+			unlockedAchievement: null
+		};
+		const now = nowIso();
+		await sql`
+      INSERT INTO family_challenge_contributions (id, challenge_id, student_id, activity_ref, contribution_value, family_xp_awarded, idempotency_key, note, created_at)
+      VALUES (${uid("fcc")}, ${challengeId}, ${input.studentId}, ${input.activityRef || null}, ${val}, ${xpAward}, ${idempKey}, ${String(input.note || "").slice(0, 250)}, ${now})
+    `;
+		await sql`
+      UPDATE family_challenge_participants
+      SET contributed_value = contributed_value + ${val}, xp_earned = xp_earned + ${xpAward}
+      WHERE challenge_id = ${challengeId} AND student_id = ${input.studentId}
+    `;
+		const newTotal = ch.currentValue + val;
+		const newStatus = newTotal >= ch.targetValue ? "completed" : ch.status;
+		await sql`
+      UPDATE family_challenges
+      SET current_value = ${newTotal}, status = ${newStatus}, updated_at = ${now}
+      WHERE id = ${challengeId}
+    `;
+		let unlocked = null;
+		if (newStatus === "completed") {
+			unlocked = {
+				id: uid("fach"),
+				parentId,
+				achievementCode: `CHALLENGE_DONE_${challengeId}`,
+				title: ch.rewardBadge || "Family Challenge Completed",
+				description: `Completed cooperative quest "${ch.title}" together!`,
+				badgeIcon: "🏆",
+				challengeId,
+				unlockedAt: now
+			};
+			if (isMysql()) await sql`
+          INSERT IGNORE INTO family_achievements (id, parent_id, achievement_code, title, description, badge_icon, challenge_id, unlocked_at)
+          VALUES (${unlocked.id}, ${parentId}, ${unlocked.achievementCode}, ${unlocked.title}, ${unlocked.description}, ${unlocked.badgeIcon}, ${challengeId}, ${now})
+        `;
+			else await sql`
+          INSERT INTO family_achievements (id, parent_id, achievement_code, title, description, badge_icon, challenge_id, unlocked_at)
+          VALUES (${unlocked.id}, ${parentId}, ${unlocked.achievementCode}, ${unlocked.title}, ${unlocked.description}, ${unlocked.badgeIcon}, ${challengeId}, ${now})
+          ON CONFLICT (parent_id, achievement_code) DO NOTHING
+        `;
+		}
+		return {
+			challenge: (await getFamilyChallenges(parentId)).find((c) => c.id === challengeId) || ch,
+			duplicateBlocked: false,
+			unlockedAchievement: unlocked
+		};
+	}
+	memContributionKeys.add(idempKey);
+	if (memContributionKeys.size > 500) {
+		const first = memContributionKeys.values().next().value;
+		if (first) memContributionKeys.delete(first);
+	}
+	const now = nowIso();
+	memContributions.unshift({
+		id: uid("fcc"),
+		challengeId,
+		studentId: input.studentId,
+		val,
+		xpAward,
+		idempKey,
+		createdAt: now
+	});
+	participant.contributedValue += val;
+	participant.xpEarned += xpAward;
+	ch.currentValue += val;
+	ch.updatedAt = now;
+	let unlocked = null;
+	if (ch.currentValue >= ch.targetValue) {
+		ch.status = "completed";
+		unlocked = {
+			id: uid("fach"),
+			parentId,
+			achievementCode: `CHALLENGE_DONE_${challengeId}`,
+			title: ch.rewardBadge || "Family Challenge Completed",
+			description: `Completed cooperative quest "${ch.title}" together!`,
+			badgeIcon: "🏆",
+			challengeId,
+			unlockedAt: now
+		};
+		memAchievements.set(`${parentId}_${unlocked.achievementCode}`, unlocked);
+	}
+	return {
+		challenge: ch,
+		duplicateBlocked: false,
+		unlockedAchievement: unlocked
+	};
+}
 // server/app.ts
 var dbInitialized = false;
 var dbInitPromise = null;
@@ -39899,6 +40348,7 @@ async function ensureDbInitialized() {
 			await ensureAiVideoTables();
 			await ensureDailyLearningTables();
 			await ensureDevelopmentalFrameworkTables();
+			await ensureFamilyLearningTables();
 			dbInitialized = true;
 		} catch (err) {
 			console.warn("[EduBridge DB Init Note]", err.message);
@@ -45282,6 +45732,101 @@ serverApp.put("/api/admin/framework/cohorts/:id", authenticateToken, requireAdmi
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to update developmental config."
+		});
+	}
+});
+serverApp.get("/api/family/overview", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "").toLowerCase();
+		if (!["parent", "admin"].includes(role)) {
+			res.status(403).json({
+				success: false,
+				error: "Only parents and administrators can access family overview."
+			});
+			return;
+		}
+		const period = [
+			"week",
+			"month",
+			"quarter"
+		].includes(String(req.query.period)) ? String(req.query.period) : "month";
+		const overview = await getFamilyDashboardOverview(String(req.user.id), period);
+		res.json({
+			success: true,
+			...overview
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load family overview."
+		});
+	}
+});
+serverApp.get("/api/family/challenges", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "").toLowerCase();
+		if (!["parent", "admin"].includes(role)) {
+			res.status(403).json({
+				success: false,
+				error: "Only parents and administrators can view family challenges."
+			});
+			return;
+		}
+		const challenges = await getFamilyChallenges(String(req.user.id));
+		res.json({
+			success: true,
+			challenges
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load family challenges."
+		});
+	}
+});
+serverApp.post("/api/family/challenges", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "").toLowerCase();
+		if (!["parent", "admin"].includes(role)) {
+			res.status(403).json({
+				success: false,
+				error: "Only parents and administrators can create family challenges."
+			});
+			return;
+		}
+		const challenge = await createFamilyChallenge(String(req.user.id), req.body || {});
+		res.status(201).json({
+			success: true,
+			challenge
+		});
+	} catch (err) {
+		const status = String(err?.message || "").includes("Unauthorized") ? 403 : 400;
+		res.status(status).json({
+			success: false,
+			error: err?.message || "Failed to create family challenge."
+		});
+	}
+});
+serverApp.post("/api/family/challenges/:id/contribute", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "").toLowerCase();
+		if (!["parent", "admin"].includes(role)) {
+			res.status(403).json({
+				success: false,
+				error: "Only authorized parents can record challenge contributions."
+			});
+			return;
+		}
+		const result = await recordChallengeContribution(String(req.user.id), String(req.params.id), req.body || {});
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		const status = String(err?.message || "").includes("Forbidden") ? 403 : 400;
+		res.status(status).json({
+			success: false,
+			error: err?.message || "Failed to record contribution."
 		});
 	}
 });

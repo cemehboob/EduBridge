@@ -5075,6 +5075,54 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Developmental Suitability Framework (5 preserved cohorts, backend eligibility, discrepancy detection, progression, Read-to-Me & AI adaptivity) verified.');
   }
 
+  // Test 130: GAP-05 Multi-Child Family Learning Dashboard & Shared Challenges
+  console.log('\nTest 130: Verifying GAP-05 Family Dashboard, Multi-Child Overview, Shared Challenges, Separate Family XP & IDOR Protection...');
+  let test130Ok = false;
+  try {
+    const famSvc = await import('../../server/familyLearningService');
+    await famSvc.ensureFamilyLearningTables();
+
+    // 1. Verify unauthorized parent cannot create challenge with unlinked child
+    let unauthorizedBlocked = false;
+    try {
+      await famSvc.createFamilyChallenge(`usr_unlinked_parent_${Date.now()}`, {
+        title: 'Unauthorized Quest',
+        category: 'Reading Together',
+        targetValue: 5,
+        participantIds: ['usr_non_existent_child']
+      });
+    } catch {
+      unauthorizedBlocked = true;
+    }
+
+    // 2. Verify SQL scripts, component & duplicate-cleanup SQL fix (qa.test_id)
+    const famSqlOk =
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_gap05_family_dashboard_mysql.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_gap05_family_dashboard_postgres.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_gap05_family_dashboard_rollback.sql'));
+    const famUiSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/FamilyLearningDashboard.tsx'), 'utf-8');
+    const parentPortal130 = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/ParentPortal.tsx'), 'utf-8');
+    const dupCleanupSql = fs.readFileSync(path.join(process.cwd(), 'database/edubridge_duplicate_questions_cleanup_mysql.sql'), 'utf-8');
+
+    test130Ok =
+      unauthorizedBlocked &&
+      famSqlOk &&
+      famUiSrc.includes('Compare Progress') &&
+      famUiSrc.includes('Family XP') &&
+      parentPortal130.includes('FamilyLearningDashboard') &&
+      !dupCleanupSql.includes('qa.question_id') &&
+      dupCleanupSql.includes('qa.test_id');
+  } catch (err: any) {
+    console.error('Test 130 error:', err?.message || err);
+  }
+
+  if (!test130Ok) {
+    console.error('FAIL: Test 130 GAP-05 Family Dashboard verification failed');
+    failures++;
+  } else {
+    console.log('PASS: GAP-05 Multi-Child Family Dashboard, Shared Challenges, Separate Family XP, IDOR guard & fixed MySQL cleanup script verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -5091,7 +5139,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 129 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 130 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

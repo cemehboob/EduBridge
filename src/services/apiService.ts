@@ -1358,6 +1358,19 @@ class ApiService {
         })
     }
   };
+
+  family = {
+    getOverview: async (period: 'week' | 'month' | 'quarter' = 'month'): Promise<any> =>
+      this.request(`/family/overview?period=${encodeURIComponent(period)}`),
+    getChallenges: async (): Promise<any> => this.request('/family/challenges'),
+    createChallenge: async (payload: any): Promise<any> =>
+      this.request('/family/challenges', { method: 'POST', body: JSON.stringify(payload) }),
+    contribute: async (challengeId: string, payload: any): Promise<any> =>
+      this.request(`/family/challenges/${encodeURIComponent(challengeId)}/contribute`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      })
+  };
 }
 
 export const apiService = new ApiService();

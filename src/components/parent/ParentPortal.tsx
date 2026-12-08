@@ -24,6 +24,7 @@ import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkMa
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
+import { FamilyLearningDashboard } from './FamilyLearningDashboard';
 
 interface ParentPortalProps {
   progress: ChildProgress;
@@ -108,6 +109,13 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
 
   return (
     <div className="w-full space-y-8 pb-12">
+      <FamilyLearningDashboard
+        selectedStudentId={selectedStudentId}
+        onSelectChild={(id) => {
+          sound.playClick();
+          setSelectedStudentId(id);
+        }}
+      />
       <CentralizedTaskWidget viewerRole="parent" onOpenELearning={onOpenELearning} />
       {loadingLinks && !activeStudent ? (
         <div className="bg-white rounded-3xl p-8 border border-slate-200/90 shadow-xs text-center space-y-2">
