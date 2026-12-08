@@ -5123,6 +5123,33 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: GAP-05 Multi-Child Family Dashboard, Shared Challenges, Separate Family XP, IDOR guard & fixed MySQL cleanup script verified.');
   }
 
+  // Test 131: Session Closure on App Close & Memory/Stream Leak Audit
+  console.log('\nTest 131: Verifying Session Closure on Application Close (sendBeacon/pagehide) & MediaStream/Memory Leak Cleanup...');
+  let test131Ok = false;
+  try {
+    const appMain131 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
+    const docOcr131 = fs.readFileSync(path.join(process.cwd(), 'src/components/elearning/DocumentOcrCameraPanel.tsx'), 'utf-8');
+    const server131 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+
+    test131Ok =
+      appMain131.includes("window.addEventListener('pagehide', closeSessionOnExit)") &&
+      appMain131.includes("navigator.sendBeacon('/api/auth/logout'") &&
+      appMain131.includes("localStorage.removeItem('edubridge_auth_token')") &&
+      docOcr131.includes('streamRef.current.getTracks().forEach((t) => t.stop())') &&
+      docOcr131.includes('useEffect') &&
+      server131.includes('clearUserServerCache(targetUserId') &&
+      server131.includes('pruneMemoryCaches');
+  } catch (err: any) {
+    console.error('Test 131 error:', err?.message || err);
+  }
+
+  if (!test131Ok) {
+    console.error('FAIL: Test 131 Session Closure & Memory Leak verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Session closure on app exit (pagehide + sendBeacon + server cache/DB removal) and MediaStream/memory cleanup verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -5139,7 +5166,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 130 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 131 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

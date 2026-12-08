@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Upload, RotateCw, Trash2, CheckCircle2, ScanText, AlertTriangle, FileText } from 'lucide-react';
 import { apiService } from '../../services/apiService';
 import { OCRService } from '../../services/ocrService';
@@ -43,6 +43,15 @@ export const DocumentOcrCameraPanel: React.FC<DocumentOcrCameraPanelProps> = ({
     }
     setCameraOpen(false);
   };
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
 
   const openCamera = async () => {
     setCameraError(null);

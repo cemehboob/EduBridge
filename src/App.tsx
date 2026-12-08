@@ -37,6 +37,7 @@ import { HomePage } from './components/home/HomePage';
 import { StudentView, StudentTab } from './components/student/StudentView';
 import { AIService } from './services/aiService';
 import { apiService } from './services/apiService';
+import { SpeechService } from './services/speechService';
 import { ParentPortal } from './components/parent/ParentPortal';
 import { TeacherPortal } from './components/teacher/TeacherPortal';
 import { AdminPortal } from './components/admin/AdminPortal';
@@ -392,6 +393,46 @@ export default function App() {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
+
+  // Properly close user session and release speech/audio resources when closing the application
+  useEffect(() => {
+    let closedSent = false;
+    const closeSessionOnExit = () => {
+      if (closedSent) return;
+      closedSent = true;
+      try {
+        SpeechService.stopSpeaking();
+        SpeechService.stopListening();
+      } catch {}
+      try {
+        const token = localStorage.getItem('edubridge_auth_token');
+        const active = StorageService.getActiveUser();
+        const userId = active?.id || currentUser?.id || null;
+        if (token || userId) {
+          const payload = JSON.stringify({ token, userId, reason: 'app_close' });
+          if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+            navigator.sendBeacon('/api/auth/logout', new Blob([payload], { type: 'application/json' }));
+          } else if (typeof fetch === 'function') {
+            fetch('/api/auth/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+              keepalive: true
+            }).catch(() => {});
+          }
+          localStorage.removeItem('edubridge_auth_token');
+          localStorage.removeItem('edubridge_active_user');
+        }
+      } catch {}
+    };
+
+    window.addEventListener('pagehide', closeSessionOnExit);
+    window.addEventListener('beforeunload', closeSessionOnExit);
+    return () => {
+      window.removeEventListener('pagehide', closeSessionOnExit);
+      window.removeEventListener('beforeunload', closeSessionOnExit);
+    };
+  }, [currentUser?.id]);
 
   // Sync sound toggle to sound engine
   const handleToggleSound = () => {
