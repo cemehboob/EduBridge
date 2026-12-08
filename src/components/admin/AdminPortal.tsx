@@ -64,6 +64,8 @@ import { AIQuotaRecoveryManager } from './AIQuotaRecoveryManager';
 import { AdminVirtualAssistantPortal } from './AdminVirtualAssistantPortal';
 import { AdminAiVideoPanel } from './AdminAiVideoPanel';
 import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
+import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
+import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
@@ -118,7 +120,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onRespondFeedback
 }) => {
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'dashboard' | 'users' | 'cohorts' | 'activities' | 'feedback' | 'jobs' | 'models' | 'virtual_assistant' | 'ai_video' | 'telemetry' | 'audit' | 'vocab' | 'smtp' | 'database'
+    'dashboard' | 'users' | 'cohorts' | 'activities' | 'feedback' | 'jobs' | 'models' | 'virtual_assistant' | 'ai_video' | 'daily_learning' | 'backup' | 'telemetry' | 'audit' | 'vocab' | 'smtp' | 'database'
   >('dashboard');
 
   const [dbHealth, setDbHealth] = useState<any>(null);
@@ -1230,6 +1232,30 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             >
               <Mail className="w-3.5 h-3.5 shrink-0" />
               <span>SMTP &amp; Email</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { sound.playClick(); setActiveAdminTab('daily_learning'); }}
+              className={`flex-1 min-w-[96px] px-2 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                activeAdminTab === 'daily_learning' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="Standardized Exam Topics & Daily Learning Schedule"
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>Daily Topics</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { sound.playClick(); setActiveAdminTab('backup'); }}
+              className={`flex-1 min-w-[96px] px-2 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                activeAdminTab === 'backup' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="Database Backup, Restore & Resource Monitor"
+            >
+              <Database className="w-3.5 h-3.5 shrink-0" />
+              <span>Backup &amp; Monitor</span>
             </button>
           </div>
         </div>
@@ -3529,6 +3555,14 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {activeAdminTab === 'ai_video' && (
         <AdminAiVideoPanel />
+      )}
+
+      {activeAdminTab === 'daily_learning' && (
+        <AdminDailyLearningPanel />
+      )}
+
+      {activeAdminTab === 'backup' && (
+        <AdminDatabaseBackupPanel />
       )}
 
       {activeAdminTab === 'models' && (

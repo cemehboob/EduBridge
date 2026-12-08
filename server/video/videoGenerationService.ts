@@ -744,6 +744,11 @@ function rowToLog(r: any): VideoUsageLogRecord {
 
 async function saveUsageLog(log: VideoUsageLogRecord): Promise<void> {
   memUsageLogs.set(log.id, log);
+  while (memUsageLogs.size > 250) {
+    const oldest = memUsageLogs.keys().next().value;
+    if (oldest) memUsageLogs.delete(oldest);
+    else break;
+  }
   if (!isDbConfigured()) return;
   const sql = getSql();
   if (isMysql()) {

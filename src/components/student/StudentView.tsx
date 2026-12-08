@@ -62,6 +62,7 @@ import { UniversalLearningArena } from '../cohorts/UniversalLearningArena';
 import { QuestionSolverView } from '../solver/QuestionSolverView';
 import { ActivityBoardView } from './ActivityBoardView';
 import { ELearningHub } from '../elearning/ELearningHub';
+import { DailyLearningMenuWidget } from './DailyLearningMenuWidget';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
@@ -450,6 +451,27 @@ export const StudentView: React.FC<StudentViewProps> = ({
               }}
               onOpenELearning={onOpenELearning}
               isKidMode={isKidMode}
+            />
+
+            {/* Intelligent Daily Learning Programme & Age-Aware Practice Menu */}
+            <DailyLearningMenuWidget
+              userId={currentUser?.id}
+              ageCohort={profile.ageCohort || currentUser?.cohort || 'academy'}
+              preferredExam={profile.targetExam}
+              onActivityCompleted={(title, scoreText) => {
+                onRecordActivity?.({
+                  userId: currentUser?.id || 'guest',
+                  userName: currentUser?.name || profile.name,
+                  userRole: 'student',
+                  type: 'study_task',
+                  category: 'Daily Learning Programme',
+                  title,
+                  status: 'completed',
+                  score: scoreText,
+                  details: `Completed structured Daily Learning activity (${scoreText}).`,
+                  relativeTime: 'Just now'
+                });
+              }}
             />
 
             {/* Rest of all objects under Activity Board & History */}

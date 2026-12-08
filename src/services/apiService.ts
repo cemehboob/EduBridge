@@ -1285,6 +1285,63 @@ class ApiService {
         })
     }
   };
+
+  dailyLearning = {
+    getMenu: async (params: { ageCohort?: string; pathway?: string; examId?: string }): Promise<any> => {
+      const sp = new URLSearchParams();
+      if (params.ageCohort) sp.set('ageCohort', params.ageCohort);
+      if (params.pathway) sp.set('pathway', params.pathway);
+      if (params.examId) sp.set('examId', params.examId);
+      return this.request(`/daily-learning/menu?${sp.toString()}`);
+    },
+    getQuota: async (ageCohort?: string): Promise<any> =>
+      this.request(`/daily-learning/quota${ageCohort ? `?ageCohort=${encodeURIComponent(ageCohort)}` : ''}`),
+    generate: async (payload: any): Promise<any> =>
+      this.request('/daily-learning/generate', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      }),
+    admin: {
+      getOverview: async (): Promise<any> => this.request('/admin/daily-learning/overview'),
+      saveSchedule: async (payload: any): Promise<any> =>
+        this.request('/admin/daily-learning/schedules', { method: 'POST', body: JSON.stringify(payload) }),
+      saveTopic: async (payload: any): Promise<any> =>
+        this.request('/admin/daily-learning/topics', { method: 'POST', body: JSON.stringify(payload) }),
+      updateQuota: async (id: string, patch: any): Promise<any> =>
+        this.request(`/admin/daily-learning/quotas/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(patch) }),
+      preview: async (payload: any): Promise<any> =>
+        this.request('/admin/daily-learning/preview', { method: 'POST', body: JSON.stringify(payload) })
+    }
+  };
+
+  backup = {
+    listTables: async (): Promise<any> => this.request('/admin/backup/tables'),
+    getHistory: async (): Promise<any> => this.request('/admin/backup/history'),
+    getResourceMonitor: async (): Promise<any> => this.request('/admin/system/resources'),
+    create: async (payload: { backupType: string; exportFormat: string; selectedTables?: string[] }): Promise<any> =>
+      this.request('/admin/backup/create', { method: 'POST', body: JSON.stringify(payload) }),
+    download: async (id: string): Promise<void> => {
+      const token = this.getToken();
+      const res = await fetch(`/api/admin/backup/download/${encodeURIComponent(id)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) throw new Error('Failed to download backup.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `edubridge_backup_${id}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    restore: async (payload: any): Promise<any> =>
+      this.request('/admin/backup/restore', { method: 'POST', body: JSON.stringify(payload) })
+  };
 }
 
 export const apiService = new ApiService();

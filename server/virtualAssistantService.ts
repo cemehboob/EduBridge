@@ -500,6 +500,13 @@ const memUnanswered: any[] = [];
 const memAudit: any[] = [];
 let tablesReady = false;
 let kbAutoIndexed = false;
+let cachedVaConfig: { value: VirtualAssistantConfig; expiresAt: number } | null = null;
+let cachedRagChunks: { value: KnowledgeChunkRecord[]; expiresAt: number } | null = null;
+
+export function invalidateVirtualAssistantCaches(): void {
+  cachedVaConfig = null;
+  cachedRagChunks = null;
+}
 
 // ============================================================================
 // Local Deterministic Sparse Embedding & Similarity (Zero-Cost RAG)
@@ -1035,9 +1042,13 @@ function defaultEndpointForProvider(provider: FreeAssistantProvider): string {
 }
 
 export async function getVirtualAssistantConfig(): Promise<VirtualAssistantConfig> {
+  if (cachedVaConfig && Date.now() < cachedVaConfig.expiresAt) {
+    return cachedVaConfig.value;
+  }
   await ensureVirtualAssistantTables();
   if (!isDbConfigured()) {
     memConfig.freeModels = sanitizeFreeModels(memConfig.freeModels);
+    cachedVaConfig = { value: memConfig, expiresAt: Date.now() + 30000 };
     return memConfig;
   }
   try {
@@ -1049,7 +1060,7 @@ export async function getVirtualAssistantConfig(): Promise<VirtualAssistantConfi
       try {
         parsedModels = JSON.parse(String(r.free_models_json || '[]'));
       } catch {}
-      return {
+      const resolvedCfg: VirtualAssistantConfig = {
         id: String(r.id),
         displayName: String(r.display_name || 'Bridgie'),
         shortName: String(r.short_name || r.display_name || 'Bridgie'),
@@ -1068,13 +1079,16 @@ export async function getVirtualAssistantConfig(): Promise<VirtualAssistantConfi
         allowPaidFallback: false,
         freeModels: sanitizeFreeModels(parsedModels),
         createdBy: String(r.created_by || 'system'),
-        createdAt: String(r.created_at || nowIso()),
+        createdAt: String(r.created_at || ''),
         updatedBy: String(r.updated_by || 'system'),
-        updatedAt: String(r.updated_at || nowIso())
+        updatedAt: String(r.updated_at || '')
       };
+      cachedVaConfig = { value: resolvedCfg, expiresAt: Date.now() + 30000 };
+      return resolvedCfg;
     }
     const def = buildDefaultConfig();
     await saveConfigRow(def);
+    cachedVaConfig = { value: def, expiresAt: Date.now() + 30000 };
     return def;
   } catch (err) {
     console.error('[VirtualAssistant] getConfig fallback:', err);
@@ -1084,6 +1098,7 @@ export async function getVirtualAssistantConfig(): Promise<VirtualAssistantConfi
 
 async function saveConfigRow(cfg: VirtualAssistantConfig): Promise<void> {
   memConfig = cfg;
+  cachedVaConfig = { value: cfg, expiresAt: Date.now() + 30000 };
   if (!isDbConfigured()) return;
   const sql = getSql();
   const modelsJson = JSON.stringify(cfg.freeModels);
@@ -1358,6 +1373,7 @@ export async function toggleKnowledgeDocument(
       await sql`UPDATE va_knowledge_documents SET enabled = ${enabled}, updated_at = ${now} WHERE id = ${docId}`;
     }
   }
+  invalidateVirtualAssistantCaches();
   await logAuditEvent(actor, 'VA_KB_DOC_TOGGLED', `${enabled ? 'Enabled' : 'Disabled'} knowledge document ${docId}`, { docId, enabled });
 }
 
@@ -1373,6 +1389,7 @@ async function upsertDocumentAndChunks(doc: {
   rawContent: string;
   enabled: boolean;
 }): Promise<number> {
+  invalidateVirtualAssistantCaches();
   const now = nowIso();
   const sections = chunkMarkdownDocument(doc.docName, doc.rawContent);
   const chunkRecords: KnowledgeChunkRecord[] = sections.map((sec, idx) => ({
@@ -1547,6 +1564,8 @@ export async function retrieveRelevantChunks(
       const doc = memDocs.get(docId);
       if (doc && doc.enabled) allChunks.push(...chunks);
     }
+  } else if (cachedRagChunks && Date.now() < cachedRagChunks.expiresAt) {
+    allChunks = cachedRagChunks.value;
   } else {
     try {
       const sql = getSql();
@@ -1586,6 +1605,7 @@ export async function retrieveRelevantChunks(
           embedding: emb
         };
       });
+      cachedRagChunks = { value: allChunks, expiresAt: Date.now() + 60000 };
     } catch {
       for (const chunks of memChunks.values()) allChunks.push(...chunks);
     }

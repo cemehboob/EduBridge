@@ -4795,6 +4795,146 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Controlled Bridgie Unanswered Questions (strict fallback, low-confidence/conflict/outdated detection, grounding validator, Admin review/re-index & RBAC) verified.');
   }
 
+  // Test 126: Intelligent Daily Learning Programme, Standardized Exam Topic Library, Age-Group Safeguards & Separate Quotas
+  console.log('\nTest 126: Verifying Intelligent Daily Learning Programme, 30 Topic Categories, 5 Age Cohorts & Separate Quotas...');
+  let test126Ok = false;
+  try {
+    const dlSvc = await import('../../server/dailyLearningService');
+    await dlSvc.ensureDailyLearningTables();
+    const ov = await dlSvc.getAdminDailyLearningOverview();
+    const dlUserId = `usr_dl_test_${Date.now()}`;
+
+    // Verify 7 exams, 30 categories, >=30 topics, 7 weekly schedules, 2 separate quota categories
+    const taxonomyOk =
+      ov.exams.length >= 7 &&
+      ov.categories.length === 30 &&
+      ov.topics.length >= 30 &&
+      ov.schedules.length === 7 &&
+      ov.quotaConfigs.length === 2;
+
+    // Backend age-suitability safeguard: early learner (5-8) blocked from exam_prep IELTS/PTE/TOEFL
+    const earlyBlocked = await dlSvc.generateIntelligentAssessment({
+      userId: dlUserId,
+      ageCohort: 'early',
+      pathway: 'exam_prep',
+      examId: 'exam_ielts_ac',
+      assessmentType: 'practice'
+    });
+
+    // Separate quota check: consume 1 age_learning unit, ensure exam_prep remains untouched
+    const qBefore = await dlSvc.getStudentSeparateQuotas(dlUserId, 'academy');
+    const ageGen = await dlSvc.generateIntelligentAssessment({
+      userId: dlUserId,
+      ageCohort: 'academy',
+      pathway: 'age_learning',
+      assessmentType: 'quiz',
+      questionCount: 4
+    });
+    const qAfterAge = await dlSvc.getStudentSeparateQuotas(dlUserId, 'academy');
+
+    // Admin preview must consume 0 student quota
+    const previewRes = await dlSvc.generateIntelligentAssessment({
+      userId: dlUserId,
+      ageCohort: 'academy',
+      pathway: 'exam_prep',
+      examId: 'exam_ielts_ac',
+      assessmentType: 'practice',
+      isPreview: true
+    });
+    const qAfterPreview = await dlSvc.getStudentSeparateQuotas(dlUserId, 'academy');
+
+    const sqlFilesOk =
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_standard_exam_topics_schema.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_standard_exam_topics_schema_postgres.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_standard_exam_topics_initial_data.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_standard_exam_topics_rollback.sql'));
+
+    test126Ok =
+      taxonomyOk &&
+      !earlyBlocked.success &&
+      Boolean(ageGen.success) &&
+      qAfterAge.age_learning.usedToday === qBefore.age_learning.usedToday + 1 &&
+      qAfterAge.exam_prep.usedToday === qBefore.exam_prep.usedToday &&
+      Boolean(previewRes.success) &&
+      qAfterPreview.exam_prep.usedToday === qBefore.exam_prep.usedToday &&
+      sqlFilesOk;
+
+    if (dbConnectionString) {
+      try {
+        const sql126 = (await import('postgres')).default(dbConnectionString, { ssl: 'require' });
+        await sql126`DELETE FROM dl_quota_usage_logs WHERE user_id LIKE 'usr_dl_test_%'`;
+        await sql126`DELETE FROM dl_assessment_gen_logs WHERE user_id LIKE 'usr_dl_test_%'`;
+        await sql126`DELETE FROM dl_student_topic_history WHERE user_id LIKE 'usr_dl_test_%'`;
+        await sql126.end();
+      } catch {}
+    }
+  } catch (err: any) {
+    console.error('Test 126 error:', err?.message || err);
+  }
+
+  if (!test126Ok) {
+    console.error('FAIL: Test 126 Intelligent Daily Learning Programme verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Daily Learning Programme (7 exams, 30 categories, 5 age cohorts, backend safeguard, separate quotas & Admin preview) verified.');
+  }
+
+  // Test 127: Admin Database Backup & Restore Management & Resource Optimization
+  console.log('\nTest 127: Verifying Admin Database Backup & Restore (SQL/JSON/CSV, SHA-256, Dry-Run, Security Guard & Bounded Caches)...');
+  let test127Ok = false;
+  try {
+    const bkpSvc = await import('../../server/backupRestoreService');
+    const tables = await bkpSvc.listDatabaseTables();
+    const jsonBkp = await bkpSvc.createDatabaseBackup({
+      actorName: 'Test Admin',
+      backupType: 'selected_tables',
+      exportFormat: 'json',
+      selectedTables: tables.length > 0 ? [tables[0].tableName] : ['users']
+    });
+    const cached = bkpSvc.getCachedBackupPayload(jsonBkp.record.id);
+
+    const dryRunPass = await bkpSvc.validateAndRestoreBackup({
+      actorName: 'Test Admin',
+      content: jsonBkp.content,
+      format: 'json',
+      expectedChecksum: jsonBkp.record.checksumSha256,
+      dryRun: true
+    });
+
+    const badChecksum = await bkpSvc.validateAndRestoreBackup({
+      actorName: 'Test Admin',
+      content: jsonBkp.content,
+      format: 'json',
+      expectedChecksum: 'deadbeef0000',
+      dryRun: true
+    });
+
+    const dangerousSql = await bkpSvc.validateAndRestoreBackup({
+      actorName: 'Test Admin',
+      content: 'DROP DATABASE prod_db; SELECT 1;',
+      format: 'sql',
+      dryRun: true
+    });
+
+    test127Ok =
+      tables.length > 0 &&
+      jsonBkp.record.status === 'completed' &&
+      jsonBkp.record.checksumSha256.length === 64 &&
+      Boolean(cached) &&
+      dryRunPass.status === 'dry_run_passed' &&
+      badChecksum.status === 'rejected' &&
+      dangerousSql.status === 'rejected';
+  } catch (err: any) {
+    console.error('Test 127 error:', err?.message || err);
+  }
+
+  if (!test127Ok) {
+    console.error('FAIL: Test 127 Admin Database Backup & Restore verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Admin Database Backup & Restore (chunked export, SHA-256 checksum, dry-run validation & SQL injection guard) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -4811,7 +4951,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 125 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 127 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

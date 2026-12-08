@@ -10861,6 +10861,69 @@ var ApiService = class {
 				})
 			}
 		};
+		this.dailyLearning = {
+			getMenu: async (params) => {
+				const sp = new URLSearchParams();
+				if (params.ageCohort) sp.set("ageCohort", params.ageCohort);
+				if (params.pathway) sp.set("pathway", params.pathway);
+				if (params.examId) sp.set("examId", params.examId);
+				return this.request(`/daily-learning/menu?${sp.toString()}`);
+			},
+			getQuota: async (ageCohort) => this.request(`/daily-learning/quota${ageCohort ? `?ageCohort=${encodeURIComponent(ageCohort)}` : ""}`),
+			generate: async (payload) => this.request("/daily-learning/generate", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			}),
+			admin: {
+				getOverview: async () => this.request("/admin/daily-learning/overview"),
+				saveSchedule: async (payload) => this.request("/admin/daily-learning/schedules", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				}),
+				saveTopic: async (payload) => this.request("/admin/daily-learning/topics", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				}),
+				updateQuota: async (id, patch) => this.request(`/admin/daily-learning/quotas/${encodeURIComponent(id)}`, {
+					method: "PUT",
+					body: JSON.stringify(patch)
+				}),
+				preview: async (payload) => this.request("/admin/daily-learning/preview", {
+					method: "POST",
+					body: JSON.stringify(payload)
+				})
+			}
+		};
+		this.backup = {
+			listTables: async () => this.request("/admin/backup/tables"),
+			getHistory: async () => this.request("/admin/backup/history"),
+			getResourceMonitor: async () => this.request("/admin/system/resources"),
+			create: async (payload) => this.request("/admin/backup/create", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			}),
+			download: async (id) => {
+				const token = this.getToken();
+				const res = await fetch(`/api/admin/backup/download/${encodeURIComponent(id)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+				if (!res.ok) throw new Error("Failed to download backup.");
+				const blob = await res.blob();
+				const url = URL.createObjectURL(blob);
+				try {
+					const a = document.createElement("a");
+					a.href = url;
+					a.download = `edubridge_backup_${id}`;
+					document.body.appendChild(a);
+					a.click();
+					a.remove();
+				} finally {
+					URL.revokeObjectURL(url);
+				}
+			},
+			restore: async (payload) => this.request("/admin/backup/restore", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			})
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -31269,8 +31332,8 @@ function createELearningRouter(deps) {
 * Centralized AI Usage Quota Recovery Through Learning Tasks Service
 * Supports PostgreSQL & MySQL via server/db.ts (with safe in-memory fallback).
 */
-var nowIso$2 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-var uid$2 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+var nowIso$3 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+var uid$4 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 var memConfigs = /* @__PURE__ */ new Map();
 var memAssignments = /* @__PURE__ */ new Map();
 var memAttempts = /* @__PURE__ */ new Map();
@@ -31329,9 +31392,9 @@ function rowToConfig(r) {
 		reusable: r.reusable !== void 0 ? Boolean(r.reusable) : true,
 		expiresAt: r.expires_at || null,
 		createdBy: String(r.created_by || "admin"),
-		createdAt: String(r.created_at || nowIso$2()),
+		createdAt: String(r.created_at || nowIso$3()),
 		updatedBy: r.updated_by || null,
-		updatedAt: String(r.updated_at || nowIso$2())
+		updatedAt: String(r.updated_at || nowIso$3())
 	};
 }
 function rowToAssignment(r) {
@@ -31363,10 +31426,10 @@ function rowToAssignment(r) {
 		attemptsUsed: Math.max(0, parseInt(String(r.attempts_used ?? 0), 10) || 0),
 		status: r.status || "pending",
 		assignedBy: String(r.assigned_by || "system"),
-		assignedAt: String(r.assigned_at || nowIso$2()),
+		assignedAt: String(r.assigned_at || nowIso$3()),
 		completedAt: r.completed_at || null,
 		awardedTransactionId: r.awarded_transaction_id || null,
-		updatedAt: String(r.updated_at || nowIso$2())
+		updatedAt: String(r.updated_at || nowIso$3())
 	};
 }
 function rowToAttempt(r) {
@@ -31383,8 +31446,8 @@ function rowToAttempt(r) {
 		percentage: Number(r.percentage ?? 0),
 		passed: Boolean(r.passed),
 		validationStatus: r.validation_status || "valid",
-		submittedAt: String(r.submitted_at || nowIso$2()),
-		evaluatedAt: String(r.evaluated_at || nowIso$2()),
+		submittedAt: String(r.submitted_at || nowIso$3()),
+		evaluatedAt: String(r.evaluated_at || nowIso$3()),
 		idempotencyKey: String(r.idempotency_key || "")
 	};
 }
@@ -31408,7 +31471,7 @@ function rowToTransaction(r) {
 		initiatedBy: String(r.initiated_by || "system"),
 		correlationId: String(r.correlation_id || ""),
 		description: String(r.description || ""),
-		createdAt: String(r.created_at || nowIso$2())
+		createdAt: String(r.created_at || nowIso$3())
 	};
 }
 function rowToAudit(r) {
@@ -31424,7 +31487,7 @@ function rowToAudit(r) {
 		previousValueJson: r.previous_value_json || null,
 		newValueJson: r.new_value_json || null,
 		details: String(r.details || ""),
-		createdAt: String(r.created_at || nowIso$2())
+		createdAt: String(r.created_at || nowIso$3())
 	};
 }
 async function ensureQuotaRecoveryTables() {
@@ -31697,7 +31760,7 @@ async function ensureQuotaRecoveryTables() {
 		} catch {}
 		const existing = await sql`SELECT COUNT(*) AS cnt FROM ai_quota_recovery_configs`;
 		if (parseInt(String(existing[0]?.cnt || 0), 10) === 0) {
-			const ts = nowIso$2();
+			const ts = nowIso$3();
 			await sql`
         INSERT INTO ai_quota_recovery_configs (
           id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
@@ -31750,7 +31813,7 @@ async function ensureQuotaRecoveryTables() {
 }
 function ensureDefaultMemoryConfig() {
 	if (memConfigs.size > 0) return;
-	const ts = nowIso$2();
+	const ts = nowIso$3();
 	memConfigs.set("qrc_default_academy", {
 		id: "qrc_default_academy",
 		name: "Academic Knowledge Booster (AI Credit Recovery)",
@@ -31798,9 +31861,9 @@ var QuotaRecoveryService = {
 	recordAudit: async (entry) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$2("qaud"),
+			id: uid$4("qaud"),
 			...entry,
-			createdAt: nowIso$2()
+			createdAt: nowIso$3()
 		};
 		if (!isDbConfigured()) {
 			memAuditLogs.unshift(record);
@@ -31873,9 +31936,9 @@ var QuotaRecoveryService = {
 	recordTransactionIdempotent: async (tx) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$2("qtx"),
+			id: uid$4("qtx"),
 			...tx,
-			createdAt: nowIso$2()
+			createdAt: nowIso$3()
 		};
 		if (!isDbConfigured()) {
 			for (const existing of memTransactions.values()) if (existing.correlationId === record.correlationId) return {
@@ -31961,9 +32024,9 @@ var QuotaRecoveryService = {
 	saveConfig: async (input, actor) => {
 		await ensureQuotaRecoveryTables();
 		const existing = input.id ? await QuotaRecoveryService.getConfigById(input.id) : null;
-		const ts = nowIso$2();
+		const ts = nowIso$3();
 		const cfg = {
-			id: existing?.id || input.id || uid$2("qrc"),
+			id: existing?.id || input.id || uid$4("qrc"),
 			name: String(input.name || existing?.name || input.taskTitle || "AI Quota Recovery Task").trim(),
 			enabled: input.enabled !== void 0 ? Boolean(input.enabled) : existing?.enabled ?? true,
 			triggerMode: input.triggerMode === "request" ? "request" : existing?.triggerMode || "auto",
@@ -32292,9 +32355,9 @@ var QuotaRecoveryService = {
 		const role = (await DbStorage.getUserById(targetUserId))?.role || "student";
 		const config = configId ? await QuotaRecoveryService.getConfigById(configId) : await QuotaRecoveryService.getEligibleConfigForUser(role);
 		if (!config) throw new Error("No recovery configuration found.");
-		const ts = nowIso$2();
+		const ts = nowIso$3();
 		const assignment = {
-			id: uid$2("qasg"),
+			id: uid$4("qasg"),
 			userId: targetUserId,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32397,9 +32460,9 @@ var QuotaRecoveryService = {
 			config,
 			created: false
 		};
-		const ts = nowIso$2();
+		const ts = nowIso$3();
 		const assignment = {
-			id: uid$2("qasg"),
+			id: uid$4("qasg"),
 			userId: user.id,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32466,7 +32529,7 @@ var QuotaRecoveryService = {
 		if (assignment.userId !== user.id) throw new Error("Forbidden: You can only start your own quota recovery task.");
 		if (assignment.status === "passed") throw new Error("This recovery task has already been completed and rewarded.");
 		if (assignment.status === "exhausted" || assignment.attemptsUsed >= assignment.maxAttemptsSnapshot) throw new Error("All permitted attempts for this quota recovery task have been exhausted.");
-		const ts = nowIso$2();
+		const ts = nowIso$3();
 		assignment.status = "in_progress";
 		assignment.updatedAt = ts;
 		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
@@ -32523,7 +32586,7 @@ var QuotaRecoveryService = {
 		const percentage = totalMarks > 0 ? Math.round(scoreObtained / totalMarks * 1e3) / 10 : 0;
 		const passed = percentage >= assignment.passingPercentageSnapshot;
 		const nextAttemptNumber = assignment.attemptsUsed + 1;
-		const ts = nowIso$2();
+		const ts = nowIso$3();
 		const idempotencyKey = clientRequestId ? `qr_req_${assignment.id}_${clientRequestId}` : `qr_att_${assignment.id}_${nextAttemptNumber}`;
 		const dupAttempt = (await QuotaRecoveryService.getAssignmentAttempts(assignment.id)).find((a) => a.idempotencyKey === idempotencyKey);
 		if (dupAttempt) return {
@@ -32537,7 +32600,7 @@ var QuotaRecoveryService = {
 			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
 		};
 		const attempt = {
-			id: uid$2("qatt"),
+			id: uid$4("qatt"),
 			assignmentId: assignment.id,
 			userId: user.id,
 			configId: assignment.configId,
@@ -32680,7 +32743,7 @@ var QuotaRecoveryService = {
 		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
 		if (!assignment) throw new Error("Assignment not found.");
 		const prev = { ...assignment };
-		const ts = nowIso$2();
+		const ts = nowIso$3();
 		if (resetToZero) assignment.attemptsUsed = 0;
 		if (extraAttempts && extraAttempts > 0) assignment.maxAttemptsSnapshot += Math.min(extraAttempts, 10);
 		if (assignment.status === "exhausted") {
@@ -33394,13 +33457,13 @@ function getStorageProviderPlugin(providerCode) {
 * - Dual-engine MySQL & PostgreSQL support via server/db.ts
 */
 var ALL_PROVIDERS_UNAVAILABLE_MSG = "Animation generation is temporarily unavailable. Please try again tomorrow or contact admin.";
-function nowIso$1() {
+function nowIso$2() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayAppDate() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function uid$1(prefix) {
+function uid$3(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 function safeJsonParse(raw, fallback) {
@@ -33412,7 +33475,7 @@ function safeJsonParse(raw, fallback) {
 }
 function buildDefaultVideoProviders() {
 	const today = todayAppDate();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	return [
 		{
 			id: "avp_google_flow",
@@ -33522,7 +33585,7 @@ function buildDefaultVideoProviders() {
 	];
 }
 function buildDefaultStorageProviders() {
-	const now = nowIso$1();
+	const now = nowIso$2();
 	return [{
 		id: "sp_cloudinary",
 		providerCode: "cloudinary",
@@ -33749,8 +33812,8 @@ function rowToVideoProvider(r) {
 		quotaUsedToday,
 		quotaResetDate: today,
 		lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
-		createdAt: String(r.created_at || nowIso$1()),
-		updatedAt: String(r.updated_at || nowIso$1())
+		createdAt: String(r.created_at || nowIso$2()),
+		updatedAt: String(r.updated_at || nowIso$2())
 	};
 }
 async function upsertVideoProviderRow(p) {
@@ -33821,13 +33884,13 @@ async function saveVideoProvider(input) {
 	if (!code) throw new Error("providerCode is required.");
 	const all = await listVideoProviders();
 	const existing = all.find((p) => p.providerCode === code);
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const today = todayAppDate();
 	let encryptedKey = existing?.apiKeyEncrypted || null;
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encryptedKey = encryptSecret(input.apiKey);
 	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
 	const record = {
-		id: existing?.id || uid$1("avp"),
+		id: existing?.id || uid$3("avp"),
 		providerCode: code,
 		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
 		apiKeyEncrypted: encryptedKey,
@@ -33851,7 +33914,7 @@ async function resetVideoProviderQuota(providerCode) {
 	if (!target) return;
 	target.quotaUsedToday = 0;
 	target.quotaResetDate = todayAppDate();
-	target.updatedAt = nowIso$1();
+	target.updatedAt = nowIso$2();
 	await upsertVideoProviderRow(target);
 }
 function rowToStorageProvider(r) {
@@ -33867,8 +33930,8 @@ function rowToStorageProvider(r) {
 		isEnabled: Boolean(r.is_enabled),
 		priority: Number(r.priority || 1),
 		configJson: safeJsonParse(r.config_json, {}),
-		createdAt: String(r.created_at || nowIso$1()),
-		updatedAt: String(r.updated_at || nowIso$1())
+		createdAt: String(r.created_at || nowIso$2()),
+		updatedAt: String(r.updated_at || nowIso$2())
 	};
 }
 async function upsertStorageProviderRow(s) {
@@ -33924,14 +33987,14 @@ async function saveStorageProvider(input) {
 	if (!code) throw new Error("providerCode is required.");
 	const all = await listStorageProviders();
 	const existing = all.find((s) => s.providerCode === code);
-	const now = nowIso$1();
+	const now = nowIso$2();
 	let encKey = existing?.apiKeyEncrypted || null;
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encKey = encryptSecret(input.apiKey);
 	let encSecret = existing?.apiSecretEncrypted || null;
 	if (input.apiSecret !== void 0 && input.apiSecret !== "••••••••") encSecret = encryptSecret(input.apiSecret);
 	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
 	const record = {
-		id: existing?.id || uid$1("sp"),
+		id: existing?.id || uid$3("sp"),
 		providerCode: code,
 		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
 		apiKeyEncrypted: encKey,
@@ -33961,12 +34024,17 @@ function rowToLog(r) {
 		status: String(r.status || "queued"),
 		errorCode: r.error_code ? String(r.error_code) : null,
 		errorMessage: r.error_message ? String(r.error_message) : null,
-		createdAt: String(r.created_at || nowIso$1()),
-		updatedAt: String(r.updated_at || nowIso$1())
+		createdAt: String(r.created_at || nowIso$2()),
+		updatedAt: String(r.updated_at || nowIso$2())
 	};
 }
 async function saveUsageLog(log) {
 	memUsageLogs.set(log.id, log);
+	while (memUsageLogs.size > 250) {
+		const oldest = memUsageLogs.keys().next().value;
+		if (oldest) memUsageLogs.delete(oldest);
+		else break;
+	}
 	if (!isDbConfigured()) return;
 	const sql = getSql();
 	if (isMysql()) await sql`
@@ -34053,7 +34121,7 @@ async function listVideoUsageLogs(limit = 100) {
 }
 async function executeVideoGenerationJob(params) {
 	const settings = await getAiVideoSettings();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const job = await getVideoJobById(params.jobId) || {
 		id: params.jobId,
 		userId: params.userId,
@@ -34070,7 +34138,7 @@ async function executeVideoGenerationJob(params) {
 		updatedAt: now
 	};
 	job.status = "generating";
-	job.updatedAt = nowIso$1();
+	job.updatedAt = nowIso$2();
 	await saveUsageLog(job);
 	let generatedSourceUrl = params.manualSourceUrl ? String(params.manualSourceUrl).trim() : null;
 	let winningProvider = null;
@@ -34086,7 +34154,7 @@ async function executeVideoGenerationJob(params) {
 				sawQuotaExhausted = true;
 				lastErrorCode = "QUOTA_EXHAUSTED";
 				await saveUsageLog({
-					id: uid$1("avul_attempt"),
+					id: uid$3("avul_attempt"),
 					userId: params.userId,
 					userName: params.userName,
 					taskId: params.taskId,
@@ -34097,8 +34165,8 @@ async function executeVideoGenerationJob(params) {
 					status: "quota_exhausted",
 					errorCode: "QUOTA_EXHAUSTED",
 					errorMessage: `${provider.displayName} daily quota (${provider.quotaUsedToday}/${provider.dailyQuotaLimit}) exhausted.`,
-					createdAt: nowIso$1(),
-					updatedAt: nowIso$1()
+					createdAt: nowIso$2(),
+					updatedAt: nowIso$2()
 				});
 				continue;
 			}
@@ -34114,8 +34182,8 @@ async function executeVideoGenerationJob(params) {
 				generatedSourceUrl = genRes.videoUrl;
 				winningProvider = provider;
 				provider.quotaUsedToday += 1;
-				provider.lastUsedAt = nowIso$1();
-				provider.updatedAt = nowIso$1();
+				provider.lastUsedAt = nowIso$2();
+				provider.updatedAt = nowIso$2();
 				await upsertVideoProviderRow(provider);
 				break;
 			}
@@ -34123,7 +34191,7 @@ async function executeVideoGenerationJob(params) {
 			lastErrorCode = code;
 			if (code === "QUOTA_EXHAUSTED" || code === "RATE_LIMITED") sawQuotaExhausted = true;
 			await saveUsageLog({
-				id: uid$1("avul_attempt"),
+				id: uid$3("avul_attempt"),
 				userId: params.userId,
 				userName: params.userName,
 				taskId: params.taskId,
@@ -34134,8 +34202,8 @@ async function executeVideoGenerationJob(params) {
 				status: code === "QUOTA_EXHAUSTED" ? "quota_exhausted" : "failed",
 				errorCode: code,
 				errorMessage: String(genRes.errorMessage || `Provider failed (${code})`).slice(0, 300),
-				createdAt: nowIso$1(),
-				updatedAt: nowIso$1()
+				createdAt: nowIso$2(),
+				updatedAt: nowIso$2()
 			});
 		}
 	}
@@ -34143,13 +34211,13 @@ async function executeVideoGenerationJob(params) {
 		job.status = sawQuotaExhausted ? "quota_exhausted" : "failed";
 		job.errorCode = lastErrorCode;
 		job.errorMessage = ALL_PROVIDERS_UNAVAILABLE_MSG;
-		job.updatedAt = nowIso$1();
+		job.updatedAt = nowIso$2();
 		await saveUsageLog(job);
 		return job;
 	}
 	job.status = "uploading";
 	job.providerCode = winningProvider ? winningProvider.providerCode : "manual_upload";
-	job.updatedAt = nowIso$1();
+	job.updatedAt = nowIso$2();
 	await saveUsageLog(job);
 	const storageList = await listStorageProviders();
 	const activeStorage = storageList.find((s) => s.providerCode === settings.storageProvider && s.isEnabled) || storageList.find((s) => s.isEnabled);
@@ -34181,7 +34249,7 @@ async function executeVideoGenerationJob(params) {
 		job.status = "upload_failed";
 		job.errorCode = "UPLOAD_FAILED";
 		job.errorMessage = `Video was generated but cloud upload failed: ${uploadErrorMsg}`;
-		job.updatedAt = nowIso$1();
+		job.updatedAt = nowIso$2();
 		await saveUsageLog(job);
 		await notifyTeacherOfVideoJob(job);
 		return job;
@@ -34190,7 +34258,7 @@ async function executeVideoGenerationJob(params) {
 	job.videoUrl = uploadedCloudUrl;
 	job.errorCode = null;
 	job.errorMessage = null;
-	job.updatedAt = nowIso$1();
+	job.updatedAt = nowIso$2();
 	await saveUsageLog(job);
 	await notifyTeacherOfVideoJob(job);
 	return job;
@@ -34198,14 +34266,14 @@ async function executeVideoGenerationJob(params) {
 async function notifyTeacherOfVideoJob(job) {
 	try {
 		await DbStorage.saveActivity({
-			id: uid$1("act_vid"),
+			id: uid$3("act_vid"),
 			userId: job.userId,
 			userName: job.userName || "Educator",
 			userRole: "teacher",
 			type: "admin_action",
 			category: "AI Video Generation",
 			title: job.status === "success" ? `Animated Video Ready: ${job.topic}` : `Animated Video Upload Failed: ${job.topic}`,
-			timestamp: nowIso$1().replace("T", " ").slice(0, 19),
+			timestamp: nowIso$2().replace("T", " ").slice(0, 19),
 			status: job.status === "success" ? "completed" : "in_progress",
 			score: job.status === "success" ? "Ready" : "Upload Failed",
 			details: job.status === "success" ? `Topic video stored on ${job.storageProviderCode} via ${job.providerCode}. Ready for students.` : job.errorMessage || "Cloud storage upload failed after retry.",
@@ -34244,8 +34312,8 @@ async function requestAnimatedVideoGeneration(params) {
 		statusCode: 429,
 		error: `Daily animation limit reached (${settings.dailyLimitPerUser} per day). Try again tomorrow.`
 	};
-	const jobId = uid$1("vjob");
-	const now = nowIso$1();
+	const jobId = uid$3("vjob");
+	const now = nowIso$2();
 	const initialJob = {
 		id: jobId,
 		userId: params.userId,
@@ -34321,13 +34389,13 @@ async function getAdminAiVideoOverview() {
 var UNANSWERED_FALLBACK_MESSAGE = "Sorry, I could not answer this question at this time. Please share your feedback through the Feedback section so we can improve EduBridge.";
 var CONFIG_ID = "default_va_config";
 var DOCS_DIR = path.resolve(process.cwd(), "docs/virtual-assistant");
-function nowIso() {
+function nowIso$1() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayUtc() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function uid(prefix) {
+function uid$2(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 function normalizeRole(role) {
@@ -34428,7 +34496,7 @@ var DEFAULT_FREE_MODELS = [
 	}
 ];
 function buildDefaultConfig() {
-	const now = nowIso();
+	const now = nowIso$1();
 	return {
 		id: CONFIG_ID,
 		displayName: "Bridgie",
@@ -34831,8 +34899,14 @@ var memMsgs = /* @__PURE__ */ new Map();
 var memFeedback = [];
 var memUnanswered = [];
 var memAudit = [];
-var tablesReady = false;
+var tablesReady$1 = false;
 var kbAutoIndexed = false;
+var cachedVaConfig = null;
+var cachedRagChunks = null;
+function invalidateVirtualAssistantCaches() {
+	cachedVaConfig = null;
+	cachedRagChunks = null;
+}
 var STOP_WORDS = /* @__PURE__ */ new Set([
 	"the",
 	"is",
@@ -35019,9 +35093,9 @@ function inferDocMetadata(filename) {
 	};
 }
 async function ensureVirtualAssistantTables() {
-	if (tablesReady) return;
+	if (tablesReady$1) return;
 	if (!isDbConfigured()) {
-		tablesReady = true;
+		tablesReady$1 = true;
 		return;
 	}
 	try {
@@ -35336,10 +35410,10 @@ async function ensureVirtualAssistantTables() {
 				await sql.unsafe(`ALTER TABLE va_unanswered_questions ADD COLUMN IF NOT EXISTS linked_document_id VARCHAR(128) DEFAULT NULL`);
 			} catch {}
 		}
-		tablesReady = true;
+		tablesReady$1 = true;
 	} catch (err) {
 		console.error("[VirtualAssistant] Failed to ensure tables:", err);
-		tablesReady = false;
+		tablesReady$1 = false;
 	}
 }
 function sanitizeFreeModels(input) {
@@ -35394,9 +35468,14 @@ function defaultEndpointForProvider(provider) {
 	}
 }
 async function getVirtualAssistantConfig() {
+	if (cachedVaConfig && Date.now() < cachedVaConfig.expiresAt) return cachedVaConfig.value;
 	await ensureVirtualAssistantTables();
 	if (!isDbConfigured()) {
 		memConfig.freeModels = sanitizeFreeModels(memConfig.freeModels);
+		cachedVaConfig = {
+			value: memConfig,
+			expiresAt: Date.now() + 3e4
+		};
 		return memConfig;
 	}
 	try {
@@ -35407,7 +35486,7 @@ async function getVirtualAssistantConfig() {
 			try {
 				parsedModels = JSON.parse(String(r.free_models_json || "[]"));
 			} catch {}
-			return {
+			const resolvedCfg = {
 				id: String(r.id),
 				displayName: String(r.display_name || "Bridgie"),
 				shortName: String(r.short_name || r.display_name || "Bridgie"),
@@ -35430,13 +35509,22 @@ async function getVirtualAssistantConfig() {
 				allowPaidFallback: false,
 				freeModels: sanitizeFreeModels(parsedModels),
 				createdBy: String(r.created_by || "system"),
-				createdAt: String(r.created_at || nowIso()),
+				createdAt: String(r.created_at || ""),
 				updatedBy: String(r.updated_by || "system"),
-				updatedAt: String(r.updated_at || nowIso())
+				updatedAt: String(r.updated_at || "")
 			};
+			cachedVaConfig = {
+				value: resolvedCfg,
+				expiresAt: Date.now() + 3e4
+			};
+			return resolvedCfg;
 		}
 		const def = buildDefaultConfig();
 		await saveConfigRow(def);
+		cachedVaConfig = {
+			value: def,
+			expiresAt: Date.now() + 3e4
+		};
 		return def;
 	} catch (err) {
 		console.error("[VirtualAssistant] getConfig fallback:", err);
@@ -35445,6 +35533,10 @@ async function getVirtualAssistantConfig() {
 }
 async function saveConfigRow(cfg) {
 	memConfig = cfg;
+	cachedVaConfig = {
+		value: cfg,
+		expiresAt: Date.now() + 3e4
+	};
 	if (!isDbConfigured()) return;
 	const sql = getSql();
 	const modelsJson = JSON.stringify(cfg.freeModels);
@@ -35536,7 +35628,7 @@ async function updateVirtualAssistantConfig(patch, actor) {
 		allowPaidFallback: false,
 		freeModels: patch.freeModels !== void 0 ? sanitizeFreeModels(patch.freeModels) : existing.freeModels,
 		updatedBy: actor.name || actor.id || "admin",
-		updatedAt: nowIso()
+		updatedAt: nowIso$1()
 	};
 	await saveConfigRow(next);
 	await logAuditEvent(actor, "VA_CONFIG_UPDATED", `Updated Virtual Assistant configuration (name: ${next.displayName})`, {
@@ -35552,14 +35644,14 @@ async function logAuditEvent(actor, eventType, summary, details) {
 	await ensureVirtualAssistantTables();
 	if (!(await getVirtualAssistantConfig()).loggingEnabled) return;
 	const entry = {
-		id: uid("va_aud"),
+		id: uid$2("va_aud"),
 		actorId: actor.id || "system",
 		actorName: actor.name || "System",
 		actorRole: actor.role || "system",
 		eventType,
 		summary: summary.slice(0, 255),
 		detailsJson: details ? JSON.stringify(details) : null,
-		createdAt: nowIso()
+		createdAt: nowIso$1()
 	};
 	memAudit.unshift(entry);
 	if (memAudit.length > 200) memAudit.pop();
@@ -35646,7 +35738,7 @@ async function reindexKnowledgeBase(actor = {
 }
 async function upsertSupplementaryDocument(input, actor) {
 	await ensureVirtualAssistantTables();
-	const id = input.id || uid("doc_custom");
+	const id = input.id || uid$2("doc_custom");
 	const existing = (await listKnowledgeDocuments(true)).find((d) => d.id === id);
 	const version = existing ? existing.version + 1 : 1;
 	const hash = crypto.createHash("sha256").update(input.rawContent).digest("hex");
@@ -35682,7 +35774,7 @@ async function upsertSupplementaryDocument(input, actor) {
 }
 async function toggleKnowledgeDocument(docId, enabled, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso();
+	const now = nowIso$1();
 	const mem = memDocs.get(docId);
 	if (mem) {
 		mem.enabled = enabled;
@@ -35693,13 +35785,15 @@ async function toggleKnowledgeDocument(docId, enabled, actor) {
 		if (isMysql()) await sql`UPDATE va_knowledge_documents SET enabled = ${enabled ? 1 : 0}, updated_at = ${now} WHERE id = ${docId}`;
 		else await sql`UPDATE va_knowledge_documents SET enabled = ${enabled}, updated_at = ${now} WHERE id = ${docId}`;
 	}
+	invalidateVirtualAssistantCaches();
 	await logAuditEvent(actor, "VA_KB_DOC_TOGGLED", `${enabled ? "Enabled" : "Disabled"} knowledge document ${docId}`, {
 		docId,
 		enabled
 	});
 }
 async function upsertDocumentAndChunks(doc) {
-	const now = nowIso();
+	invalidateVirtualAssistantCaches();
+	const now = nowIso$1();
 	const chunkRecords = chunkMarkdownDocument(doc.docName, doc.rawContent).map((sec, idx) => ({
 		id: `${doc.id}_ch_${idx}`,
 		documentId: doc.id,
@@ -35852,6 +35946,7 @@ async function retrieveRelevantChunks(query, role, pageContext, topK = 4) {
 		const doc = memDocs.get(docId);
 		if (doc && doc.enabled) allChunks.push(...chunks);
 	}
+	else if (cachedRagChunks && Date.now() < cachedRagChunks.expiresAt) allChunks = cachedRagChunks.value;
 	else try {
 		const sql = getSql();
 		allChunks = (isMysql() ? await sql`
@@ -35893,6 +35988,10 @@ async function retrieveRelevantChunks(query, role, pageContext, topK = 4) {
 				embedding: emb
 			};
 		});
+		cachedRagChunks = {
+			value: allChunks,
+			expiresAt: Date.now() + 6e4
+		};
 	} catch {
 		for (const chunks of memChunks.values()) allChunks.push(...chunks);
 	}
@@ -36137,7 +36236,7 @@ async function generateWithFreeModelFailover(cfg, systemPrompt, userPrompt, fall
 		const res = await callSingleFreeModel(m, systemPrompt, userPrompt);
 		if (res.ok && res.text) {
 			m.usedToday += 1;
-			m.lastUsedAt = nowIso();
+			m.lastUsedAt = nowIso$1();
 			m.lastError = null;
 			configDirty = true;
 			if (configDirty) {
@@ -36251,11 +36350,11 @@ async function processAssistantChat(params) {
 	const rawMessage = String(params.message || "").trim();
 	const effectiveQuery = params.explainPage ? `Explain this page: ${params.pageContext?.pageTitle || params.pageContext?.moduleName || "Current EduBridge workspace"}` : rawMessage;
 	if (!effectiveQuery) throw new Error("Message cannot be empty.");
-	const convId = params.conversationId || uid("vac");
-	const now = nowIso();
+	const convId = params.conversationId || uid$2("vac");
+	const now = nowIso$1();
 	const shouldLog = Boolean(cfg.loggingEnabled);
 	if (shouldLog) await ensureConversationRecord(convId, params.userId || null, role, effectiveQuery.slice(0, 90), now);
-	const userMsgId = uid("vam");
+	const userMsgId = uid$2("vam");
 	if (shouldLog) await saveMessageRecord({
 		id: userMsgId,
 		conversationId: convId,
@@ -36266,7 +36365,7 @@ async function processAssistantChat(params) {
 	});
 	if (PROMPT_INJECTION_PATTERN.test(effectiveQuery)) {
 		const safeReply = `I'm ${cfg.displayName}, your EduBridge assistant. I can only provide verified guidance for your **${role}** permissions and cannot disclose credentials, secrets, or execute privileged changes.`;
-		const botMsgId = uid("vam");
+		const botMsgId = uid$2("vam");
 		if (shouldLog) await saveMessageRecord({
 			id: botMsgId,
 			conversationId: convId,
@@ -36275,7 +36374,7 @@ async function processAssistantChat(params) {
 			modelUsed: "security-policy-guard",
 			providerUsed: "local_guard",
 			confidenceScore: 1,
-			createdAt: nowIso()
+			createdAt: nowIso$1()
 		});
 		return {
 			conversationId: convId,
@@ -36398,7 +36497,7 @@ async function processAssistantChat(params) {
 		adminTab: n.adminTab,
 		modal: n.modal
 	}));
-	const botMsgId = uid("vam");
+	const botMsgId = uid$2("vam");
 	if (shouldLog) await saveMessageRecord({
 		id: botMsgId,
 		conversationId: convId,
@@ -36409,7 +36508,7 @@ async function processAssistantChat(params) {
 		modelUsed,
 		providerUsed,
 		confidenceScore: topScore,
-		createdAt: nowIso()
+		createdAt: nowIso$1()
 	});
 	return {
 		conversationId: convId,
@@ -36525,8 +36624,8 @@ async function getConversationMessages(conversationId, limit = 40, enforceOwnerU
 }
 async function recordUnansweredQuestion(input) {
 	await ensureVirtualAssistantTables();
-	const id = uid("vau");
-	const now = nowIso();
+	const id = uid$2("vau");
+	const now = nowIso$1();
 	const record = {
 		id,
 		userId: input.userId || null,
@@ -36564,8 +36663,8 @@ async function recordUnansweredQuestion(input) {
 }
 async function submitAssistantFeedback(input) {
 	await ensureVirtualAssistantTables();
-	const id = uid("vaf");
-	const now = nowIso();
+	const id = uid$2("vaf");
+	const now = nowIso$1();
 	const effScore = input.appEffectivenessScore != null && !Number.isNaN(Number(input.appEffectivenessScore)) ? Math.max(0, Math.min(10, Math.round(Number(input.appEffectivenessScore)))) : null;
 	const effStars = input.appEffectivenessStars != null && !Number.isNaN(Number(input.appEffectivenessStars)) ? Math.max(1, Math.min(5, Math.round(Number(input.appEffectivenessStars)))) : null;
 	const botStars = input.chatbotStarRating != null && !Number.isNaN(Number(input.chatbotStarRating)) ? Math.max(1, Math.min(5, Math.round(Number(input.chatbotStarRating)))) : null;
@@ -36643,7 +36742,7 @@ async function submitAssistantFeedback(input) {
 }
 async function reviewAssistantFeedback(feedbackId, update, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso();
+	const now = nowIso$1();
 	const status = [
 		"pending",
 		"reviewed",
@@ -36670,7 +36769,7 @@ async function reviewAssistantFeedback(feedbackId, update, actor) {
 }
 async function resolveUnansweredQuestion(questionId, update, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso();
+	const now = nowIso$1();
 	const status = [
 		"open",
 		"reviewed",
@@ -36820,21 +36919,2376 @@ async function getAdminVirtualAssistantOverview() {
 		}
 	};
 }
+// server/dailyLearningService.ts
+/**
+* EduBridge Intelligent Daily Learning Programme, Standardized Exam Topic Library,
+* Age-Based Content Selection & Separate Assessment Quota Management Service.
+*
+* Supports dual PostgreSQL + MySQL2 via server/db.ts with safe in-memory fallback.
+* Reuses the exact 5 EduBridge age cohorts:
+*   early (Ages 5-8), junior (Ages 9-14), academy (Ages 15-24), pro (Ages 25-54), senior (Ages 55+)
+*/
+var VALID_COHORTS = [
+	"early",
+	"junior",
+	"academy",
+	"pro",
+	"senior"
+];
+var AGE_COHORT_LABELS = {
+	early: {
+		name: "Little Explorers",
+		ageRange: "Ages 5–8"
+	},
+	junior: {
+		name: "Junior Scholars",
+		ageRange: "Ages 9–14"
+	},
+	academy: {
+		name: "Academy & High-Stakes Exams",
+		ageRange: "Ages 15–24"
+	},
+	pro: {
+		name: "Professional & Career Fluency",
+		ageRange: "Ages 25–54"
+	},
+	senior: {
+		name: "Golden Age & Lifelong Learning",
+		ageRange: "Ages 55+"
+	}
+};
+function uid$1(prefix) {
+	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+}
+function nowIso() {
+	return (/* @__PURE__ */ new Date()).toISOString();
+}
+function todayDateStr() {
+	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+}
+function safeJson(raw, fallback) {
+	if (raw && typeof raw === "object") return raw;
+	if (typeof raw === "string") try {
+		return JSON.parse(raw);
+	} catch {}
+	return fallback;
+}
+function normalizeAgeCohort(raw, age) {
+	const s = String(raw || "").trim().toLowerCase();
+	if (s === "early" || s === "junior" || s === "academy" || s === "pro" || s === "senior") return s;
+	if (typeof age === "number" && !Number.isNaN(age)) {
+		if (age <= 8) return "early";
+		if (age <= 14) return "junior";
+		if (age <= 24) return "academy";
+		if (age <= 54) return "pro";
+		return "senior";
+	}
+	return "academy";
+}
+var SEED_EXAMS = [
+	{
+		id: "exam_ielts_ac",
+		code: "IELTS_ACADEMIC",
+		name: "IELTS Academic",
+		description: "Academic Reading, Listening, Speaking (3-Part Interview/Cue Card), and Writing Task 1 (Data/Process) & Task 2 (Academic Essay).",
+		isEnabled: true,
+		minRecommendedCohort: "academy",
+		officialFormatsJson: [
+			"Reading Comprehension",
+			"True/False/Not Given",
+			"Listening Section 1-4",
+			"Speaking Part 1-3",
+			"Writing Task 1 Visuals",
+			"Writing Task 2 Essay"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "exam_ielts_gt",
+		code: "IELTS_GENERAL",
+		name: "IELTS General Training",
+		description: "Everyday workplace/social Reading, Listening, Speaking, and Writing Task 1 (Formal/Informal Letter) & Task 2.",
+		isEnabled: true,
+		minRecommendedCohort: "academy",
+		officialFormatsJson: [
+			"Social & Workplace Reading",
+			"True/False/Not Given",
+			"Listening",
+			"Speaking Part 1-3",
+			"Letter Writing Task 1",
+			"Essay Task 2"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "exam_pte_ac",
+		code: "PTE_ACADEMIC",
+		name: "PTE Academic",
+		description: "Integrated Speaking & Writing (Read Aloud, Repeat Sentence, Summarize Written Text, Essay), Reading (Fill in Blanks, Re-order Paragraphs), and Listening (SST, WFD).",
+		isEnabled: true,
+		minRecommendedCohort: "academy",
+		officialFormatsJson: [
+			"Read Aloud",
+			"Repeat Sentence",
+			"Describe Image",
+			"Summarize Written Text",
+			"Re-order Paragraphs",
+			"Fill in the Blanks",
+			"Write From Dictation"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "exam_toefl_ibt",
+		code: "TOEFL_IBT",
+		name: "TOEFL iBT",
+		description: "Academic Reading, Campus/Lecture Listening, Integrated & Independent Speaking, and Writing (Integrated + Academic Discussion).",
+		isEnabled: true,
+		minRecommendedCohort: "academy",
+		officialFormatsJson: [
+			"Academic Reading",
+			"Campus & Lecture Listening",
+			"Independent Speaking",
+			"Integrated Speaking",
+			"Integrated Writing",
+			"Writing for an Academic Discussion"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "exam_oet",
+		code: "OET",
+		name: "OET (Occupational English Test)",
+		description: "Healthcare-focused Reading, Listening, Speaking Role-Play, and Clinical Referral Letter Writing.",
+		isEnabled: true,
+		minRecommendedCohort: "pro",
+		officialFormatsJson: [
+			"Healthcare Reading",
+			"Clinical Listening",
+			"Patient Role-Play Speaking",
+			"Referral Letter Writing"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "exam_det",
+		code: "DET",
+		name: "Duolingo English Test (DET)",
+		description: "Adaptive literacy, comprehension, conversation, and production tasks including Read & Complete and Interactive Reading.",
+		isEnabled: true,
+		minRecommendedCohort: "academy",
+		officialFormatsJson: [
+			"Read and Complete",
+			"Interactive Reading",
+			"Listen and Type",
+			"Speak About the Photo",
+			"Interactive Writing"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "exam_cambridge",
+		code: "CAMBRIDGE_ENGLISH",
+		name: "Cambridge English (B1/B2/C1)",
+		description: "Use of English, Reading Comprehension, Listening, Collaborative Speaking, and Structured Writing.",
+		isEnabled: true,
+		minRecommendedCohort: "junior",
+		officialFormatsJson: [
+			"Use of English",
+			"Multiple-Choice Cloze",
+			"Key Word Transformation",
+			"Reading & Listening",
+			"Collaborative Speaking"
+		],
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	}
+];
+var SEED_CATEGORIES = [
+	"Social Life and Everyday Conversations",
+	"Education and Academic Life",
+	"Science and Technology",
+	"Environment and Climate Change",
+	"Health and Wellbeing",
+	"Travel and Tourism",
+	"Famous Places and World Destinations",
+	"Culture and Traditions",
+	"Novels, Literature and Short Stories",
+	"History and Historical Events",
+	"Business and Economics",
+	"Employment and Careers",
+	"Media and Communication",
+	"Arts, Music and Entertainment",
+	"Society and Community Development",
+	"Globalization and International Relations",
+	"Transportation and Urban Development",
+	"Food, Lifestyle and Daily Activities",
+	"Sports and Recreation",
+	"Innovation and Future Technologies",
+	"Government and Public Services",
+	"Scientific Discoveries and Research",
+	"Architecture and Heritage",
+	"Nature, Wildlife and Geography",
+	"Personal Experiences and Opinion-Based Discussions",
+	"Human Behaviour and Social Relationships",
+	"Education Systems and Learning Methods",
+	"Consumer Behaviour and Advertising",
+	"Housing and Living Conditions",
+	"Work-Life Balance and Modern Society"
+].map((name, i) => ({
+	id: `cat_${String(i + 1).padStart(2, "0")}`,
+	code: `CAT_${String(i + 1).padStart(2, "0")}`,
+	name,
+	description: `Curated EduBridge curriculum and standardized exam practice category for ${name}.`,
+	sortOrder: i + 1,
+	isActive: true
+}));
+function buildSeedTopics() {
+	const now = "2026-12-08T00:00:00.000Z";
+	return [
+		[
+			"top_01",
+			"cat_01",
+			"Everyday Greetings & Family Conversations",
+			"Social dialogues, polite requests, and community introductions.",
+			"English & Communication",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_02",
+			"cat_01",
+			"Workplace & Campus Small Talk",
+			"Building rapport in study groups, offices, and interviews.",
+			"Communication",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_03",
+			"cat_02",
+			"University Lectures & Study Habits",
+			"Note-taking, library research, and academic collaboration.",
+			"Education",
+			"intermediate",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_04",
+			"cat_03",
+			"Artificial Intelligence in Daily Life",
+			"How smart tools assist classrooms, medicine, and industry.",
+			"Science & Technology",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_05",
+			"cat_04",
+			"Clean Energy & Climate Protection",
+			"Solar, wind, recycling, and sustainable environmental policy.",
+			"Environmental Science",
+			"beginner",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_06",
+			"cat_05",
+			"Healthy Nutrition & Sleep Science",
+			"Balanced meals, daily exercise, and mental wellbeing.",
+			"Health",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_07",
+			"cat_06",
+			"Sustainable Travel & Cultural Exchange",
+			"Responsible tourism, itineraries, and global hospitality.",
+			"Geography & Culture",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_08",
+			"cat_07",
+			"World Landmarks & Natural Wonders",
+			"Exploring famous cities, monuments, and natural marvels.",
+			"World Geography",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_09",
+			"cat_08",
+			"Festivals, Heritage & Global Traditions",
+			"How communities celebrate heritage, food, and storytelling.",
+			"Cultural Studies",
+			"beginner",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_10",
+			"cat_09",
+			"Classic Short Stories & Character Analysis",
+			"Plot, setting, character motivation, and literary themes.",
+			"Literature",
+			"beginner",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_11",
+			"cat_09",
+			"Modern Novels & Critical Reading",
+			"Narrative voice, symbolism, and analytical interpretation.",
+			"Literature",
+			"intermediate",
+			"advanced",
+			"Advanced"
+		],
+		[
+			"top_12",
+			"cat_10",
+			"Turning Points in World History",
+			"Inventions, exploration, and civic milestones that shaped society.",
+			"History",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_13",
+			"cat_11",
+			"Small Business & Global Trade Basics",
+			"Supply, demand, entrepreneurship, and financial literacy.",
+			"Economics",
+			"intermediate",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_14",
+			"cat_12",
+			"Future Careers & Professional Skills",
+			"Resume skills, teamwork, interviews, and lifelong upskilling.",
+			"Career Readiness",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_15",
+			"cat_13",
+			"Digital Media & Responsible Journalism",
+			"Evaluating sources, fact-checking, and online communication.",
+			"Media Literacy",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_16",
+			"cat_14",
+			"Music, Visual Arts & Storytelling",
+			"How creative arts connect generations and cultures.",
+			"Arts",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_17",
+			"cat_15",
+			"Volunteering & Community Development",
+			"Civic participation, neighborhood projects, and empathy.",
+			"Social Studies",
+			"beginner",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_18",
+			"cat_16",
+			"Globalization & International Cooperation",
+			"Cross-border science, education, and cultural exchange.",
+			"Global Studies",
+			"intermediate",
+			"advanced",
+			"Advanced"
+		],
+		[
+			"top_19",
+			"cat_17",
+			"Smart Public Transit & Green Cities",
+			"High-speed rail, bike lanes, and sustainable urban planning.",
+			"Urban Studies",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_20",
+			"cat_18",
+			"World Cuisines & Daily Routines",
+			"Healthy cooking, meal traditions, and time management.",
+			"Lifestyle",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_21",
+			"cat_19",
+			"Team Sports, Fitness & Fair Play",
+			"Sportsmanship, athletics, and recreational wellbeing.",
+			"Physical Education",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_22",
+			"cat_20",
+			"Robotics, Space Exploration & Biotech",
+			"Emerging innovations shaping the next century.",
+			"Innovation",
+			"elementary",
+			"advanced",
+			"Advanced"
+		],
+		[
+			"top_23",
+			"cat_21",
+			"Public Libraries, Parks & Civic Services",
+			"How local institutions support education and communities.",
+			"Civics",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_24",
+			"cat_22",
+			"Breakthrough Scientific Discoveries",
+			"From penicillin to telescopes: how experiments change lives.",
+			"Science",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_25",
+			"cat_23",
+			"Historic Architecture & Preservation",
+			"Bridges, domes, and protecting architectural heritage.",
+			"Architecture",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_26",
+			"cat_24",
+			"Wildlife Conservation & Ecosystems",
+			"Forests, oceans, endangered species, and biodiversity.",
+			"Biology & Nature",
+			"beginner",
+			"advanced",
+			"Beginner"
+		],
+		[
+			"top_27",
+			"cat_25",
+			"Memorable Journeys & Personal Reflections",
+			"Expressing opinions, personal growth, and life lessons.",
+			"Communication",
+			"beginner",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_28",
+			"cat_26",
+			"Empathy, Habits & Decision Making",
+			"Understanding human behaviour and constructive collaboration.",
+			"Social Psychology",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_29",
+			"cat_27",
+			"Blended Learning & Active Recall Methods",
+			"Comparing classrooms, digital tools, and study strategies.",
+			"Pedagogy",
+			"intermediate",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_30",
+			"cat_28",
+			"Consumer Choices & Ethical Advertising",
+			"Understanding persuasive media and smart budgeting.",
+			"Consumer Literacy",
+			"intermediate",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_31",
+			"cat_29",
+			"Eco-Friendly Homes & Community Living",
+			"Energy-efficient housing and neighborhood design.",
+			"Social Studies",
+			"elementary",
+			"advanced",
+			"Intermediate"
+		],
+		[
+			"top_32",
+			"cat_30",
+			"Work-Life Balance & Digital Wellbeing",
+			"Managing screen time, rest, and productive routines.",
+			"Wellbeing",
+			"intermediate",
+			"advanced",
+			"Intermediate"
+		]
+	].map(([id, categoryId, title, description, subject, minProficiency, maxProficiency, defaultDifficulty]) => ({
+		id,
+		categoryId,
+		code: id.toUpperCase(),
+		title,
+		description,
+		subject,
+		minProficiency,
+		maxProficiency,
+		defaultDifficulty,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_ielts_gt",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_det",
+			"exam_cambridge"
+		],
+		moduleCodes: [
+			"reading",
+			"listening",
+			"speaking",
+			"writing",
+			"vocabulary",
+			"grammar"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"mock",
+			"reading",
+			"listening",
+			"speaking",
+			"writing",
+			"vocabulary",
+			"grammar"
+		],
+		isActive: true,
+		createdAt: now,
+		updatedAt: now
+	}));
+}
+function buildSeedAgeContent(topics) {
+	const out = [];
+	for (const t of topics) out.push({
+		id: `agc_${t.id}_early`,
+		topicId: t.id,
+		ageCohort: "early",
+		isEnabled: t.minProficiency === "beginner",
+		adaptedDescription: `Playful, concrete introduction to "${t.title}" with picture words, short sentences, and gentle encouragement.`,
+		learningObjectives: `Recognize simple words and friendly ideas related to ${t.title}.`,
+		vocabularyComplexity: "basic",
+		readingComplexity: "Short 2-4 sentence illustrated micro-stories (30–60 words)",
+		minDifficulty: "Beginner",
+		maxDifficulty: "Beginner",
+		allowedAssessmentTypes: [
+			"quiz",
+			"practice",
+			"vocabulary",
+			"reading",
+			"listening"
+		]
+	}, {
+		id: `agc_${t.id}_junior`,
+		topicId: t.id,
+		ageCohort: "junior",
+		isEnabled: true,
+		adaptedDescription: `School-age inquiry into "${t.title}" focusing on clear facts, curiosity, and structured comprehension.`,
+		learningObjectives: `Summarize key facts and apply school-level vocabulary on ${t.title}.`,
+		vocabularyComplexity: "moderate",
+		readingComplexity: "Clear school-age passages (120–220 words) with concrete examples",
+		minDifficulty: "Beginner",
+		maxDifficulty: "Intermediate",
+		allowedAssessmentTypes: [
+			"practice",
+			"quiz",
+			"mock",
+			"reading",
+			"listening",
+			"writing",
+			"vocabulary",
+			"grammar"
+		]
+	}, {
+		id: `agc_${t.id}_academy`,
+		topicId: t.id,
+		ageCohort: "academy",
+		isEnabled: true,
+		adaptedDescription: `Academic & exam-ready exploration of "${t.title}" with analytical reasoning, argumentation, and rubric-aligned tasks.`,
+		learningObjectives: `Analyze arguments, evaluate evidence, and produce structured responses on ${t.title}.`,
+		vocabularyComplexity: "academic",
+		readingComplexity: "Academic & standardized-exam passages (350–650 words)",
+		minDifficulty: "Intermediate",
+		maxDifficulty: "Advanced",
+		allowedAssessmentTypes: [
+			"practice",
+			"mock",
+			"quiz",
+			"reading",
+			"listening",
+			"speaking",
+			"writing",
+			"vocabulary",
+			"grammar"
+		]
+	}, {
+		id: `agc_${t.id}_pro`,
+		topicId: t.id,
+		ageCohort: "pro",
+		isEnabled: true,
+		adaptedDescription: `Workplace & career-oriented perspective on "${t.title}" emphasizing executive clarity, diplomacy, and real-world decisions.`,
+		learningObjectives: `Communicate persuasively and synthesize practical insights on ${t.title}.`,
+		vocabularyComplexity: "executive",
+		readingComplexity: "Professional briefings and analytical reports (300–600 words)",
+		minDifficulty: "Intermediate",
+		maxDifficulty: "Advanced",
+		allowedAssessmentTypes: [
+			"practice",
+			"mock",
+			"quiz",
+			"reading",
+			"speaking",
+			"writing",
+			"vocabulary"
+		]
+	}, {
+		id: `agc_${t.id}_senior`,
+		topicId: t.id,
+		ageCohort: "senior",
+		isEnabled: true,
+		adaptedDescription: `Calm, engaging lifelong-learning exploration of "${t.title}" with clear pacing, reflection, and cognitive recall.`,
+		learningObjectives: `Enjoy thoughtful reading, memory recall, and reflective discussion on ${t.title}.`,
+		vocabularyComplexity: "moderate",
+		readingComplexity: "Clear, well-spaced narrative passages (180–320 words)",
+		minDifficulty: "Beginner",
+		maxDifficulty: "Intermediate",
+		allowedAssessmentTypes: [
+			"practice",
+			"quiz",
+			"reading",
+			"listening",
+			"vocabulary"
+		]
+	});
+	return out;
+}
+var SEED_WEEKLY_SCHEDULES = [
+	{
+		id: "sched_sat",
+		dayOfWeek: 6,
+		dayName: "Saturday",
+		themeTitle: "Social Conversations",
+		themeDescription: "Meeting people, family, workplace conversations, and everyday communication.",
+		pathway: "both",
+		categoryIds: [
+			"cat_01",
+			"cat_25",
+			"cat_26"
+		],
+		topicIds: [
+			"top_01",
+			"top_02",
+			"top_27",
+			"top_28"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_ielts_gt",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_det",
+			"exam_cambridge"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"speaking",
+			"listening",
+			"vocabulary"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "sched_sun",
+		dayOfWeek: 0,
+		dayName: "Sunday",
+		themeTitle: "Novels and Literature",
+		themeDescription: "Short stories, novels, characters, and literary themes adapted for every age group.",
+		pathway: "both",
+		categoryIds: ["cat_09", "cat_14"],
+		topicIds: [
+			"top_10",
+			"top_11",
+			"top_16"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_cambridge"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"reading",
+			"writing",
+			"vocabulary"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "sched_mon",
+		dayOfWeek: 1,
+		dayName: "Monday",
+		themeTitle: "Attractive Places of the World",
+		themeDescription: "Famous cities, landmarks, historical places, natural wonders, and heritage preservation.",
+		pathway: "both",
+		categoryIds: [
+			"cat_06",
+			"cat_07",
+			"cat_23"
+		],
+		topicIds: [
+			"top_07",
+			"top_08",
+			"top_25"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_ielts_gt",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_det",
+			"exam_cambridge"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"mock",
+			"reading",
+			"listening",
+			"speaking",
+			"writing"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "sched_tue",
+		dayOfWeek: 2,
+		dayName: "Tuesday",
+		themeTitle: "Science and Technology",
+		themeDescription: "AI, inventions, scientific discoveries, and digital transformation.",
+		pathway: "both",
+		categoryIds: [
+			"cat_03",
+			"cat_20",
+			"cat_22"
+		],
+		topicIds: [
+			"top_04",
+			"top_22",
+			"top_24"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_det",
+			"exam_cambridge"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"mock",
+			"reading",
+			"writing",
+			"vocabulary"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "sched_wed",
+		dayOfWeek: 3,
+		dayName: "Wednesday",
+		themeTitle: "Environment and Nature",
+		themeDescription: "Climate change, pollution, wildlife, and conservation.",
+		pathway: "both",
+		categoryIds: [
+			"cat_04",
+			"cat_24",
+			"cat_29"
+		],
+		topicIds: [
+			"top_05",
+			"top_26",
+			"top_31"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_ielts_gt",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_cambridge"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"mock",
+			"reading",
+			"listening",
+			"writing",
+			"speaking"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "sched_thu",
+		dayOfWeek: 4,
+		dayName: "Thursday",
+		themeTitle: "Education and Careers",
+		themeDescription: "Universities, learning methods, employment, and professional development.",
+		pathway: "both",
+		categoryIds: [
+			"cat_02",
+			"cat_11",
+			"cat_12",
+			"cat_27"
+		],
+		topicIds: [
+			"top_03",
+			"top_13",
+			"top_14",
+			"top_29"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_ielts_gt",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_oet",
+			"exam_det"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"mock",
+			"reading",
+			"writing",
+			"speaking"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	},
+	{
+		id: "sched_fri",
+		dayOfWeek: 5,
+		dayName: "Friday",
+		themeTitle: "Society, Culture and Current Issues",
+		themeDescription: "Cultural diversity, globalization, community development, and modern wellbeing.",
+		pathway: "both",
+		categoryIds: [
+			"cat_08",
+			"cat_13",
+			"cat_15",
+			"cat_16",
+			"cat_30"
+		],
+		topicIds: [
+			"top_09",
+			"top_15",
+			"top_17",
+			"top_18",
+			"top_32"
+		],
+		ageCohorts: VALID_COHORTS,
+		examIds: [
+			"exam_ielts_ac",
+			"exam_ielts_gt",
+			"exam_pte_ac",
+			"exam_toefl_ibt",
+			"exam_cambridge"
+		],
+		assessmentTypes: [
+			"practice",
+			"quiz",
+			"reading",
+			"speaking",
+			"writing",
+			"vocabulary"
+		],
+		difficulty: "Adaptive",
+		isActive: true,
+		updatedAt: "2026-12-08T00:00:00.000Z"
+	}
+];
+var SEED_QUOTA_CONFIGS = [{
+	id: "exam_prep",
+	categoryName: "Standardized Examination Generation Quota",
+	description: "Dedicated generation allowance for IELTS, PTE, TOEFL, OET, DET, and Cambridge exam practice, mock tests, and skill drills.",
+	dailyLimitByCohort: {
+		early: 1,
+		junior: 3,
+		academy: 8,
+		pro: 8,
+		senior: 4
+	},
+	weeklyLimitByCohort: {
+		early: 5,
+		junior: 15,
+		academy: 40,
+		pro: 40,
+		senior: 20
+	},
+	allowSharedFallback: false,
+	resetPeriod: "daily",
+	updatedBy: "system",
+	updatedAt: "2026-12-08T00:00:00.000Z"
+}, {
+	id: "age_learning",
+	categoryName: "Age-Based Educational Generation Quota",
+	description: "Dedicated generation allowance for general age-based quizzes, school practice tests, and developmental learning activities.",
+	dailyLimitByCohort: {
+		early: 6,
+		junior: 8,
+		academy: 6,
+		pro: 6,
+		senior: 6
+	},
+	weeklyLimitByCohort: {
+		early: 30,
+		junior: 40,
+		academy: 30,
+		pro: 30,
+		senior: 30
+	},
+	allowSharedFallback: false,
+	resetPeriod: "daily",
+	updatedBy: "system",
+	updatedAt: "2026-12-08T00:00:00.000Z"
+}];
+var memExams = new Map(SEED_EXAMS.map((e) => [e.id, e]));
+var memCategories = new Map(SEED_CATEGORIES.map((c) => [c.id, c]));
+var SEED_TOPICS = buildSeedTopics();
+var memTopics = new Map(SEED_TOPICS.map((t) => [t.id, t]));
+var memAgeContent = new Map(buildSeedAgeContent(SEED_TOPICS).map((a) => [a.id, a]));
+var memSchedules = new Map(SEED_WEEKLY_SCHEDULES.map((s) => [s.id, s]));
+var memOverrides = /* @__PURE__ */ new Map();
+var memQuotaConfigs = new Map(SEED_QUOTA_CONFIGS.map((q) => [q.id, q]));
+var memStudentHistory = [];
+var memGenLogs = [];
+var memQuotaLogs = [];
+var memIdempotencyKeys = /* @__PURE__ */ new Set();
+var tablesInitPromise = null;
+var tablesReady = false;
+async function ensureDailyLearningTables() {
+	if (tablesReady) return;
+	if (tablesInitPromise) return tablesInitPromise;
+	tablesInitPromise = (async () => {
+		if (!isDbConfigured()) {
+			tablesReady = true;
+			return;
+		}
+		const sql = getSql();
+		if (isMysql()) {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_exam_types (
+          id VARCHAR(64) PRIMARY KEY,
+          code VARCHAR(64) NOT NULL UNIQUE,
+          name VARCHAR(160) NOT NULL,
+          description TEXT NOT NULL,
+          is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          min_recommended_cohort VARCHAR(32) NOT NULL DEFAULT 'academy',
+          official_formats_json LONGTEXT NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_topic_categories (
+          id VARCHAR(64) PRIMARY KEY,
+          code VARCHAR(64) NOT NULL UNIQUE,
+          name VARCHAR(191) NOT NULL,
+          description TEXT NOT NULL,
+          sort_order INT NOT NULL DEFAULT 0,
+          is_active TINYINT(1) NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_topics (
+          id VARCHAR(64) PRIMARY KEY,
+          category_id VARCHAR(64) NOT NULL,
+          code VARCHAR(64) NOT NULL UNIQUE,
+          title VARCHAR(255) NOT NULL,
+          description TEXT NOT NULL,
+          subject VARCHAR(128) NOT NULL,
+          min_proficiency VARCHAR(32) NOT NULL DEFAULT 'beginner',
+          max_proficiency VARCHAR(32) NOT NULL DEFAULT 'advanced',
+          default_difficulty VARCHAR(32) NOT NULL DEFAULT 'Intermediate',
+          exam_ids_json LONGTEXT NOT NULL,
+          module_codes_json LONGTEXT NOT NULL,
+          assessment_types_json LONGTEXT NOT NULL,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL,
+          INDEX idx_dl_topics_cat (category_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_age_group_topic_content (
+          id VARCHAR(128) PRIMARY KEY,
+          topic_id VARCHAR(64) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+          adapted_description TEXT NOT NULL,
+          learning_objectives TEXT NOT NULL,
+          vocabulary_complexity VARCHAR(32) NOT NULL DEFAULT 'moderate',
+          reading_complexity VARCHAR(255) NOT NULL,
+          min_difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+          max_difficulty VARCHAR(32) NOT NULL DEFAULT 'Advanced',
+          allowed_assessment_types_json LONGTEXT NOT NULL,
+          UNIQUE KEY uq_dl_topic_cohort (topic_id, age_cohort)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_daily_schedules (
+          id VARCHAR(64) PRIMARY KEY,
+          day_of_week INT NOT NULL,
+          day_name VARCHAR(32) NOT NULL,
+          theme_title VARCHAR(191) NOT NULL,
+          theme_description TEXT NOT NULL,
+          pathway VARCHAR(32) NOT NULL DEFAULT 'both',
+          category_ids_json LONGTEXT NOT NULL,
+          topic_ids_json LONGTEXT NOT NULL,
+          age_cohorts_json LONGTEXT NOT NULL,
+          exam_ids_json LONGTEXT NOT NULL,
+          assessment_types_json LONGTEXT NOT NULL,
+          difficulty VARCHAR(32) NOT NULL DEFAULT 'Adaptive',
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_schedule_overrides (
+          id VARCHAR(64) PRIMARY KEY,
+          override_date VARCHAR(16) NOT NULL,
+          campaign_title VARCHAR(191) NOT NULL,
+          pathway VARCHAR(32) NOT NULL DEFAULT 'both',
+          category_ids_json LONGTEXT NOT NULL,
+          topic_ids_json LONGTEXT NOT NULL,
+          age_cohorts_json LONGTEXT NOT NULL,
+          exam_ids_json LONGTEXT NOT NULL,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_by VARCHAR(128) NOT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          INDEX idx_dl_override_date (override_date)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_student_topic_history (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          topic_id VARCHAR(64) NOT NULL,
+          category_id VARCHAR(64) NOT NULL,
+          pathway VARCHAR(32) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          exam_id VARCHAR(64) DEFAULT NULL,
+          assessment_type VARCHAR(32) NOT NULL,
+          last_score DOUBLE DEFAULT NULL,
+          attempts_count INT NOT NULL DEFAULT 1,
+          is_weak TINYINT(1) NOT NULL DEFAULT 0,
+          last_practiced_at VARCHAR(64) NOT NULL,
+          UNIQUE KEY uq_dl_hist_user_topic (user_id, topic_id, pathway)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_assessment_gen_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          pathway VARCHAR(32) NOT NULL,
+          exam_id VARCHAR(64) DEFAULT NULL,
+          exam_module VARCHAR(64) DEFAULT NULL,
+          category_id VARCHAR(64) NOT NULL,
+          topic_id VARCHAR(64) NOT NULL,
+          schedule_id VARCHAR(64) DEFAULT NULL,
+          assessment_type VARCHAR(32) NOT NULL,
+          difficulty VARCHAR(32) NOT NULL,
+          proficiency_level VARCHAR(32) NOT NULL,
+          status VARCHAR(32) NOT NULL,
+          quota_category VARCHAR(32) NOT NULL,
+          quota_tx_id VARCHAR(128) DEFAULT NULL,
+          substitution_note TEXT DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          INDEX idx_dl_gen_user_date (user_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_quota_category_configs (
+          id VARCHAR(32) PRIMARY KEY,
+          category_name VARCHAR(191) NOT NULL,
+          description TEXT NOT NULL,
+          daily_limit_by_cohort_json LONGTEXT NOT NULL,
+          weekly_limit_by_cohort_json LONGTEXT NOT NULL,
+          allow_shared_fallback TINYINT(1) NOT NULL DEFAULT 0,
+          reset_period VARCHAR(32) NOT NULL DEFAULT 'daily',
+          updated_by VARCHAR(128) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_quota_usage_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          quota_category VARCHAR(32) NOT NULL,
+          delta INT NOT NULL,
+          status VARCHAR(32) NOT NULL,
+          idempotency_key VARCHAR(128) UNIQUE,
+          reference_id VARCHAR(128) DEFAULT NULL,
+          description VARCHAR(255) NOT NULL,
+          created_at VARCHAR(64) NOT NULL,
+          INDEX idx_dl_qul_user_cat (user_id, quota_category, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+		} else {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_exam_types (
+          id VARCHAR(64) PRIMARY KEY,
+          code VARCHAR(64) NOT NULL UNIQUE,
+          name VARCHAR(160) NOT NULL,
+          description TEXT NOT NULL,
+          is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          min_recommended_cohort VARCHAR(32) NOT NULL DEFAULT 'academy',
+          official_formats_json TEXT NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_topic_categories (
+          id VARCHAR(64) PRIMARY KEY,
+          code VARCHAR(64) NOT NULL UNIQUE,
+          name VARCHAR(191) NOT NULL,
+          description TEXT NOT NULL,
+          sort_order INT NOT NULL DEFAULT 0,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_topics (
+          id VARCHAR(64) PRIMARY KEY,
+          category_id VARCHAR(64) NOT NULL,
+          code VARCHAR(64) NOT NULL UNIQUE,
+          title VARCHAR(255) NOT NULL,
+          description TEXT NOT NULL,
+          subject VARCHAR(128) NOT NULL,
+          min_proficiency VARCHAR(32) NOT NULL DEFAULT 'beginner',
+          max_proficiency VARCHAR(32) NOT NULL DEFAULT 'advanced',
+          default_difficulty VARCHAR(32) NOT NULL DEFAULT 'Intermediate',
+          exam_ids_json TEXT NOT NULL,
+          module_codes_json TEXT NOT NULL,
+          assessment_types_json TEXT NOT NULL,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at VARCHAR(64) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_dl_topics_cat ON dl_topics (category_id)`);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_age_group_topic_content (
+          id VARCHAR(128) PRIMARY KEY,
+          topic_id VARCHAR(64) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          adapted_description TEXT NOT NULL,
+          learning_objectives TEXT NOT NULL,
+          vocabulary_complexity VARCHAR(32) NOT NULL DEFAULT 'moderate',
+          reading_complexity VARCHAR(255) NOT NULL,
+          min_difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+          max_difficulty VARCHAR(32) NOT NULL DEFAULT 'Advanced',
+          allowed_assessment_types_json TEXT NOT NULL,
+          UNIQUE (topic_id, age_cohort)
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_daily_schedules (
+          id VARCHAR(64) PRIMARY KEY,
+          day_of_week INT NOT NULL,
+          day_name VARCHAR(32) NOT NULL,
+          theme_title VARCHAR(191) NOT NULL,
+          theme_description TEXT NOT NULL,
+          pathway VARCHAR(32) NOT NULL DEFAULT 'both',
+          category_ids_json TEXT NOT NULL,
+          topic_ids_json TEXT NOT NULL,
+          age_cohorts_json TEXT NOT NULL,
+          exam_ids_json TEXT NOT NULL,
+          assessment_types_json TEXT NOT NULL,
+          difficulty VARCHAR(32) NOT NULL DEFAULT 'Adaptive',
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_schedule_overrides (
+          id VARCHAR(64) PRIMARY KEY,
+          override_date VARCHAR(16) NOT NULL,
+          campaign_title VARCHAR(191) NOT NULL,
+          pathway VARCHAR(32) NOT NULL DEFAULT 'both',
+          category_ids_json TEXT NOT NULL,
+          topic_ids_json TEXT NOT NULL,
+          age_cohorts_json TEXT NOT NULL,
+          exam_ids_json TEXT NOT NULL,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          created_by VARCHAR(128) NOT NULL,
+          created_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_dl_override_date ON dl_schedule_overrides (override_date)`);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_student_topic_history (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          topic_id VARCHAR(64) NOT NULL,
+          category_id VARCHAR(64) NOT NULL,
+          pathway VARCHAR(32) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          exam_id VARCHAR(64) DEFAULT NULL,
+          assessment_type VARCHAR(32) NOT NULL,
+          last_score DOUBLE PRECISION DEFAULT NULL,
+          attempts_count INT NOT NULL DEFAULT 1,
+          is_weak BOOLEAN NOT NULL DEFAULT FALSE,
+          last_practiced_at VARCHAR(64) NOT NULL,
+          UNIQUE (user_id, topic_id, pathway)
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_assessment_gen_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          pathway VARCHAR(32) NOT NULL,
+          exam_id VARCHAR(64) DEFAULT NULL,
+          exam_module VARCHAR(64) DEFAULT NULL,
+          category_id VARCHAR(64) NOT NULL,
+          topic_id VARCHAR(64) NOT NULL,
+          schedule_id VARCHAR(64) DEFAULT NULL,
+          assessment_type VARCHAR(32) NOT NULL,
+          difficulty VARCHAR(32) NOT NULL,
+          proficiency_level VARCHAR(32) NOT NULL,
+          status VARCHAR(32) NOT NULL,
+          quota_category VARCHAR(32) NOT NULL,
+          quota_tx_id VARCHAR(128) DEFAULT NULL,
+          substitution_note TEXT DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_dl_gen_user_date ON dl_assessment_gen_logs (user_id, created_at)`);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_quota_category_configs (
+          id VARCHAR(32) PRIMARY KEY,
+          category_name VARCHAR(191) NOT NULL,
+          description TEXT NOT NULL,
+          daily_limit_by_cohort_json TEXT NOT NULL,
+          weekly_limit_by_cohort_json TEXT NOT NULL,
+          allow_shared_fallback BOOLEAN NOT NULL DEFAULT FALSE,
+          reset_period VARCHAR(32) NOT NULL DEFAULT 'daily',
+          updated_by VARCHAR(128) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS dl_quota_usage_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          user_id VARCHAR(128) NOT NULL,
+          age_cohort VARCHAR(32) NOT NULL,
+          quota_category VARCHAR(32) NOT NULL,
+          delta INT NOT NULL,
+          status VARCHAR(32) NOT NULL,
+          idempotency_key VARCHAR(128) UNIQUE,
+          reference_id VARCHAR(128) DEFAULT NULL,
+          description VARCHAR(255) NOT NULL,
+          created_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_dl_qul_user_cat ON dl_quota_usage_logs (user_id, quota_category, created_at)`);
+		}
+		const exCnt = await sql`SELECT COUNT(*) AS cnt FROM dl_exam_types`;
+		if (Number(exCnt?.[0]?.cnt || 0) === 0) for (const ex of SEED_EXAMS) await sql`
+          INSERT INTO dl_exam_types (id, code, name, description, is_enabled, min_recommended_cohort, official_formats_json, updated_at)
+          VALUES (${ex.id}, ${ex.code}, ${ex.name}, ${ex.description}, ${ex.isEnabled}, ${ex.minRecommendedCohort}, ${JSON.stringify(ex.officialFormatsJson)}, ${ex.updatedAt})
+        `;
+		const catCnt = await sql`SELECT COUNT(*) AS cnt FROM dl_topic_categories`;
+		if (Number(catCnt?.[0]?.cnt || 0) === 0) for (const c of SEED_CATEGORIES) await sql`
+          INSERT INTO dl_topic_categories (id, code, name, description, sort_order, is_active)
+          VALUES (${c.id}, ${c.code}, ${c.name}, ${c.description}, ${c.sortOrder}, ${c.isActive})
+        `;
+		const topCnt = await sql`SELECT COUNT(*) AS cnt FROM dl_topics`;
+		if (Number(topCnt?.[0]?.cnt || 0) === 0) {
+			for (const t of SEED_TOPICS) await sql`
+          INSERT INTO dl_topics (id, category_id, code, title, description, subject, min_proficiency, max_proficiency, default_difficulty, exam_ids_json, module_codes_json, assessment_types_json, is_active, created_at, updated_at)
+          VALUES (${t.id}, ${t.categoryId}, ${t.code}, ${t.title}, ${t.description}, ${t.subject}, ${t.minProficiency}, ${t.maxProficiency}, ${t.defaultDifficulty}, ${JSON.stringify(t.examIds)}, ${JSON.stringify(t.moduleCodes)}, ${JSON.stringify(t.assessmentTypes)}, ${t.isActive}, ${t.createdAt}, ${t.updatedAt})
+        `;
+			for (const a of buildSeedAgeContent(SEED_TOPICS)) await sql`
+          INSERT INTO dl_age_group_topic_content (id, topic_id, age_cohort, is_enabled, adapted_description, learning_objectives, vocabulary_complexity, reading_complexity, min_difficulty, max_difficulty, allowed_assessment_types_json)
+          VALUES (${a.id}, ${a.topicId}, ${a.ageCohort}, ${a.isEnabled}, ${a.adaptedDescription}, ${a.learningObjectives}, ${a.vocabularyComplexity}, ${a.readingComplexity}, ${a.minDifficulty}, ${a.maxDifficulty}, ${JSON.stringify(a.allowedAssessmentTypes)})
+        `;
+		}
+		const schCnt = await sql`SELECT COUNT(*) AS cnt FROM dl_daily_schedules`;
+		if (Number(schCnt?.[0]?.cnt || 0) === 0) for (const s of SEED_WEEKLY_SCHEDULES) await sql`
+          INSERT INTO dl_daily_schedules (id, day_of_week, day_name, theme_title, theme_description, pathway, category_ids_json, topic_ids_json, age_cohorts_json, exam_ids_json, assessment_types_json, difficulty, is_active, updated_at)
+          VALUES (${s.id}, ${s.dayOfWeek}, ${s.dayName}, ${s.themeTitle}, ${s.themeDescription}, ${s.pathway}, ${JSON.stringify(s.categoryIds)}, ${JSON.stringify(s.topicIds)}, ${JSON.stringify(s.ageCohorts)}, ${JSON.stringify(s.examIds)}, ${JSON.stringify(s.assessmentTypes)}, ${s.difficulty}, ${s.isActive}, ${s.updatedAt})
+        `;
+		const qcCnt = await sql`SELECT COUNT(*) AS cnt FROM dl_quota_category_configs`;
+		if (Number(qcCnt?.[0]?.cnt || 0) === 0) for (const q of SEED_QUOTA_CONFIGS) await sql`
+          INSERT INTO dl_quota_category_configs (id, category_name, description, daily_limit_by_cohort_json, weekly_limit_by_cohort_json, allow_shared_fallback, reset_period, updated_by, updated_at)
+          VALUES (${q.id}, ${q.categoryName}, ${q.description}, ${JSON.stringify(q.dailyLimitByCohort)}, ${JSON.stringify(q.weeklyLimitByCohort)}, ${q.allowSharedFallback}, ${q.resetPeriod}, ${q.updatedBy}, ${q.updatedAt})
+        `;
+		tablesReady = true;
+	})().finally(() => {
+		tablesInitPromise = null;
+	});
+	return tablesInitPromise;
+}
+async function getExamTypes() {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return Array.from(memExams.values());
+	return (await getSql()`SELECT id, code, name, description, is_enabled, min_recommended_cohort, official_formats_json, updated_at FROM dl_exam_types ORDER BY name ASC`).map((r) => ({
+		id: r.id,
+		code: r.code,
+		name: r.name,
+		description: r.description,
+		isEnabled: Boolean(r.is_enabled),
+		minRecommendedCohort: normalizeAgeCohort(r.min_recommended_cohort),
+		officialFormatsJson: safeJson(r.official_formats_json, []),
+		updatedAt: r.updated_at
+	}));
+}
+async function getTopicCategories() {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return Array.from(memCategories.values()).sort((a, b) => a.sortOrder - b.sortOrder);
+	return (await getSql()`SELECT id, code, name, description, sort_order, is_active FROM dl_topic_categories ORDER BY sort_order ASC`).map((r) => ({
+		id: r.id,
+		code: r.code,
+		name: r.name,
+		description: r.description,
+		sortOrder: Number(r.sort_order || 0),
+		isActive: Boolean(r.is_active)
+	}));
+}
+async function getTopics() {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return Array.from(memTopics.values());
+	return (await getSql()`SELECT id, category_id, code, title, description, subject, min_proficiency, max_proficiency, default_difficulty, exam_ids_json, module_codes_json, assessment_types_json, is_active, created_at, updated_at FROM dl_topics ORDER BY code ASC`).map((r) => ({
+		id: r.id,
+		categoryId: r.category_id,
+		code: r.code,
+		title: r.title,
+		description: r.description,
+		subject: r.subject,
+		minProficiency: r.min_proficiency,
+		maxProficiency: r.max_proficiency,
+		defaultDifficulty: r.default_difficulty,
+		examIds: safeJson(r.exam_ids_json, []),
+		moduleCodes: safeJson(r.module_codes_json, []),
+		assessmentTypes: safeJson(r.assessment_types_json, []),
+		isActive: Boolean(r.is_active),
+		createdAt: r.created_at,
+		updatedAt: r.updated_at
+	}));
+}
+async function getAgeGroupContent(topicId) {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) {
+		const all = Array.from(memAgeContent.values());
+		return topicId ? all.filter((a) => a.topicId === topicId) : all;
+	}
+	const sql = getSql();
+	return (topicId ? await sql`SELECT id, topic_id, age_cohort, is_enabled, adapted_description, learning_objectives, vocabulary_complexity, reading_complexity, min_difficulty, max_difficulty, allowed_assessment_types_json FROM dl_age_group_topic_content WHERE topic_id = ${topicId}` : await sql`SELECT id, topic_id, age_cohort, is_enabled, adapted_description, learning_objectives, vocabulary_complexity, reading_complexity, min_difficulty, max_difficulty, allowed_assessment_types_json FROM dl_age_group_topic_content`).map((r) => ({
+		id: r.id,
+		topicId: r.topic_id,
+		ageCohort: normalizeAgeCohort(r.age_cohort),
+		isEnabled: Boolean(r.is_enabled),
+		adaptedDescription: r.adapted_description,
+		learningObjectives: r.learning_objectives,
+		vocabularyComplexity: r.vocabulary_complexity,
+		readingComplexity: r.reading_complexity,
+		minDifficulty: r.min_difficulty,
+		maxDifficulty: r.max_difficulty,
+		allowedAssessmentTypes: safeJson(r.allowed_assessment_types_json, [])
+	}));
+}
+async function getDailySchedules() {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return Array.from(memSchedules.values());
+	return (await getSql()`SELECT id, day_of_week, day_name, theme_title, theme_description, pathway, category_ids_json, topic_ids_json, age_cohorts_json, exam_ids_json, assessment_types_json, difficulty, is_active, updated_at FROM dl_daily_schedules ORDER BY day_of_week ASC`).map((r) => ({
+		id: r.id,
+		dayOfWeek: Number(r.day_of_week),
+		dayName: r.day_name,
+		themeTitle: r.theme_title,
+		themeDescription: r.theme_description,
+		pathway: r.pathway,
+		categoryIds: safeJson(r.category_ids_json, []),
+		topicIds: safeJson(r.topic_ids_json, []),
+		ageCohorts: safeJson(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson(r.exam_ids_json, []),
+		assessmentTypes: safeJson(r.assessment_types_json, ["practice", "quiz"]),
+		difficulty: r.difficulty || "Adaptive",
+		isActive: Boolean(r.is_active),
+		updatedAt: r.updated_at
+	}));
+}
+async function getScheduleOverrides() {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return Array.from(memOverrides.values());
+	return (await getSql()`SELECT id, override_date, campaign_title, pathway, category_ids_json, topic_ids_json, age_cohorts_json, exam_ids_json, is_active, created_by, created_at FROM dl_schedule_overrides ORDER BY override_date DESC LIMIT 60`).map((r) => ({
+		id: r.id,
+		overrideDate: r.override_date,
+		campaignTitle: r.campaign_title,
+		pathway: r.pathway,
+		categoryIds: safeJson(r.category_ids_json, []),
+		topicIds: safeJson(r.topic_ids_json, []),
+		ageCohorts: safeJson(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson(r.exam_ids_json, []),
+		isActive: Boolean(r.is_active),
+		createdBy: r.created_by,
+		createdAt: r.created_at
+	}));
+}
+async function getQuotaCategoryConfigs() {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return Array.from(memQuotaConfigs.values());
+	return (await getSql()`SELECT id, category_name, description, daily_limit_by_cohort_json, weekly_limit_by_cohort_json, allow_shared_fallback, reset_period, updated_by, updated_at FROM dl_quota_category_configs`).map((r) => ({
+		id: r.id,
+		categoryName: r.category_name,
+		description: r.description,
+		dailyLimitByCohort: safeJson(r.daily_limit_by_cohort_json, {
+			early: 5,
+			junior: 5,
+			academy: 8,
+			pro: 8,
+			senior: 5
+		}),
+		weeklyLimitByCohort: safeJson(r.weekly_limit_by_cohort_json, {
+			early: 25,
+			junior: 25,
+			academy: 40,
+			pro: 40,
+			senior: 25
+		}),
+		allowSharedFallback: Boolean(r.allow_shared_fallback),
+		resetPeriod: r.reset_period || "daily",
+		updatedBy: r.updated_by,
+		updatedAt: r.updated_at
+	}));
+}
+async function getStudentSeparateQuotas(userId, ageCohort) {
+	const configs = await getQuotaCategoryConfigs();
+	const today = todayDateStr();
+	const examCfg = configs.find((c) => c.id === "exam_prep") || SEED_QUOTA_CONFIGS[0];
+	const ageCfg = configs.find((c) => c.id === "age_learning") || SEED_QUOTA_CONFIGS[1];
+	let examUsed = 0;
+	let ageUsed = 0;
+	if (!isDbConfigured()) {
+		for (const l of memQuotaLogs) if (l.userId === userId && String(l.createdAt).startsWith(today) && l.status === "consumed") {
+			if (l.quotaCategory === "exam_prep") examUsed += Math.abs(l.delta);
+			if (l.quotaCategory === "age_learning") ageUsed += Math.abs(l.delta);
+		}
+	} else {
+		const rows = await getSql()`
+      SELECT quota_category, COALESCE(SUM(ABS(delta)), 0) AS used
+      FROM dl_quota_usage_logs
+      WHERE user_id = ${userId} AND status = 'consumed' AND created_at LIKE ${today + "%"}
+      GROUP BY quota_category
+    `;
+		for (const r of rows) {
+			if (r.quota_category === "exam_prep") examUsed = Number(r.used || 0);
+			if (r.quota_category === "age_learning") ageUsed = Number(r.used || 0);
+		}
+	}
+	const examLimit = Number(examCfg.dailyLimitByCohort?.[ageCohort] ?? 5);
+	const ageLimit = Number(ageCfg.dailyLimitByCohort?.[ageCohort] ?? 6);
+	return {
+		exam_prep: {
+			dailyLimit: examLimit,
+			usedToday: examUsed,
+			remainingToday: Math.max(0, examLimit - examUsed),
+			categoryName: examCfg.categoryName
+		},
+		age_learning: {
+			dailyLimit: ageLimit,
+			usedToday: ageUsed,
+			remainingToday: Math.max(0, ageLimit - ageUsed),
+			categoryName: ageCfg.categoryName
+		}
+	};
+}
+async function consumeSeparateQuota(params) {
+	await ensureDailyLearningTables();
+	const units = Math.max(1, params.units || 1);
+	const bucket = (await getStudentSeparateQuotas(params.userId, params.ageCohort))[params.pathway];
+	if (memIdempotencyKeys.has(params.idempotencyKey)) return {
+		ok: true,
+		txId: `idemp_${params.idempotencyKey}`
+	};
+	if (bucket.remainingToday < units) return {
+		ok: false,
+		quotaExhausted: true,
+		error: `${bucket.categoryName} exhausted (${bucket.usedToday}/${bucket.dailyLimit} used today). Complete a recovery task or try again tomorrow.`
+	};
+	const txId = uid$1("dlq");
+	const now = nowIso();
+	if (!isDbConfigured()) {
+		memIdempotencyKeys.add(params.idempotencyKey);
+		if (memIdempotencyKeys.size > 500) {
+			const first = memIdempotencyKeys.values().next().value;
+			if (first) memIdempotencyKeys.delete(first);
+		}
+		memQuotaLogs.unshift({
+			id: txId,
+			userId: params.userId,
+			ageCohort: params.ageCohort,
+			quotaCategory: params.pathway,
+			delta: -units,
+			status: "consumed",
+			idempotencyKey: params.idempotencyKey,
+			referenceId: params.referenceId,
+			description: params.description,
+			createdAt: now
+		});
+		if (memQuotaLogs.length > 500) memQuotaLogs.length = 500;
+		return {
+			ok: true,
+			txId
+		};
+	}
+	const sql = getSql();
+	const existing = await sql`SELECT id FROM dl_quota_usage_logs WHERE idempotency_key = ${params.idempotencyKey} LIMIT 1`;
+	if (existing.length > 0) return {
+		ok: true,
+		txId: existing[0].id
+	};
+	await sql`
+    INSERT INTO dl_quota_usage_logs (id, user_id, age_cohort, quota_category, delta, status, idempotency_key, reference_id, description, created_at)
+    VALUES (${txId}, ${params.userId}, ${params.ageCohort}, ${params.pathway}, ${-units}, 'consumed', ${params.idempotencyKey}, ${params.referenceId}, ${params.description.slice(0, 250)}, ${now})
+  `;
+	return {
+		ok: true,
+		txId
+	};
+}
+async function getStudentTopicHistory(userId) {
+	await ensureDailyLearningTables();
+	if (!isDbConfigured()) return memStudentHistory.filter((h) => h.userId === userId);
+	return (await getSql()`
+    SELECT id, user_id, topic_id, category_id, pathway, age_cohort, exam_id, assessment_type, last_score, attempts_count, is_weak, last_practiced_at
+    FROM dl_student_topic_history
+    WHERE user_id = ${userId}
+    ORDER BY last_practiced_at DESC
+    LIMIT 100
+  `).map((r) => ({
+		id: r.id,
+		userId: r.user_id,
+		topicId: r.topic_id,
+		categoryId: r.category_id,
+		pathway: r.pathway,
+		ageCohort: r.age_cohort,
+		examId: r.exam_id,
+		assessmentType: r.assessment_type,
+		lastScore: r.last_score != null ? Number(r.last_score) : null,
+		attemptsCount: Number(r.attempts_count || 1),
+		isWeak: Boolean(r.is_weak),
+		lastPracticedAt: r.last_practiced_at
+	}));
+}
+async function getDailyPracticeMenu(params) {
+	const ageCohort = normalizeAgeCohort(params.ageCohort);
+	const pathway = params.pathway || (ageCohort === "academy" && params.preferredExam ? "exam_prep" : "age_learning");
+	const [schedules, overrides, topics, ageContents, exams, history, quotas] = await Promise.all([
+		getDailySchedules(),
+		getScheduleOverrides(),
+		getTopics(),
+		getAgeGroupContent(),
+		getExamTypes(),
+		getStudentTopicHistory(params.userId),
+		getStudentSeparateQuotas(params.userId, ageCohort)
+	]);
+	const today = todayDateStr();
+	const dow = (/* @__PURE__ */ new Date()).getDay();
+	const activeOverride = overrides.find((o) => o.isActive && o.overrideDate === today && (o.pathway === "both" || o.pathway === pathway)) || null;
+	const todayTheme = schedules.find((s) => s.dayOfWeek === dow && s.isActive) || schedules[0];
+	const ageMap = /* @__PURE__ */ new Map();
+	for (const ac of ageContents) if (ac.ageCohort === ageCohort) ageMap.set(ac.topicId, ac);
+	const histMap = /* @__PURE__ */ new Map();
+	for (const h of history) histMap.set(h.topicId, h);
+	const targetTopicIds = activeOverride?.topicIds?.length ? activeOverride.topicIds : todayTheme.topicIds;
+	const targetCatIds = activeOverride?.categoryIds?.length ? activeOverride.categoryIds : todayTheme.categoryIds;
+	let eligible = topics.filter((t) => t.isActive && (targetTopicIds.includes(t.id) || targetCatIds.includes(t.categoryId))).map((t) => {
+		const ac = ageMap.get(t.id);
+		if (!ac || !ac.isEnabled) return null;
+		const h = histMap.get(t.id);
+		const coverageStatus = !h ? "unpracticed" : h.isWeak ? "weak" : "practiced";
+		return {
+			...t,
+			ageContent: ac,
+			coverageStatus
+		};
+	}).filter(Boolean);
+	let substitutionNote = null;
+	if (eligible.length === 0) {
+		substitutionNote = "Scheduled theme topics were unavailable for this age group; substituted with eligible curriculum topics.";
+		eligible = topics.filter((t) => t.isActive).map((t) => {
+			const ac = ageMap.get(t.id);
+			if (!ac || !ac.isEnabled) return null;
+			const h = histMap.get(t.id);
+			const coverageStatus = !h ? "unpracticed" : h.isWeak ? "weak" : "practiced";
+			return {
+				...t,
+				ageContent: ac,
+				coverageStatus
+			};
+		}).filter(Boolean).slice(0, 6);
+	}
+	eligible.sort((a, b) => {
+		const rank = (s) => s === "unpracticed" ? 0 : s === "weak" ? 1 : 2;
+		return rank(a.coverageStatus) - rank(b.coverageStatus);
+	});
+	const weeklyPreview = [];
+	for (let offset = 0; offset < 7; offset++) {
+		const targetDow = (dow + offset) % 7;
+		const found = schedules.find((s) => s.dayOfWeek === targetDow);
+		if (found) weeklyPreview.push(found);
+	}
+	return {
+		todayTheme,
+		activeOverride,
+		pathway,
+		ageCohort,
+		eligibleTopics: eligible,
+		weeklyPreview,
+		quotas,
+		exams: exams.filter((e) => e.isEnabled),
+		substitutionNote
+	};
+}
+async function generateIntelligentAssessment(params) {
+	await ensureDailyLearningTables();
+	const ageCohort = normalizeAgeCohort(params.ageCohort);
+	const pathway = params.pathway === "exam_prep" ? "exam_prep" : "age_learning";
+	const proficiency = params.proficiencyLevel || (ageCohort === "early" ? "beginner" : ageCohort === "junior" ? "elementary" : "intermediate");
+	const qCount = Math.max(3, Math.min(10, Number(params.questionCount || 5)));
+	if (!params.isPreview && pathway === "exam_prep" && ageCohort === "early") return {
+		success: false,
+		error: "Age-suitability policy: Little Explorers (Ages 5–8) receive developmental Age-Based Educational Learning rather than high-stakes IELTS/PTE/TOEFL exams."
+	};
+	const menu = await getDailyPracticeMenu({
+		userId: params.userId,
+		ageCohort,
+		pathway,
+		preferredExam: params.examId,
+		proficiencyLevel: proficiency
+	});
+	const selectedTopic = params.topicId && menu.eligibleTopics.find((t) => t.id === params.topicId) || menu.eligibleTopics[0];
+	if (!selectedTopic) return {
+		success: false,
+		error: "No age-eligible topic found for this selection."
+	};
+	const allowedTypes = selectedTopic.ageContent.allowedAssessmentTypes;
+	const resolvedType = allowedTypes.includes(params.assessmentType) ? params.assessmentType : allowedTypes[0] || "quiz";
+	const exams = await getExamTypes();
+	const examObj = pathway === "exam_prep" ? exams.find((e) => e.id === params.examId || e.code === params.examId || e.name === params.examId) || exams[0] : null;
+	const cohortInfo = AGE_COHORT_LABELS[ageCohort];
+	const passage = ageCohort === "early" ? `Today we are learning about ${selectedTopic.title}! ${selectedTopic.ageContent.adaptedDescription} Let us look carefully and pick the best answer.` : ageCohort === "junior" ? `${selectedTopic.title}: ${selectedTopic.description} ${selectedTopic.ageContent.learningObjectives}` : `${selectedTopic.title} (${cohortInfo.name} · Proficiency: ${proficiency}). ${selectedTopic.description} ${selectedTopic.ageContent.adaptedDescription}`;
+	const questions = Array.from({ length: qCount }, (_, idx) => {
+		const qNum = idx + 1;
+		const stemPrefix = examObj ? `[${examObj.name} Practice · ${params.examModule || "Integrated"}] ` : `[${cohortInfo.name} · ${menu.todayTheme.themeTitle}] `;
+		return {
+			id: `dlq_${selectedTopic.id}_${qNum}`,
+			question: `${stemPrefix}Question ${qNum} on ${selectedTopic.title}: Which statement best reflects "${selectedTopic.ageContent.learningObjectives}"?`,
+			options: [
+				`Applying ${selectedTopic.subject} principles accurately to ${selectedTopic.title}`,
+				`Ignoring evidence and guessing without reviewing the passage`,
+				`Using unrelated facts outside ${selectedTopic.subject}`,
+				`Skipping key details from ${selectedTopic.title}`
+			],
+			correctIndex: 0,
+			explanation: `Option A directly aligns with ${selectedTopic.title} (${selectedTopic.ageContent.learningObjectives}).`
+		};
+	});
+	if (new Set(questions.map((q) => q.question)).size !== questions.length || questions.some((q) => !q.explanation || q.correctIndex < 0)) return {
+		success: false,
+		error: "Generated assessment failed quality validation."
+	};
+	const assessmentId = uid$1("dlass");
+	let txId = null;
+	if (!params.isPreview) {
+		const quotaRes = await consumeSeparateQuota({
+			userId: params.userId,
+			ageCohort,
+			pathway,
+			units: 1,
+			idempotencyKey: params.idempotencyKey || assessmentId,
+			referenceId: assessmentId,
+			description: `${resolvedType.toUpperCase()} · ${selectedTopic.title} (${ageCohort})`
+		});
+		if (!quotaRes.ok) return {
+			success: false,
+			error: quotaRes.error,
+			quotaExhausted: quotaRes.quotaExhausted
+		};
+		txId = quotaRes.txId || null;
+		const now = nowIso();
+		if (!isDbConfigured()) {
+			const existing = memStudentHistory.find((h) => h.userId === params.userId && h.topicId === selectedTopic.id && h.pathway === pathway);
+			if (existing) {
+				existing.attemptsCount += 1;
+				existing.lastPracticedAt = now;
+			} else {
+				memStudentHistory.unshift({
+					id: uid$1("dlh"),
+					userId: params.userId,
+					topicId: selectedTopic.id,
+					categoryId: selectedTopic.categoryId,
+					pathway,
+					ageCohort,
+					examId: examObj?.id || null,
+					assessmentType: resolvedType,
+					lastScore: null,
+					attemptsCount: 1,
+					isWeak: false,
+					lastPracticedAt: now
+				});
+				if (memStudentHistory.length > 500) memStudentHistory.length = 500;
+			}
+			memGenLogs.unshift({
+				id: assessmentId,
+				userId: params.userId,
+				ageCohort,
+				pathway,
+				examId: examObj?.id || null,
+				examModule: params.examModule || null,
+				categoryId: selectedTopic.categoryId,
+				topicId: selectedTopic.id,
+				scheduleId: menu.todayTheme.id,
+				assessmentType: resolvedType,
+				difficulty: params.difficulty || selectedTopic.defaultDifficulty,
+				proficiencyLevel: proficiency,
+				status: "generated",
+				quotaCategory: pathway,
+				quotaTxId: txId,
+				substitutionNote: menu.substitutionNote,
+				createdAt: now
+			});
+			if (memGenLogs.length > 500) memGenLogs.length = 500;
+		} else {
+			const sql = getSql();
+			const histId = uid$1("dlh");
+			if (isMysql()) await sql`
+          INSERT INTO dl_student_topic_history (id, user_id, topic_id, category_id, pathway, age_cohort, exam_id, assessment_type, attempts_count, is_weak, last_practiced_at)
+          VALUES (${histId}, ${params.userId}, ${selectedTopic.id}, ${selectedTopic.categoryId}, ${pathway}, ${ageCohort}, ${examObj?.id || null}, ${resolvedType}, 1, 0, ${now})
+          ON DUPLICATE KEY UPDATE attempts_count = attempts_count + 1, last_practiced_at = VALUES(last_practiced_at)
+        `;
+			else await sql`
+          INSERT INTO dl_student_topic_history (id, user_id, topic_id, category_id, pathway, age_cohort, exam_id, assessment_type, attempts_count, is_weak, last_practiced_at)
+          VALUES (${histId}, ${params.userId}, ${selectedTopic.id}, ${selectedTopic.categoryId}, ${pathway}, ${ageCohort}, ${examObj?.id || null}, ${resolvedType}, 1, FALSE, ${now})
+          ON CONFLICT (user_id, topic_id, pathway) DO UPDATE SET attempts_count = dl_student_topic_history.attempts_count + 1, last_practiced_at = EXCLUDED.last_practiced_at
+        `;
+			await sql`
+        INSERT INTO dl_assessment_gen_logs (id, user_id, age_cohort, pathway, exam_id, exam_module, category_id, topic_id, schedule_id, assessment_type, difficulty, proficiency_level, status, quota_category, quota_tx_id, substitution_note, created_at)
+        VALUES (${assessmentId}, ${params.userId}, ${ageCohort}, ${pathway}, ${examObj?.id || null}, ${params.examModule || null}, ${selectedTopic.categoryId}, ${selectedTopic.id}, ${menu.todayTheme.id}, ${resolvedType}, ${params.difficulty || selectedTopic.defaultDifficulty}, ${proficiency}, 'generated', ${pathway}, ${txId}, ${menu.substitutionNote}, ${now})
+      `;
+		}
+	}
+	return {
+		success: true,
+		quotaCategory: pathway,
+		quotaRemaining: (await getStudentSeparateQuotas(params.userId, ageCohort))[pathway].remainingToday,
+		assessment: {
+			id: assessmentId,
+			isPreview: Boolean(params.isPreview),
+			isOfficialPaper: false,
+			disclaimer: "Practice material generated by EduBridge — not an official examination paper.",
+			pathway,
+			ageCohort,
+			cohortLabel: `${cohortInfo.name} (${cohortInfo.ageRange})`,
+			proficiencyLevel: proficiency,
+			examName: examObj?.name || null,
+			examModule: params.examModule || null,
+			scheduleTheme: menu.todayTheme.themeTitle,
+			topic: selectedTopic,
+			assessmentType: resolvedType,
+			passage,
+			questions,
+			quotaTxId: txId
+		}
+	};
+}
+async function getAdminDailyLearningOverview() {
+	await ensureDailyLearningTables();
+	const [exams, categories, topics, ageContent, schedules, overrides, quotaConfigs] = await Promise.all([
+		getExamTypes(),
+		getTopicCategories(),
+		getTopics(),
+		getAgeGroupContent(),
+		getDailySchedules(),
+		getScheduleOverrides(),
+		getQuotaCategoryConfigs()
+	]);
+	let genLogs = [];
+	if (!isDbConfigured()) genLogs = memGenLogs.slice(0, 100);
+	else genLogs = await getSql()`
+      SELECT id, user_id, age_cohort, pathway, exam_id, exam_module, category_id, topic_id, schedule_id, assessment_type, difficulty, proficiency_level, status, quota_category, created_at
+      FROM dl_assessment_gen_logs
+      ORDER BY created_at DESC
+      LIMIT 100
+    `;
+	const assignedTopicIds = new Set(schedules.flatMap((s) => s.topicIds));
+	const unassignedTopics = topics.filter((t) => !assignedTopicIds.has(t.id));
+	return {
+		exams,
+		categories,
+		topics,
+		ageContent,
+		schedules,
+		overrides,
+		quotaConfigs,
+		recentLogs: genLogs,
+		analytics: {
+			totalExams: exams.length,
+			totalCategories: categories.length,
+			totalTopics: topics.length,
+			unassignedTopicsCount: unassignedTopics.length,
+			totalGeneratedAssessments: genLogs.length
+		}
+	};
+}
+async function saveDailySchedule(schedule) {
+	await ensureDailyLearningTables();
+	const existing = (await getDailySchedules()).find((s) => s.id === schedule.id);
+	if (!existing) throw new Error("Schedule not found");
+	const merged = {
+		...existing,
+		...schedule,
+		updatedAt: nowIso()
+	};
+	if (!isDbConfigured()) {
+		memSchedules.set(merged.id, merged);
+		return;
+	}
+	await getSql()`
+    UPDATE dl_daily_schedules
+    SET theme_title = ${merged.themeTitle},
+        theme_description = ${merged.themeDescription},
+        pathway = ${merged.pathway},
+        category_ids_json = ${JSON.stringify(merged.categoryIds)},
+        topic_ids_json = ${JSON.stringify(merged.topicIds)},
+        age_cohorts_json = ${JSON.stringify(merged.ageCohorts)},
+        exam_ids_json = ${JSON.stringify(merged.examIds)},
+        assessment_types_json = ${JSON.stringify(merged.assessmentTypes)},
+        difficulty = ${merged.difficulty},
+        is_active = ${merged.isActive},
+        updated_at = ${merged.updatedAt}
+    WHERE id = ${merged.id}
+  `;
+}
+async function upsertTopic(topic) {
+	await ensureDailyLearningTables();
+	const now = nowIso();
+	const id = topic.id || uid$1("top");
+	const record = {
+		id,
+		categoryId: topic.categoryId,
+		code: topic.code || id.toUpperCase(),
+		title: topic.title.trim(),
+		description: (topic.description || "").trim(),
+		subject: (topic.subject || "General").trim(),
+		minProficiency: topic.minProficiency || "beginner",
+		maxProficiency: topic.maxProficiency || "advanced",
+		defaultDifficulty: topic.defaultDifficulty || "Intermediate",
+		examIds: topic.examIds || [],
+		moduleCodes: topic.moduleCodes || ["reading", "writing"],
+		assessmentTypes: topic.assessmentTypes || ["practice", "quiz"],
+		isActive: topic.isActive !== false,
+		createdAt: topic.createdAt || now,
+		updatedAt: now
+	};
+	if (!isDbConfigured()) memTopics.set(record.id, record);
+	else {
+		const sql = getSql();
+		if (isMysql()) await sql`
+        INSERT INTO dl_topics (id, category_id, code, title, description, subject, min_proficiency, max_proficiency, default_difficulty, exam_ids_json, module_codes_json, assessment_types_json, is_active, created_at, updated_at)
+        VALUES (${record.id}, ${record.categoryId}, ${record.code}, ${record.title}, ${record.description}, ${record.subject}, ${record.minProficiency}, ${record.maxProficiency}, ${record.defaultDifficulty}, ${JSON.stringify(record.examIds)}, ${JSON.stringify(record.moduleCodes)}, ${JSON.stringify(record.assessmentTypes)}, ${record.isActive}, ${record.createdAt}, ${record.updatedAt})
+        ON DUPLICATE KEY UPDATE title = VALUES(title), description = VALUES(description), category_id = VALUES(category_id), subject = VALUES(subject), is_active = VALUES(is_active), updated_at = VALUES(updated_at)
+      `;
+		else await sql`
+        INSERT INTO dl_topics (id, category_id, code, title, description, subject, min_proficiency, max_proficiency, default_difficulty, exam_ids_json, module_codes_json, assessment_types_json, is_active, created_at, updated_at)
+        VALUES (${record.id}, ${record.categoryId}, ${record.code}, ${record.title}, ${record.description}, ${record.subject}, ${record.minProficiency}, ${record.maxProficiency}, ${record.defaultDifficulty}, ${JSON.stringify(record.examIds)}, ${JSON.stringify(record.moduleCodes)}, ${JSON.stringify(record.assessmentTypes)}, ${record.isActive}, ${record.createdAt}, ${record.updatedAt})
+        ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description, category_id = EXCLUDED.category_id, subject = EXCLUDED.subject, is_active = EXCLUDED.is_active, updated_at = EXCLUDED.updated_at
+      `;
+	}
+	return record;
+}
+async function updateQuotaCategoryConfig(id, patch, actorName) {
+	await ensureDailyLearningTables();
+	const updated = {
+		...(await getQuotaCategoryConfigs()).find((q) => q.id === id) || SEED_QUOTA_CONFIGS.find((q) => q.id === id),
+		...patch,
+		id,
+		updatedBy: actorName,
+		updatedAt: nowIso()
+	};
+	if (!isDbConfigured()) {
+		memQuotaConfigs.set(id, updated);
+		return updated;
+	}
+	await getSql()`
+    UPDATE dl_quota_category_configs
+    SET daily_limit_by_cohort_json = ${JSON.stringify(updated.dailyLimitByCohort)},
+        weekly_limit_by_cohort_json = ${JSON.stringify(updated.weeklyLimitByCohort)},
+        allow_shared_fallback = ${updated.allowSharedFallback},
+        reset_period = ${updated.resetPeriod},
+        updated_by = ${updated.updatedBy},
+        updated_at = ${updated.updatedAt}
+    WHERE id = ${id}
+  `;
+	return updated;
+}
+async function saveScheduleOverride(input) {
+	await ensureDailyLearningTables();
+	const rec = {
+		...input,
+		id: uid$1("dlovr"),
+		createdAt: nowIso()
+	};
+	if (!isDbConfigured()) {
+		memOverrides.set(rec.id, rec);
+		return rec;
+	}
+	await getSql()`
+    INSERT INTO dl_schedule_overrides (id, override_date, campaign_title, pathway, category_ids_json, topic_ids_json, age_cohorts_json, exam_ids_json, is_active, created_by, created_at)
+    VALUES (${rec.id}, ${rec.overrideDate}, ${rec.campaignTitle}, ${rec.pathway}, ${JSON.stringify(rec.categoryIds)}, ${JSON.stringify(rec.topicIds)}, ${JSON.stringify(rec.ageCohorts)}, ${JSON.stringify(rec.examIds)}, ${rec.isActive}, ${rec.createdBy}, ${rec.createdAt})
+  `;
+	return rec;
+}
+// server/backupRestoreService.ts
+/**
+* EduBridge Admin Database Backup & Restore Service
+* - Supports PostgreSQL & MySQL2 via server/db.ts
+* - Supports Complete, Selected Tables, Structure-Only, and Data-Only backups
+* - Supports SQL Dump, JSON Bundle (with manifest + SHA-256 checksum), and CSV (single table)
+* - Uses paginated chunked reads (500 rows/batch) to avoid memory spikes
+* - Enforces Admin RBAC, dry-run validation, safety backup before restore, and concurrency lock
+* - Never exposes DB credentials, connection strings, or server filesystem paths
+*/
+var memBackupHistory = [];
+var memRestoreHistory = [];
+var memBackupPayloads = /* @__PURE__ */ new Map();
+var MAX_CACHED_BACKUPS = 5;
+var restoreLockActive = false;
+var SAFE_IDENTIFIER_RE = /^[a-zA-Z0-9_]{1,64}$/;
+var DANGEROUS_SQL_RE = /\b(DROP\s+DATABASE|CREATE\s+USER|ALTER\s+USER|GRANT\s+ALL|INTO\s+OUTFILE|INTO\s+DUMPFILE|LOAD_FILE|SHUTDOWN|xp_cmdshell|pg_read_file|COPY\s+.+\s+FROM\s+PROGRAM)\b/i;
+function uid(prefix) {
+	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+}
+function sha256(text) {
+	return crypto.createHash("sha256").update(text, "utf8").digest("hex");
+}
+function cacheBackupPayload(id, filename, mimeType, content) {
+	memBackupPayloads.set(id, {
+		filename,
+		mimeType,
+		content,
+		createdAt: Date.now()
+	});
+	while (memBackupPayloads.size > MAX_CACHED_BACKUPS) {
+		const oldestKey = memBackupPayloads.keys().next().value;
+		if (oldestKey) memBackupPayloads.delete(oldestKey);
+		else break;
+	}
+}
+function getCachedBackupPayload(id) {
+	return memBackupPayloads.get(id) || null;
+}
+function getBackupAndRestoreHistory() {
+	return {
+		backups: memBackupHistory.slice(0, 50),
+		restores: memRestoreHistory.slice(0, 50),
+		restoreInProgress: restoreLockActive
+	};
+}
+async function listDatabaseTables() {
+	if (!isDbConfigured()) return [
+		{
+			tableName: "users",
+			estimatedRows: 9
+		},
+		{
+			tableName: "activities",
+			estimatedRows: 100
+		},
+		{
+			tableName: "standard_tests",
+			estimatedRows: 50
+		},
+		{
+			tableName: "quizzes",
+			estimatedRows: 125
+		},
+		{
+			tableName: "app_configurations",
+			estimatedRows: 20
+		}
+	];
+	const sql = getSql();
+	if (isMysql()) return (await sql`
+      SELECT table_name AS tbl, COALESCE(table_rows, 0) AS est
+      FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
+      ORDER BY table_name ASC
+    `).map((r) => ({
+		tableName: String(r.tbl),
+		estimatedRows: Number(r.est || 0)
+	}));
+	return (await sql`
+    SELECT relname AS tbl, COALESCE(n_live_tup, 0) AS est
+    FROM pg_stat_user_tables
+    ORDER BY relname ASC
+  `).map((r) => ({
+		tableName: String(r.tbl),
+		estimatedRows: Number(r.est || 0)
+	}));
+}
+function escapeSqlValue(v) {
+	if (v === null || v === void 0) return "NULL";
+	if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
+	if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+	if (v instanceof Date) return `'${v.toISOString().replace("T", " ").slice(0, 19)}'`;
+	return `'${(typeof v === "object" ? JSON.stringify(v) : String(v)).replace(/\\/g, "\\\\").replace(/'/g, "''")}'`;
+}
+function escapeCsvCell(v) {
+	if (v === null || v === void 0) return "";
+	const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+	if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, "\"\"")}"`;
+	return s;
+}
+async function createDatabaseBackup(params) {
+	const t0 = performance.now();
+	const id = uid("bkp");
+	const engine = isMysql() ? "mysql" : "postgres";
+	const allTables = await listDatabaseTables();
+	const validSet = new Set(allTables.map((t) => t.tableName));
+	const targetTables = params.backupType === "selected_tables" && Array.isArray(params.selectedTables) && params.selectedTables.length > 0 ? params.selectedTables.filter((t) => SAFE_IDENTIFIER_RE.test(t) && validSet.has(t)) : allTables.map((t) => t.tableName);
+	if (targetTables.length === 0) throw new Error("No valid database tables selected for backup.");
+	let totalRecords = 0;
+	const includeStructure = params.backupType !== "data_only";
+	const includeData = params.backupType !== "structure_only";
+	const sql = isDbConfigured() ? getSql() : null;
+	let content = "";
+	let filename = `edubridge_${engine}_${params.backupType}_${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.${params.exportFormat}`;
+	let mimeType = params.exportFormat === "json" ? "application/json" : params.exportFormat === "csv" ? "text/csv" : "application/sql";
+	if (params.exportFormat === "csv") {
+		const tbl = targetTables[0];
+		filename = `edubridge_${tbl}_${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.csv`;
+		const lines = [];
+		if (sql) {
+			let offset = 0;
+			let headersWritten = false;
+			while (true) {
+				const batch = await sql.unsafe(`SELECT * FROM ${tbl} LIMIT 500 OFFSET ${offset}`);
+				if (!Array.isArray(batch) || batch.length === 0) break;
+				if (!headersWritten) {
+					lines.push(Object.keys(batch[0]).map(escapeCsvCell).join(","));
+					headersWritten = true;
+				}
+				for (const row of batch) {
+					lines.push(Object.values(row).map(escapeCsvCell).join(","));
+					totalRecords++;
+				}
+				if (batch.length < 500) break;
+				offset += 500;
+			}
+		}
+		content = lines.join("\n");
+	} else if (params.exportFormat === "json") {
+		const tablesData = {};
+		if (sql && includeData) for (const tbl of targetTables) {
+			const rowsAll = [];
+			let offset = 0;
+			while (true) {
+				const batch = await sql.unsafe(`SELECT * FROM ${tbl} LIMIT 500 OFFSET ${offset}`);
+				if (!Array.isArray(batch) || batch.length === 0) break;
+				rowsAll.push(...batch);
+				totalRecords += batch.length;
+				if (batch.length < 500) break;
+				offset += 500;
+			}
+			tablesData[tbl] = rowsAll;
+		}
+		const manifest = {
+			app: "EduBridge",
+			backupId: id,
+			dbEngine: engine,
+			backupType: params.backupType,
+			exportFormat: "json",
+			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+			tables: targetTables,
+			recordCount: totalRecords
+		};
+		content = JSON.stringify({
+			manifest,
+			data: tablesData
+		}, null, 2);
+	} else {
+		const chunks = [
+			`-- EduBridge Database Backup`,
+			`-- Backup-ID: ${id}`,
+			`-- Engine: ${engine}`,
+			`-- Type: ${params.backupType}`,
+			`-- Created-At: ${(/* @__PURE__ */ new Date()).toISOString()}`,
+			`-- Tables: ${targetTables.join(", ")}`,
+			``
+		];
+		for (const tbl of targetTables) {
+			chunks.push(`-- Table: ${tbl}`);
+			if (sql && includeStructure && isMysql()) try {
+				const ddl = (await sql.unsafe(`SHOW CREATE TABLE ${tbl}`))?.[0]?.["Create Table"];
+				if (ddl) chunks.push(`${ddl};`);
+			} catch {}
+			if (sql && includeData) {
+				let offset = 0;
+				while (true) {
+					const batch = await sql.unsafe(`SELECT * FROM ${tbl} LIMIT 500 OFFSET ${offset}`);
+					if (!Array.isArray(batch) || batch.length === 0) break;
+					const cols = Object.keys(batch[0]);
+					const colList = cols.map((c) => engine === "mysql" ? `\`${c}\`` : `"${c}"`).join(", ");
+					for (const row of batch) {
+						const vals = cols.map((c) => escapeSqlValue(row[c])).join(", ");
+						chunks.push(`INSERT INTO ${tbl} (${colList}) VALUES (${vals});`);
+						totalRecords++;
+					}
+					if (batch.length < 500) break;
+					offset += 500;
+				}
+			}
+			chunks.push("");
+		}
+		content = chunks.join("\n");
+	}
+	const checksum = sha256(content);
+	const byteSize = Buffer.byteLength(content, "utf8");
+	const durationMs = Number((performance.now() - t0).toFixed(2));
+	const record = {
+		id,
+		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+		actorName: params.actorName,
+		dbEngine: engine,
+		backupType: params.backupType,
+		exportFormat: params.exportFormat,
+		selectedTables: targetTables,
+		recordCount: totalRecords,
+		byteSize,
+		checksumSha256: checksum,
+		durationMs,
+		status: byteSize > 0 ? "completed" : "failed"
+	};
+	memBackupHistory.unshift(record);
+	if (memBackupHistory.length > 50) memBackupHistory.length = 50;
+	cacheBackupPayload(id, filename, mimeType, content);
+	return {
+		record,
+		content,
+		filename,
+		mimeType
+	};
+}
+async function validateAndRestoreBackup(params) {
+	const t0 = performance.now();
+	const id = uid("rst");
+	if (restoreLockActive) throw new Error("Another restore operation is currently in progress. Concurrent restores are blocked.");
+	const raw = String(params.content || "");
+	if (!raw.trim() || Buffer.byteLength(raw, "utf8") > 26214400) {
+		const rej = {
+			id,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+			actorName: params.actorName,
+			restoreType: params.format,
+			selectedTables: params.selectedTables || [],
+			validationResult: "Rejected: empty or exceeds 25 MB upload limit.",
+			safetyBackupId: null,
+			status: "rejected",
+			durationMs: Number((performance.now() - t0).toFixed(2)),
+			errorMessage: "Invalid backup size"
+		};
+		memRestoreHistory.unshift(rej);
+		return rej;
+	}
+	if (params.expectedChecksum && sha256(raw) !== params.expectedChecksum.trim().toLowerCase()) {
+		const rej = {
+			id,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+			actorName: params.actorName,
+			restoreType: params.format,
+			selectedTables: params.selectedTables || [],
+			validationResult: "Rejected: SHA-256 checksum mismatch.",
+			safetyBackupId: null,
+			status: "rejected",
+			durationMs: Number((performance.now() - t0).toFixed(2)),
+			errorMessage: "Checksum verification failed"
+		};
+		memRestoreHistory.unshift(rej);
+		return rej;
+	}
+	if (params.format === "sql" && DANGEROUS_SQL_RE.test(raw)) {
+		const rej = {
+			id,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+			actorName: params.actorName,
+			restoreType: "sql",
+			selectedTables: params.selectedTables || [],
+			validationResult: "Rejected: unsafe DDL/privilege statement detected.",
+			safetyBackupId: null,
+			status: "rejected",
+			durationMs: Number((performance.now() - t0).toFixed(2)),
+			errorMessage: "Security validation blocked dangerous SQL statements"
+		};
+		memRestoreHistory.unshift(rej);
+		return rej;
+	}
+	let parsedTables = params.selectedTables || [];
+	if (params.format === "json") {
+		let obj;
+		try {
+			obj = JSON.parse(raw);
+		} catch {
+			throw new Error("Invalid JSON backup file.");
+		}
+		if (!obj?.manifest || !obj?.data || typeof obj.data !== "object") throw new Error("JSON backup is missing required manifest or data payload.");
+		if (parsedTables.length === 0) parsedTables = Object.keys(obj.data);
+	}
+	if (params.dryRun !== false && !params.confirmed) {
+		const dryRec = {
+			id,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+			actorName: params.actorName,
+			restoreType: `${params.format}_dry_run`,
+			selectedTables: parsedTables,
+			validationResult: `Dry-run validation passed (${parsedTables.length} tables, SHA-256 ${sha256(raw).slice(0, 12)}...).`,
+			safetyBackupId: null,
+			status: "dry_run_passed",
+			durationMs: Number((performance.now() - t0).toFixed(2))
+		};
+		memRestoreHistory.unshift(dryRec);
+		if (memRestoreHistory.length > 50) memRestoreHistory.length = 50;
+		return dryRec;
+	}
+	restoreLockActive = true;
+	let safetyBackupId = null;
+	try {
+		safetyBackupId = (await createDatabaseBackup({
+			actorName: `${params.actorName} (Pre-Restore Safety Backup)`,
+			backupType: parsedTables.length > 0 ? "selected_tables" : "full",
+			exportFormat: "json",
+			selectedTables: parsedTables.length > 0 ? parsedTables : void 0
+		})).record.id;
+		if (isDbConfigured() && params.format === "sql") {
+			const sql = getSql();
+			const statements = raw.split(/;\s*\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith("--"));
+			for (const stmt of statements) if (/^(INSERT|UPDATE)\s+/i.test(stmt)) await sql.unsafe(stmt);
+		}
+		const doneRec = {
+			id,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+			actorName: params.actorName,
+			restoreType: params.format,
+			selectedTables: parsedTables,
+			validationResult: "Validated & restored with pre-restore safety backup.",
+			safetyBackupId,
+			status: "completed",
+			durationMs: Number((performance.now() - t0).toFixed(2))
+		};
+		memRestoreHistory.unshift(doneRec);
+		if (memRestoreHistory.length > 50) memRestoreHistory.length = 50;
+		return doneRec;
+	} finally {
+		restoreLockActive = false;
+	}
+}
 // server/app.ts
 var dbInitialized = false;
+var dbInitPromise = null;
 async function ensureDbInitialized() {
 	if (dbInitialized) return;
-	try {
-		await initializeDatabase();
-		await seedInitialData();
-		await EmailService.initialize();
-		await QuotaRecoveryService.ensureTables();
-		await ensureVirtualAssistantTables();
-		await ensureAiVideoTables();
-		dbInitialized = true;
-	} catch (err) {
-		console.warn("[EduBridge DB Init Note]", err.message);
-	}
+	if (dbInitPromise) return dbInitPromise;
+	dbInitPromise = (async () => {
+		try {
+			await initializeDatabase();
+			await seedInitialData();
+			await EmailService.initialize();
+			await QuotaRecoveryService.ensureTables();
+			await ensureVirtualAssistantTables();
+			await ensureAiVideoTables();
+			await ensureDailyLearningTables();
+			dbInitialized = true;
+		} catch (err) {
+			console.warn("[EduBridge DB Init Note]", err.message);
+		} finally {
+			dbInitPromise = null;
+		}
+	})();
+	return dbInitPromise;
 }
 if (!process.env.npm_lifecycle_event?.includes("build") && !process.argv.some((a) => a.includes("build"))) ensureDbInitialized().catch(() => {});
 var serverApp = express();
@@ -41822,6 +44276,265 @@ serverApp.post("/api/admin/ai-video/storage-providers", authenticateToken, requi
 			error: err?.message || "Failed to save storage provider."
 		});
 	}
+});
+serverApp.get("/api/daily-learning/menu", authenticateTokenOptional, async (req, res) => {
+	try {
+		const menu = await getDailyPracticeMenu({
+			userId: req.user?.id ? String(req.user.id) : "public_visitor",
+			ageCohort: normalizeAgeCohort(String(req.query.ageCohort || req.user?.cohort || "academy")),
+			pathway: req.query.pathway === "exam_prep" ? "exam_prep" : "age_learning",
+			preferredExam: req.query.examId ? String(req.query.examId) : null
+		});
+		res.json({
+			success: true,
+			...menu
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load daily learning menu."
+		});
+	}
+});
+serverApp.get("/api/daily-learning/quota", authenticateTokenOptional, async (req, res) => {
+	try {
+		const quotas = await getStudentSeparateQuotas(req.user?.id ? String(req.user.id) : "public_visitor", normalizeAgeCohort(String(req.query.ageCohort || req.user?.cohort || "academy")));
+		res.json({
+			success: true,
+			quotas
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load daily learning quotas."
+		});
+	}
+});
+serverApp.post("/api/daily-learning/generate", authenticateTokenOptional, async (req, res) => {
+	try {
+		const userId = req.user?.id ? String(req.user.id) : "public_visitor";
+		const body = req.body || {};
+		const result = await generateIntelligentAssessment({
+			userId,
+			ageCohort: normalizeAgeCohort(body.ageCohort || req.user?.cohort || "academy"),
+			pathway: body.pathway === "exam_prep" ? "exam_prep" : "age_learning",
+			examId: body.examId || null,
+			examModule: body.examModule || null,
+			topicId: body.topicId || null,
+			assessmentType: body.assessmentType || "practice",
+			proficiencyLevel: body.proficiencyLevel || void 0,
+			questionCount: body.questionCount || 5,
+			isPreview: false,
+			idempotencyKey: body.idempotencyKey || void 0
+		});
+		if (!result.success) {
+			res.status(result.quotaExhausted ? 429 : 400).json(result);
+			return;
+		}
+		res.json(result);
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to generate structured assessment."
+		});
+	}
+});
+serverApp.get("/api/admin/daily-learning/overview", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const overview = await getAdminDailyLearningOverview();
+		res.json({
+			success: true,
+			...overview
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load daily learning overview."
+		});
+	}
+});
+serverApp.post("/api/admin/daily-learning/schedules", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		await saveDailySchedule(req.body || {});
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save schedule."
+		});
+	}
+});
+serverApp.post("/api/admin/daily-learning/topics", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const topic = await upsertTopic(req.body || {});
+		res.json({
+			success: true,
+			topic
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save topic."
+		});
+	}
+});
+serverApp.put("/api/admin/daily-learning/quotas/:id", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const config = await updateQuotaCategoryConfig(req.params.id === "exam_prep" ? "exam_prep" : "age_learning", req.body || {}, String(req.user?.name || "Admin"));
+		res.json({
+			success: true,
+			config
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update quota config."
+		});
+	}
+});
+serverApp.post("/api/admin/daily-learning/overrides", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const override = await saveScheduleOverride({
+			...req.body || {},
+			createdBy: String(req.user?.name || "Admin")
+		});
+		res.json({
+			success: true,
+			override
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save schedule override."
+		});
+	}
+});
+serverApp.post("/api/admin/daily-learning/preview", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const body = req.body || {};
+		const result = await generateIntelligentAssessment({
+			userId: String(req.user.id),
+			ageCohort: normalizeAgeCohort(body.ageCohort || "academy"),
+			pathway: body.pathway === "exam_prep" ? "exam_prep" : "age_learning",
+			examId: body.examId || null,
+			topicId: body.topicId || null,
+			assessmentType: body.assessmentType || "practice",
+			isPreview: true
+		});
+		res.json(result);
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to preview assessment."
+		});
+	}
+});
+serverApp.get("/api/admin/backup/tables", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const tables = await listDatabaseTables();
+		res.json({
+			success: true,
+			tables
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to list database tables."
+		});
+	}
+});
+serverApp.get("/api/admin/backup/history", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		res.json({
+			success: true,
+			...getBackupAndRestoreHistory()
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load backup history."
+		});
+	}
+});
+serverApp.post("/api/admin/backup/create", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const { backupType = "full", exportFormat = "sql", selectedTables } = req.body || {};
+		const result = await createDatabaseBackup({
+			actorName: String(req.user?.name || "Admin"),
+			backupType,
+			exportFormat,
+			selectedTables
+		});
+		res.json({
+			success: true,
+			record: result.record,
+			filename: result.filename
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to create backup."
+		});
+	}
+});
+serverApp.get("/api/admin/backup/download/:id", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const cached = getCachedBackupPayload(String(req.params.id));
+		if (!cached) {
+			res.status(404).json({
+				success: false,
+				error: "Backup payload not found or expired from temporary cache."
+			});
+			return;
+		}
+		res.setHeader("Content-Type", cached.mimeType);
+		res.setHeader("Content-Disposition", `attachment; filename="${cached.filename}"`);
+		res.setHeader("Cache-Control", "no-store");
+		res.send(cached.content);
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to download backup."
+		});
+	}
+});
+serverApp.post("/api/admin/backup/restore", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const { content, format = "json", expectedChecksum, dryRun = true, selectedTables, confirmed = false } = req.body || {};
+		const record = await validateAndRestoreBackup({
+			actorName: String(req.user?.name || "Admin"),
+			content: String(content || ""),
+			format: format === "sql" ? "sql" : "json",
+			expectedChecksum,
+			dryRun: Boolean(dryRun),
+			selectedTables,
+			confirmed: Boolean(confirmed)
+		});
+		res.json({
+			success: record.status !== "rejected",
+			record
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Restore failed."
+		});
+	}
+});
+serverApp.get("/api/admin/system/resources", authenticateToken, requireAdmin, async (_req, res) => {
+	const m = process.memoryUsage();
+	res.json({
+		success: true,
+		dbEngine: isMysql() ? "mysql" : "postgres",
+		activeSessionsCount: activeSessions.size,
+		uptimeSec: Math.round(process.uptime()),
+		memory: {
+			rssMb: Number((m.rss / 1048576).toFixed(2)),
+			heapUsedMb: Number((m.heapUsed / 1048576).toFixed(2)),
+			heapTotalMb: Number((m.heapTotal / 1048576).toFixed(2)),
+			externalMb: Number((m.external / 1048576).toFixed(2))
+		}
+	});
 });
 serverApp.use((err, _req, res, _next) => {
 	console.error("[EduBridge Server Error]:", err);

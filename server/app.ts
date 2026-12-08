@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
-import { DbStorage, initializeDatabase, seedInitialData, isDbConfigured } from './db';
+import { DbStorage, initializeDatabase, seedInitialData, isDbConfigured, isMysql } from './db';
 import { executeJobOnDatabase, executeAllDatabaseScheduledJobs } from './scheduler';
 import { createELearningRouter } from './elearningRoutes';
 import { UserAccount, UserActivityRecord } from '../src/types';
@@ -42,21 +42,49 @@ import {
   UNANSWERED_FALLBACK_MESSAGE
 } from './virtualAssistantService';
 
-// Lazy / background initialization of Prisma Postgres database on server startup
+import {
+  ensureDailyLearningTables,
+  getDailyPracticeMenu,
+  generateIntelligentAssessment,
+  getStudentSeparateQuotas,
+  getAdminDailyLearningOverview,
+  saveDailySchedule,
+  upsertTopic,
+  updateQuotaCategoryConfig,
+  saveScheduleOverride,
+  normalizeAgeCohort
+} from './dailyLearningService';
+import {
+  listDatabaseTables,
+  createDatabaseBackup,
+  getCachedBackupPayload,
+  getBackupAndRestoreHistory,
+  validateAndRestoreBackup
+} from './backupRestoreService';
+
+// Lazy / background initialization of Prisma Postgres / MySQL database on server startup
 let dbInitialized = false;
+let dbInitPromise: Promise<void> | null = null;
 export async function ensureDbInitialized(): Promise<void> {
   if (dbInitialized) return;
-  try {
-    await initializeDatabase();
-    await seedInitialData();
-    await EmailService.initialize();
-    await QuotaRecoveryService.ensureTables();
-    await ensureVirtualAssistantTables();
-    await ensureAiVideoTables();
-    dbInitialized = true;
-  } catch (err: any) {
-    console.warn('[EduBridge DB Init Note]', err.message);
-  }
+  if (dbInitPromise) return dbInitPromise;
+  dbInitPromise = (async () => {
+    try {
+      await initializeDatabase();
+      await seedInitialData();
+      await EmailService.initialize();
+      await QuotaRecoveryService.ensureTables();
+      await ensureVirtualAssistantTables();
+      await ensureAiVideoTables();
+      await ensureDailyLearningTables();
+      dbInitialized = true;
+    } catch (err: any) {
+      console.warn('[EduBridge DB Init Note]', err.message);
+    } finally {
+      dbInitPromise = null;
+    }
+  })();
+  return dbInitPromise;
 }
 
 // Trigger background initialization at runtime (avoid network calls during static build bundling)
@@ -4931,6 +4959,215 @@ serverApp.post('/api/admin/ai-video/storage-providers', authenticateToken, requi
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to save storage provider.' });
   }
+});
+
+// ============================================================================
+// INTELLIGENT DAILY LEARNING PROGRAMME, TOPIC LIBRARY & SEPARATE QUOTA APIs
+// ============================================================================
+
+serverApp.get('/api/daily-learning/menu', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id ? String(req.user.id) : 'public_visitor';
+    const ageCohort = normalizeAgeCohort(String(req.query.ageCohort || req.user?.cohort || 'academy'));
+    const pathway = req.query.pathway === 'exam_prep' ? 'exam_prep' : 'age_learning';
+    const examId = req.query.examId ? String(req.query.examId) : null;
+    const menu = await getDailyPracticeMenu({ userId, ageCohort, pathway, preferredExam: examId });
+    res.json({ success: true, ...menu });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load daily learning menu.' });
+  }
+});
+
+serverApp.get('/api/daily-learning/quota', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id ? String(req.user.id) : 'public_visitor';
+    const ageCohort = normalizeAgeCohort(String(req.query.ageCohort || req.user?.cohort || 'academy'));
+    const quotas = await getStudentSeparateQuotas(userId, ageCohort);
+    res.json({ success: true, quotas });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load daily learning quotas.' });
+  }
+});
+
+serverApp.post('/api/daily-learning/generate', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.user?.id ? String(req.user.id) : 'public_visitor';
+    const body = req.body || {};
+    const ageCohort = normalizeAgeCohort(body.ageCohort || req.user?.cohort || 'academy');
+    const result = await generateIntelligentAssessment({
+      userId,
+      ageCohort,
+      pathway: body.pathway === 'exam_prep' ? 'exam_prep' : 'age_learning',
+      examId: body.examId || null,
+      examModule: body.examModule || null,
+      topicId: body.topicId || null,
+      assessmentType: body.assessmentType || 'practice',
+      proficiencyLevel: body.proficiencyLevel || undefined,
+      questionCount: body.questionCount || 5,
+      isPreview: false,
+      idempotencyKey: body.idempotencyKey || undefined
+    });
+    if (!result.success) {
+      res.status(result.quotaExhausted ? 429 : 400).json(result);
+      return;
+    }
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to generate structured assessment.' });
+  }
+});
+
+serverApp.get('/api/admin/daily-learning/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const overview = await getAdminDailyLearningOverview();
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load daily learning overview.' });
+  }
+});
+
+serverApp.post('/api/admin/daily-learning/schedules', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await saveDailySchedule(req.body || {});
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save schedule.' });
+  }
+});
+
+serverApp.post('/api/admin/daily-learning/topics', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const topic = await upsertTopic(req.body || {});
+    res.json({ success: true, topic });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save topic.' });
+  }
+});
+
+serverApp.put('/api/admin/daily-learning/quotas/:id', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const id = req.params.id === 'exam_prep' ? 'exam_prep' : 'age_learning';
+    const config = await updateQuotaCategoryConfig(id, req.body || {}, String(req.user?.name || 'Admin'));
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update quota config.' });
+  }
+});
+
+serverApp.post('/api/admin/daily-learning/overrides', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const override = await saveScheduleOverride({
+      ...(req.body || {}),
+      createdBy: String(req.user?.name || 'Admin')
+    });
+    res.json({ success: true, override });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save schedule override.' });
+  }
+});
+
+serverApp.post('/api/admin/daily-learning/preview', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    const result = await generateIntelligentAssessment({
+      userId: String(req.user!.id),
+      ageCohort: normalizeAgeCohort(body.ageCohort || 'academy'),
+      pathway: body.pathway === 'exam_prep' ? 'exam_prep' : 'age_learning',
+      examId: body.examId || null,
+      topicId: body.topicId || null,
+      assessmentType: body.assessmentType || 'practice',
+      isPreview: true
+    });
+    res.json(result);
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to preview assessment.' });
+  }
+});
+
+// ============================================================================
+// ADMIN DATABASE BACKUP, RESTORE & SYSTEM RESOURCE MONITOR APIs
+// ============================================================================
+
+serverApp.get('/api/admin/backup/tables', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const tables = await listDatabaseTables();
+    res.json({ success: true, tables });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to list database tables.' });
+  }
+});
+
+serverApp.get('/api/admin/backup/history', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json({ success: true, ...getBackupAndRestoreHistory() });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load backup history.' });
+  }
+});
+
+serverApp.post('/api/admin/backup/create', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { backupType = 'full', exportFormat = 'sql', selectedTables } = req.body || {};
+    const result = await createDatabaseBackup({
+      actorName: String(req.user?.name || 'Admin'),
+      backupType,
+      exportFormat,
+      selectedTables
+    });
+    res.json({ success: true, record: result.record, filename: result.filename });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to create backup.' });
+  }
+});
+
+serverApp.get('/api/admin/backup/download/:id', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const cached = getCachedBackupPayload(String(req.params.id));
+    if (!cached) {
+      res.status(404).json({ success: false, error: 'Backup payload not found or expired from temporary cache.' });
+      return;
+    }
+    res.setHeader('Content-Type', cached.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${cached.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(cached.content);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to download backup.' });
+  }
+});
+
+serverApp.post('/api/admin/backup/restore', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { content, format = 'json', expectedChecksum, dryRun = true, selectedTables, confirmed = false } = req.body || {};
+    const record = await validateAndRestoreBackup({
+      actorName: String(req.user?.name || 'Admin'),
+      content: String(content || ''),
+      format: format === 'sql' ? 'sql' : 'json',
+      expectedChecksum,
+      dryRun: Boolean(dryRun),
+      selectedTables,
+      confirmed: Boolean(confirmed)
+    });
+    res.json({ success: record.status !== 'rejected', record });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Restore failed.' });
+  }
+});
+
+serverApp.get('/api/admin/system/resources', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  const m = process.memoryUsage();
+  res.json({
+    success: true,
+    dbEngine: isMysql() ? 'mysql' : 'postgres',
+    activeSessionsCount: activeSessions.size,
+    uptimeSec: Math.round(process.uptime()),
+    memory: {
+      rssMb: Number((m.rss / (1024 * 1024)).toFixed(2)),
+      heapUsedMb: Number((m.heapUsed / (1024 * 1024)).toFixed(2)),
+      heapTotalMb: Number((m.heapTotal / (1024 * 1024)).toFixed(2)),
+      externalMb: Number((m.external / (1024 * 1024)).toFixed(2))
+    }
+  });
 });
 
 // Global Express error handler: prevent any route error from crashing the serverless worker
