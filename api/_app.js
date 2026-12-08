@@ -35098,7 +35098,7 @@ var memMsgs = /* @__PURE__ */ new Map();
 var memFeedback = [];
 var memUnanswered = [];
 var memAudit = [];
-var tablesReady$1 = false;
+var tablesReady$2 = false;
 var kbAutoIndexed = false;
 var cachedVaConfig = null;
 var cachedRagChunks = null;
@@ -35292,9 +35292,9 @@ function inferDocMetadata(filename) {
 	};
 }
 async function ensureVirtualAssistantTables() {
-	if (tablesReady$1) return;
+	if (tablesReady$2) return;
 	if (!isDbConfigured()) {
-		tablesReady$1 = true;
+		tablesReady$2 = true;
 		return;
 	}
 	try {
@@ -35609,10 +35609,10 @@ async function ensureVirtualAssistantTables() {
 				await sql.unsafe(`ALTER TABLE va_unanswered_questions ADD COLUMN IF NOT EXISTS linked_document_id VARCHAR(128) DEFAULT NULL`);
 			} catch {}
 		}
-		tablesReady$1 = true;
+		tablesReady$2 = true;
 	} catch (err) {
 		console.error("[VirtualAssistant] Failed to ensure tables:", err);
-		tablesReady$1 = false;
+		tablesReady$2 = false;
 	}
 }
 function sanitizeFreeModels(input) {
@@ -37165,7 +37165,7 @@ function nowIso$1() {
 function todayDateStr() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function safeJson(raw, fallback) {
+function safeJson$1(raw, fallback) {
 	if (raw && typeof raw === "object") return raw;
 	if (typeof raw === "string") try {
 		return JSON.parse(raw);
@@ -38134,13 +38134,13 @@ var memGenLogs = [];
 var memQuotaLogs = [];
 var memIdempotencyKeys = /* @__PURE__ */ new Set();
 var tablesInitPromise = null;
-var tablesReady = false;
+var tablesReady$1 = false;
 async function ensureDailyLearningTables() {
-	if (tablesReady) return;
+	if (tablesReady$1) return;
 	if (tablesInitPromise) return tablesInitPromise;
 	tablesInitPromise = (async () => {
 		if (!isDbConfigured()) {
-			tablesReady = true;
+			tablesReady$1 = true;
 			return;
 		}
 		const sql = getSql();
@@ -38496,7 +38496,7 @@ async function ensureDailyLearningTables() {
           INSERT INTO dl_quota_category_configs (id, category_name, description, daily_limit_by_cohort_json, weekly_limit_by_cohort_json, allow_shared_fallback, reset_period, updated_by, updated_at)
           VALUES (${q.id}, ${q.categoryName}, ${q.description}, ${JSON.stringify(q.dailyLimitByCohort)}, ${JSON.stringify(q.weeklyLimitByCohort)}, ${q.allowSharedFallback}, ${q.resetPeriod}, ${q.updatedBy}, ${q.updatedAt})
         `;
-		tablesReady = true;
+		tablesReady$1 = true;
 	})().finally(() => {
 		tablesInitPromise = null;
 	});
@@ -38512,7 +38512,7 @@ async function getExamTypes() {
 		description: r.description,
 		isEnabled: Boolean(r.is_enabled),
 		minRecommendedCohort: normalizeAgeCohort(r.min_recommended_cohort),
-		officialFormatsJson: safeJson(r.official_formats_json, []),
+		officialFormatsJson: safeJson$1(r.official_formats_json, []),
 		updatedAt: r.updated_at
 	}));
 }
@@ -38541,9 +38541,9 @@ async function getTopics() {
 		minProficiency: r.min_proficiency,
 		maxProficiency: r.max_proficiency,
 		defaultDifficulty: r.default_difficulty,
-		examIds: safeJson(r.exam_ids_json, []),
-		moduleCodes: safeJson(r.module_codes_json, []),
-		assessmentTypes: safeJson(r.assessment_types_json, []),
+		examIds: safeJson$1(r.exam_ids_json, []),
+		moduleCodes: safeJson$1(r.module_codes_json, []),
+		assessmentTypes: safeJson$1(r.assessment_types_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
@@ -38567,7 +38567,7 @@ async function getAgeGroupContent(topicId) {
 		readingComplexity: r.reading_complexity,
 		minDifficulty: r.min_difficulty,
 		maxDifficulty: r.max_difficulty,
-		allowedAssessmentTypes: safeJson(r.allowed_assessment_types_json, [])
+		allowedAssessmentTypes: safeJson$1(r.allowed_assessment_types_json, [])
 	}));
 }
 async function getDailySchedules() {
@@ -38580,11 +38580,11 @@ async function getDailySchedules() {
 		themeTitle: r.theme_title,
 		themeDescription: r.theme_description,
 		pathway: r.pathway,
-		categoryIds: safeJson(r.category_ids_json, []),
-		topicIds: safeJson(r.topic_ids_json, []),
-		ageCohorts: safeJson(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson(r.exam_ids_json, []),
-		assessmentTypes: safeJson(r.assessment_types_json, ["practice", "quiz"]),
+		categoryIds: safeJson$1(r.category_ids_json, []),
+		topicIds: safeJson$1(r.topic_ids_json, []),
+		ageCohorts: safeJson$1(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$1(r.exam_ids_json, []),
+		assessmentTypes: safeJson$1(r.assessment_types_json, ["practice", "quiz"]),
 		difficulty: r.difficulty || "Adaptive",
 		isActive: Boolean(r.is_active),
 		updatedAt: r.updated_at
@@ -38598,10 +38598,10 @@ async function getScheduleOverrides() {
 		overrideDate: r.override_date,
 		campaignTitle: r.campaign_title,
 		pathway: r.pathway,
-		categoryIds: safeJson(r.category_ids_json, []),
-		topicIds: safeJson(r.topic_ids_json, []),
-		ageCohorts: safeJson(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson(r.exam_ids_json, []),
+		categoryIds: safeJson$1(r.category_ids_json, []),
+		topicIds: safeJson$1(r.topic_ids_json, []),
+		ageCohorts: safeJson$1(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$1(r.exam_ids_json, []),
 		isActive: Boolean(r.is_active),
 		createdBy: r.created_by,
 		createdAt: r.created_at
@@ -38614,14 +38614,14 @@ async function getQuotaCategoryConfigs() {
 		id: r.id,
 		categoryName: r.category_name,
 		description: r.description,
-		dailyLimitByCohort: safeJson(r.daily_limit_by_cohort_json, {
+		dailyLimitByCohort: safeJson$1(r.daily_limit_by_cohort_json, {
 			early: 5,
 			junior: 5,
 			academy: 8,
 			pro: 8,
 			senior: 5
 		}),
-		weeklyLimitByCohort: safeJson(r.weekly_limit_by_cohort_json, {
+		weeklyLimitByCohort: safeJson$1(r.weekly_limit_by_cohort_json, {
 			early: 25,
 			junior: 25,
 			academy: 40,
@@ -40332,6 +40332,1878 @@ async function recordChallengeContribution(parentId, challengeId, input) {
 		unlockedAchievement: unlocked
 	};
 }
+// src/data/earlyYearsActivitiesData.ts
+var EARLY_YEARS_CATEGORIES = [
+	{
+		id: "match_learn",
+		title: "Match & Learn",
+		shortTitle: "Match",
+		emoji: "🧩",
+		gradient: "from-amber-400 to-orange-500",
+		border: "border-amber-300",
+		audioIntro: "Let us play Match and Learn! Tap two pictures that go together.",
+		whatItDevelops: "Visual recognition, attention to detail, and early categorization.",
+		offlineSuggestion: "Match pairs of socks or spoons together while tidying up at home."
+	},
+	{
+		id: "number_fun",
+		title: "Number Fun",
+		shortTitle: "Numbers",
+		emoji: "🔢",
+		gradient: "from-sky-400 to-blue-500",
+		border: "border-sky-300",
+		audioIntro: "Welcome to Number Fun! Let us count together.",
+		whatItDevelops: "One-to-one counting, number recognition, and early quantity awareness.",
+		offlineSuggestion: "Count 3 to 5 apples, blocks, or steps as you walk up the stairs together."
+	},
+	{
+		id: "colours_shapes",
+		title: "Colours & Shapes",
+		shortTitle: "Colours",
+		emoji: "🎨",
+		gradient: "from-pink-400 to-rose-500",
+		border: "border-pink-300",
+		audioIntro: "Let us explore bright Colours and Shapes!",
+		whatItDevelops: "Colour discrimination, geometric shape awareness, and visual sorting.",
+		offlineSuggestion: "Go on a colour hunt in your room or garden to find something red, blue, or round."
+	},
+	{
+		id: "animal_explorer",
+		title: "Animal Explorer",
+		shortTitle: "Animals",
+		emoji: "🦁",
+		gradient: "from-emerald-400 to-green-500",
+		border: "border-emerald-300",
+		audioIntro: "Hello little explorer! Let us meet friendly animals.",
+		whatItDevelops: "Auditory discrimination, vocabulary building, and curiosity about living things.",
+		offlineSuggestion: "Take turns making animal sounds and guessing which animal it is."
+	},
+	{
+		id: "feelings_emotions",
+		title: "Feelings & Emotions",
+		shortTitle: "Feelings",
+		emoji: "😊",
+		gradient: "from-yellow-400 to-amber-500",
+		border: "border-yellow-300",
+		audioIntro: "Let us learn about friendly Feelings and Emotions!",
+		whatItDevelops: "Emotional vocabulary, empathy, and recognizing facial expressions.",
+		offlineSuggestion: "Make happy, surprised, or sleepy faces in a mirror together and talk about them."
+	},
+	{
+		id: "memory_games",
+		title: "Memory Games",
+		shortTitle: "Memory",
+		emoji: "🃏",
+		gradient: "from-violet-400 to-purple-500",
+		border: "border-violet-300",
+		audioIntro: "Time for Memory Games! Can you find the matching pairs?",
+		whatItDevelops: "Working memory, spatial recall, and calm concentration without time pressure.",
+		offlineSuggestion: "Place 3 toys on a tray, cover one with a cloth, and ask which toy is hiding."
+	},
+	{
+		id: "sounds_words",
+		title: "Sounds & Words",
+		shortTitle: "Words",
+		emoji: "🔊",
+		gradient: "from-cyan-400 to-teal-500",
+		border: "border-cyan-300",
+		audioIntro: "Listen closely! Let us play Sounds and Words.",
+		whatItDevelops: "Listening comprehension, phonemic awareness, and everyday vocabulary.",
+		offlineSuggestion: "Point to everyday objects at home and say their beginning sound together."
+	},
+	{
+		id: "patterns_logic",
+		title: "Patterns & Logic",
+		shortTitle: "Patterns",
+		emoji: "🔷",
+		gradient: "from-indigo-400 to-blue-600",
+		border: "border-indigo-300",
+		audioIntro: "Let us look for patterns and see what comes next!",
+		whatItDevelops: "Sequential reasoning, pattern prediction, and early logical thinking.",
+		offlineSuggestion: "Line up spoons and forks in an alternating pattern and let your child place the next one."
+	},
+	{
+		id: "story_time",
+		title: "Story Time",
+		shortTitle: "Stories",
+		emoji: "📖",
+		gradient: "from-fuchsia-400 to-pink-500",
+		border: "border-fuchsia-300",
+		audioIntro: "Snuggle up for Story Time! Tap to listen to a gentle story.",
+		whatItDevelops: "Listening attention, narrative understanding, kindness, and curiosity.",
+		offlineSuggestion: "Read a picture book together and ask what the friendly character might do next."
+	},
+	{
+		id: "nature_explorer",
+		title: "Nature Explorer",
+		shortTitle: "Nature",
+		emoji: "🌻",
+		gradient: "from-lime-400 to-emerald-500",
+		border: "border-lime-300",
+		audioIntro: "Let us step outside and explore Nature!",
+		whatItDevelops: "Environmental awareness, observation of weather, plants, sun, moon, and stars.",
+		offlineSuggestion: "Look at the sky together to spot clouds, sunshine, or the moon before bedtime."
+	}
+];
+var SEED_EARLY_YEARS_ACTIVITIES = [
+	{
+		id: "ey_match_a1",
+		category: "match_learn",
+		title: "Find the Same Picture",
+		description: "Tap the picture that matches the big fruit or toy.",
+		learningObjective: "Practice visual matching with familiar everyday objects.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 5,
+		difficulty: 1,
+		instructionsAudioText: "Can you find the same picture? Tap the matching one!",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 1,
+		rounds: [{
+			id: "r1",
+			prompt: "Can you find the same Apple?",
+			audioPrompt: "Can you find the same apple?",
+			hint: "Look for the shiny red apple!",
+			praise: "Great matching! You found the red apple!",
+			visualDisplay: "🍎",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "o1",
+					label: "Apple",
+					emoji: "🍎",
+					isCorrect: true,
+					audioText: "Apple"
+				},
+				{
+					id: "o2",
+					label: "Banana",
+					emoji: "🍌",
+					isCorrect: false,
+					audioText: "Banana"
+				},
+				{
+					id: "o3",
+					label: "Ball",
+					emoji: "⚽",
+					isCorrect: false,
+					audioText: "Ball"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "Can you find the same Teddy Bear?",
+			audioPrompt: "Can you find the same teddy bear?",
+			hint: "Look for the cute brown teddy bear!",
+			praise: "Well done! You found the teddy bear!",
+			visualDisplay: "🧸",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "o1",
+					label: "Car",
+					emoji: "🚗",
+					isCorrect: false,
+					audioText: "Car"
+				},
+				{
+					id: "o2",
+					label: "Teddy Bear",
+					emoji: "🧸",
+					isCorrect: true,
+					audioText: "Teddy bear"
+				},
+				{
+					id: "o3",
+					label: "Star",
+					emoji: "⭐",
+					isCorrect: false,
+					audioText: "Star"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_match_b1",
+		category: "match_learn",
+		title: "Match Pairs & Outlines",
+		description: "Connect matching objects and animal friends.",
+		learningObjective: "Strengthen visual discrimination by pairing related items.",
+		level: "level_b",
+		minAge: 4,
+		maxAge: 6,
+		difficulty: 2,
+		instructionsAudioText: "Tap one picture on the left and its match on the right!",
+		rewardStars: 3,
+		rewardXp: 15,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 2,
+		rounds: [{
+			id: "r1",
+			prompt: "Match each picture with its twin!",
+			audioPrompt: "Match each picture with its twin!",
+			hint: "Tap two pictures that look the same.",
+			praise: "Wonderful matching!",
+			interactionType: "pair_match",
+			options: [
+				{
+					id: "l1",
+					label: "Butterfly",
+					emoji: "🦋",
+					matchKey: "butterfly"
+				},
+				{
+					id: "l2",
+					label: "Rocket",
+					emoji: "🚀",
+					matchKey: "rocket"
+				},
+				{
+					id: "l3",
+					label: "Strawberry",
+					emoji: "🍓",
+					matchKey: "strawberry"
+				},
+				{
+					id: "r1m",
+					label: "Rocket",
+					emoji: "🚀",
+					matchKey: "rocket"
+				},
+				{
+					id: "r2m",
+					label: "Strawberry",
+					emoji: "🍓",
+					matchKey: "strawberry"
+				},
+				{
+					id: "r3m",
+					label: "Butterfly",
+					emoji: "🦋",
+					matchKey: "butterfly"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_num_a1",
+		category: "number_fun",
+		title: "Count the Apples",
+		description: "Count the yummy apples and tap the right number.",
+		learningObjective: "Develop one-to-one counting from 1 to 5.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 5,
+		difficulty: 1,
+		instructionsAudioText: "Let us count together! How many can you see?",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 3,
+		rounds: [{
+			id: "r1",
+			prompt: "How many apples can you see?",
+			audioPrompt: "How many apples can you see? Count them with me: one, two, three!",
+			hint: "Count slowly: 1, 2, 3.",
+			praise: "You counted 3 apples! Fantastic!",
+			visualCount: 3,
+			visualEmoji: "🍎",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "n1",
+					label: "2",
+					emoji: "2️⃣",
+					isCorrect: false,
+					audioText: "Two"
+				},
+				{
+					id: "n2",
+					label: "3",
+					emoji: "3️⃣",
+					isCorrect: true,
+					audioText: "Three"
+				},
+				{
+					id: "n3",
+					label: "4",
+					emoji: "4️⃣",
+					isCorrect: false,
+					audioText: "Four"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "How many ducks are swimming?",
+			audioPrompt: "How many ducks are swimming?",
+			hint: "Touch each duck as you count!",
+			praise: "Quack quack! 2 happy ducks!",
+			visualCount: 2,
+			visualEmoji: "🦆",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "n1",
+					label: "1",
+					emoji: "1️⃣",
+					isCorrect: false,
+					audioText: "One"
+				},
+				{
+					id: "n2",
+					label: "2",
+					emoji: "2️⃣",
+					isCorrect: true,
+					audioText: "Two"
+				},
+				{
+					id: "n3",
+					label: "5",
+					emoji: "5️⃣",
+					isCorrect: false,
+					audioText: "Five"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_num_b1",
+		category: "number_fun",
+		title: "Picture Adding & More or Fewer",
+		description: "Add picture groups together and spot missing numbers.",
+		learningObjective: "Introduce early addition with pictures and number sequences.",
+		level: "level_b",
+		minAge: 4,
+		maxAge: 6,
+		difficulty: 2,
+		instructionsAudioText: "Count the pictures together to find the total!",
+		rewardStars: 3,
+		rewardXp: 15,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 4,
+		rounds: [{
+			id: "r1",
+			prompt: "2 stars ⭐ ⭐ and 2 more stars ⭐ ⭐ make how many?",
+			audioPrompt: "Two stars and two more stars make how many stars altogether?",
+			hint: "Count all four stars together!",
+			praise: "Super! Two plus two makes four!",
+			visualCount: 4,
+			visualEmoji: "⭐",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "n1",
+					label: "3",
+					emoji: "3️⃣",
+					isCorrect: false,
+					audioText: "Three"
+				},
+				{
+					id: "n2",
+					label: "4",
+					emoji: "4️⃣",
+					isCorrect: true,
+					audioText: "Four"
+				},
+				{
+					id: "n3",
+					label: "5",
+					emoji: "5️⃣",
+					isCorrect: false,
+					audioText: "Five"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "Which number is missing? 1, 2, ?, 4",
+			audioPrompt: "Which number is missing? One, two, hmm, four!",
+			hint: "What comes right after two?",
+			praise: "Yes! One, two, three, four!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "n1",
+					label: "3",
+					emoji: "3️⃣",
+					isCorrect: true,
+					audioText: "Three"
+				},
+				{
+					id: "n2",
+					label: "5",
+					emoji: "5️⃣",
+					isCorrect: false,
+					audioText: "Five"
+				},
+				{
+					id: "n3",
+					label: "1",
+					emoji: "1️⃣",
+					isCorrect: false,
+					audioText: "One"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_col_a1",
+		category: "colours_shapes",
+		title: "Bright Colours & Shapes",
+		description: "Tap the matching colour or shape.",
+		learningObjective: "Recognize primary colours and basic geometric shapes.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 5,
+		difficulty: 1,
+		instructionsAudioText: "Let us find bright colours and fun shapes!",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 5,
+		rounds: [{
+			id: "r1",
+			prompt: "Tap the RED circle!",
+			audioPrompt: "Can you tap the red circle?",
+			hint: "Red is the colour of a strawberry!",
+			praise: "Yay! You found the red circle!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "c1",
+					label: "Red Circle",
+					emoji: "🔴",
+					colorHex: "#ef4444",
+					isCorrect: true,
+					audioText: "Red circle"
+				},
+				{
+					id: "c2",
+					label: "Blue Circle",
+					emoji: "🔵",
+					colorHex: "#3b82f6",
+					isCorrect: false,
+					audioText: "Blue circle"
+				},
+				{
+					id: "c3",
+					label: "Yellow Star",
+					emoji: "⭐",
+					colorHex: "#eab308",
+					isCorrect: false,
+					audioText: "Yellow star"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "Which shape looks like a pizza slice (Triangle)?",
+			audioPrompt: "Which shape is a triangle with three sides?",
+			hint: "Look for the pointy triangle!",
+			praise: "Great job! That is a triangle!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "s1",
+					label: "Square",
+					emoji: "🟦",
+					isCorrect: false,
+					audioText: "Square"
+				},
+				{
+					id: "s2",
+					label: "Triangle",
+					emoji: "🔺",
+					isCorrect: true,
+					audioText: "Triangle"
+				},
+				{
+					id: "s3",
+					label: "Circle",
+					emoji: "🟢",
+					isCorrect: false,
+					audioText: "Circle"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_ani_a1",
+		category: "animal_explorer",
+		title: "Meet Friendly Animals",
+		description: "Find the animal and listen to its friendly sound!",
+		learningObjective: "Identify common animals, their sounds, and fun facts.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 1,
+		instructionsAudioText: "Where is the friendly animal? Tap to hear its sound!",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 6,
+		rounds: [{
+			id: "r1",
+			prompt: "Where is the Lion?",
+			audioPrompt: "Where is the lion? Tap the lion!",
+			hint: "The lion has a big fluffy mane!",
+			praise: "Roar! You found the lion! Lions live in sunny grasslands.",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "a1",
+					label: "Lion",
+					emoji: "🦁",
+					isCorrect: true,
+					soundCue: "roar",
+					fact: "Lions live in sunny grasslands!",
+					audioText: "Lion! Roar!"
+				},
+				{
+					id: "a2",
+					label: "Frog",
+					emoji: "🐸",
+					isCorrect: false,
+					soundCue: "ribbit",
+					audioText: "Frog"
+				},
+				{
+					id: "a3",
+					label: "Duck",
+					emoji: "🦆",
+					isCorrect: false,
+					soundCue: "quack",
+					audioText: "Duck"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "Which animal lives in the ocean and swims?",
+			audioPrompt: "Which animal lives in the ocean and loves to swim?",
+			hint: "Look for the friendly whale in the blue water!",
+			praise: "Splash! The gentle whale swims in the deep ocean!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "a1",
+					label: "Elephant",
+					emoji: "🐘",
+					isCorrect: false,
+					audioText: "Elephant"
+				},
+				{
+					id: "a2",
+					label: "Whale",
+					emoji: "🐋",
+					isCorrect: true,
+					fact: "Whales are gentle ocean swimmers!",
+					audioText: "Whale! Splash!"
+				},
+				{
+					id: "a3",
+					label: "Chicken",
+					emoji: "🐔",
+					isCorrect: false,
+					audioText: "Chicken"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_emo_a1",
+		category: "feelings_emotions",
+		title: "How Are They Feeling?",
+		description: "Recognize happy, sad, surprised, and calm faces.",
+		learningObjective: "Build emotional vocabulary and empathy without judgment.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 1,
+		instructionsAudioText: "Let us look at the friendly face. How is this character feeling?",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 7,
+		rounds: [{
+			id: "r1",
+			prompt: "How is this character feeling?",
+			audioPrompt: "How is this character feeling? Look at the big smile!",
+			hint: "A big smile shows a happy feeling!",
+			praise: "Yes! Happy! It feels nice to smile and play!",
+			visualDisplay: "😄",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "e1",
+					label: "Happy",
+					emoji: "😄",
+					isCorrect: true,
+					audioText: "Happy"
+				},
+				{
+					id: "e2",
+					label: "Sad",
+					emoji: "😢",
+					isCorrect: false,
+					audioText: "Sad"
+				},
+				{
+					id: "e3",
+					label: "Surprised",
+					emoji: "😮",
+					isCorrect: false,
+					audioText: "Surprised"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "When a toy falls down, someone might feel...",
+			audioPrompt: "When a favourite toy falls down, someone might feel sad. Can you tap the sad face?",
+			hint: "When we feel sad, a hug or deep breath helps!",
+			praise: "Good noticing! Everyone feels sad sometimes, and kind words help.",
+			visualDisplay: "😢",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "e1",
+					label: "Surprised",
+					emoji: "😮",
+					isCorrect: false,
+					audioText: "Surprised"
+				},
+				{
+					id: "e2",
+					label: "Sad",
+					emoji: "😢",
+					isCorrect: true,
+					audioText: "Sad"
+				},
+				{
+					id: "e3",
+					label: "Sleepy",
+					emoji: "😴",
+					isCorrect: false,
+					audioText: "Sleepy"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_mem_a1",
+		category: "memory_games",
+		title: "Flip & Find Pairs",
+		description: "Tap cards to turn them over and find matching twins!",
+		learningObjective: "Practice gentle working memory with zero timer pressure.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 1,
+		instructionsAudioText: "Tap two cards to see if they match! Take your time.",
+		rewardStars: 3,
+		rewardXp: 15,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 8,
+		rounds: [{
+			id: "r1",
+			prompt: "Find all 3 matching pairs!",
+			audioPrompt: "Tap two cards to turn them over and find the matching pairs!",
+			hint: "Remember where you saw each cute picture!",
+			praise: "Amazing memory! You found every pair!",
+			interactionType: "memory_flip",
+			options: [
+				{
+					id: "m1",
+					label: "Cat",
+					emoji: "🐱",
+					matchKey: "cat"
+				},
+				{
+					id: "m2",
+					label: "Cat",
+					emoji: "🐱",
+					matchKey: "cat"
+				},
+				{
+					id: "m3",
+					label: "Sun",
+					emoji: "☀️",
+					matchKey: "sun"
+				},
+				{
+					id: "m4",
+					label: "Sun",
+					emoji: "☀️",
+					matchKey: "sun"
+				},
+				{
+					id: "m5",
+					label: "Flower",
+					emoji: "🌸",
+					matchKey: "flower"
+				},
+				{
+					id: "m6",
+					label: "Flower",
+					emoji: "🌸",
+					matchKey: "flower"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_snd_a1",
+		category: "sounds_words",
+		title: "Listen & Tap the Word",
+		description: "Listen to the spoken word and tap the matching picture.",
+		learningObjective: "Connect spoken words and beginning sounds to familiar pictures.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 1,
+		instructionsAudioText: "Listen to the word and tap the picture you hear!",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 9,
+		rounds: [{
+			id: "r1",
+			prompt: "Tap the picture for \"BALL\"",
+			audioPrompt: "Buh, buh, Ball! Tap the ball!",
+			hint: "A round ball bounces high!",
+			praise: "Buh is for Ball! Great listening!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "w1",
+					label: "Ball",
+					emoji: "⚽",
+					isCorrect: true,
+					audioText: "Ball"
+				},
+				{
+					id: "w2",
+					label: "Book",
+					emoji: "📘",
+					isCorrect: false,
+					audioText: "Book"
+				},
+				{
+					id: "w3",
+					label: "Hat",
+					emoji: "👒",
+					isCorrect: false,
+					audioText: "Hat"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "Tap the picture that starts with \"S\" (Sun)",
+			audioPrompt: "Sss, sss, Sun! Tap the bright yellow sun!",
+			hint: "The sun shines in the daytime sky!",
+			praise: "Sss is for Sun! Wonderful!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "w1",
+					label: "Moon",
+					emoji: "🌙",
+					isCorrect: false,
+					audioText: "Moon"
+				},
+				{
+					id: "w2",
+					label: "Sun",
+					emoji: "☀️",
+					isCorrect: true,
+					audioText: "Sun"
+				},
+				{
+					id: "w3",
+					label: "Tree",
+					emoji: "🌳",
+					isCorrect: false,
+					audioText: "Tree"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_pat_b1",
+		category: "patterns_logic",
+		title: "What Comes Next?",
+		description: "Look at the pattern and tap the picture that comes next.",
+		learningObjective: "Develop sequential pattern recognition and early logic.",
+		level: "level_b",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 2,
+		instructionsAudioText: "Look at the pattern! What comes next?",
+		rewardStars: 3,
+		rewardXp: 15,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 10,
+		rounds: [{
+			id: "r1",
+			prompt: "What comes next in the pattern?",
+			audioPrompt: "Red apple, yellow banana, red apple, yellow banana... what comes next?",
+			hint: "Apple, banana, apple, banana... now it is apple time!",
+			praise: "Clever! Red apple comes next!",
+			interactionType: "sequence_complete",
+			sequencePreview: [
+				{
+					label: "Apple",
+					emoji: "🍎"
+				},
+				{
+					label: "Banana",
+					emoji: "🍌"
+				},
+				{
+					label: "Apple",
+					emoji: "🍎"
+				},
+				{
+					label: "Banana",
+					emoji: "🍌"
+				}
+			],
+			options: [
+				{
+					id: "p1",
+					label: "Apple",
+					emoji: "🍎",
+					isCorrect: true,
+					audioText: "Apple"
+				},
+				{
+					id: "p2",
+					label: "Banana",
+					emoji: "🍌",
+					isCorrect: false,
+					audioText: "Banana"
+				},
+				{
+					id: "p3",
+					label: "Grapes",
+					emoji: "🍇",
+					isCorrect: false,
+					audioText: "Grapes"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "Which one does NOT belong with the fruits?",
+			audioPrompt: "Look at the pictures. Which one is NOT a fruit?",
+			hint: "One of these is a toy car, not a yummy fruit!",
+			praise: "Great thinking! A car is not a fruit!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "p1",
+					label: "Orange",
+					emoji: "🍊",
+					isCorrect: false,
+					audioText: "Orange"
+				},
+				{
+					id: "p2",
+					label: "Car",
+					emoji: "🚗",
+					isCorrect: true,
+					audioText: "Car"
+				},
+				{
+					id: "p3",
+					label: "Pear",
+					emoji: "🍐",
+					isCorrect: false,
+					audioText: "Pear"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_str_a1",
+		category: "story_time",
+		title: "Pip the Owl Shares Berry Pie",
+		description: "Listen to a gentle 3-page story about kindness and sharing.",
+		learningObjective: "Practice listening to short stories and answering a friendly question.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 1,
+		instructionsAudioText: "Let us read a short story together! Tap Next to turn the page.",
+		rewardStars: 3,
+		rewardXp: 15,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 11,
+		rounds: [{
+			id: "r1",
+			prompt: "Read & Listen to the Story",
+			audioPrompt: "Pip the little owl baked a warm berry pie.",
+			hint: "Tap the speaker button anytime to hear the page again!",
+			praise: "What a lovely story!",
+			interactionType: "story_pages",
+			options: [],
+			storyPages: [
+				{
+					title: "Page 1: A Sunny Morning",
+					text: "Pip the friendly owl picked sweet blue berries in the garden.",
+					emoji: "🦉🫐",
+					audioText: "Pip the friendly owl picked sweet blue berries in the garden."
+				},
+				{
+					title: "Page 2: Baking Together",
+					text: "Pip and Little Bunny stirred the bowl and baked a warm berry pie.",
+					emoji: "🐰🥧",
+					audioText: "Pip and Little Bunny stirred the bowl and baked a warm berry pie."
+				},
+				{
+					title: "Page 3: Sharing is Joy",
+					text: "Sharing the yummy pie with friends made everyone smile!",
+					emoji: "🦉🐰🐻💛",
+					audioText: "Sharing the yummy pie with friends made everyone smile!"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "What did Pip and Little Bunny share?",
+			audioPrompt: "What yummy treat did Pip and Little Bunny share together?",
+			hint: "Remember Page 2! They baked something sweet.",
+			praise: "Yes! They shared a warm berry pie!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "s1",
+					label: "Berry Pie",
+					emoji: "🥧",
+					isCorrect: true,
+					audioText: "Berry pie"
+				},
+				{
+					id: "s2",
+					label: "Umbrella",
+					emoji: "☂️",
+					isCorrect: false,
+					audioText: "Umbrella"
+				},
+				{
+					id: "s3",
+					label: "Shoe",
+					emoji: "👟",
+					isCorrect: false,
+					audioText: "Shoe"
+				}
+			]
+		}]
+	},
+	{
+		id: "ey_nat_a1",
+		category: "nature_explorer",
+		title: "Sun, Rain & Flowers",
+		description: "Explore weather, plants, day and night!",
+		learningObjective: "Recognize weather, day/night sky, and natural objects.",
+		level: "level_a",
+		minAge: 3,
+		maxAge: 6,
+		difficulty: 1,
+		instructionsAudioText: "Let us explore nature! Look at the sky and plants.",
+		rewardStars: 2,
+		rewardXp: 10,
+		isPublished: true,
+		isActive: true,
+		sortOrder: 12,
+		rounds: [{
+			id: "r1",
+			prompt: "Which one shines in the NIGHT sky?",
+			audioPrompt: "Which one shines in the dark night sky while we sleep?",
+			hint: "Look for the glowing moon and stars!",
+			praise: "Twinkle twinkle! The moon and stars shine at night!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "na1",
+					label: "Moon & Stars",
+					emoji: "🌙",
+					isCorrect: true,
+					audioText: "Moon and stars"
+				},
+				{
+					id: "na2",
+					label: "Bright Sun",
+					emoji: "☀️",
+					isCorrect: false,
+					audioText: "Bright sun"
+				},
+				{
+					id: "na3",
+					label: "Sunflower",
+					emoji: "🌻",
+					isCorrect: false,
+					audioText: "Sunflower"
+				}
+			]
+		}, {
+			id: "r2",
+			prompt: "What helps flowers grow tall in the garden?",
+			audioPrompt: "What gentle drops from the clouds help flowers grow tall?",
+			hint: "Plants love water from the rain!",
+			praise: "Splash! Rainwater helps flowers bloom!",
+			interactionType: "tap_choice",
+			options: [
+				{
+					id: "na1",
+					label: "Rain",
+					emoji: "🌧️",
+					isCorrect: true,
+					audioText: "Rain"
+				},
+				{
+					id: "na2",
+					label: "Bicycle",
+					emoji: "🚲",
+					isCorrect: false,
+					audioText: "Bicycle"
+				},
+				{
+					id: "na3",
+					label: "Drum",
+					emoji: "🥁",
+					isCorrect: false,
+					audioText: "Drum"
+				}
+			]
+		}]
+	}
+];
+// server/earlyYearsService.ts
+/**
+* EduBridge Early Years – Tiny Touch & Learn Backend Service
+*
+* Preserves all 5 existing EduBridge age cohorts (Little Explorers 5-8, etc.).
+* Provides a separately configurable Early Years developmental learning mode (ages 3-5):
+*   - Level A: Early Explorers (ages 3-4)
+*   - Level B: Little Discoverers (ages 4-5)
+* Enforces server-side age eligibility (children < 3 cannot access independent play),
+* idempotent offline-sync completion, bounded XP rewards, Parent/Teacher controls,
+* and Admin content management.
+*/
+var tablesReady = false;
+function safeJson(raw, fallback) {
+	if (raw == null) return fallback;
+	if (typeof raw === "object") return raw;
+	try {
+		return JSON.parse(String(raw));
+	} catch {
+		return fallback;
+	}
+}
+function calcAge(dob) {
+	if (!dob) return null;
+	const d = new Date(dob);
+	if (Number.isNaN(d.getTime())) return null;
+	const now = /* @__PURE__ */ new Date();
+	let age = now.getFullYear() - d.getFullYear();
+	const m = now.getMonth() - d.getMonth();
+	if (m < 0 || m === 0 && now.getDate() < d.getDate()) age--;
+	return age >= 0 ? age : 0;
+}
+var DEFAULT_CONFIG = {
+	id: "default",
+	minAge: 3,
+	maxAge: 5,
+	levelAMaxAge: 4,
+	defaultSessionMinutes: 15,
+	maxDailyXpCap: 60,
+	starsPerActivity: 2,
+	allowTransitionAge5To6: true,
+	reducedMotionDefault: false,
+	soundEnabledDefault: true,
+	updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+};
+var COLLECTIBLE_POOL = [
+	{
+		key: "owl_pip",
+		name: "Pip the Owl Sticker",
+		emoji: "🦉",
+		type: "animal"
+	},
+	{
+		key: "sunny_flower",
+		name: "Sunny Daisy",
+		emoji: "🌻",
+		type: "flower"
+	},
+	{
+		key: "golden_star",
+		name: "Sparkle Star",
+		emoji: "🌟",
+		type: "sticker"
+	},
+	{
+		key: "friendly_lion",
+		name: "Leo the Lion",
+		emoji: "🦁",
+		type: "animal"
+	},
+	{
+		key: "rainbow_trophy",
+		name: "Rainbow Explorer Trophy",
+		emoji: "🏆",
+		type: "trophy"
+	},
+	{
+		key: "happy_bee",
+		name: "Busy Bee Badge",
+		emoji: "🐝",
+		type: "badge"
+	},
+	{
+		key: "blue_whale",
+		name: "Ocean Whale",
+		emoji: "🐋",
+		type: "animal"
+	},
+	{
+		key: "pink_tulip",
+		name: "Spring Tulip",
+		emoji: "🌷",
+		type: "flower"
+	}
+];
+async function ensureEarlyYearsTables() {
+	if (tablesReady || !isDbConfigured()) return;
+	const sql = getSql();
+	if (isMysql()) {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_config (
+        id VARCHAR(64) PRIMARY KEY,
+        min_age INT NOT NULL DEFAULT 3,
+        max_age INT NOT NULL DEFAULT 5,
+        level_a_max_age INT NOT NULL DEFAULT 4,
+        default_session_minutes INT NOT NULL DEFAULT 15,
+        max_daily_xp_cap INT NOT NULL DEFAULT 60,
+        stars_per_activity INT NOT NULL DEFAULT 2,
+        allow_transition_5_6 TINYINT(1) NOT NULL DEFAULT 1,
+        reduced_motion_default TINYINT(1) NOT NULL DEFAULT 0,
+        sound_enabled_default TINYINT(1) NOT NULL DEFAULT 1,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_activities (
+        id VARCHAR(96) PRIMARY KEY,
+        category VARCHAR(48) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        description TEXT NOT NULL,
+        learning_objective TEXT NOT NULL,
+        level VARCHAR(24) NOT NULL DEFAULT 'level_a',
+        min_age INT NOT NULL DEFAULT 3,
+        max_age INT NOT NULL DEFAULT 6,
+        difficulty INT NOT NULL DEFAULT 1,
+        instructions_audio_text TEXT NOT NULL,
+        rounds_json LONGTEXT NOT NULL,
+        reward_stars INT NOT NULL DEFAULT 2,
+        reward_xp INT NOT NULL DEFAULT 10,
+        is_published TINYINT(1) NOT NULL DEFAULT 1,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        sort_order INT NOT NULL DEFAULT 1,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_child_settings (
+        user_id VARCHAR(96) PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        preferred_level VARCHAR(24) NOT NULL DEFAULT 'auto',
+        audio_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        music_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        volume DOUBLE NOT NULL DEFAULT 0.85,
+        reduced_motion TINYINT(1) NOT NULL DEFAULT 0,
+        daily_usage_minutes_limit INT NOT NULL DEFAULT 20,
+        break_reminder_minutes INT NOT NULL DEFAULT 15,
+        teacher_recommended_json TEXT NULL,
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_progress (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        activity_id VARCHAR(96) NOT NULL,
+        category VARCHAR(48) NOT NULL,
+        level VARCHAR(24) NOT NULL,
+        status VARCHAR(24) NOT NULL,
+        attempts INT NOT NULL DEFAULT 1,
+        correct_selections INT NOT NULL DEFAULT 0,
+        incorrect_selections INT NOT NULL DEFAULT 0,
+        skills_practiced_json TEXT NULL,
+        stars_earned INT NOT NULL DEFAULT 0,
+        xp_awarded INT NOT NULL DEFAULT 0,
+        client_event_id VARCHAR(128) NULL,
+        completed_at VARCHAR(40) NULL,
+        created_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uq_ey_client_event (client_event_id),
+        INDEX idx_ey_prog_user (user_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_rewards (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        reward_type VARCHAR(32) NOT NULL,
+        reward_key VARCHAR(64) NOT NULL,
+        reward_name VARCHAR(128) NOT NULL,
+        reward_emoji VARCHAR(32) NOT NULL,
+        earned_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uq_ey_user_reward (user_id, reward_key)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_config (
+        id TEXT PRIMARY KEY,
+        min_age INT NOT NULL DEFAULT 3,
+        max_age INT NOT NULL DEFAULT 5,
+        level_a_max_age INT NOT NULL DEFAULT 4,
+        default_session_minutes INT NOT NULL DEFAULT 15,
+        max_daily_xp_cap INT NOT NULL DEFAULT 60,
+        stars_per_activity INT NOT NULL DEFAULT 2,
+        allow_transition_5_6 BOOLEAN NOT NULL DEFAULT TRUE,
+        reduced_motion_default BOOLEAN NOT NULL DEFAULT FALSE,
+        sound_enabled_default BOOLEAN NOT NULL DEFAULT TRUE,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_activities (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        learning_objective TEXT NOT NULL,
+        level TEXT NOT NULL DEFAULT 'level_a',
+        min_age INT NOT NULL DEFAULT 3,
+        max_age INT NOT NULL DEFAULT 6,
+        difficulty INT NOT NULL DEFAULT 1,
+        instructions_audio_text TEXT NOT NULL,
+        rounds_json TEXT NOT NULL,
+        reward_stars INT NOT NULL DEFAULT 2,
+        reward_xp INT NOT NULL DEFAULT 10,
+        is_published BOOLEAN NOT NULL DEFAULT TRUE,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        sort_order INT NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_child_settings (
+        user_id TEXT PRIMARY KEY,
+        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        preferred_level TEXT NOT NULL DEFAULT 'auto',
+        audio_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        music_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        volume DOUBLE PRECISION NOT NULL DEFAULT 0.85,
+        reduced_motion BOOLEAN NOT NULL DEFAULT FALSE,
+        daily_usage_minutes_limit INT NOT NULL DEFAULT 20,
+        break_reminder_minutes INT NOT NULL DEFAULT 15,
+        teacher_recommended_json TEXT,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_progress (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        activity_id TEXT NOT NULL,
+        category TEXT NOT NULL,
+        level TEXT NOT NULL,
+        status TEXT NOT NULL,
+        attempts INT NOT NULL DEFAULT 1,
+        correct_selections INT NOT NULL DEFAULT 0,
+        incorrect_selections INT NOT NULL DEFAULT 0,
+        skills_practiced_json TEXT,
+        stars_earned INT NOT NULL DEFAULT 0,
+        xp_awarded INT NOT NULL DEFAULT 0,
+        client_event_id TEXT UNIQUE,
+        completed_at TEXT,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_ey_prog_user ON ey_progress (user_id, created_at)`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_rewards (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        reward_type TEXT NOT NULL,
+        reward_key TEXT NOT NULL,
+        reward_name TEXT NOT NULL,
+        reward_emoji TEXT NOT NULL,
+        earned_at TEXT NOT NULL,
+        UNIQUE (user_id, reward_key)
+      )
+    `);
+	}
+	const cfgRows = await sql.unsafe(`SELECT id FROM ey_config WHERE id = $1`, ["default"]);
+	if (!cfgRows || cfgRows.length === 0) await sql.unsafe(`INSERT INTO ey_config (id, min_age, max_age, level_a_max_age, default_session_minutes, max_daily_xp_cap, stars_per_activity, allow_transition_5_6, reduced_motion_default, sound_enabled_default, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [
+		"default",
+		DEFAULT_CONFIG.minAge,
+		DEFAULT_CONFIG.maxAge,
+		DEFAULT_CONFIG.levelAMaxAge,
+		DEFAULT_CONFIG.defaultSessionMinutes,
+		DEFAULT_CONFIG.maxDailyXpCap,
+		DEFAULT_CONFIG.starsPerActivity,
+		DEFAULT_CONFIG.allowTransitionAge5To6,
+		DEFAULT_CONFIG.reducedMotionDefault,
+		DEFAULT_CONFIG.soundEnabledDefault,
+		(/* @__PURE__ */ new Date()).toISOString()
+	]);
+	const actCountRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM ey_activities`);
+	if (Number(actCountRows?.[0]?.cnt ?? 0) === 0) {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		for (const act of SEED_EARLY_YEARS_ACTIVITIES) await sql.unsafe(`INSERT INTO ey_activities (id, category, title, description, learning_objective, level, min_age, max_age, difficulty, instructions_audio_text, rounds_json, reward_stars, reward_xp, is_published, is_active, sort_order, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, [
+			act.id,
+			act.category,
+			act.title,
+			act.description,
+			act.learningObjective,
+			act.level,
+			act.minAge,
+			act.maxAge,
+			act.difficulty,
+			act.instructionsAudioText,
+			JSON.stringify(act.rounds),
+			act.rewardStars,
+			act.rewardXp,
+			act.isPublished,
+			act.isActive,
+			act.sortOrder,
+			now
+		]);
+	}
+	tablesReady = true;
+}
+async function getEarlyYearsConfig() {
+	if (!isDbConfigured()) return DEFAULT_CONFIG;
+	await ensureEarlyYearsTables();
+	const r = (await getSql().unsafe(`SELECT * FROM ey_config WHERE id = $1`, ["default"]))?.[0];
+	if (!r) return DEFAULT_CONFIG;
+	return {
+		id: r.id,
+		minAge: Number(r.min_age ?? 3),
+		maxAge: Number(r.max_age ?? 5),
+		levelAMaxAge: Number(r.level_a_max_age ?? 4),
+		defaultSessionMinutes: Number(r.default_session_minutes ?? 15),
+		maxDailyXpCap: Number(r.max_daily_xp_cap ?? 60),
+		starsPerActivity: Number(r.stars_per_activity ?? 2),
+		allowTransitionAge5To6: Boolean(r.allow_transition_5_6),
+		reducedMotionDefault: Boolean(r.reduced_motion_default),
+		soundEnabledDefault: Boolean(r.sound_enabled_default),
+		updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
+	};
+}
+async function saveEarlyYearsConfig(patch) {
+	const current = await getEarlyYearsConfig();
+	const next = {
+		...current,
+		minAge: Math.max(3, Math.min(6, Number(patch.minAge ?? current.minAge))),
+		maxAge: Math.max(4, Math.min(8, Number(patch.maxAge ?? current.maxAge))),
+		levelAMaxAge: Math.max(3, Math.min(6, Number(patch.levelAMaxAge ?? current.levelAMaxAge))),
+		defaultSessionMinutes: Math.max(5, Math.min(45, Number(patch.defaultSessionMinutes ?? current.defaultSessionMinutes))),
+		maxDailyXpCap: Math.max(10, Math.min(200, Number(patch.maxDailyXpCap ?? current.maxDailyXpCap))),
+		starsPerActivity: Math.max(1, Math.min(5, Number(patch.starsPerActivity ?? current.starsPerActivity))),
+		allowTransitionAge5To6: patch.allowTransitionAge5To6 ?? current.allowTransitionAge5To6,
+		reducedMotionDefault: patch.reducedMotionDefault ?? current.reducedMotionDefault,
+		soundEnabledDefault: patch.soundEnabledDefault ?? current.soundEnabledDefault,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) {
+		await ensureEarlyYearsTables();
+		await getSql().unsafe(`UPDATE ey_config SET min_age=$1, max_age=$2, level_a_max_age=$3, default_session_minutes=$4, max_daily_xp_cap=$5, stars_per_activity=$6, allow_transition_5_6=$7, reduced_motion_default=$8, sound_enabled_default=$9, updated_at=$10 WHERE id=$11`, [
+			next.minAge,
+			next.maxAge,
+			next.levelAMaxAge,
+			next.defaultSessionMinutes,
+			next.maxDailyXpCap,
+			next.starsPerActivity,
+			next.allowTransitionAge5To6,
+			next.reducedMotionDefault,
+			next.soundEnabledDefault,
+			next.updatedAt,
+			"default"
+		]);
+	}
+	return next;
+}
+async function getChildEarlyYearsSettings(userId, config) {
+	const cfg = config || await getEarlyYearsConfig();
+	const fallback = {
+		userId,
+		enabled: true,
+		preferredLevel: "auto",
+		audioEnabled: cfg.soundEnabledDefault,
+		musicEnabled: cfg.soundEnabledDefault,
+		volume: .85,
+		reducedMotion: cfg.reducedMotionDefault,
+		dailyUsageMinutesLimit: 20,
+		breakReminderMinutes: cfg.defaultSessionMinutes,
+		teacherRecommendedCategories: [],
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (!isDbConfigured() || !userId) return fallback;
+	await ensureEarlyYearsTables();
+	const r = (await getSql().unsafe(`SELECT * FROM ey_child_settings WHERE user_id = $1`, [userId]))?.[0];
+	if (!r) return fallback;
+	return {
+		userId: r.user_id,
+		enabled: Boolean(r.enabled),
+		preferredLevel: r.preferred_level || "auto",
+		audioEnabled: Boolean(r.audio_enabled),
+		musicEnabled: Boolean(r.music_enabled),
+		volume: Number(r.volume ?? .85),
+		reducedMotion: Boolean(r.reduced_motion),
+		dailyUsageMinutesLimit: Number(r.daily_usage_minutes_limit ?? 20),
+		breakReminderMinutes: Number(r.break_reminder_minutes ?? cfg.defaultSessionMinutes),
+		teacherRecommendedCategories: safeJson(r.teacher_recommended_json, []),
+		updatedBy: r.updated_by || void 0,
+		updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
+	};
+}
+async function evaluateEarlyYearsEligibility(userId) {
+	const config = await getEarlyYearsConfig();
+	const settings = await getChildEarlyYearsSettings(userId, config);
+	let actualAge = null;
+	let role = "student";
+	if (isDbConfigured() && userId) {
+		const uRows = await getSql().unsafe(`SELECT date_of_birth, role FROM user_accounts WHERE id = $1`, [userId]);
+		if (uRows?.[0]) {
+			actualAge = calcAge(uRows[0].date_of_birth);
+			role = String(uRows[0].role || "student").toLowerCase();
+		}
+	}
+	if (actualAge !== null && actualAge < 3) return {
+		eligible: false,
+		reason: "Independent Early Years play starts at age 3. Please enjoy parent-guided offline activities together.",
+		actualAge,
+		recommendedLevel: "level_a",
+		isUnderMinimumAge: true,
+		isTransitionAge: false,
+		parentEnabled: settings.enabled
+	};
+	if (!settings.enabled && role === "student") return {
+		eligible: false,
+		reason: "Early Years – Tiny Touch & Learn is currently paused by a parent or guardian.",
+		actualAge,
+		recommendedLevel: actualAge !== null && actualAge <= config.levelAMaxAge ? "level_a" : "level_b",
+		isUnderMinimumAge: false,
+		isTransitionAge: false,
+		parentEnabled: false
+	};
+	if (role === "admin" || role === "parent" || role === "teacher") return {
+		eligible: true,
+		reason: "Authorized staff/parent preview access.",
+		actualAge,
+		recommendedLevel: "level_a",
+		isUnderMinimumAge: false,
+		isTransitionAge: false,
+		parentEnabled: true
+	};
+	const isTransition = actualAge !== null && actualAge > config.maxAge && actualAge <= config.maxAge + 1 && config.allowTransitionAge5To6;
+	const inPreschoolBand = actualAge !== null && actualAge >= config.minAge && actualAge <= config.maxAge;
+	const recommendedLevel = settings.preferredLevel !== "auto" ? settings.preferredLevel : actualAge !== null && actualAge <= config.levelAMaxAge ? "level_a" : "level_b";
+	if (inPreschoolBand || isTransition || actualAge === null) return {
+		eligible: true,
+		reason: isTransition ? "Transition bridge into Little Explorers (Ages 5–8) is active." : "Eligible for EduBridge Early Years – Tiny Touch & Learn.",
+		actualAge,
+		recommendedLevel,
+		isUnderMinimumAge: false,
+		isTransitionAge: isTransition,
+		parentEnabled: settings.enabled
+	};
+	return {
+		eligible: false,
+		reason: `This learner (age ${actualAge}) belongs to an older EduBridge cohort. Use Little Explorers or your assigned cohort.`,
+		actualAge,
+		recommendedLevel,
+		isUnderMinimumAge: false,
+		isTransitionAge: false,
+		parentEnabled: settings.enabled
+	};
+}
+function mapActivityRow(r) {
+	return {
+		id: r.id,
+		category: r.category,
+		title: r.title,
+		description: r.description,
+		learningObjective: r.learning_objective,
+		level: r.level || "level_a",
+		minAge: Number(r.min_age ?? 3),
+		maxAge: Number(r.max_age ?? 6),
+		difficulty: Number(r.difficulty ?? 1),
+		instructionsAudioText: r.instructions_audio_text,
+		rounds: safeJson(r.rounds_json, []),
+		rewardStars: Number(r.reward_stars ?? 2),
+		rewardXp: Number(r.reward_xp ?? 10),
+		isPublished: Boolean(r.is_published),
+		isActive: Boolean(r.is_active),
+		sortOrder: Number(r.sort_order ?? 1),
+		updatedAt: r.updated_at ? String(r.updated_at) : void 0
+	};
+}
+async function listEarlyYearsActivities(includeUnpublished = false) {
+	if (!isDbConfigured()) return includeUnpublished ? SEED_EARLY_YEARS_ACTIVITIES : SEED_EARLY_YEARS_ACTIVITIES.filter((a) => a.isPublished && a.isActive);
+	await ensureEarlyYearsTables();
+	const sql = getSql();
+	return ((includeUnpublished ? await sql.unsafe(`SELECT * FROM ey_activities ORDER BY sort_order ASC, title ASC`) : await sql.unsafe(`SELECT * FROM ey_activities WHERE is_published = $1 AND is_active = $2 ORDER BY sort_order ASC, title ASC`, [true, true])) || []).map(mapActivityRow);
+}
+async function upsertAdminEarlyYearsActivity(act) {
+	const id = act.id && act.id.trim() ? act.id.trim() : `ey_custom_${crypto.randomBytes(4).toString("hex")}`;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const item = {
+		id,
+		category: act.category || "match_learn",
+		title: String(act.title || "New Early Years Activity").trim(),
+		description: String(act.description || "Fun interactive learning activity").trim(),
+		learningObjective: String(act.learningObjective || "Build foundational early learning skills").trim(),
+		level: act.level || "level_a",
+		minAge: Math.max(3, Number(act.minAge ?? 3)),
+		maxAge: Math.min(8, Number(act.maxAge ?? 6)),
+		difficulty: [
+			1,
+			2,
+			3
+		].includes(Number(act.difficulty)) ? Number(act.difficulty) : 1,
+		instructionsAudioText: String(act.instructionsAudioText || "Tap to play and learn together!").trim(),
+		rounds: Array.isArray(act.rounds) ? act.rounds : [],
+		rewardStars: Math.max(1, Math.min(5, Number(act.rewardStars ?? 2))),
+		rewardXp: Math.max(5, Math.min(30, Number(act.rewardXp ?? 10))),
+		isPublished: act.isPublished !== void 0 ? Boolean(act.isPublished) : true,
+		isActive: act.isActive !== void 0 ? Boolean(act.isActive) : true,
+		sortOrder: Number(act.sortOrder ?? 99),
+		updatedAt: now
+	};
+	if (isDbConfigured()) {
+		await ensureEarlyYearsTables();
+		const sql = getSql();
+		const existing = await sql.unsafe(`SELECT id FROM ey_activities WHERE id = $1`, [id]);
+		if (existing && existing.length > 0) await sql.unsafe(`UPDATE ey_activities SET category=$1, title=$2, description=$3, learning_objective=$4, level=$5, min_age=$6, max_age=$7, difficulty=$8, instructions_audio_text=$9, rounds_json=$10, reward_stars=$11, reward_xp=$12, is_published=$13, is_active=$14, sort_order=$15, updated_at=$16 WHERE id=$17`, [
+			item.category,
+			item.title,
+			item.description,
+			item.learningObjective,
+			item.level,
+			item.minAge,
+			item.maxAge,
+			item.difficulty,
+			item.instructionsAudioText,
+			JSON.stringify(item.rounds),
+			item.rewardStars,
+			item.rewardXp,
+			item.isPublished,
+			item.isActive,
+			item.sortOrder,
+			now,
+			id
+		]);
+		else await sql.unsafe(`INSERT INTO ey_activities (id, category, title, description, learning_objective, level, min_age, max_age, difficulty, instructions_audio_text, rounds_json, reward_stars, reward_xp, is_published, is_active, sort_order, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, [
+			item.id,
+			item.category,
+			item.title,
+			item.description,
+			item.learningObjective,
+			item.level,
+			item.minAge,
+			item.maxAge,
+			item.difficulty,
+			item.instructionsAudioText,
+			JSON.stringify(item.rounds),
+			item.rewardStars,
+			item.rewardXp,
+			item.isPublished,
+			item.isActive,
+			item.sortOrder,
+			now
+		]);
+	}
+	return item;
+}
+async function deleteAdminEarlyYearsActivity(id) {
+	if (!isDbConfigured() || !id) return false;
+	await ensureEarlyYearsTables();
+	await getSql().unsafe(`DELETE FROM ey_activities WHERE id = $1`, [id]);
+	return true;
+}
+async function getEarlyYearsDashboard(userId) {
+	const config = await getEarlyYearsConfig();
+	const eligibility = await evaluateEarlyYearsEligibility(userId);
+	const settings = await getChildEarlyYearsSettings(userId, config);
+	const activities = (await listEarlyYearsActivities(false)).filter((act) => {
+		if (eligibility.actualAge !== null && eligibility.actualAge < act.minAge) return false;
+		return true;
+	});
+	let recentProgress = [];
+	let rewards = [];
+	let todayXpEarned = 0;
+	if (isDbConfigured() && userId) {
+		await ensureEarlyYearsTables();
+		const sql = getSql();
+		const pRows = await sql.unsafe(`SELECT * FROM ey_progress WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`, [userId]);
+		const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+		recentProgress = (pRows || []).map((r) => {
+			const xp = Number(r.xp_awarded ?? 0);
+			if (String(r.created_at || "").startsWith(todayPrefix)) todayXpEarned += xp;
+			return {
+				id: r.id,
+				userId: r.user_id,
+				activityId: r.activity_id,
+				category: r.category,
+				level: r.level,
+				status: r.status,
+				attempts: Number(r.attempts ?? 1),
+				correctSelections: Number(r.correct_selections ?? 0),
+				incorrectSelections: Number(r.incorrect_selections ?? 0),
+				skillsPracticed: safeJson(r.skills_practiced_json, []),
+				starsEarned: Number(r.stars_earned ?? 0),
+				xpAwarded: xp,
+				clientEventId: r.client_event_id || void 0,
+				completedAt: r.completed_at || void 0,
+				createdAt: String(r.created_at)
+			};
+		});
+		rewards = (await sql.unsafe(`SELECT * FROM ey_rewards WHERE user_id = $1 ORDER BY earned_at DESC`, [userId]) || []).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			rewardType: r.reward_type,
+			rewardKey: r.reward_key,
+			rewardName: r.reward_name,
+			rewardEmoji: r.reward_emoji,
+			earnedAt: String(r.earned_at)
+		}));
+	}
+	const completedActivityIds = Array.from(new Set(recentProgress.filter((p) => p.status === "completed").map((p) => p.activityId)));
+	const totalStars = recentProgress.reduce((sum, p) => sum + (p.starsEarned || 0), 0);
+	const preferredCats = new Set(settings.teacherRecommendedCategories || []);
+	const uncompleted = activities.filter((a) => !completedActivityIds.includes(a.id));
+	const recommended = uncompleted.find((a) => preferredCats.has(a.category) && a.level === eligibility.recommendedLevel) || uncompleted.find((a) => a.level === eligibility.recommendedLevel) || uncompleted[0] || activities[0] || null;
+	const skillIndicators = EARLY_YEARS_CATEGORIES.map((cat) => {
+		const catProg = recentProgress.filter((p) => p.category === cat.id && p.status === "completed");
+		return {
+			category: cat.id,
+			label: cat.title,
+			activitiesCompleted: catProg.length,
+			totalAttempts: catProg.reduce((s, p) => s + p.attempts, 0),
+			whatItDevelops: cat.whatItDevelops,
+			offlineSuggestion: cat.offlineSuggestion
+		};
+	});
+	return {
+		config,
+		eligibility,
+		settings,
+		activities,
+		completedActivityIds,
+		recommendedActivityId: recommended ? recommended.id : null,
+		totalStars,
+		todayXpEarned,
+		rewards,
+		skillIndicators,
+		recentProgress
+	};
+}
+async function recordEarlyYearsCompletion(input) {
+	const eligibility = await evaluateEarlyYearsEligibility(input.userId);
+	if (!eligibility.eligible) return {
+		success: false,
+		starsEarned: 0,
+		xpAwarded: 0,
+		unlockedReward: null,
+		reason: eligibility.reason
+	};
+	const config = await getEarlyYearsConfig();
+	const activity = (await listEarlyYearsActivities(true)).find((a) => a.id === input.activityId);
+	if (!activity) return {
+		success: false,
+		starsEarned: 0,
+		xpAwarded: 0,
+		unlockedReward: null,
+		reason: "Activity not found."
+	};
+	const clientEventId = input.clientEventId || `ey_${input.userId}_${input.activityId}_${crypto.randomBytes(6).toString("hex")}`;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (!isDbConfigured()) return {
+		success: true,
+		starsEarned: activity.rewardStars || config.starsPerActivity,
+		xpAwarded: activity.rewardXp || 10,
+		unlockedReward: null
+	};
+	await ensureEarlyYearsTables();
+	const sql = getSql();
+	const dup = await sql.unsafe(`SELECT id, stars_earned, xp_awarded FROM ey_progress WHERE client_event_id = $1`, [clientEventId]);
+	if (dup && dup.length > 0) return {
+		success: true,
+		starsEarned: Number(dup[0].stars_earned ?? 0),
+		xpAwarded: Number(dup[0].xp_awarded ?? 0),
+		unlockedReward: null,
+		deduplicated: true
+	};
+	const todayPrefix = now.slice(0, 10);
+	const todayRows = await sql.unsafe(`SELECT COALESCE(SUM(xp_awarded), 0) AS total_xp FROM ey_progress WHERE user_id = $1 AND created_at LIKE $2`, [input.userId, `${todayPrefix}%`]);
+	const todayXp = Number(todayRows?.[0]?.total_xp ?? 0);
+	const remainingCap = Math.max(0, config.maxDailyXpCap - todayXp);
+	const xpAwarded = Math.min(activity.rewardXp || 10, remainingCap);
+	const starsEarned = activity.rewardStars || config.starsPerActivity;
+	const progId = `eyp_${crypto.randomBytes(8).toString("hex")}`;
+	await sql.unsafe(`INSERT INTO ey_progress (id, user_id, activity_id, category, level, status, attempts, correct_selections, incorrect_selections, skills_practiced_json, stars_earned, xp_awarded, client_event_id, completed_at, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [
+		progId,
+		input.userId,
+		activity.id,
+		activity.category,
+		activity.level,
+		"completed",
+		Math.max(1, Number(input.attempts ?? 1)),
+		Math.max(0, Number(input.correctSelections ?? 1)),
+		Math.max(0, Number(input.incorrectSelections ?? 0)),
+		JSON.stringify(input.skillsPracticed || [activity.category]),
+		starsEarned,
+		xpAwarded,
+		clientEventId,
+		now,
+		now
+	]);
+	if (xpAwarded > 0) {
+		const uRows = await sql.unsafe(`SELECT profile_stats FROM user_accounts WHERE id = $1`, [input.userId]);
+		if (uRows?.[0]) {
+			const stats = safeJson(uRows[0].profile_stats, {});
+			const prevXp = Number(stats.xp ?? 0);
+			const prevToday = Number(stats.todayXp ?? 0);
+			const nextXp = prevXp + xpAwarded;
+			const nextStats = {
+				...stats,
+				xp: nextXp,
+				todayXp: prevToday + xpAwarded,
+				level: Math.max(1, Math.floor(nextXp / 250) + 1)
+			};
+			await sql.unsafe(`UPDATE user_accounts SET profile_stats = $1 WHERE id = $2`, [JSON.stringify(nextStats), input.userId]);
+		}
+	}
+	let unlockedReward = null;
+	const existingRewards = await sql.unsafe(`SELECT reward_key FROM ey_rewards WHERE user_id = $1`, [input.userId]);
+	const owned = new Set((existingRewards || []).map((r) => String(r.reward_key)));
+	const nextCollectible = COLLECTIBLE_POOL.find((c) => !owned.has(c.key));
+	if (nextCollectible) {
+		const rid = `eyr_${crypto.randomBytes(6).toString("hex")}`;
+		await sql.unsafe(`INSERT INTO ey_rewards (id, user_id, reward_type, reward_key, reward_name, reward_emoji, earned_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
+			rid,
+			input.userId,
+			nextCollectible.type,
+			nextCollectible.key,
+			nextCollectible.name,
+			nextCollectible.emoji,
+			now
+		]);
+		unlockedReward = {
+			id: rid,
+			userId: input.userId,
+			rewardType: nextCollectible.type,
+			rewardKey: nextCollectible.key,
+			rewardName: nextCollectible.name,
+			rewardEmoji: nextCollectible.emoji,
+			earnedAt: now
+		};
+	}
+	return {
+		success: true,
+		starsEarned,
+		xpAwarded,
+		unlockedReward
+	};
+}
+async function canActorManageChild(actorId, childId) {
+	if (!actorId || !childId) return false;
+	if (actorId === childId) return true;
+	if (!isDbConfigured()) return true;
+	const sql = getSql();
+	const actorRows = await sql.unsafe(`SELECT role FROM user_accounts WHERE id = $1`, [actorId]);
+	const role = String(actorRows?.[0]?.role || "").toLowerCase();
+	if (role === "admin" || role === "teacher") return true;
+	if (role === "parent") {
+		const links = await sql.unsafe(`SELECT id FROM parent_student_links WHERE parent_id = $1 AND student_id = $2`, [actorId, childId]);
+		return Array.isArray(links) && links.length > 0;
+	}
+	return false;
+}
+async function updateChildEarlyYearsSettings(actorId, childId, patch) {
+	if (!await canActorManageChild(actorId, childId)) throw new Error("Not authorized to manage this learner’s Early Years settings.");
+	const current = await getChildEarlyYearsSettings(childId);
+	const next = {
+		...current,
+		enabled: patch.enabled !== void 0 ? Boolean(patch.enabled) : current.enabled,
+		preferredLevel: patch.preferredLevel || current.preferredLevel,
+		audioEnabled: patch.audioEnabled !== void 0 ? Boolean(patch.audioEnabled) : current.audioEnabled,
+		musicEnabled: patch.musicEnabled !== void 0 ? Boolean(patch.musicEnabled) : current.musicEnabled,
+		volume: patch.volume !== void 0 ? Math.max(0, Math.min(1, Number(patch.volume))) : current.volume,
+		reducedMotion: patch.reducedMotion !== void 0 ? Boolean(patch.reducedMotion) : current.reducedMotion,
+		dailyUsageMinutesLimit: patch.dailyUsageMinutesLimit !== void 0 ? Math.max(5, Math.min(60, Number(patch.dailyUsageMinutesLimit))) : current.dailyUsageMinutesLimit,
+		breakReminderMinutes: patch.breakReminderMinutes !== void 0 ? Math.max(5, Math.min(30, Number(patch.breakReminderMinutes))) : current.breakReminderMinutes,
+		teacherRecommendedCategories: Array.isArray(patch.teacherRecommendedCategories) ? patch.teacherRecommendedCategories : current.teacherRecommendedCategories,
+		updatedBy: actorId,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) {
+		await ensureEarlyYearsTables();
+		const sql = getSql();
+		const existing = await sql.unsafe(`SELECT user_id FROM ey_child_settings WHERE user_id = $1`, [childId]);
+		if (existing && existing.length > 0) await sql.unsafe(`UPDATE ey_child_settings SET enabled=$1, preferred_level=$2, audio_enabled=$3, music_enabled=$4, volume=$5, reduced_motion=$6, daily_usage_minutes_limit=$7, break_reminder_minutes=$8, teacher_recommended_json=$9, updated_by=$10, updated_at=$11 WHERE user_id=$12`, [
+			next.enabled,
+			next.preferredLevel,
+			next.audioEnabled,
+			next.musicEnabled,
+			next.volume,
+			next.reducedMotion,
+			next.dailyUsageMinutesLimit,
+			next.breakReminderMinutes,
+			JSON.stringify(next.teacherRecommendedCategories),
+			actorId,
+			next.updatedAt,
+			childId
+		]);
+		else await sql.unsafe(`INSERT INTO ey_child_settings (user_id, enabled, preferred_level, audio_enabled, music_enabled, volume, reduced_motion, daily_usage_minutes_limit, break_reminder_minutes, teacher_recommended_json, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [
+			childId,
+			next.enabled,
+			next.preferredLevel,
+			next.audioEnabled,
+			next.musicEnabled,
+			next.volume,
+			next.reducedMotion,
+			next.dailyUsageMinutesLimit,
+			next.breakReminderMinutes,
+			JSON.stringify(next.teacherRecommendedCategories),
+			actorId,
+			next.updatedAt
+		]);
+	}
+	return next;
+}
 // server/app.ts
 var dbInitialized = false;
 var dbInitPromise = null;
@@ -40349,6 +42221,7 @@ async function ensureDbInitialized() {
 			await ensureDailyLearningTables();
 			await ensureDevelopmentalFrameworkTables();
 			await ensureFamilyLearningTables();
+			await ensureEarlyYearsTables();
 			dbInitialized = true;
 		} catch (err) {
 			console.warn("[EduBridge DB Init Note]", err.message);
@@ -45827,6 +47700,230 @@ serverApp.post("/api/family/challenges/:id/contribute", authenticateToken, async
 		res.status(status).json({
 			success: false,
 			error: err?.message || "Failed to record contribution."
+		});
+	}
+});
+serverApp.get("/api/early-years/eligibility", authenticateToken, async (req, res) => {
+	try {
+		const targetUserId = String(req.query.userId || req.user?.id || "");
+		if (!await canActorManageChild(String(req.user?.id || ""), targetUserId)) {
+			res.status(403).json({
+				success: false,
+				error: "Forbidden"
+			});
+			return;
+		}
+		const eligibility = await evaluateEarlyYearsEligibility(targetUserId);
+		res.json({
+			success: true,
+			eligibility
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Eligibility check failed."
+		});
+	}
+});
+serverApp.get("/api/early-years/dashboard", authenticateToken, async (req, res) => {
+	try {
+		const targetUserId = String(req.query.userId || req.user?.id || "");
+		if (!await canActorManageChild(String(req.user?.id || ""), targetUserId)) {
+			res.status(403).json({
+				success: false,
+				error: "Forbidden"
+			});
+			return;
+		}
+		const data = await getEarlyYearsDashboard(targetUserId);
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Early Years dashboard."
+		});
+	}
+});
+serverApp.post("/api/early-years/activity/complete", authenticateToken, async (req, res) => {
+	try {
+		const targetUserId = String(req.body?.userId || req.user?.id || "");
+		if (targetUserId !== String(req.user?.id || "") && String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Forbidden"
+			});
+			return;
+		}
+		const result = await recordEarlyYearsCompletion({
+			userId: targetUserId,
+			activityId: String(req.body?.activityId || ""),
+			attempts: Number(req.body?.attempts ?? 1),
+			correctSelections: Number(req.body?.correctSelections ?? 1),
+			incorrectSelections: Number(req.body?.incorrectSelections ?? 0),
+			skillsPracticed: Array.isArray(req.body?.skillsPracticed) ? req.body.skillsPracticed : void 0,
+			clientEventId: req.body?.clientEventId ? String(req.body.clientEventId) : void 0
+		});
+		res.status(result.success ? 200 : 403).json(result);
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to record activity completion."
+		});
+	}
+});
+serverApp.post("/api/early-years/sync", authenticateToken, async (req, res) => {
+	try {
+		const userId = String(req.user?.id || "");
+		const events = Array.isArray(req.body?.events) ? req.body.events : [];
+		const results = [];
+		for (const ev of events.slice(0, 50)) {
+			const r = await recordEarlyYearsCompletion({
+				userId,
+				activityId: String(ev.activityId || ""),
+				attempts: Number(ev.attempts ?? 1),
+				correctSelections: Number(ev.correctSelections ?? 1),
+				incorrectSelections: Number(ev.incorrectSelections ?? 0),
+				skillsPracticed: Array.isArray(ev.skillsPracticed) ? ev.skillsPracticed : void 0,
+				clientEventId: ev.clientEventId ? String(ev.clientEventId) : void 0
+			});
+			results.push({
+				clientEventId: ev.clientEventId,
+				...r
+			});
+		}
+		res.json({
+			success: true,
+			syncedCount: results.filter((r) => r.success).length,
+			results
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Offline sync failed."
+		});
+	}
+});
+serverApp.get("/api/early-years/parent/overview", authenticateToken, async (req, res) => {
+	try {
+		const childId = String(req.query.childId || "");
+		if (!await canActorManageChild(String(req.user?.id || ""), childId)) {
+			res.status(403).json({
+				success: false,
+				error: "Not authorized to view this child."
+			});
+			return;
+		}
+		const data = await getEarlyYearsDashboard(childId);
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load parent overview."
+		});
+	}
+});
+serverApp.post("/api/early-years/parent/settings", authenticateToken, async (req, res) => {
+	try {
+		const actorId = String(req.user?.id || "");
+		const settings = await updateChildEarlyYearsSettings(actorId, String(req.body?.childId || actorId), req.body || {});
+		res.json({
+			success: true,
+			settings
+		});
+	} catch (err) {
+		const status = String(err?.message || "").includes("Not authorized") ? 403 : 400;
+		res.status(status).json({
+			success: false,
+			error: err?.message || "Failed to save settings."
+		});
+	}
+});
+serverApp.get("/api/early-years/admin/config", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const config = await getEarlyYearsConfig();
+		const activities = await listEarlyYearsActivities(true);
+		res.json({
+			success: true,
+			config,
+			activities
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load admin Early Years config."
+		});
+	}
+});
+serverApp.post("/api/early-years/admin/config", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const config = await saveEarlyYearsConfig(req.body || {});
+		res.json({
+			success: true,
+			config
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to update Early Years config."
+		});
+	}
+});
+serverApp.post("/api/early-years/admin/activities", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const activity = await upsertAdminEarlyYearsActivity(req.body || {});
+		res.json({
+			success: true,
+			activity
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to save activity."
+		});
+	}
+});
+serverApp.delete("/api/early-years/admin/activities/:id", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const deleted = await deleteAdminEarlyYearsActivity(String(req.params.id));
+		res.json({ success: deleted });
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to delete activity."
 		});
 	}
 });

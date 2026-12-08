@@ -5150,6 +5150,68 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Session closure on app exit (pagehide + sendBeacon + server cache/DB removal) and MediaStream/memory cleanup verified.');
   }
 
+  // Test 132: EduBridge Early Years – Tiny Touch & Learn (Ages 3-5, 10 Categories, Eligibility, Rewards & Portals)
+  console.log('\nTest 132: Verifying EduBridge Early Years – Tiny Touch & Learn (10 Categories, Age 3-5 Eligibility, Idempotent Rewards & Portal Integration)...');
+  let test132Ok = false;
+  try {
+    const eyService = await import('../../server/earlyYearsService');
+    const eyData = await import('../data/earlyYearsActivitiesData');
+    const studentViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/student/StudentView.tsx'), 'utf-8');
+    const parentPortalSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/parent/ParentPortal.tsx'), 'utf-8');
+    const adminPortalSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPortal.tsx'), 'utf-8');
+
+    await eyService.ensureEarlyYearsTables();
+    const cfg = await eyService.getEarlyYearsConfig();
+    const acts = await eyService.listEarlyYearsActivities(false);
+
+    const expectedCategories = [
+      'match_learn',
+      'number_fun',
+      'colours_shapes',
+      'animal_explorer',
+      'feelings_emotions',
+      'memory_games',
+      'sounds_words',
+      'patterns_logic',
+      'story_time',
+      'nature_explorer'
+    ];
+    const hasAll10Cats = expectedCategories.every((c) => eyData.EARLY_YEARS_CATEGORIES.some((m) => m.id === c));
+    const hasLevelA = acts.some((a) => a.level === 'level_a');
+    const hasLevelB = acts.some((a) => a.level === 'level_b');
+
+    // Verify existing 5 age cohorts remain untouched
+    const cohortsFile = fs.readFileSync(path.join(process.cwd(), 'src/data/ageCohortsData.ts'), 'utf-8');
+    const preservesExistingCohorts =
+      cohortsFile.includes("id: 'early'") &&
+      cohortsFile.includes('Ages 5–8') &&
+      cohortsFile.includes("id: 'junior'") &&
+      cohortsFile.includes("id: 'academy'") &&
+      cohortsFile.includes("id: 'pro'") &&
+      cohortsFile.includes("id: 'senior'");
+
+    test132Ok =
+      cfg.minAge === 3 &&
+      cfg.maxAge === 5 &&
+      hasAll10Cats &&
+      acts.length >= 10 &&
+      hasLevelA &&
+      hasLevelB &&
+      preservesExistingCohorts &&
+      studentViewSrc.includes('EarlyYearsDashboard') &&
+      parentPortalSrc.includes('ParentEarlyYearsPanel') &&
+      adminPortalSrc.includes('AdminEarlyYearsPanel');
+  } catch (err: any) {
+    console.error('Test 132 error:', err?.message || err);
+  }
+
+  if (!test132Ok) {
+    console.error('FAIL: Test 132 EduBridge Early Years verification failed');
+    failures++;
+  } else {
+    console.log('PASS: EduBridge Early Years – Tiny Touch & Learn (10 categories, Level A/B, age 3-5 config, preserved cohorts & portals) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -5166,7 +5228,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 131 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 132 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

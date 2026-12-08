@@ -76,6 +76,7 @@ export interface UserProfile {
 
 export interface VisibleModulesConfig {
   dashboard?: boolean;
+  early_years?: boolean;
   elearning?: boolean;
   cohorts?: boolean;
   solver?: boolean;

@@ -63,12 +63,13 @@ import { QuestionSolverView } from '../solver/QuestionSolverView';
 import { ActivityBoardView } from './ActivityBoardView';
 import { ELearningHub } from '../elearning/ELearningHub';
 import { DailyLearningMenuWidget } from './DailyLearningMenuWidget';
+import { EarlyYearsDashboard } from '../earlyYears/EarlyYearsDashboard';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
 import { sound } from '../../utils/audio';
 
-export type StudentTab = 'dashboard' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
+export type StudentTab = 'dashboard' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
 
 interface StudentViewProps {
   profile: UserProfile;
@@ -198,6 +199,13 @@ export const StudentView: React.FC<StudentViewProps> = ({
       label: isKidMode ? '🌟 Activity Board' : 'Activity Board & History',
       icon: <Activity className="w-4 h-4 text-indigo-500" />,
       badge: 'Dashboard',
+      isKidDefault: true
+    },
+    {
+      id: 'early_years',
+      label: '🧸 Tiny Touch & Learn',
+      icon: <Sparkles className="w-4 h-4 text-amber-500" />,
+      badge: 'Ages 3–5',
       isKidDefault: true
     },
     {
@@ -871,6 +879,13 @@ export const StudentView: React.FC<StudentViewProps> = ({
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === 'early_years' && (
+          <EarlyYearsDashboard
+            userId={currentUser?.id || profile.id}
+            userName={currentUser?.name || profile.name}
+          />
         )}
 
         {activeTab === 'cohorts' && (

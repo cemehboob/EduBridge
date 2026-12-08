@@ -25,6 +25,7 @@ import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
 import { FamilyLearningDashboard } from './FamilyLearningDashboard';
+import { ParentEarlyYearsPanel } from '../earlyYears/ParentEarlyYearsPanel';
 
 interface ParentPortalProps {
   progress: ChildProgress;
@@ -499,6 +500,11 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
       {/* Attempted Practice & Mock Tests with Full Answer Review */}
       {activeStudent && (
         <div className="space-y-6">
+          <ParentEarlyYearsPanel
+            parentId={activeUser?.id || ''}
+            childId={activeStudent.id}
+            childName={displayChildName}
+          />
           <TestAttemptHistoryReview
             studentId={activeStudent.id}
             studentName={displayChildName}

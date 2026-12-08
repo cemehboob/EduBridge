@@ -79,6 +79,19 @@ import {
   recordChallengeContribution,
   ComparisonPeriod
 } from './familyLearningService';
+import {
+  ensureEarlyYearsTables,
+  evaluateEarlyYearsEligibility,
+  getEarlyYearsDashboard,
+  recordEarlyYearsCompletion,
+  getEarlyYearsConfig,
+  saveEarlyYearsConfig,
+  listEarlyYearsActivities,
+  upsertAdminEarlyYearsActivity,
+  deleteAdminEarlyYearsActivity,
+  updateChildEarlyYearsSettings,
+  canActorManageChild
+} from './earlyYearsService';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
 let dbInitialized = false;
@@ -97,6 +110,7 @@ export async function ensureDbInitialized(): Promise<void> {
       await ensureDailyLearningTables();
       await ensureDevelopmentalFrameworkTables();
       await ensureFamilyLearningTables();
+      await ensureEarlyYearsTables();
       dbInitialized = true;
     } catch (err: any) {
       console.warn('[EduBridge DB Init Note]', err.message);
@@ -5375,6 +5389,166 @@ serverApp.post('/api/family/challenges/:id/contribute', authenticateToken, async
   } catch (err: any) {
     const status = String(err?.message || '').includes('Forbidden') ? 403 : 400;
     res.status(status).json({ success: false, error: err?.message || 'Failed to record contribution.' });
+  }
+});
+
+// ==========================================
+// EDU BRIDGE EARLY YEARS – TINY TOUCH & LEARN
+// ==========================================
+
+serverApp.get('/api/early-years/eligibility', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const targetUserId = String(req.query.userId || req.user?.id || '');
+    const allowed = await canActorManageChild(String(req.user?.id || ''), targetUserId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+    const eligibility = await evaluateEarlyYearsEligibility(targetUserId);
+    res.json({ success: true, eligibility });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Eligibility check failed.' });
+  }
+});
+
+serverApp.get('/api/early-years/dashboard', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const targetUserId = String(req.query.userId || req.user?.id || '');
+    const allowed = await canActorManageChild(String(req.user?.id || ''), targetUserId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+    const data = await getEarlyYearsDashboard(targetUserId);
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Early Years dashboard.' });
+  }
+});
+
+serverApp.post('/api/early-years/activity/complete', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const targetUserId = String(req.body?.userId || req.user?.id || '');
+    if (targetUserId !== String(req.user?.id || '') && String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+    const result = await recordEarlyYearsCompletion({
+      userId: targetUserId,
+      activityId: String(req.body?.activityId || ''),
+      attempts: Number(req.body?.attempts ?? 1),
+      correctSelections: Number(req.body?.correctSelections ?? 1),
+      incorrectSelections: Number(req.body?.incorrectSelections ?? 0),
+      skillsPracticed: Array.isArray(req.body?.skillsPracticed) ? req.body.skillsPracticed : undefined,
+      clientEventId: req.body?.clientEventId ? String(req.body.clientEventId) : undefined
+    });
+    res.status(result.success ? 200 : 403).json(result);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to record activity completion.' });
+  }
+});
+
+serverApp.post('/api/early-years/sync', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const events = Array.isArray(req.body?.events) ? req.body.events : [];
+    const results = [];
+    for (const ev of events.slice(0, 50)) {
+      const r = await recordEarlyYearsCompletion({
+        userId,
+        activityId: String(ev.activityId || ''),
+        attempts: Number(ev.attempts ?? 1),
+        correctSelections: Number(ev.correctSelections ?? 1),
+        incorrectSelections: Number(ev.incorrectSelections ?? 0),
+        skillsPracticed: Array.isArray(ev.skillsPracticed) ? ev.skillsPracticed : undefined,
+        clientEventId: ev.clientEventId ? String(ev.clientEventId) : undefined
+      });
+      results.push({ clientEventId: ev.clientEventId, ...r });
+    }
+    res.json({ success: true, syncedCount: results.filter((r) => r.success).length, results });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Offline sync failed.' });
+  }
+});
+
+serverApp.get('/api/early-years/parent/overview', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const childId = String(req.query.childId || '');
+    const actorId = String(req.user?.id || '');
+    const allowed = await canActorManageChild(actorId, childId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Not authorized to view this child.' });
+      return;
+    }
+    const data = await getEarlyYearsDashboard(childId);
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load parent overview.' });
+  }
+});
+
+serverApp.post('/api/early-years/parent/settings', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actorId = String(req.user?.id || '');
+    const childId = String(req.body?.childId || actorId);
+    const settings = await updateChildEarlyYearsSettings(actorId, childId, req.body || {});
+    res.json({ success: true, settings });
+  } catch (err: any) {
+    const status = String(err?.message || '').includes('Not authorized') ? 403 : 400;
+    res.status(status).json({ success: false, error: err?.message || 'Failed to save settings.' });
+  }
+});
+
+serverApp.get('/api/early-years/admin/config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const config = await getEarlyYearsConfig();
+    const activities = await listEarlyYearsActivities(true);
+    res.json({ success: true, config, activities });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load admin Early Years config.' });
+  }
+});
+
+serverApp.post('/api/early-years/admin/config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const config = await saveEarlyYearsConfig(req.body || {});
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to update Early Years config.' });
+  }
+});
+
+serverApp.post('/api/early-years/admin/activities', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const activity = await upsertAdminEarlyYearsActivity(req.body || {});
+    res.json({ success: true, activity });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to save activity.' });
+  }
+});
+
+serverApp.delete('/api/early-years/admin/activities/:id', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const deleted = await deleteAdminEarlyYearsActivity(String(req.params.id));
+    res.json({ success: deleted });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to delete activity.' });
   }
 });
 

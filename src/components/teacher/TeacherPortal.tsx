@@ -24,6 +24,7 @@ import { StudentLinkManager, LinkedStudentRecord } from '../common/StudentLinkMa
 import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
+import { ParentEarlyYearsPanel } from '../earlyYears/ParentEarlyYearsPanel';
 
 interface TeacherPortalProps {
   assignments: CourseAssignment[];
@@ -301,6 +302,13 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
             : linkedStudents.filter((s) => s.id === selectedStudentId)
           ).map((st) => (
             <div key={`review_wrap_${st.id}`} className="space-y-6">
+              {selectedStudentId !== 'all' && (
+                <ParentEarlyYearsPanel
+                  parentId={currentUser?.id || ''}
+                  childId={st.id}
+                  childName={st.name}
+                />
+              )}
               <TestAttemptHistoryReview
                 studentId={st.id}
                 studentName={st.name}

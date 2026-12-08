@@ -67,6 +67,7 @@ import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
 import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { AdminDevelopmentalFrameworkPanel } from './AdminDevelopmentalFrameworkPanel';
+import { AdminEarlyYearsPanel } from '../earlyYears/AdminEarlyYearsPanel';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
@@ -2795,6 +2796,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {activeAdminTab === 'cohorts' && (
         <div className="space-y-6">
           <AdminDevelopmentalFrameworkPanel />
+          <AdminEarlyYearsPanel />
           {/* Header & Controls */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
