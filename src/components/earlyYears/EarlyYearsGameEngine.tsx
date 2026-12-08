@@ -56,6 +56,8 @@ export const EarlyYearsGameEngine: React.FC<EarlyYearsGameEngineProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'praise' | 'hint'; text: string } | null>(null);
   const [mascotMood, setMascotMood] = useState<'idle' | 'happy' | 'encouraging' | 'celebrating'>('idle');
   const [roundCleared, setRoundCleared] = useState(false);
+  const [owlPerch, setOwlPerch] = useState<number>(0);
+  const [owlFlying, setOwlFlying] = useState<boolean>(false);
 
   // Pair match state
   const [selectedPairIds, setSelectedPairIds] = useState<string[]>([]);
@@ -370,14 +372,45 @@ export const EarlyYearsGameEngine: React.FC<EarlyYearsGameEngineProps> = ({
         </button>
       </div>
 
-      {/* Mascot & Prompt */}
+      {/* Mascot Bounded Perch Stage & Prompt (Always stays inside game frame) */}
       <div className="flex flex-col items-center text-center space-y-4">
-        <EarlyYearsMascot
-          mood={mascotMood}
-          reducedMotion={settings.reducedMotion}
-          size="md"
-          message={feedback ? feedback.text : currentRound.prompt}
-        />
+        <div className="relative w-full min-h-[120px] rounded-2xl bg-white/60 border-2 border-dashed border-sky-200 px-3 py-2 overflow-hidden">
+          <div
+            className="absolute transition-all duration-700 ease-in-out"
+            style={{
+              left: ['4%', '66%', '18%', '52%'][owlPerch % 4],
+              top: ['10px', '8px', '22px', '16px'][owlPerch % 4]
+            }}
+          >
+            <EarlyYearsMascot
+              mood={mascotMood}
+              reducedMotion={settings.reducedMotion}
+              size="md"
+              isFlying={owlFlying}
+              onTapOwl={() => {
+                setOwlFlying(true);
+                setOwlPerch((p) => (p + 1) % 4);
+                earlyYearsAudio.playWingFlutter();
+                const lines = [
+                  'Wheee! Look at me fly!',
+                  'Hoo-hoo! Let us play together!',
+                  'Flap, flap! New perch!'
+                ];
+                earlyYearsAudio.speak(lines[(owlPerch + 1) % lines.length]);
+                setTimeout(() => setOwlFlying(false), 700);
+              }}
+            />
+          </div>
+          <span className="absolute right-3 bottom-1.5 text-[11px] font-bold text-sky-700/75 select-none">
+            Tap Bridgie to fly!
+          </span>
+        </div>
+
+        <div className="bg-white/95 border-2 border-violet-200 rounded-2xl px-5 py-3 shadow-xs max-w-xl">
+          <p className="text-base sm:text-lg font-extrabold text-violet-950 leading-snug">
+            {feedback ? feedback.text : currentRound.prompt}
+          </p>
+        </div>
 
         {/* Visual Aid Display */}
         {currentRound.visualDisplay && (

@@ -23,7 +23,11 @@ import type {
   EarlyYearsLevel,
   EarlyYearsRewardItem
 } from '../../types/earlyYears';
-import { earlyYearsAudio } from '../../services/earlyYearsAudio';
+import {
+  earlyYearsAudio,
+  EARLY_YEARS_VOICE_PRESETS,
+  EarlyYearsVoicePresetId
+} from '../../services/earlyYearsAudio';
 import {
   saveEarlyYearsDashboardCache,
   loadEarlyYearsDashboardCache,
@@ -55,6 +59,7 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
   const [directUrlError, setDirectUrlError] = useState<string | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [musicEnabled, setMusicEnabled] = useState(false);
+  const [voicePreset, setVoicePreset] = useState<EarlyYearsVoicePresetId>(() => earlyYearsAudio.voicePresetId);
   const [showBreakReminder, setShowBreakReminder] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
   const [parentGateOpen, setParentGateOpen] = useState(false);
@@ -425,6 +430,35 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
               <span className="text-xs sm:text-sm">Music</span>
             </button>
           </div>
+        </div>
+
+        {/* 5-Option Bridgie Voice Picker */}
+        <div className="bg-white/80 rounded-2xl p-3 border-2 border-violet-200/80 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-black text-violet-900 mr-1">🦉 Bridgie&apos;s Voice:</span>
+          {EARLY_YEARS_VOICE_PRESETS.map((vp) => {
+            const active = voicePreset === vp.id;
+            return (
+              <button
+                key={vp.id}
+                type="button"
+                onClick={() => {
+                  setVoicePreset(vp.id);
+                  earlyYearsAudio.setVoicePreset(vp.id);
+                  earlyYearsAudio.playGentleTap();
+                  earlyYearsAudio.speak(`Hi ${userName.split(' ')[0]}! I am Bridgie using the ${vp.label} voice!`);
+                }}
+                title={vp.description}
+                className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                  active
+                    ? 'bg-violet-600 text-white shadow-xs ring-2 ring-violet-300'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:border-violet-300'
+                }`}
+              >
+                <span>{vp.emoji}</span>
+                <span>{vp.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white/85 rounded-2xl p-4 border-2 border-white">
