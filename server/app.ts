@@ -90,7 +90,12 @@ import {
   upsertAdminEarlyYearsActivity,
   deleteAdminEarlyYearsActivity,
   updateChildEarlyYearsSettings,
-  canActorManageChild
+  canActorManageChild,
+  listAdminGameRegistry,
+  updateAdminGameRegistry,
+  listEarlyYearsConfigAuditLogs,
+  checkGameAvailability,
+  getAvailableGamesForStudent
 } from './earlyYearsService';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -5426,6 +5431,42 @@ serverApp.get('/api/early-years/dashboard', authenticateToken, async (req: Authe
   }
 });
 
+serverApp.get('/api/early-years/games', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const targetUserId = String(req.query.userId || req.user?.id || '');
+    const allowed = await canActorManageChild(String(req.user?.id || ''), targetUserId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+    const games = await getAvailableGamesForStudent(targetUserId);
+    res.json({ success: true, games });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load available games.' });
+  }
+});
+
+serverApp.get('/api/early-years/games/:gameCode', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const targetUserId = String(req.query.userId || req.user?.id || '');
+    const allowed = await canActorManageChild(String(req.user?.id || ''), targetUserId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+    const check = await checkGameAvailability(targetUserId, String(req.params.gameCode));
+    if (!check.available || !check.game) {
+      res.status(403).json({ success: false, error: check.reason });
+      return;
+    }
+    const allActs = await listEarlyYearsActivities(false);
+    const activities = allActs.filter((a) => a.category === check.game!.category);
+    res.json({ success: true, game: check.game, ageConfig: check.ageConfig, activities });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to check game availability.' });
+  }
+});
+
 serverApp.post('/api/early-years/activity/complete', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const targetUserId = String(req.body?.userId || req.user?.id || '');
@@ -5549,6 +5590,38 @@ serverApp.delete('/api/early-years/admin/activities/:id', authenticateToken, asy
     res.json({ success: deleted });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to delete activity.' });
+  }
+});
+
+serverApp.get('/api/early-years/admin/games', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const games = await listAdminGameRegistry();
+    const auditLogs = await listEarlyYearsConfigAuditLogs(50);
+    res.json({ success: true, games, auditLogs });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Early Years game registry.' });
+  }
+});
+
+serverApp.post('/api/early-years/admin/games/:id', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const updated = await updateAdminGameRegistry(String(req.user!.id), String(req.params.id), req.body || {});
+    if (!updated) {
+      res.status(404).json({ success: false, error: 'Game not found.' });
+      return;
+    }
+    const auditLogs = await listEarlyYearsConfigAuditLogs(50);
+    res.json({ success: true, game: updated, auditLogs });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to update game configuration.' });
   }
 });
 

@@ -41399,6 +41399,98 @@ var SEED_EARLY_YEARS_ACTIVITIES = [
 * idempotent offline-sync completion, bounded XP rewards, Parent/Teacher controls,
 * and Admin content management.
 */
+var SEED_GAME_REGISTRY = [
+	{
+		id: "game_match_learn",
+		gameCode: "MATCH_LEARN",
+		gameName: "Match & Learn",
+		description: "Visual matching with familiar fruits, animals, and objects.",
+		icon: "🧩",
+		category: "match_learn",
+		displayOrder: 1
+	},
+	{
+		id: "game_number_fun",
+		gameCode: "NUMBER_FUN",
+		gameName: "Number Fun",
+		description: "Count objects, recognize numbers, and play picture math.",
+		icon: "🔢",
+		category: "number_fun",
+		displayOrder: 2
+	},
+	{
+		id: "game_colour_shapes",
+		gameCode: "COLOUR_SHAPES",
+		gameName: "Colours & Shapes",
+		description: "Explore bright colours, shapes, and sorting.",
+		icon: "🎨",
+		category: "colours_shapes",
+		displayOrder: 3
+	},
+	{
+		id: "game_animal_explorer",
+		gameCode: "ANIMAL_EXPLORER",
+		gameName: "Animal Explorer",
+		description: "Meet friendly animals, habitats, and playful sounds.",
+		icon: "🦁",
+		category: "animal_explorer",
+		displayOrder: 4
+	},
+	{
+		id: "game_feelings_emotions",
+		gameCode: "FEELINGS_EMOTIONS",
+		gameName: "Feelings & Emotions",
+		description: "Recognize happy, sad, surprised, and calm faces.",
+		icon: "😊",
+		category: "feelings_emotions",
+		displayOrder: 5
+	},
+	{
+		id: "game_memory_games",
+		gameCode: "MEMORY_GAMES",
+		gameName: "Memory Games",
+		description: "Flip and match pairs with zero timer pressure.",
+		icon: "🃏",
+		category: "memory_games",
+		displayOrder: 6
+	},
+	{
+		id: "game_sounds_words",
+		gameCode: "SOUNDS_WORDS",
+		gameName: "Sounds & Words",
+		description: "Listen to spoken words and beginning sounds.",
+		icon: "🔊",
+		category: "sounds_words",
+		displayOrder: 7
+	},
+	{
+		id: "game_patterns_logic",
+		gameCode: "PATTERNS_LOGIC",
+		gameName: "Patterns & Logic",
+		description: "Complete visual patterns and spot what comes next.",
+		icon: "🔷",
+		category: "patterns_logic",
+		displayOrder: 8
+	},
+	{
+		id: "game_story_time",
+		gameCode: "STORY_TIME",
+		gameName: "Story Time",
+		description: "Short illustrated stories with gentle narration.",
+		icon: "📖",
+		category: "story_time",
+		displayOrder: 9
+	},
+	{
+		id: "game_nature_explorer",
+		gameCode: "NATURE_EXPLORER",
+		gameName: "Nature Explorer",
+		description: "Discover sun, moon, weather, and garden flowers.",
+		icon: "🌻",
+		category: "nature_explorer",
+		displayOrder: 10
+	}
+];
 var tablesReady = false;
 function safeJson(raw, fallback) {
 	if (raw == null) return fallback;
@@ -41571,6 +41663,56 @@ async function ensureEarlyYearsTables() {
         UNIQUE KEY uq_ey_user_reward (user_id, reward_key)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_games (
+        id VARCHAR(96) PRIMARY KEY,
+        game_code VARCHAR(48) NOT NULL UNIQUE,
+        game_name VARCHAR(128) NOT NULL,
+        description TEXT NOT NULL,
+        icon VARCHAR(32) NOT NULL,
+        category VARCHAR(48) NOT NULL,
+        global_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        publication_status VARCHAR(24) NOT NULL DEFAULT 'published',
+        display_order INT NOT NULL DEFAULT 1,
+        start_date VARCHAR(40) NULL,
+        end_date VARCHAR(40) NULL,
+        notes TEXT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_game_age_configs (
+        id VARCHAR(96) PRIMARY KEY,
+        game_id VARCHAR(96) NOT NULL,
+        age_group_id VARCHAR(24) NOT NULL,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        minimum_age INT NOT NULL DEFAULT 3,
+        maximum_age INT NOT NULL DEFAULT 5,
+        difficulty_level INT NOT NULL DEFAULT 1,
+        audio_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        rewards_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        display_order INT NOT NULL DEFAULT 1,
+        created_at VARCHAR(40) NOT NULL,
+        updated_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uq_ey_game_age (game_id, age_group_id),
+        CONSTRAINT fk_ey_gac_game FOREIGN KEY (game_id) REFERENCES ey_games(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_config_audit_logs (
+        id VARCHAR(96) PRIMARY KEY,
+        administrator_id VARCHAR(96) NOT NULL,
+        game_id VARCHAR(96) NOT NULL,
+        game_code VARCHAR(48) NOT NULL,
+        age_group_id VARCHAR(24) NULL,
+        action VARCHAR(64) NOT NULL,
+        previous_value TEXT NOT NULL,
+        new_value TEXT NOT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_ey_audit_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
 	} else {
 		await sql.unsafe(`
       CREATE TABLE IF NOT EXISTS ey_config (
@@ -41656,6 +41798,55 @@ async function ensureEarlyYearsTables() {
         UNIQUE (user_id, reward_key)
       )
     `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_games (
+        id TEXT PRIMARY KEY,
+        game_code TEXT NOT NULL UNIQUE,
+        game_name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        category TEXT NOT NULL,
+        global_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        publication_status TEXT NOT NULL DEFAULT 'published',
+        display_order INT NOT NULL DEFAULT 1,
+        start_date TEXT,
+        end_date TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_game_age_configs (
+        id TEXT PRIMARY KEY,
+        game_id TEXT NOT NULL REFERENCES ey_games(id) ON DELETE CASCADE,
+        age_group_id TEXT NOT NULL,
+        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        minimum_age INT NOT NULL DEFAULT 3,
+        maximum_age INT NOT NULL DEFAULT 5,
+        difficulty_level INT NOT NULL DEFAULT 1,
+        audio_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        rewards_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        display_order INT NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (game_id, age_group_id)
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS ey_config_audit_logs (
+        id TEXT PRIMARY KEY,
+        administrator_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        game_code TEXT NOT NULL,
+        age_group_id TEXT,
+        action TEXT NOT NULL,
+        previous_value TEXT NOT NULL,
+        new_value TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_ey_audit_created ON ey_config_audit_logs (created_at)`);
 	}
 	const cfgRows = await sql.unsafe(`SELECT id FROM ey_config WHERE id = $1`, ["default"]);
 	if (!cfgRows || cfgRows.length === 0) await sql.unsafe(`INSERT INTO ey_config (id, min_age, max_age, level_a_max_age, default_session_minutes, max_daily_xp_cap, stars_per_activity, allow_transition_5_6, reduced_motion_default, sound_enabled_default, updated_at)
@@ -41695,6 +41886,56 @@ async function ensureEarlyYearsTables() {
 			act.sortOrder,
 			now
 		]);
+	}
+	const gameCountRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM ey_games`);
+	if (Number(gameCountRows?.[0]?.cnt ?? 0) === 0) {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		for (const g of SEED_GAME_REGISTRY) {
+			await sql.unsafe(`INSERT INTO ey_games (id, game_code, game_name, description, icon, category, global_enabled, publication_status, display_order, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [
+				g.id,
+				g.gameCode,
+				g.gameName,
+				g.description,
+				g.icon,
+				g.category,
+				true,
+				"published",
+				g.displayOrder,
+				now,
+				now
+			]);
+			await sql.unsafe(`INSERT INTO ey_game_age_configs (id, game_id, age_group_id, enabled, minimum_age, maximum_age, difficulty_level, audio_enabled, rewards_enabled, display_order, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [
+				`${g.id}_level_a`,
+				g.id,
+				"level_a",
+				true,
+				3,
+				4,
+				1,
+				true,
+				true,
+				g.displayOrder,
+				now,
+				now
+			]);
+			await sql.unsafe(`INSERT INTO ey_game_age_configs (id, game_id, age_group_id, enabled, minimum_age, maximum_age, difficulty_level, audio_enabled, rewards_enabled, display_order, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [
+				`${g.id}_level_b`,
+				g.id,
+				"level_b",
+				true,
+				4,
+				5,
+				2,
+				true,
+				true,
+				g.displayOrder,
+				now,
+				now
+			]);
+		}
 	}
 	tablesReady = true;
 }
@@ -41790,7 +42031,7 @@ async function evaluateEarlyYearsEligibility(userId) {
 	let actualAge = null;
 	let role = "student";
 	if (isDbConfigured() && userId) {
-		const uRows = await getSql().unsafe(`SELECT date_of_birth, role FROM user_accounts WHERE id = $1`, [userId]);
+		const uRows = await getSql().unsafe(`SELECT date_of_birth, role FROM users WHERE id = $1`, [userId]);
 		if (uRows?.[0]) {
 			actualAge = calcAge(uRows[0].date_of_birth);
 			role = String(uRows[0].role || "student").toLowerCase();
@@ -41950,11 +42191,262 @@ async function deleteAdminEarlyYearsActivity(id) {
 	await getSql().unsafe(`DELETE FROM ey_activities WHERE id = $1`, [id]);
 	return true;
 }
+function mapAgeCfgRow(r, gameId, level) {
+	if (!r) return {
+		id: `${gameId}_${level}`,
+		gameId,
+		ageGroupId: level,
+		enabled: true,
+		minimumAge: level === "level_a" ? 3 : 4,
+		maximumAge: level === "level_a" ? 4 : 5,
+		difficultyLevel: level === "level_a" ? 1 : 2,
+		audioEnabled: true,
+		rewardsEnabled: true,
+		displayOrder: 1
+	};
+	return {
+		id: r.id,
+		gameId: r.game_id,
+		ageGroupId: r.age_group_id,
+		enabled: Boolean(r.enabled),
+		minimumAge: Number(r.minimum_age ?? (level === "level_a" ? 3 : 4)),
+		maximumAge: Number(r.maximum_age ?? (level === "level_a" ? 4 : 5)),
+		difficultyLevel: Number(r.difficulty_level ?? 1),
+		audioEnabled: Boolean(r.audio_enabled),
+		rewardsEnabled: Boolean(r.rewards_enabled),
+		displayOrder: Number(r.display_order ?? 1),
+		updatedAt: r.updated_at ? String(r.updated_at) : void 0
+	};
+}
+async function listAdminGameRegistry() {
+	if (!isDbConfigured()) return SEED_GAME_REGISTRY.map((g) => ({
+		...g,
+		globalEnabled: true,
+		publicationStatus: "published",
+		ageConfigs: {
+			level_a: mapAgeCfgRow(null, g.id, "level_a"),
+			level_b: mapAgeCfgRow(null, g.id, "level_b")
+		}
+	}));
+	await ensureEarlyYearsTables();
+	const sql = getSql();
+	const games = await sql.unsafe(`SELECT * FROM ey_games ORDER BY display_order ASC, game_name ASC`);
+	const ageRows = await sql.unsafe(`SELECT * FROM ey_game_age_configs`);
+	const byGame = /* @__PURE__ */ new Map();
+	for (const ar of ageRows || []) {
+		const entry = byGame.get(ar.game_id) || {};
+		if (ar.age_group_id === "level_a") entry.level_a = ar;
+		if (ar.age_group_id === "level_b") entry.level_b = ar;
+		byGame.set(ar.game_id, entry);
+	}
+	return (games || []).map((g) => {
+		const cfgs = byGame.get(g.id) || {};
+		return {
+			id: g.id,
+			gameCode: g.game_code,
+			gameName: g.game_name,
+			description: g.description,
+			icon: g.icon,
+			category: g.category,
+			globalEnabled: Boolean(g.global_enabled),
+			publicationStatus: g.publication_status === "draft" ? "draft" : "published",
+			displayOrder: Number(g.display_order ?? 1),
+			startDate: g.start_date || null,
+			endDate: g.end_date || null,
+			notes: g.notes || null,
+			ageConfigs: {
+				level_a: mapAgeCfgRow(cfgs.level_a, g.id, "level_a"),
+				level_b: mapAgeCfgRow(cfgs.level_b, g.id, "level_b")
+			},
+			updatedAt: g.updated_at ? String(g.updated_at) : void 0
+		};
+	});
+}
+async function updateAdminGameRegistry(administratorId, gameIdOrCode, patch) {
+	await ensureEarlyYearsTables();
+	const current = (await listAdminGameRegistry()).find((g) => g.id === gameIdOrCode || g.gameCode === gameIdOrCode || g.category === gameIdOrCode);
+	if (!current) return null;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const sql = getSql();
+	const nextGlobal = patch.globalEnabled !== void 0 ? Boolean(patch.globalEnabled) : current.globalEnabled;
+	const nextPub = patch.publicationStatus || current.publicationStatus;
+	const nextOrder = patch.displayOrder !== void 0 ? Number(patch.displayOrder) : current.displayOrder;
+	const nextName = patch.gameName !== void 0 ? String(patch.gameName).trim() : current.gameName;
+	const nextDesc = patch.description !== void 0 ? String(patch.description).trim() : current.description;
+	const nextIcon = patch.icon !== void 0 ? String(patch.icon).trim() : current.icon;
+	const nextStart = patch.startDate !== void 0 ? patch.startDate : current.startDate ?? null;
+	const nextEnd = patch.endDate !== void 0 ? patch.endDate : current.endDate ?? null;
+	const nextNotes = patch.notes !== void 0 ? patch.notes : current.notes ?? null;
+	if (isDbConfigured()) {
+		await sql.unsafe(`UPDATE ey_games SET game_name=$1, description=$2, icon=$3, global_enabled=$4, publication_status=$5, display_order=$6, start_date=$7, end_date=$8, notes=$9, updated_at=$10 WHERE id=$11`, [
+			nextName,
+			nextDesc,
+			nextIcon,
+			nextGlobal,
+			nextPub,
+			nextOrder,
+			nextStart,
+			nextEnd,
+			nextNotes,
+			now,
+			current.id
+		]);
+		const audits = [];
+		if (patch.globalEnabled !== void 0 && patch.globalEnabled !== current.globalEnabled) audits.push({
+			ageGroupId: null,
+			action: nextGlobal ? "ENABLE_GAME_GLOBAL" : "DISABLE_GAME_GLOBAL",
+			prev: String(current.globalEnabled),
+			next: String(nextGlobal)
+		});
+		if (patch.publicationStatus !== void 0 && patch.publicationStatus !== current.publicationStatus) audits.push({
+			ageGroupId: null,
+			action: "UPDATE_PUBLICATION_STATUS",
+			prev: current.publicationStatus,
+			next: nextPub
+		});
+		if (patch.displayOrder !== void 0 && patch.displayOrder !== current.displayOrder) audits.push({
+			ageGroupId: null,
+			action: "UPDATE_DISPLAY_ORDER",
+			prev: String(current.displayOrder),
+			next: String(nextOrder)
+		});
+		if (patch.ageGroupId) {
+			const prevAge = current.ageConfigs[patch.ageGroupId];
+			const nextAgeEnabled = patch.ageEnabled !== void 0 ? Boolean(patch.ageEnabled) : prevAge.enabled;
+			const nextDiff = patch.difficultyLevel !== void 0 ? Number(patch.difficultyLevel) : prevAge.difficultyLevel;
+			const nextAudio = patch.audioEnabled !== void 0 ? Boolean(patch.audioEnabled) : prevAge.audioEnabled;
+			const nextRewards = patch.rewardsEnabled !== void 0 ? Boolean(patch.rewardsEnabled) : prevAge.rewardsEnabled;
+			await sql.unsafe(`UPDATE ey_game_age_configs SET enabled=$1, difficulty_level=$2, audio_enabled=$3, rewards_enabled=$4, display_order=$5, updated_at=$6 WHERE game_id=$7 AND age_group_id=$8`, [
+				nextAgeEnabled,
+				nextDiff,
+				nextAudio,
+				nextRewards,
+				nextOrder,
+				now,
+				current.id,
+				patch.ageGroupId
+			]);
+			if (patch.ageEnabled !== void 0 && patch.ageEnabled !== prevAge.enabled) audits.push({
+				ageGroupId: patch.ageGroupId,
+				action: nextAgeEnabled ? "ENABLE_GAME_FOR_AGE" : "DISABLE_GAME_FOR_AGE",
+				prev: String(prevAge.enabled),
+				next: String(nextAgeEnabled)
+			});
+			if (patch.rewardsEnabled !== void 0 && patch.rewardsEnabled !== prevAge.rewardsEnabled) audits.push({
+				ageGroupId: patch.ageGroupId,
+				action: "UPDATE_AGE_REWARDS",
+				prev: String(prevAge.rewardsEnabled),
+				next: String(nextRewards)
+			});
+		}
+		for (const a of audits) await sql.unsafe(`INSERT INTO ey_config_audit_logs (id, administrator_id, game_id, game_code, age_group_id, action, previous_value, new_value, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
+			`eyaud_${crypto.randomBytes(6).toString("hex")}`,
+			administratorId,
+			current.id,
+			current.gameCode,
+			a.ageGroupId,
+			a.action,
+			a.prev,
+			a.next,
+			now
+		]);
+	}
+	return (await listAdminGameRegistry()).find((g) => g.id === current.id) || null;
+}
+async function listEarlyYearsConfigAuditLogs(limit = 50) {
+	if (!isDbConfigured()) return [];
+	await ensureEarlyYearsTables();
+	return (await getSql().unsafe(`SELECT * FROM ey_config_audit_logs ORDER BY created_at DESC LIMIT $1`, [limit]) || []).map((r) => ({
+		id: r.id,
+		administratorId: r.administrator_id,
+		gameId: r.game_id,
+		gameCode: r.game_code,
+		ageGroupId: r.age_group_id || null,
+		action: r.action,
+		previousValue: r.previous_value,
+		newValue: r.new_value,
+		createdAt: String(r.created_at)
+	}));
+}
+async function checkGameAvailability(userId, gameCodeOrCategory) {
+	const eligibility = await evaluateEarlyYearsEligibility(userId);
+	const level = eligibility.recommendedLevel;
+	const game = (await listAdminGameRegistry()).find((g) => g.gameCode === gameCodeOrCategory || g.category === gameCodeOrCategory || g.id === gameCodeOrCategory) || null;
+	if (!eligibility.eligible) return {
+		available: false,
+		reason: eligibility.reason,
+		game,
+		ageConfig: null,
+		level
+	};
+	if (!game) return {
+		available: false,
+		reason: "Game not registered.",
+		game: null,
+		ageConfig: null,
+		level
+	};
+	if (!game.globalEnabled) return {
+		available: false,
+		reason: `${game.gameName} is currently disabled by administrator.`,
+		game,
+		ageConfig: null,
+		level
+	};
+	if (game.publicationStatus !== "published") return {
+		available: false,
+		reason: `${game.gameName} is not currently published.`,
+		game,
+		ageConfig: null,
+		level
+	};
+	const nowIso = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	if (game.startDate && nowIso < game.startDate.slice(0, 10)) return {
+		available: false,
+		reason: `${game.gameName} is scheduled for a future date.`,
+		game,
+		ageConfig: null,
+		level
+	};
+	if (game.endDate && nowIso > game.endDate.slice(0, 10)) return {
+		available: false,
+		reason: `${game.gameName} availability window has ended.`,
+		game,
+		ageConfig: null,
+		level
+	};
+	const ageConfig = game.ageConfigs[level];
+	if (!ageConfig || !ageConfig.enabled) return {
+		available: false,
+		reason: `${game.gameName} is not enabled for your age level (${level === "level_a" ? "Ages 3–4" : "Ages 4–5"}).`,
+		game,
+		ageConfig: ageConfig || null,
+		level
+	};
+	return {
+		available: true,
+		reason: "Available",
+		game,
+		ageConfig,
+		level
+	};
+}
+async function getAvailableGamesForStudent(userId) {
+	if (!(await evaluateEarlyYearsEligibility(userId)).eligible) return [];
+	const registry = await listAdminGameRegistry();
+	const available = [];
+	for (const g of registry) if ((await checkGameAvailability(userId, g.gameCode)).available) available.push(g);
+	return available.sort((a, b) => a.displayOrder - b.displayOrder);
+}
 async function getEarlyYearsDashboard(userId) {
 	const config = await getEarlyYearsConfig();
 	const eligibility = await evaluateEarlyYearsEligibility(userId);
 	const settings = await getChildEarlyYearsSettings(userId, config);
+	const availableGames = await getAvailableGamesForStudent(userId);
+	const allowedCategories = new Set(availableGames.map((g) => g.category));
 	const activities = (await listEarlyYearsActivities(false)).filter((act) => {
+		if (!allowedCategories.has(act.category)) return false;
 		if (eligibility.actualAge !== null && eligibility.actualAge < act.minAge) return false;
 		return true;
 	});
@@ -42017,6 +42509,7 @@ async function getEarlyYearsDashboard(userId) {
 		config,
 		eligibility,
 		settings,
+		availableGames,
 		activities,
 		completedActivityIds,
 		recommendedActivityId: recommended ? recommended.id : null,
@@ -42045,6 +42538,15 @@ async function recordEarlyYearsCompletion(input) {
 		unlockedReward: null,
 		reason: "Activity not found."
 	};
+	const gameCheck = await checkGameAvailability(input.userId, activity.category);
+	if (!gameCheck.available) return {
+		success: false,
+		starsEarned: 0,
+		xpAwarded: 0,
+		unlockedReward: null,
+		reason: gameCheck.reason
+	};
+	const rewardsEnabled = gameCheck.ageConfig?.rewardsEnabled ?? true;
 	const clientEventId = input.clientEventId || `ey_${input.userId}_${input.activityId}_${crypto.randomBytes(6).toString("hex")}`;
 	const now = (/* @__PURE__ */ new Date()).toISOString();
 	if (!isDbConfigured()) return {
@@ -42067,8 +42569,8 @@ async function recordEarlyYearsCompletion(input) {
 	const todayRows = await sql.unsafe(`SELECT COALESCE(SUM(xp_awarded), 0) AS total_xp FROM ey_progress WHERE user_id = $1 AND created_at LIKE $2`, [input.userId, `${todayPrefix}%`]);
 	const todayXp = Number(todayRows?.[0]?.total_xp ?? 0);
 	const remainingCap = Math.max(0, config.maxDailyXpCap - todayXp);
-	const xpAwarded = Math.min(activity.rewardXp || 10, remainingCap);
-	const starsEarned = activity.rewardStars || config.starsPerActivity;
+	const xpAwarded = rewardsEnabled ? Math.min(activity.rewardXp || 10, remainingCap) : 0;
+	const starsEarned = rewardsEnabled ? activity.rewardStars || config.starsPerActivity : 0;
 	const progId = `eyp_${crypto.randomBytes(8).toString("hex")}`;
 	await sql.unsafe(`INSERT INTO ey_progress (id, user_id, activity_id, category, level, status, attempts, correct_selections, incorrect_selections, skills_practiced_json, stars_earned, xp_awarded, client_event_id, completed_at, created_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [
@@ -42089,7 +42591,7 @@ async function recordEarlyYearsCompletion(input) {
 		now
 	]);
 	if (xpAwarded > 0) {
-		const uRows = await sql.unsafe(`SELECT profile_stats FROM user_accounts WHERE id = $1`, [input.userId]);
+		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
 			const stats = safeJson(uRows[0].profile_stats, {});
 			const prevXp = Number(stats.xp ?? 0);
@@ -42101,7 +42603,7 @@ async function recordEarlyYearsCompletion(input) {
 				todayXp: prevToday + xpAwarded,
 				level: Math.max(1, Math.floor(nextXp / 250) + 1)
 			};
-			await sql.unsafe(`UPDATE user_accounts SET profile_stats = $1 WHERE id = $2`, [JSON.stringify(nextStats), input.userId]);
+			await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify(nextStats), input.userId]);
 		}
 	}
 	let unlockedReward = null;
@@ -42142,7 +42644,7 @@ async function canActorManageChild(actorId, childId) {
 	if (actorId === childId) return true;
 	if (!isDbConfigured()) return true;
 	const sql = getSql();
-	const actorRows = await sql.unsafe(`SELECT role FROM user_accounts WHERE id = $1`, [actorId]);
+	const actorRows = await sql.unsafe(`SELECT role FROM users WHERE id = $1`, [actorId]);
 	const role = String(actorRows?.[0]?.role || "").toLowerCase();
 	if (role === "admin" || role === "teacher") return true;
 	if (role === "parent") {
@@ -47747,6 +48249,60 @@ serverApp.get("/api/early-years/dashboard", authenticateToken, async (req, res) 
 		});
 	}
 });
+serverApp.get("/api/early-years/games", authenticateToken, async (req, res) => {
+	try {
+		const targetUserId = String(req.query.userId || req.user?.id || "");
+		if (!await canActorManageChild(String(req.user?.id || ""), targetUserId)) {
+			res.status(403).json({
+				success: false,
+				error: "Forbidden"
+			});
+			return;
+		}
+		const games = await getAvailableGamesForStudent(targetUserId);
+		res.json({
+			success: true,
+			games
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load available games."
+		});
+	}
+});
+serverApp.get("/api/early-years/games/:gameCode", authenticateToken, async (req, res) => {
+	try {
+		const targetUserId = String(req.query.userId || req.user?.id || "");
+		if (!await canActorManageChild(String(req.user?.id || ""), targetUserId)) {
+			res.status(403).json({
+				success: false,
+				error: "Forbidden"
+			});
+			return;
+		}
+		const check = await checkGameAvailability(targetUserId, String(req.params.gameCode));
+		if (!check.available || !check.game) {
+			res.status(403).json({
+				success: false,
+				error: check.reason
+			});
+			return;
+		}
+		const activities = (await listEarlyYearsActivities(false)).filter((a) => a.category === check.game.category);
+		res.json({
+			success: true,
+			game: check.game,
+			ageConfig: check.ageConfig,
+			activities
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to check game availability."
+		});
+	}
+});
 serverApp.post("/api/early-years/activity/complete", authenticateToken, async (req, res) => {
 	try {
 		const targetUserId = String(req.body?.userId || req.user?.id || "");
@@ -47924,6 +48480,59 @@ serverApp.delete("/api/early-years/admin/activities/:id", authenticateToken, asy
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Failed to delete activity."
+		});
+	}
+});
+serverApp.get("/api/early-years/admin/games", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const games = await listAdminGameRegistry();
+		const auditLogs = await listEarlyYearsConfigAuditLogs(50);
+		res.json({
+			success: true,
+			games,
+			auditLogs
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Early Years game registry."
+		});
+	}
+});
+serverApp.post("/api/early-years/admin/games/:id", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const updated = await updateAdminGameRegistry(String(req.user.id), String(req.params.id), req.body || {});
+		if (!updated) {
+			res.status(404).json({
+				success: false,
+				error: "Game not found."
+			});
+			return;
+		}
+		const auditLogs = await listEarlyYearsConfigAuditLogs(50);
+		res.json({
+			success: true,
+			game: updated,
+			auditLogs
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to update game configuration."
 		});
 	}
 });

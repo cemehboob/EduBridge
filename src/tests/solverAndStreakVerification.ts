@@ -5212,6 +5212,63 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: EduBridge Early Years – Tiny Touch & Learn (10 categories, Level A/B, age 3-5 config, preserved cohorts & portals) verified.');
   }
 
+  // Test 133: Database-Driven Admin Game Controls, Age-Specific Toggle, Audit Log & Centralized Backend Enforcement
+  console.log('\nTest 133: Verifying Database-Driven Early Years Game Registry, Global/Age Enable-Disable, Audit Log & Backend Enforcement...');
+  let test133Ok = false;
+  try {
+    const eyService = await import('../../server/earlyYearsService');
+    const serverSrc133 = fs.readFileSync(path.join(process.cwd(), 'server/app.ts'), 'utf-8');
+    const adminEySrc133 = fs.readFileSync(path.join(process.cwd(), 'src/components/earlyYears/AdminEarlyYearsPanel.tsx'), 'utf-8');
+    const eyDashSrc133 = fs.readFileSync(path.join(process.cwd(), 'src/components/earlyYears/EarlyYearsDashboard.tsx'), 'utf-8');
+
+    const registry = await eyService.listAdminGameRegistry();
+    const hasCore5 =
+      registry.some((g) => g.gameCode === 'MATCH_LEARN') &&
+      registry.some((g) => g.gameCode === 'NUMBER_FUN') &&
+      registry.some((g) => g.gameCode === 'COLOUR_SHAPES') &&
+      registry.some((g) => g.gameCode === 'ANIMAL_EXPLORER') &&
+      registry.some((g) => g.gameCode === 'FEELINGS_EMOTIONS');
+
+    // Test global disable -> backend blocks -> re-enable -> backend allows
+    await eyService.updateAdminGameRegistry('test_admin', 'MATCH_LEARN', { globalEnabled: false });
+    const blockedCheck = await eyService.checkGameAvailability('test_student_ey', 'MATCH_LEARN');
+    await eyService.updateAdminGameRegistry('test_admin', 'MATCH_LEARN', { globalEnabled: true });
+    const allowedCheck = await eyService.checkGameAvailability('test_student_ey', 'MATCH_LEARN');
+
+    // Test age-specific disable for level_a (Ages 3-4) while level_b (Ages 4-5) remains enabled
+    await eyService.updateAdminGameRegistry('test_admin', 'ANIMAL_EXPLORER', { ageGroupId: 'level_a', ageEnabled: false });
+    const afterAgeDisable = await eyService.listAdminGameRegistry();
+    const animalGame = afterAgeDisable.find((g) => g.gameCode === 'ANIMAL_EXPLORER');
+    await eyService.updateAdminGameRegistry('test_admin', 'ANIMAL_EXPLORER', { ageGroupId: 'level_a', ageEnabled: true });
+
+    const auditLogs = await eyService.listEarlyYearsConfigAuditLogs(20);
+    const hasAuditTrail =
+      auditLogs.some((a) => a.gameCode === 'MATCH_LEARN' && a.action === 'DISABLE_GAME_GLOBAL') &&
+      auditLogs.some((a) => a.gameCode === 'ANIMAL_EXPLORER' && a.action === 'DISABLE_GAME_FOR_AGE');
+
+    test133Ok =
+      registry.length === 10 &&
+      hasCore5 &&
+      blockedCheck.available === false &&
+      allowedCheck.available === true &&
+      animalGame?.ageConfigs.level_a.enabled === false &&
+      animalGame?.ageConfigs.level_b.enabled === true &&
+      hasAuditTrail &&
+      serverSrc133.includes('/api/early-years/games/:gameCode') &&
+      serverSrc133.includes('/api/early-years/admin/games/:id') &&
+      adminEySrc133.includes('Game Management') &&
+      eyDashSrc133.includes('eyGame');
+  } catch (err: any) {
+    console.error('Test 133 error:', err?.message || err);
+  }
+
+  if (!test133Ok) {
+    console.error('FAIL: Test 133 Database-Driven Game Controls verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Database-driven Game Registry (10 games), global & age-specific enable/disable, audit history & backend 403 enforcement verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -5228,7 +5285,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 132 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 133 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

@@ -24,14 +24,17 @@ Implemented in `src/components/earlyYears/EarlyYearsGameEngine.tsx` and seeded i
 - **Child Safety & Privacy:** Zero ads, zero public chat, zero external links, zero leaderboards, zero loss-based streaks, Parent Gate (`4 + 3`), configurable break reminders, and server-side daily XP cap (`maxDailyXpCap`) to prevent click-farming.
 
 ## 4. Database Schema & API Endpoints (`server/earlyYearsService.ts`, `server/app.ts`)
-- **Tables (PostgreSQL & MySQL):** `ey_config`, `ey_activities`, `ey_child_settings`, `ey_progress`, `ey_rewards`.
+- **Tables (PostgreSQL & MySQL):** `ey_config`, `ey_games` (central game registry), `ey_game_age_configs` (age-specific enable/disable for `level_a` 3–4 and `level_b` 4–5), `ey_config_audit_logs`, `ey_activities`, `ey_child_settings`, `ey_progress`, `ey_rewards`.
+- **Centralized Availability Enforcement:** `checkGameAvailability()` & `getAvailableGamesForStudent()` validate authenticated student identity, age eligibility, `global_enabled`, `publication_status`, optional `start_date`/`end_date`, and `ey_game_age_configs.enabled`. Disabled games are hidden from the Student Dashboard and rejected with HTTP `403` on direct URLs (`?eyGame=`) and API calls.
 - **Endpoints:**
   - `GET /api/early-years/eligibility`
   - `GET /api/early-years/dashboard`
+  - `GET /api/early-years/games` & `GET /api/early-years/games/:gameCode`
   - `POST /api/early-years/activity/complete`
   - `POST /api/early-years/sync`
   - `GET /api/early-years/parent/overview`
   - `POST /api/early-years/parent/settings`
+  - `GET /api/early-years/admin/games` & `POST /api/early-years/admin/games/:id`
   - `GET /api/early-years/admin/config` & `POST /api/early-years/admin/config`
   - `POST /api/early-years/admin/activities` & `DELETE /api/early-years/admin/activities/:id`
 

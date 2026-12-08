@@ -64,6 +64,7 @@ import { ActivityBoardView } from './ActivityBoardView';
 import { ELearningHub } from '../elearning/ELearningHub';
 import { DailyLearningMenuWidget } from './DailyLearningMenuWidget';
 import { EarlyYearsDashboard } from '../earlyYears/EarlyYearsDashboard';
+import { calculateAge } from '../../utils/userProfile';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
@@ -150,8 +151,15 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
   // First screen after login is always the comprehensive Activity Board & History Dashboard
   const defaultTab: StudentTab = 'dashboard';
+  const studentAge = profile.dateOfBirth ? calculateAge(profile.dateOfBirth) : null;
+  const hasEyGameParam = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('eyGame');
   
   const [internalTab, setInternalTab] = useState<StudentTab>(defaultTab);
+  useEffect(() => {
+    if (propActiveTab === undefined && (hasEyGameParam || (studentAge !== null && studentAge >= 3 && studentAge <= 5))) {
+      setInternalTab('early_years');
+    }
+  }, [hasEyGameParam, studentAge]);
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalTab;
   const setActiveTab = (tab: StudentTab) => {
     setInternalTab(tab);

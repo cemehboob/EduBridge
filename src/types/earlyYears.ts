@@ -10,7 +10,65 @@ export type EarlyYearsCategoryId =
   | 'story_time'
   | 'nature_explorer';
 
+export type EarlyYearsGameCode =
+  | 'MATCH_LEARN'
+  | 'NUMBER_FUN'
+  | 'COLOUR_SHAPES'
+  | 'ANIMAL_EXPLORER'
+  | 'FEELINGS_EMOTIONS'
+  | 'MEMORY_GAMES'
+  | 'SOUNDS_WORDS'
+  | 'PATTERNS_LOGIC'
+  | 'STORY_TIME'
+  | 'NATURE_EXPLORER';
+
 export type EarlyYearsLevel = 'level_a' | 'level_b';
+
+export interface EarlyYearsGameAgeConfig {
+  id: string;
+  gameId: string;
+  ageGroupId: EarlyYearsLevel;
+  enabled: boolean;
+  minimumAge: number;
+  maximumAge: number;
+  difficultyLevel: 1 | 2 | 3;
+  audioEnabled: boolean;
+  rewardsEnabled: boolean;
+  displayOrder: number;
+  updatedAt?: string;
+}
+
+export interface EarlyYearsGameRegistryItem {
+  id: string;
+  gameCode: EarlyYearsGameCode;
+  gameName: string;
+  description: string;
+  icon: string;
+  category: EarlyYearsCategoryId;
+  globalEnabled: boolean;
+  publicationStatus: 'published' | 'draft';
+  displayOrder: number;
+  startDate?: string | null;
+  endDate?: string | null;
+  notes?: string | null;
+  ageConfigs: {
+    level_a: EarlyYearsGameAgeConfig;
+    level_b: EarlyYearsGameAgeConfig;
+  };
+  updatedAt?: string;
+}
+
+export interface EarlyYearsConfigAuditLog {
+  id: string;
+  administratorId: string;
+  gameId: string;
+  gameCode: string;
+  ageGroupId?: string | null;
+  action: string;
+  previousValue: string;
+  newValue: string;
+  createdAt: string;
+}
 
 export type EarlyYearsInteractionType =
   | 'tap_choice'
@@ -151,6 +209,7 @@ export interface EarlyYearsDashboardData {
   config: EarlyYearsConfig;
   eligibility: EarlyYearsEligibility;
   settings: EarlyYearsChildSettings;
+  availableGames?: EarlyYearsGameRegistryItem[];
   activities: EarlyYearsActivity[];
   completedActivityIds: string[];
   recommendedActivityId: string | null;

@@ -9,13 +9,17 @@ import {
   CheckCircle2,
   Clock,
   WifiOff,
-  ShieldCheck
+  ShieldCheck,
+  Home,
+  Award,
+  Gamepad2
 } from 'lucide-react';
 import { EARLY_YEARS_CATEGORIES, SEED_EARLY_YEARS_ACTIVITIES } from '../../data/earlyYearsActivitiesData';
 import type {
   EarlyYearsActivity,
   EarlyYearsCategoryId,
   EarlyYearsDashboardData,
+  EarlyYearsGameRegistryItem,
   EarlyYearsLevel,
   EarlyYearsRewardItem
 } from '../../types/earlyYears';
@@ -44,9 +48,11 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
   onXpSynced
 }) => {
   const [dashboard, setDashboard] = useState<EarlyYearsDashboardData | null>(null);
+  const [eyView, setEyView] = useState<'home' | 'activities' | 'rewards'>('home');
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<EarlyYearsCategoryId | 'all'>('all');
   const [activeActivity, setActiveActivity] = useState<EarlyYearsActivity | null>(null);
+  const [directUrlError, setDirectUrlError] = useState<string | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [showBreakReminder, setShowBreakReminder] = useState(false);
@@ -92,6 +98,26 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
           musicEnabled: data.settings?.musicEnabled ?? false,
           volume: data.settings?.volume ?? 0.85
         });
+
+        // Validate direct URL access (?eyGame=MATCH_LEARN) against centralized backend availability
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          const eyGameParam = params.get('eyGame');
+          if (eyGameParam) {
+            const gRes = await fetch(
+              `/api/early-years/games/${encodeURIComponent(eyGameParam)}?userId=${encodeURIComponent(userId)}`,
+              { headers: authHeaders(), cache: 'no-store' }
+            );
+            const gData = await gRes.json();
+            if (!gRes.ok || !gData.success) {
+              setDirectUrlError(gData.error || 'This game is currently unavailable.');
+              setActiveActivity(null);
+            } else if (Array.isArray(gData.activities) && gData.activities[0]) {
+              setDirectUrlError(null);
+              setActiveActivity(gData.activities[0]);
+            }
+          }
+        }
       } else {
         throw new Error(data.error || 'Failed');
       }
@@ -101,7 +127,6 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
         setDashboard(cached);
         setOfflineMode(true);
       } else {
-        // Safe local fallback if offline before first load
         setDashboard({
           config: {
             id: 'default',
@@ -138,6 +163,7 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
             teacherRecommendedCategories: [],
             updatedAt: new Date().toISOString()
           },
+          availableGames: [],
           activities: SEED_EARLY_YEARS_ACTIVITIES,
           completedActivityIds: [],
           recommendedActivityId: SEED_EARLY_YEARS_ACTIVITIES[0].id,
@@ -161,7 +187,6 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
     };
   }, [userId]);
 
-  // Gentle screen-time break reminder timer
   useEffect(() => {
     const mins = dashboard?.settings?.breakReminderMinutes || 15;
     const timer = setTimeout(() => {
@@ -183,6 +208,32 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
     const next = !musicEnabled;
     setMusicEnabled(next);
     earlyYearsAudio.configure({ audioEnabled, musicEnabled: next });
+  };
+
+  const handleLaunchGame = async (game: EarlyYearsGameRegistryItem) => {
+    earlyYearsAudio.playGentleTap();
+    setDirectUrlError(null);
+    try {
+      const res = await fetch(
+        `/api/early-years/games/${encodeURIComponent(game.gameCode)}?userId=${encodeURIComponent(userId)}`,
+        { headers: authHeaders(), cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setDirectUrlError(data.error || `${game.gameName} is currently disabled.`);
+        fetchDashboard();
+        return;
+      }
+      if (Array.isArray(data.activities) && data.activities[0]) {
+        setActiveActivity(data.activities[0]);
+      } else {
+        const fallbackAct = (dashboard?.activities || []).find((a) => a.category === game.category);
+        if (fallbackAct) setActiveActivity(fallbackAct);
+      }
+    } catch {
+      const fallbackAct = (dashboard?.activities || []).find((a) => a.category === game.category);
+      if (fallbackAct) setActiveActivity(fallbackAct);
+    }
   };
 
   const handleCompleteActivity = async (stats: {
@@ -249,6 +300,7 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
     );
   }
 
+  const availableGames = dashboard?.availableGames || [];
   const activities = dashboard?.activities || [];
   const completedSet = new Set(dashboard?.completedActivityIds || []);
   const recommendedAct = activities.find((a) => a.id === dashboard?.recommendedActivityId) || activities[0];
@@ -258,7 +310,61 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
 
   return (
     <div className="space-y-6 pb-8">
-      {/* Gentle Break Reminder Banner */}
+      {/* Dedicated Early Years Navigation Bar */}
+      <div className="bg-white border-2 border-amber-200 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setEyView('home')}
+            className={`min-h-[48px] px-4 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer ${
+              eyView === 'home' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-900'
+            }`}
+          >
+            <Home className="w-4 h-4" />
+            <span>Tiny Touch &amp; Learn</span>
+          </button>
+          <button
+            onClick={() => setEyView('activities')}
+            className={`min-h-[48px] px-4 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer ${
+              eyView === 'activities' ? 'bg-sky-500 text-white' : 'bg-sky-50 text-sky-900'
+            }`}
+          >
+            <Gamepad2 className="w-4 h-4" />
+            <span>My Activities</span>
+          </button>
+          <button
+            onClick={() => setEyView('rewards')}
+            className={`min-h-[48px] px-4 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer ${
+              eyView === 'rewards' ? 'bg-violet-600 text-white' : 'bg-violet-50 text-violet-900'
+            }`}
+          >
+            <Award className="w-4 h-4" />
+            <span>My Rewards ({dashboard?.rewards.length ?? 0})</span>
+          </button>
+        </div>
+
+        {onOpenParentPortal && (
+          <button
+            onClick={() => {
+              setGateAnswer('');
+              setParentGateOpen(true);
+            }}
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+          >
+            <Lock className="w-4 h-4" />
+            <span>Parent Settings</span>
+          </button>
+        )}
+      </div>
+
+      {directUrlError && (
+        <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <p className="text-sm font-extrabold text-amber-950">{directUrlError}</p>
+          <button onClick={() => setDirectUrlError(null)} className="text-xs font-black text-amber-800 underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {showBreakReminder && (
         <div className="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -318,31 +424,16 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
               <Music className="w-5 h-5" />
               <span className="text-xs sm:text-sm">Music</span>
             </button>
-
-            {onOpenParentPortal && (
-              <button
-                onClick={() => {
-                  setGateAnswer('');
-                  setParentGateOpen(true);
-                }}
-                aria-label="Parent Settings Gate"
-                className="min-h-[64px] min-w-[64px] px-4 rounded-2xl bg-white/90 border-2 border-slate-300 text-slate-700 font-black flex items-center gap-1.5 cursor-pointer"
-              >
-                <Lock className="w-5 h-5" />
-                <span className="text-xs sm:text-sm">Parents</span>
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Developmental Level & Recommended Next Activity */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white/85 rounded-2xl p-4 border-2 border-white">
           <div>
             <span className="text-xs font-black uppercase tracking-wider text-violet-700 block">
-              {currentLevelLabel === 'level_a' ? 'Level A • Early Explorers (Ages 3–4)' : 'Level B • Little Discoverers (Ages 4–5)'}
+              {currentLevelLabel === 'level_a' ? 'Early Years Level 1 • Ages 3–4' : 'Early Years Level 2 • Ages 4–5'}
             </span>
             <p className="text-sm font-bold text-slate-700">
-              {completedSet.size} of {activities.length} fun games explored!
+              {completedSet.size} of {activities.length} fun activities explored!
             </p>
           </div>
           {recommendedAct && (
@@ -360,100 +451,115 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
         </div>
       </div>
 
-      {/* Sticker & Trophy Shelf */}
-      {dashboard && dashboard.rewards.length > 0 && (
-        <div className="bg-white border-2 border-violet-200 rounded-3xl p-4 sm:p-5">
-          <h3 className="text-sm font-black uppercase tracking-wider text-violet-700 mb-3">
-            My Sticker &amp; Animal Shelf ({dashboard.rewards.length})
+      {/* My Rewards Tab */}
+      {eyView === 'rewards' && (
+        <div className="bg-white border-2 border-violet-200 rounded-3xl p-6 space-y-4">
+          <h3 className="text-lg font-black text-violet-950">
+            My Sticker &amp; Animal Shelf ({dashboard?.rewards.length ?? 0})
           </h3>
-          <div className="flex flex-wrap gap-3">
-            {dashboard.rewards.map((rew) => (
-              <div
-                key={rew.id}
-                className="flex items-center gap-2 bg-violet-50 border border-violet-200 rounded-2xl px-3.5 py-2"
-              >
-                <span className="text-2xl">{rew.rewardEmoji}</span>
-                <span className="text-xs font-extrabold text-violet-950">{rew.rewardName}</span>
-              </div>
-            ))}
-          </div>
+          {(!dashboard || dashboard.rewards.length === 0) ? (
+            <p className="text-sm font-bold text-slate-500">Play any game to earn your first sticker!</p>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {dashboard.rewards.map((rew) => (
+                <div key={rew.id} className="flex items-center gap-2 bg-violet-50 border border-violet-200 rounded-2xl px-4 py-3">
+                  <span className="text-3xl">{rew.rewardEmoji}</span>
+                  <span className="text-sm font-extrabold text-violet-950">{rew.rewardName}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* 10 Category Big Touch Cards */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-black text-slate-900">Choose a Fun Game World</h3>
-          {selectedCategory !== 'all' && (
-            <button
-              onClick={() => setSelectedCategory('all')}
-              className="min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black cursor-pointer"
-            >
-              Show All 10 Worlds
-            </button>
+      {/* Home View: Dynamic Database-Driven Game Cards */}
+      {eyView === 'home' && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-black text-slate-900">Choose a Fun Game</h3>
+          {availableGames.length === 0 ? (
+            <div className="bg-amber-50 border-2 border-amber-200 rounded-3xl p-8 text-center">
+              <EarlyYearsMascot mood="idle" size="md" message="No Early Years games are open right now. Please check back later!" />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {availableGames.map((game) => {
+                const catMeta = EARLY_YEARS_CATEGORIES.find((c) => c.id === game.category);
+                return (
+                  <button
+                    key={game.id}
+                    onClick={() => handleLaunchGame(game)}
+                    className={`min-h-[132px] p-5 rounded-3xl border-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-3 bg-white ${
+                      catMeta?.border || 'border-amber-300'
+                    } hover:scale-102 shadow-xs`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-5xl">{game.icon}</span>
+                      <div>
+                        <span className="text-[11px] font-black uppercase tracking-wider text-violet-700 block">
+                          {currentLevelLabel === 'level_a' ? 'Ages 3–4' : 'Ages 4–5'}
+                        </span>
+                        <h4 className="text-xl font-black text-slate-900">{game.gameName}</h4>
+                      </div>
+                    </div>
+                    <p className="text-xs font-bold text-slate-600">{game.description}</p>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
+      )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {EARLY_YEARS_CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat.id;
-            return (
+      {/* My Activities View */}
+      {eyView === 'activities' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-black text-slate-900">Available Learning Activities</h3>
+            {selectedCategory !== 'all' && (
               <button
-                key={cat.id}
-                onClick={() => {
-                  earlyYearsAudio.playGentleTap();
-                  earlyYearsAudio.speak(cat.title);
-                  setSelectedCategory(isSelected ? 'all' : cat.id);
-                }}
-                className={`min-h-[96px] p-3 rounded-3xl border-4 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  isSelected
-                    ? `bg-gradient-to-br ${cat.gradient} text-white border-slate-900 scale-102 shadow-md`
-                    : `bg-white ${cat.border} hover:scale-102 text-slate-900 shadow-2xs`
-                }`}
+                onClick={() => setSelectedCategory('all')}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black cursor-pointer"
               >
-                <span className="text-4xl">{cat.emoji}</span>
-                <span className="text-sm font-black text-center leading-tight">{cat.title}</span>
+                Show All
               </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Activity Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredActivities.map((act) => {
-          const catMeta = EARLY_YEARS_CATEGORIES.find((c) => c.id === act.category);
-          const isDone = completedSet.has(act.id);
-          return (
-            <button
-              key={act.id}
-              onClick={() => {
-                earlyYearsAudio.playGentleTap();
-                setActiveActivity(act);
-              }}
-              className={`min-h-[120px] text-left p-5 rounded-3xl border-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                isDone
-                  ? 'bg-emerald-50/70 border-emerald-300 hover:border-emerald-400'
-                  : 'bg-white border-sky-200 hover:border-sky-400 shadow-xs'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-4xl">{catMeta?.emoji || '🌟'}</span>
-                  <div>
-                    <span className="text-[11px] font-black uppercase tracking-wider text-sky-700 block">
-                      {catMeta?.title} • {act.level === 'level_a' ? 'Ages 3–4' : 'Ages 4–5'}
-                    </span>
-                    <h4 className="text-lg font-black text-slate-900 leading-snug">{act.title}</h4>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredActivities.map((act) => {
+              const catMeta = EARLY_YEARS_CATEGORIES.find((c) => c.id === act.category);
+              const isDone = completedSet.has(act.id);
+              return (
+                <button
+                  key={act.id}
+                  onClick={() => {
+                    earlyYearsAudio.playGentleTap();
+                    setActiveActivity(act);
+                  }}
+                  className={`min-h-[120px] text-left p-5 rounded-3xl border-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                    isDone
+                      ? 'bg-emerald-50/70 border-emerald-300 hover:border-emerald-400'
+                      : 'bg-white border-sky-200 hover:border-sky-400 shadow-xs'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="text-4xl">{catMeta?.emoji || '🌟'}</span>
+                      <div>
+                        <span className="text-[11px] font-black uppercase tracking-wider text-sky-700 block">
+                          {catMeta?.title} • {act.level === 'level_a' ? 'Ages 3–4' : 'Ages 4–5'}
+                        </span>
+                        <h4 className="text-lg font-black text-slate-900 leading-snug">{act.title}</h4>
+                      </div>
+                    </div>
+                    {isDone && <CheckCircle2 className="w-7 h-7 text-emerald-500 shrink-0" />}
                   </div>
-                </div>
-                {isDone && <CheckCircle2 className="w-7 h-7 text-emerald-500 shrink-0" />}
-              </div>
-              <p className="text-xs font-bold text-slate-600">{act.description}</p>
-            </button>
-          );
-        })}
-      </div>
+                  <p className="text-xs font-bold text-slate-600">{act.description}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Simple Parent Gate Modal */}
       {parentGateOpen && onOpenParentPortal && (
