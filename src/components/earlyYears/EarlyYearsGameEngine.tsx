@@ -327,7 +327,34 @@ export const EarlyYearsGameEngine: React.FC<EarlyYearsGameEngineProps> = ({
   const activeStoryPage = storyPages[storyPageIdx];
 
   return (
-    <div className="bg-gradient-to-br from-sky-50 via-white to-amber-50 border-4 border-sky-200 rounded-3xl p-4 sm:p-8 space-y-6 shadow-sm">
+    <div className="relative overflow-hidden bg-gradient-to-br from-sky-50 via-white to-amber-50 border-4 border-sky-200 rounded-3xl p-4 sm:p-8 space-y-6 shadow-sm">
+      {/* Frameless Flying Bridgie across the whole game frame */}
+      <div
+        className="absolute z-20 transition-all duration-700 ease-in-out"
+        style={{
+          left: ['3%', '82%', '4%', '84%', '6%', '80%'][owlPerch % 6],
+          top: ['84px', '84px', '44%', '46%', '76%', '74%'][owlPerch % 6]
+        }}
+      >
+        <EarlyYearsMascot
+          mood={mascotMood}
+          reducedMotion={settings.reducedMotion}
+          size="md"
+          isFlying={owlFlying}
+          onTapOwl={() => {
+            setOwlFlying(true);
+            setOwlPerch((p) => (p + 1) % 6);
+            earlyYearsAudio.playWingFlutter();
+            const lines = [
+              'Wheee! Look at me fly!',
+              'Hoo-hoo! Let us play together!',
+              'Flap, flap! Over here now!'
+            ];
+            earlyYearsAudio.speak(lines[(owlPerch + 1) % lines.length]);
+            setTimeout(() => setOwlFlying(false), 700);
+          }}
+        />
+      </div>
       {/* Top Bar: Large Touch Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
@@ -372,40 +399,8 @@ export const EarlyYearsGameEngine: React.FC<EarlyYearsGameEngineProps> = ({
         </button>
       </div>
 
-      {/* Mascot Bounded Perch Stage & Prompt (Always stays inside game frame) */}
-      <div className="flex flex-col items-center text-center space-y-4">
-        <div className="relative w-full min-h-[120px] rounded-2xl bg-white/60 border-2 border-dashed border-sky-200 px-3 py-2 overflow-hidden">
-          <div
-            className="absolute transition-all duration-700 ease-in-out"
-            style={{
-              left: ['4%', '66%', '18%', '52%'][owlPerch % 4],
-              top: ['10px', '8px', '22px', '16px'][owlPerch % 4]
-            }}
-          >
-            <EarlyYearsMascot
-              mood={mascotMood}
-              reducedMotion={settings.reducedMotion}
-              size="md"
-              isFlying={owlFlying}
-              onTapOwl={() => {
-                setOwlFlying(true);
-                setOwlPerch((p) => (p + 1) % 4);
-                earlyYearsAudio.playWingFlutter();
-                const lines = [
-                  'Wheee! Look at me fly!',
-                  'Hoo-hoo! Let us play together!',
-                  'Flap, flap! New perch!'
-                ];
-                earlyYearsAudio.speak(lines[(owlPerch + 1) % lines.length]);
-                setTimeout(() => setOwlFlying(false), 700);
-              }}
-            />
-          </div>
-          <span className="absolute right-3 bottom-1.5 text-[11px] font-bold text-sky-700/75 select-none">
-            Tap Bridgie to fly!
-          </span>
-        </div>
-
+      {/* Prompt */}
+      <div className="flex flex-col items-center text-center space-y-4 pt-4">
         <div className="bg-white/95 border-2 border-violet-200 rounded-2xl px-5 py-3 shadow-xs max-w-xl">
           <p className="text-base sm:text-lg font-extrabold text-violet-950 leading-snug">
             {feedback ? feedback.text : currentRound.prompt}

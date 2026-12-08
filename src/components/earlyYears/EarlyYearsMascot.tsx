@@ -131,9 +131,9 @@ export const EarlyYearsMascot: React.FC<EarlyYearsMascotProps> = ({
         <button
           type="button"
           onClick={onTapOwl}
-          title="Tap Bridgie to make him fly to another perch!"
-          aria-label="Tap Bridgie the Owl to make him fly to another perch"
-          className="min-h-[64px] min-w-[64px] rounded-2xl focus:outline-none focus:ring-4 focus:ring-violet-300 cursor-pointer active:scale-95 transition-transform"
+          title="Tap Bridgie to make him fly!"
+          aria-label="Tap Bridgie the Owl to make him fly"
+          className="min-h-[64px] min-w-[64px] bg-transparent border-0 p-0 focus:outline-none cursor-pointer active:scale-95 transition-transform"
         >
           {owlSvg}
         </button>
