@@ -61,6 +61,16 @@ import {
   getBackupAndRestoreHistory,
   validateAndRestoreBackup
 } from './backupRestoreService';
+import {
+  ensureDevelopmentalFrameworkTables,
+  getCohortConfigs,
+  evaluateContentEligibility,
+  evaluateAdaptiveDifficultyProgression,
+  buildAgeAdaptiveAiInstructions,
+  updateCohortConfig,
+  getFrameworkOverview,
+  normalizeCohortId
+} from './developmentalFrameworkService';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
 let dbInitialized = false;
@@ -77,6 +87,7 @@ export async function ensureDbInitialized(): Promise<void> {
       await ensureVirtualAssistantTables();
       await ensureAiVideoTables();
       await ensureDailyLearningTables();
+      await ensureDevelopmentalFrameworkTables();
       dbInitialized = true;
     } catch (err: any) {
       console.warn('[EduBridge DB Init Note]', err.message);
@@ -2017,7 +2028,7 @@ serverApp.get('/api/admin/smtp/logs', authenticateToken, requireAdmin, async (_r
 // STANDARD & PRACTICE TESTS ENDPOINTS (PRISMA POSTGRES DB)
 // ==========================================
 
-serverApp.get('/api/tests', async (req: Request, res: Response) => {
+serverApp.get('/api/tests', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const filter = {
       testStandard: req.query.testStandard as string | undefined,
@@ -2028,18 +2039,76 @@ serverApp.get('/api/tests', async (req: Request, res: Response) => {
       limit: req.query.limit ? Math.min(Math.max(parseInt(String(req.query.limit), 10) || 100, 1), 200) : 100
     };
     const items = await DbStorage.getStandardTests(filter);
+    const reqCohort = req.user?.role === 'student'
+      ? normalizeCohortId(req.user.cohort)
+      : req.query.cohort
+      ? normalizeCohortId(String(req.query.cohort))
+      : null;
+
+    if (reqCohort) {
+      const eligibleItems = [];
+      for (const t of items) {
+        const dec = await evaluateContentEligibility(
+          { userId: req.user?.id, cohort: reqCohort },
+          {
+            id: t.id,
+            title: t.title,
+            targetCohort: t.ageCohort,
+            minAge: t.minAge,
+            maxAge: t.maxAge,
+            difficulty: t.difficulty,
+            testStandard: t.testStandard || t.exam,
+            category: t.category,
+            subject: t.subject
+          }
+        );
+        if (dec.eligible) eligibleItems.push(t);
+      }
+      res.json({ success: true, items: eligibleItems, total: eligibleItems.length });
+      return;
+    }
     res.json({ success: true, items, total: items.length });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message || 'Failed to fetch tests' });
   }
 });
 
-serverApp.get('/api/tests/:id', async (req: Request, res: Response) => {
+serverApp.get('/api/tests/:id', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const test = await DbStorage.getStandardTestById(req.params.id);
     if (!test) {
       res.status(404).json({ success: false, error: 'Test not found' });
       return;
+    }
+    const reqCohort = req.user?.role === 'student'
+      ? normalizeCohortId(req.user.cohort)
+      : req.query.cohort
+      ? normalizeCohortId(String(req.query.cohort))
+      : null;
+    if (reqCohort) {
+      const dec = await evaluateContentEligibility(
+        { userId: req.user?.id, cohort: reqCohort },
+        {
+          id: test.id,
+          title: test.title,
+          targetCohort: test.ageCohort,
+          minAge: test.minAge,
+          maxAge: test.maxAge,
+          difficulty: test.difficulty,
+          testStandard: test.testStandard || test.exam,
+          category: test.category,
+          subject: test.subject
+        }
+      );
+      if (!dec.eligible) {
+        res.status(403).json({
+          success: false,
+          restricted: true,
+          error: dec.reason,
+          alternativeSuggestion: dec.alternativeSuggestion || null
+        });
+        return;
+      }
     }
     res.json({ success: true, test });
   } catch (err: any) {
@@ -5168,6 +5237,73 @@ serverApp.get('/api/admin/system/resources', authenticateToken, requireAdmin, as
       externalMb: Number((m.external / (1024 * 1024)).toFixed(2))
     }
   });
+});
+
+// ============================================================================
+// DEVELOPMENTAL SUITABILITY FRAMEWORK & ADMIN GOVERNANCE APIs
+// ============================================================================
+
+serverApp.get('/api/framework/configs', async (_req: Request, res: Response) => {
+  try {
+    const configs = await getCohortConfigs();
+    res.json({ success: true, configs });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load developmental configs.' });
+  }
+});
+
+serverApp.post('/api/framework/eligibility-check', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    const cohort = req.user?.role === 'student'
+      ? normalizeCohortId(req.user.cohort)
+      : normalizeCohortId(body.cohort || 'academy', body.actualAge);
+    const decision = await evaluateContentEligibility(
+      { userId: req.user?.id, cohort, actualAge: body.actualAge ?? null, ability: body.ability, gradeLevel: body.gradeLevel },
+      body.content || {}
+    );
+    res.json({ success: true, decision });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Eligibility check failed.' });
+  }
+});
+
+serverApp.post('/api/framework/progression', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    const cohort = normalizeCohortId(body.cohort || req.user?.cohort || 'academy');
+    const configs = await getCohortConfigs();
+    const cfg = configs.find(c => c.id === cohort);
+    const result = evaluateAdaptiveDifficultyProgression(
+      Array.isArray(body.recentScoresPct) ? body.recentScoresPct.map(Number) : [],
+      body.currentDifficulty || 'Beginner',
+      cfg?.maxAllowedDifficulty || 'Advanced',
+      cfg?.progressionMinStreak || 3,
+      cfg?.progressionMinScorePct || 80
+    );
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Progression evaluation failed.' });
+  }
+});
+
+serverApp.get('/api/admin/framework/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const overview = await getFrameworkOverview();
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load framework overview.' });
+  }
+});
+
+serverApp.put('/api/admin/framework/cohorts/:id', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const id = normalizeCohortId(String(req.params.id));
+    const updated = await updateCohortConfig(id, req.body || {}, String(req.user?.name || 'Admin'));
+    res.json({ success: true, config: updated });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update developmental config.' });
+  }
 });
 
 // Global Express error handler: prevent any route error from crashing the serverless worker

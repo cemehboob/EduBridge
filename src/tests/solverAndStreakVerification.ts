@@ -5007,6 +5007,74 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Per-assessment uniqueness across 300 Mock & 200 Practice tests, normalized MCQ fingerprinting, cross-assessment reuse & Dry-Run cleanup SQL verified.');
   }
 
+  // Test 129: Age-Based Adaptive Learning & Developmental Suitability Framework (All 5 Preserved Cohorts)
+  console.log('\nTest 129: Verifying Centralized Developmental Suitability Framework (5 Cohorts, Backend Eligibility, Progression, AI Adaptivity & Governance)...');
+  let test129Ok = false;
+  try {
+    const dfSvc = await import('../../server/developmentalFrameworkService');
+    await dfSvc.ensureDevelopmentalFrameworkTables();
+    const configs = await dfSvc.getCohortConfigs();
+
+    // 1. Verify all 5 preserved cohorts & boundaries
+    const ids = configs.map(c => c.id);
+    const fiveCohortsOk =
+      configs.length === 5 &&
+      ids.includes('early') &&
+      ids.includes('junior') &&
+      ids.includes('academy') &&
+      ids.includes('pro') &&
+      ids.includes('senior') &&
+      configs.find(c => c.id === 'early')?.minTouchTargetPx === 48 &&
+      configs.find(c => c.id === 'senior')?.defaultSpeechRate === 0.82;
+
+    // 2. Backend developmental protection: Little Explorers blocked from IELTS/PTE/Advanced
+    const earlyBlockedIelts = await dfSvc.evaluateContentEligibility(
+      { cohort: 'early', actualAge: 6 },
+      { testStandard: 'IELTS', difficulty: 'Advanced' }
+    );
+    const earlyAllowedPhonics = await dfSvc.evaluateContentEligibility(
+      { cohort: 'early', actualAge: 6 },
+      { targetCohort: 'early', difficulty: 'Beginner', testStandard: 'Phonics' }
+    );
+
+    // 3. Discrepancy detection (Age 6 claiming university grade)
+    const discrepancy = dfSvc.detectProfileDiscrepancy(6, 'early', 'University Year 1');
+
+    // 4. Evidence-based difficulty progression (1 score >= 80 does NOT promote; 3 consecutive >= 80 promotes)
+    const singleScore = dfSvc.evaluateAdaptiveDifficultyProgression([95], 'Beginner', 'Advanced', 3, 80);
+    const threeScores = dfSvc.evaluateAdaptiveDifficultyProgression([85, 90, 92], 'Beginner', 'Advanced', 3, 80);
+
+    // 5. Junior Scholars 9-11 vs 12-14 AI instruction differentiation
+    const junior911 = dfSvc.buildAgeAdaptiveAiInstructions({ cohort: 'junior', actualAge: 10 });
+    const junior1214 = dfSvc.buildAgeAdaptiveAiInstructions({ cohort: 'junior', actualAge: 13 });
+
+    const sqlFiles129 =
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_developmental_framework_mysql.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_developmental_framework_postgres.sql')) &&
+      fs.existsSync(path.join(process.cwd(), 'database/edubridge_developmental_framework_rollback.sql'));
+
+    test129Ok =
+      fiveCohortsOk &&
+      !earlyBlockedIelts.eligible &&
+      earlyAllowedPhonics.eligible &&
+      discrepancy.flagged &&
+      !singleScore.changed &&
+      threeScores.changed &&
+      threeScores.nextDifficulty === 'Intermediate' &&
+      junior911.includes('Ages 9-11') &&
+      junior1214.includes('Ages 12-14') &&
+      sqlFiles129;
+  } catch (err: any) {
+    console.error('Test 129 error:', err?.message || err);
+  }
+
+  if (!test129Ok) {
+    console.error('FAIL: Test 129 Developmental Suitability Framework verification failed');
+    failures++;
+  } else {
+    console.log('PASS: Developmental Suitability Framework (5 preserved cohorts, backend eligibility, discrepancy detection, progression, Read-to-Me & AI adaptivity) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -5023,7 +5091,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 128 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 129 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

@@ -1342,6 +1342,22 @@ class ApiService {
     restore: async (payload: any): Promise<any> =>
       this.request('/admin/backup/restore', { method: 'POST', body: JSON.stringify(payload) })
   };
+
+  framework = {
+    getConfigs: async (): Promise<any> => this.request('/framework/configs'),
+    checkEligibility: async (payload: any): Promise<any> =>
+      this.request('/framework/eligibility-check', { method: 'POST', body: JSON.stringify(payload) }),
+    evaluateProgression: async (payload: any): Promise<any> =>
+      this.request('/framework/progression', { method: 'POST', body: JSON.stringify(payload) }),
+    admin: {
+      getOverview: async (): Promise<any> => this.request('/admin/framework/overview'),
+      updateCohort: async (id: string, patch: any): Promise<any> =>
+        this.request(`/admin/framework/cohorts/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(patch)
+        })
+    }
+  };
 }
 
 export const apiService = new ApiService();

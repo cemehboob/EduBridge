@@ -67,6 +67,7 @@ import { AIService } from '../../services/aiService';
 import { sound } from '../../utils/audio';
 import { VoicePersonaSelector } from '../common/VoicePersonaSelector';
 import { AudioListeningPlayer } from '../common/AudioListeningPlayer';
+import { ReadToMeBar } from '../common/ReadToMeBar';
 
 interface UniversalLearningArenaProps {
   initialCohort?: AgeCohortId;
@@ -87,6 +88,7 @@ export const UniversalLearningArena: React.FC<UniversalLearningArenaProps> = ({
 
   // 1. Ages 5-8 State
   const [earlySubTab, setEarlySubTab] = useState<'phonics' | 'builder' | 'story' | 'timer'>('phonics');
+  const [juniorSubBand, setJuniorSubBand] = useState<'9-11' | '12-14'>('9-11');
   const [activePhonicsFilter, setActivePhonicsFilter] = useState<'all' | 'vowel' | 'consonant' | 'blend'>('all');
   const [activeBuilderIndex, setActiveBuilderIndex] = useState(0);
   const [builderConstructed, setBuilderConstructed] = useState<string[]>([]);
@@ -358,11 +360,17 @@ export const UniversalLearningArena: React.FC<UniversalLearningArenaProps> = ({
       {/* ========================================================================= */}
       {activeCohort === 'early' && (
         <div className="space-y-6">
-          {/* Sub Navigation */}
+          <ReadToMeBar
+            text="Welcome to Little Explorers! Tap any big colorful button to practice Phonics sounds, build words, or listen to Picture Stories."
+            label="Read to Me · Spoken Guidance"
+            defaultRate={0.9}
+            largeTargets={true}
+          />
+          {/* Sub Navigation (48x48px+ touch targets) */}
           <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
             <button
               onClick={() => { sound.playClick(); setEarlySubTab('phonics'); }}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all shrink-0 ${
+              className={`min-h-[48px] px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all shrink-0 ${
                 earlySubTab === 'phonics' ? 'bg-amber-500 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
@@ -668,6 +676,32 @@ export const UniversalLearningArena: React.FC<UniversalLearningArenaProps> = ({
       {/* ========================================================================= */}
       {activeCohort === 'junior' && (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-50/70 border border-blue-200 rounded-2xl px-4 py-2.5 text-xs">
+            <div>
+              <span className="font-extrabold text-blue-900">Junior Scholars Progression Band:</span>{' '}
+              <span className="text-blue-700">
+                {juniorSubBand === '9-11'
+                  ? 'Ages 9–11 · Foundational algebra, introductory geometry & guided STEM quests'
+                  : 'Ages 12–14 · Multi-step equations, scientific formulas, physics & analytical reasoning'}
+              </span>
+            </div>
+            <div className="inline-flex rounded-xl bg-white p-1 border border-blue-200 font-bold">
+              <button
+                type="button"
+                onClick={() => setJuniorSubBand('9-11')}
+                className={`px-3 py-1 rounded-lg cursor-pointer ${juniorSubBand === '9-11' ? 'bg-blue-600 text-white' : 'text-slate-600'}`}
+              >
+                Ages 9–11
+              </button>
+              <button
+                type="button"
+                onClick={() => setJuniorSubBand('12-14')}
+                className={`px-3 py-1 rounded-lg cursor-pointer ${juniorSubBand === '12-14' ? 'bg-blue-600 text-white' : 'text-slate-600'}`}
+              >
+                Ages 12–14
+              </button>
+            </div>
+          </div>
           <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
             <button
               onClick={() => { sound.playClick(); setJuniorSubTab('science'); }}

@@ -11039,6 +11039,24 @@ var ApiService = class {
 				body: JSON.stringify(payload)
 			})
 		};
+		this.framework = {
+			getConfigs: async () => this.request("/framework/configs"),
+			checkEligibility: async (payload) => this.request("/framework/eligibility-check", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			}),
+			evaluateProgression: async (payload) => this.request("/framework/progression", {
+				method: "POST",
+				body: JSON.stringify(payload)
+			}),
+			admin: {
+				getOverview: async () => this.request("/admin/framework/overview"),
+				updateCohort: async (id, patch) => this.request(`/admin/framework/cohorts/${encodeURIComponent(id)}`, {
+					method: "PUT",
+					body: JSON.stringify(patch)
+				})
+			}
+		};
 		if (typeof sessionStorage !== "undefined") try {
 			this.token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
 		} catch {
@@ -31502,7 +31520,7 @@ function createELearningRouter(deps) {
 * Supports PostgreSQL & MySQL via server/db.ts (with safe in-memory fallback).
 */
 var nowIso$3 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-var uid$4 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+var uid$5 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 var memConfigs = /* @__PURE__ */ new Map();
 var memAssignments = /* @__PURE__ */ new Map();
 var memAttempts = /* @__PURE__ */ new Map();
@@ -32030,7 +32048,7 @@ var QuotaRecoveryService = {
 	recordAudit: async (entry) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$4("qaud"),
+			id: uid$5("qaud"),
 			...entry,
 			createdAt: nowIso$3()
 		};
@@ -32105,7 +32123,7 @@ var QuotaRecoveryService = {
 	recordTransactionIdempotent: async (tx) => {
 		await ensureQuotaRecoveryTables();
 		const record = {
-			id: uid$4("qtx"),
+			id: uid$5("qtx"),
 			...tx,
 			createdAt: nowIso$3()
 		};
@@ -32195,7 +32213,7 @@ var QuotaRecoveryService = {
 		const existing = input.id ? await QuotaRecoveryService.getConfigById(input.id) : null;
 		const ts = nowIso$3();
 		const cfg = {
-			id: existing?.id || input.id || uid$4("qrc"),
+			id: existing?.id || input.id || uid$5("qrc"),
 			name: String(input.name || existing?.name || input.taskTitle || "AI Quota Recovery Task").trim(),
 			enabled: input.enabled !== void 0 ? Boolean(input.enabled) : existing?.enabled ?? true,
 			triggerMode: input.triggerMode === "request" ? "request" : existing?.triggerMode || "auto",
@@ -32526,7 +32544,7 @@ var QuotaRecoveryService = {
 		if (!config) throw new Error("No recovery configuration found.");
 		const ts = nowIso$3();
 		const assignment = {
-			id: uid$4("qasg"),
+			id: uid$5("qasg"),
 			userId: targetUserId,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32631,7 +32649,7 @@ var QuotaRecoveryService = {
 		};
 		const ts = nowIso$3();
 		const assignment = {
-			id: uid$4("qasg"),
+			id: uid$5("qasg"),
 			userId: user.id,
 			configId: config.id,
 			taskSource: config.taskSource,
@@ -32769,7 +32787,7 @@ var QuotaRecoveryService = {
 			attemptsRemaining: Math.max(0, assignment.maxAttemptsSnapshot - assignment.attemptsUsed)
 		};
 		const attempt = {
-			id: uid$4("qatt"),
+			id: uid$5("qatt"),
 			assignmentId: assignment.id,
 			userId: user.id,
 			configId: assignment.configId,
@@ -33632,7 +33650,7 @@ function nowIso$2() {
 function todayAppDate() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function uid$3(prefix) {
+function uid$4(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 function safeJsonParse(raw, fallback) {
@@ -34059,7 +34077,7 @@ async function saveVideoProvider(input) {
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encryptedKey = encryptSecret(input.apiKey);
 	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
 	const record = {
-		id: existing?.id || uid$3("avp"),
+		id: existing?.id || uid$4("avp"),
 		providerCode: code,
 		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
 		apiKeyEncrypted: encryptedKey,
@@ -34163,7 +34181,7 @@ async function saveStorageProvider(input) {
 	if (input.apiSecret !== void 0 && input.apiSecret !== "••••••••") encSecret = encryptSecret(input.apiSecret);
 	const parsedCfg = typeof input.configJson === "string" ? safeJsonParse(input.configJson, existing?.configJson || {}) : input.configJson !== void 0 ? input.configJson : existing?.configJson || {};
 	const record = {
-		id: existing?.id || uid$3("sp"),
+		id: existing?.id || uid$4("sp"),
 		providerCode: code,
 		displayName: String(input.displayName ?? existing?.displayName ?? code).trim(),
 		apiKeyEncrypted: encKey,
@@ -34323,7 +34341,7 @@ async function executeVideoGenerationJob(params) {
 				sawQuotaExhausted = true;
 				lastErrorCode = "QUOTA_EXHAUSTED";
 				await saveUsageLog({
-					id: uid$3("avul_attempt"),
+					id: uid$4("avul_attempt"),
 					userId: params.userId,
 					userName: params.userName,
 					taskId: params.taskId,
@@ -34360,7 +34378,7 @@ async function executeVideoGenerationJob(params) {
 			lastErrorCode = code;
 			if (code === "QUOTA_EXHAUSTED" || code === "RATE_LIMITED") sawQuotaExhausted = true;
 			await saveUsageLog({
-				id: uid$3("avul_attempt"),
+				id: uid$4("avul_attempt"),
 				userId: params.userId,
 				userName: params.userName,
 				taskId: params.taskId,
@@ -34435,7 +34453,7 @@ async function executeVideoGenerationJob(params) {
 async function notifyTeacherOfVideoJob(job) {
 	try {
 		await DbStorage.saveActivity({
-			id: uid$3("act_vid"),
+			id: uid$4("act_vid"),
 			userId: job.userId,
 			userName: job.userName || "Educator",
 			userRole: "teacher",
@@ -34481,7 +34499,7 @@ async function requestAnimatedVideoGeneration(params) {
 		statusCode: 429,
 		error: `Daily animation limit reached (${settings.dailyLimitPerUser} per day). Try again tomorrow.`
 	};
-	const jobId = uid$3("vjob");
+	const jobId = uid$4("vjob");
 	const now = nowIso$2();
 	const initialJob = {
 		id: jobId,
@@ -34564,7 +34582,7 @@ function nowIso$1() {
 function todayUtc() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function uid$2(prefix) {
+function uid$3(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
 }
 function normalizeRole(role) {
@@ -35813,7 +35831,7 @@ async function logAuditEvent(actor, eventType, summary, details) {
 	await ensureVirtualAssistantTables();
 	if (!(await getVirtualAssistantConfig()).loggingEnabled) return;
 	const entry = {
-		id: uid$2("va_aud"),
+		id: uid$3("va_aud"),
 		actorId: actor.id || "system",
 		actorName: actor.name || "System",
 		actorRole: actor.role || "system",
@@ -35907,7 +35925,7 @@ async function reindexKnowledgeBase(actor = {
 }
 async function upsertSupplementaryDocument(input, actor) {
 	await ensureVirtualAssistantTables();
-	const id = input.id || uid$2("doc_custom");
+	const id = input.id || uid$3("doc_custom");
 	const existing = (await listKnowledgeDocuments(true)).find((d) => d.id === id);
 	const version = existing ? existing.version + 1 : 1;
 	const hash = crypto.createHash("sha256").update(input.rawContent).digest("hex");
@@ -36519,11 +36537,11 @@ async function processAssistantChat(params) {
 	const rawMessage = String(params.message || "").trim();
 	const effectiveQuery = params.explainPage ? `Explain this page: ${params.pageContext?.pageTitle || params.pageContext?.moduleName || "Current EduBridge workspace"}` : rawMessage;
 	if (!effectiveQuery) throw new Error("Message cannot be empty.");
-	const convId = params.conversationId || uid$2("vac");
+	const convId = params.conversationId || uid$3("vac");
 	const now = nowIso$1();
 	const shouldLog = Boolean(cfg.loggingEnabled);
 	if (shouldLog) await ensureConversationRecord(convId, params.userId || null, role, effectiveQuery.slice(0, 90), now);
-	const userMsgId = uid$2("vam");
+	const userMsgId = uid$3("vam");
 	if (shouldLog) await saveMessageRecord({
 		id: userMsgId,
 		conversationId: convId,
@@ -36534,7 +36552,7 @@ async function processAssistantChat(params) {
 	});
 	if (PROMPT_INJECTION_PATTERN.test(effectiveQuery)) {
 		const safeReply = `I'm ${cfg.displayName}, your EduBridge assistant. I can only provide verified guidance for your **${role}** permissions and cannot disclose credentials, secrets, or execute privileged changes.`;
-		const botMsgId = uid$2("vam");
+		const botMsgId = uid$3("vam");
 		if (shouldLog) await saveMessageRecord({
 			id: botMsgId,
 			conversationId: convId,
@@ -36666,7 +36684,7 @@ async function processAssistantChat(params) {
 		adminTab: n.adminTab,
 		modal: n.modal
 	}));
-	const botMsgId = uid$2("vam");
+	const botMsgId = uid$3("vam");
 	if (shouldLog) await saveMessageRecord({
 		id: botMsgId,
 		conversationId: convId,
@@ -36793,7 +36811,7 @@ async function getConversationMessages(conversationId, limit = 40, enforceOwnerU
 }
 async function recordUnansweredQuestion(input) {
 	await ensureVirtualAssistantTables();
-	const id = uid$2("vau");
+	const id = uid$3("vau");
 	const now = nowIso$1();
 	const record = {
 		id,
@@ -36832,7 +36850,7 @@ async function recordUnansweredQuestion(input) {
 }
 async function submitAssistantFeedback(input) {
 	await ensureVirtualAssistantTables();
-	const id = uid$2("vaf");
+	const id = uid$3("vaf");
 	const now = nowIso$1();
 	const effScore = input.appEffectivenessScore != null && !Number.isNaN(Number(input.appEffectivenessScore)) ? Math.max(0, Math.min(10, Math.round(Number(input.appEffectivenessScore)))) : null;
 	const effStars = input.appEffectivenessStars != null && !Number.isNaN(Number(input.appEffectivenessStars)) ? Math.max(1, Math.min(5, Math.round(Number(input.appEffectivenessStars)))) : null;
@@ -37126,7 +37144,7 @@ var AGE_COHORT_LABELS = {
 		ageRange: "Ages 55+"
 	}
 };
-function uid$1(prefix) {
+function uid$2(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
 function nowIso() {
@@ -38658,7 +38676,7 @@ async function consumeSeparateQuota(params) {
 		quotaExhausted: true,
 		error: `${bucket.categoryName} exhausted (${bucket.usedToday}/${bucket.dailyLimit} used today). Complete a recovery task or try again tomorrow.`
 	};
-	const txId = uid$1("dlq");
+	const txId = uid$2("dlq");
 	const now = nowIso();
 	if (!isDbConfigured()) {
 		memIdempotencyKeys.add(params.idempotencyKey);
@@ -38841,7 +38859,7 @@ async function generateIntelligentAssessment(params) {
 		success: false,
 		error: "Generated assessment failed quality validation."
 	};
-	const assessmentId = uid$1("dlass");
+	const assessmentId = uid$2("dlass");
 	let txId = null;
 	if (!params.isPreview) {
 		const quotaRes = await consumeSeparateQuota({
@@ -38867,7 +38885,7 @@ async function generateIntelligentAssessment(params) {
 				existing.lastPracticedAt = now;
 			} else {
 				memStudentHistory.unshift({
-					id: uid$1("dlh"),
+					id: uid$2("dlh"),
 					userId: params.userId,
 					topicId: selectedTopic.id,
 					categoryId: selectedTopic.categoryId,
@@ -38904,7 +38922,7 @@ async function generateIntelligentAssessment(params) {
 			if (memGenLogs.length > 500) memGenLogs.length = 500;
 		} else {
 			const sql = getSql();
-			const histId = uid$1("dlh");
+			const histId = uid$2("dlh");
 			if (isMysql()) await sql`
           INSERT INTO dl_student_topic_history (id, user_id, topic_id, category_id, pathway, age_cohort, exam_id, assessment_type, attempts_count, is_weak, last_practiced_at)
           VALUES (${histId}, ${params.userId}, ${selectedTopic.id}, ${selectedTopic.categoryId}, ${pathway}, ${ageCohort}, ${examObj?.id || null}, ${resolvedType}, 1, 0, ${now})
@@ -39016,7 +39034,7 @@ async function saveDailySchedule(schedule) {
 async function upsertTopic(topic) {
 	await ensureDailyLearningTables();
 	const now = nowIso();
-	const id = topic.id || uid$1("top");
+	const id = topic.id || uid$2("top");
 	const record = {
 		id,
 		categoryId: topic.categoryId,
@@ -39079,7 +39097,7 @@ async function saveScheduleOverride(input) {
 	await ensureDailyLearningTables();
 	const rec = {
 		...input,
-		id: uid$1("dlovr"),
+		id: uid$2("dlovr"),
 		createdAt: nowIso()
 	};
 	if (!isDbConfigured()) {
@@ -39109,7 +39127,7 @@ var MAX_CACHED_BACKUPS = 5;
 var restoreLockActive = false;
 var SAFE_IDENTIFIER_RE = /^[a-zA-Z0-9_]{1,64}$/;
 var DANGEROUS_SQL_RE = /\b(DROP\s+DATABASE|CREATE\s+USER|ALTER\s+USER|GRANT\s+ALL|INTO\s+OUTFILE|INTO\s+DUMPFILE|LOAD_FILE|SHUTDOWN|xp_cmdshell|pg_read_file|COPY\s+.+\s+FROM\s+PROGRAM)\b/i;
-function uid(prefix) {
+function uid$1(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
 function sha256(text) {
@@ -39195,7 +39213,7 @@ function escapeCsvCell(v) {
 }
 async function createDatabaseBackup(params) {
 	const t0 = performance.now();
-	const id = uid("bkp");
+	const id = uid$1("bkp");
 	const engine = isMysql() ? "mysql" : "postgres";
 	const allTables = await listDatabaseTables();
 	const validSet = new Set(allTables.map((t) => t.tableName));
@@ -39325,7 +39343,7 @@ async function createDatabaseBackup(params) {
 }
 async function validateAndRestoreBackup(params) {
 	const t0 = performance.now();
-	const id = uid("rst");
+	const id = uid$1("rst");
 	if (restoreLockActive) throw new Error("Another restore operation is currently in progress. Concurrent restores are blocked.");
 	const raw = String(params.content || "");
 	if (!raw.trim() || Buffer.byteLength(raw, "utf8") > 26214400) {
@@ -39435,6 +39453,436 @@ async function validateAndRestoreBackup(params) {
 		restoreLockActive = false;
 	}
 }
+// server/developmentalFrameworkService.ts
+/**
+* EduBridge Centralized Age-Based Adaptive Learning & Developmental Suitability Framework
+*
+* Preserves the exact 5 existing EduBridge developmental age groups:
+*   1. early   - Little Explorers (Ages 5-8)
+*   2. junior  - Junior Scholars (Ages 9-14, differentiated 9-11 vs 12-14)
+*   3. academy - Academy & High-Stakes Exams (Ages 15-24)
+*   4. pro     - Professional & Career Fluency (Ages 25-54)
+*   5. senior  - Golden Age & Lifelong Learning (Ages 55+)
+*
+* Never treats age, grade, and ability as interchangeable.
+* Enforces developmental eligibility on the backend across APIs, assessments, quizzes, and AI.
+*/
+var DEFAULT_COHORT_CONFIGS = [
+	{
+		id: "early",
+		name: "Little Explorers",
+		ageRange: "Ages 5–8",
+		minAge: 5,
+		maxAge: 8,
+		badge: "Early Childhood",
+		minTouchTargetPx: 48,
+		defaultSpeechRate: .9,
+		readToMeRecommended: true,
+		reducedMotionDefault: false,
+		allowHighStakesExams: false,
+		maxAllowedDifficulty: "Beginner",
+		progressionMinStreak: 3,
+		progressionMinScorePct: 85,
+		aiGuidanceStyle: "Use simple vocabulary, explain one concept at a time, use familiar examples, short encouraging sentences, zero university/exam jargon.",
+		rewardTheme: "Stars, flowers, friendly owl/animal stickers, gentle celebrations",
+		updatedAt: "2026-12-09T00:00:00.000Z"
+	},
+	{
+		id: "junior",
+		name: "Junior Scholars",
+		ageRange: "Ages 9–14",
+		minAge: 9,
+		maxAge: 14,
+		badge: "Elementary & Middle School",
+		minTouchTargetPx: 44,
+		defaultSpeechRate: .96,
+		readToMeRecommended: false,
+		reducedMotionDefault: false,
+		allowHighStakesExams: false,
+		maxAllowedDifficulty: "Intermediate",
+		progressionMinStreak: 3,
+		progressionMinScorePct: 80,
+		aiGuidanceStyle: "Differentiate ages 9-11 (guided inquiry, foundational algebra/geometry) vs 12-14 (multi-step reasoning, formulas, hypotheses). Give hints before full answers.",
+		rewardTheme: "XP points, non-punitive learning streaks, STEM quest milestones, achievement badges",
+		updatedAt: "2026-12-09T00:00:00.000Z"
+	},
+	{
+		id: "academy",
+		name: "Academy & High-Stakes Exams",
+		ageRange: "Ages 15–24",
+		minAge: 15,
+		maxAge: 24,
+		badge: "High School & College",
+		minTouchTargetPx: 40,
+		defaultSpeechRate: 1,
+		readToMeRecommended: false,
+		reducedMotionDefault: false,
+		allowHighStakesExams: true,
+		maxAllowedDifficulty: "Advanced",
+		progressionMinStreak: 3,
+		progressionMinScorePct: 80,
+		aiGuidanceStyle: "Academic rigor, official rubric alignment (IELTS/PTE/TOEFL/STEM), structured argumentation, analytical depth.",
+		rewardTheme: "Band/score mastery milestones, exam readiness streaks, academic portfolio credentials",
+		updatedAt: "2026-12-09T00:00:00.000Z"
+	},
+	{
+		id: "pro",
+		name: "Professional & Career Fluency",
+		ageRange: "Ages 25–54",
+		minAge: 25,
+		maxAge: 54,
+		badge: "Workplace & Executive",
+		minTouchTargetPx: 40,
+		defaultSpeechRate: 1,
+		readToMeRecommended: false,
+		reducedMotionDefault: false,
+		allowHighStakesExams: true,
+		maxAllowedDifficulty: "Advanced",
+		progressionMinStreak: 3,
+		progressionMinScorePct: 80,
+		aiGuidanceStyle: "Executive clarity, Knowles adult andragogy, practical workplace communication, concise problem-solving.",
+		rewardTheme: "Career skill milestones, leadership & communication certifications, personal goals",
+		updatedAt: "2026-12-09T00:00:00.000Z"
+	},
+	{
+		id: "senior",
+		name: "Golden Age & Lifelong Learning",
+		ageRange: "Ages 55+",
+		minAge: 55,
+		maxAge: null,
+		badge: "Seniors & Active Minds",
+		minTouchTargetPx: 46,
+		defaultSpeechRate: .82,
+		readToMeRecommended: true,
+		reducedMotionDefault: true,
+		allowHighStakesExams: true,
+		maxAllowedDifficulty: "Intermediate",
+		progressionMinStreak: 3,
+		progressionMinScorePct: 75,
+		aiGuidanceStyle: "Calm, respectful, clear pacing (0.82x speech default), zero-penalty cognitive encouragement, practical everyday digital confidence.",
+		rewardTheme: "Lifelong curiosity milestones, memory gym streaks, reflective badges",
+		updatedAt: "2026-12-09T00:00:00.000Z"
+	}
+];
+var memCohortConfigs = new Map(DEFAULT_COHORT_CONFIGS.map((c) => [c.id, c]));
+var memConfigAudit = [];
+var dfInitPromise = null;
+var dfReady = false;
+function uid(prefix) {
+	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+}
+function normalizeCohortId(raw, age) {
+	const s = String(raw || "").trim().toLowerCase();
+	if (s === "early" || s === "junior" || s === "academy" || s === "pro" || s === "senior") return s;
+	if (typeof age === "number" && !Number.isNaN(age)) {
+		if (age <= 8) return "early";
+		if (age <= 14) return "junior";
+		if (age <= 24) return "academy";
+		if (age <= 54) return "pro";
+		return "senior";
+	}
+	return "academy";
+}
+async function ensureDevelopmentalFrameworkTables() {
+	if (dfReady) return;
+	if (dfInitPromise) return dfInitPromise;
+	dfInitPromise = (async () => {
+		if (!isDbConfigured()) {
+			dfReady = true;
+			return;
+		}
+		const sql = getSql();
+		if (isMysql()) {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS df_cohort_configs (
+          id VARCHAR(32) PRIMARY KEY,
+          name VARCHAR(128) NOT NULL,
+          age_range VARCHAR(64) NOT NULL,
+          min_age INT NOT NULL,
+          max_age INT DEFAULT NULL,
+          badge VARCHAR(128) NOT NULL,
+          min_touch_target_px INT NOT NULL DEFAULT 40,
+          default_speech_rate DOUBLE NOT NULL DEFAULT 1.0,
+          read_to_me_recommended TINYINT(1) NOT NULL DEFAULT 0,
+          reduced_motion_default TINYINT(1) NOT NULL DEFAULT 0,
+          allow_high_stakes_exams TINYINT(1) NOT NULL DEFAULT 1,
+          max_allowed_difficulty VARCHAR(32) NOT NULL DEFAULT 'Advanced',
+          progression_min_streak INT NOT NULL DEFAULT 3,
+          progression_min_score_pct INT NOT NULL DEFAULT 80,
+          ai_guidance_style TEXT NOT NULL,
+          reward_theme VARCHAR(255) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS df_student_profiles (
+          user_id VARCHAR(128) PRIMARY KEY,
+          age_cohort VARCHAR(32) NOT NULL,
+          actual_age INT DEFAULT NULL,
+          junior_sub_band VARCHAR(16) DEFAULT NULL,
+          grade_level VARCHAR(64) DEFAULT '',
+          learning_ability VARCHAR(32) NOT NULL DEFAULT 'grade_level',
+          language_proficiency VARCHAR(32) NOT NULL DEFAULT 'intermediate',
+          preferred_language VARCHAR(32) NOT NULL DEFAULT 'en-US',
+          reduced_motion TINYINT(1) NOT NULL DEFAULT 0,
+          read_to_me_enabled TINYINT(1) NOT NULL DEFAULT 0,
+          speech_rate DOUBLE NOT NULL DEFAULT 1.0,
+          high_contrast TINYINT(1) NOT NULL DEFAULT 0,
+          discrepancy_flagged TINYINT(1) NOT NULL DEFAULT 0,
+          discrepancy_note VARCHAR(255) DEFAULT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS df_config_audit_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          actor_name VARCHAR(191) NOT NULL,
+          entity_id VARCHAR(64) NOT NULL,
+          summary VARCHAR(255) NOT NULL,
+          previous_json LONGTEXT DEFAULT NULL,
+          new_json LONGTEXT DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+		} else {
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS df_cohort_configs (
+          id VARCHAR(32) PRIMARY KEY,
+          name VARCHAR(128) NOT NULL,
+          age_range VARCHAR(64) NOT NULL,
+          min_age INT NOT NULL,
+          max_age INT DEFAULT NULL,
+          badge VARCHAR(128) NOT NULL,
+          min_touch_target_px INT NOT NULL DEFAULT 40,
+          default_speech_rate DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+          read_to_me_recommended BOOLEAN NOT NULL DEFAULT FALSE,
+          reduced_motion_default BOOLEAN NOT NULL DEFAULT FALSE,
+          allow_high_stakes_exams BOOLEAN NOT NULL DEFAULT TRUE,
+          max_allowed_difficulty VARCHAR(32) NOT NULL DEFAULT 'Advanced',
+          progression_min_streak INT NOT NULL DEFAULT 3,
+          progression_min_score_pct INT NOT NULL DEFAULT 80,
+          ai_guidance_style TEXT NOT NULL,
+          reward_theme VARCHAR(255) NOT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS df_student_profiles (
+          user_id VARCHAR(128) PRIMARY KEY,
+          age_cohort VARCHAR(32) NOT NULL,
+          actual_age INT DEFAULT NULL,
+          junior_sub_band VARCHAR(16) DEFAULT NULL,
+          grade_level VARCHAR(64) DEFAULT '',
+          learning_ability VARCHAR(32) NOT NULL DEFAULT 'grade_level',
+          language_proficiency VARCHAR(32) NOT NULL DEFAULT 'intermediate',
+          preferred_language VARCHAR(32) NOT NULL DEFAULT 'en-US',
+          reduced_motion BOOLEAN NOT NULL DEFAULT FALSE,
+          read_to_me_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+          speech_rate DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+          high_contrast BOOLEAN NOT NULL DEFAULT FALSE,
+          discrepancy_flagged BOOLEAN NOT NULL DEFAULT FALSE,
+          discrepancy_note VARCHAR(255) DEFAULT NULL,
+          updated_at VARCHAR(64) NOT NULL
+        )
+      `);
+			await sql.unsafe(`
+        CREATE TABLE IF NOT EXISTS df_config_audit_logs (
+          id VARCHAR(128) PRIMARY KEY,
+          actor_name VARCHAR(191) NOT NULL,
+          entity_id VARCHAR(64) NOT NULL,
+          summary VARCHAR(255) NOT NULL,
+          previous_json TEXT DEFAULT NULL,
+          new_json TEXT DEFAULT NULL,
+          created_at VARCHAR(64) NOT NULL
+        )
+      `);
+		}
+		const cntRows = await sql`SELECT COUNT(*) AS cnt FROM df_cohort_configs`;
+		if (Number(cntRows?.[0]?.cnt || 0) === 0) for (const c of DEFAULT_COHORT_CONFIGS) await sql`
+          INSERT INTO df_cohort_configs (
+            id, name, age_range, min_age, max_age, badge, min_touch_target_px, default_speech_rate,
+            read_to_me_recommended, reduced_motion_default, allow_high_stakes_exams, max_allowed_difficulty,
+            progression_min_streak, progression_min_score_pct, ai_guidance_style, reward_theme, updated_at
+          ) VALUES (
+            ${c.id}, ${c.name}, ${c.ageRange}, ${c.minAge}, ${c.maxAge}, ${c.badge}, ${c.minTouchTargetPx},
+            ${c.defaultSpeechRate}, ${c.readToMeRecommended}, ${c.reducedMotionDefault}, ${c.allowHighStakesExams},
+            ${c.maxAllowedDifficulty}, ${c.progressionMinStreak}, ${c.progressionMinScorePct}, ${c.aiGuidanceStyle},
+            ${c.rewardTheme}, ${c.updatedAt}
+          )
+        `;
+		dfReady = true;
+	})().finally(() => {
+		dfInitPromise = null;
+	});
+	return dfInitPromise;
+}
+async function getCohortConfigs() {
+	await ensureDevelopmentalFrameworkTables();
+	if (!isDbConfigured()) return Array.from(memCohortConfigs.values());
+	return (await getSql()`SELECT * FROM df_cohort_configs ORDER BY min_age ASC`).map((r) => ({
+		id: normalizeCohortId(r.id),
+		name: r.name,
+		ageRange: r.age_range,
+		minAge: Number(r.min_age),
+		maxAge: r.max_age != null ? Number(r.max_age) : null,
+		badge: r.badge,
+		minTouchTargetPx: Number(r.min_touch_target_px || 40),
+		defaultSpeechRate: Number(r.default_speech_rate || 1),
+		readToMeRecommended: Boolean(r.read_to_me_recommended),
+		reducedMotionDefault: Boolean(r.reduced_motion_default),
+		allowHighStakesExams: Boolean(r.allow_high_stakes_exams),
+		maxAllowedDifficulty: r.max_allowed_difficulty || "Advanced",
+		progressionMinStreak: Number(r.progression_min_streak || 3),
+		progressionMinScorePct: Number(r.progression_min_score_pct || 80),
+		aiGuidanceStyle: r.ai_guidance_style,
+		rewardTheme: r.reward_theme,
+		updatedAt: r.updated_at
+	}));
+}
+/**
+* Centralized Developmental Eligibility & Academic Suitability Evaluator.
+* Enforces backend authorization so younger learners cannot bypass restrictions via direct API/URL.
+*/
+async function evaluateContentEligibility(student, content) {
+	const configs = await getCohortConfigs();
+	const cfg = configs.find((c) => c.id === student.cohort) || DEFAULT_COHORT_CONFIGS[0];
+	const effectiveCohort = student.actualAge != null && student.actualAge < cfg.minAge ? normalizeCohortId(null, student.actualAge) : student.cohort;
+	const effectiveCfg = configs.find((c) => c.id === effectiveCohort) || cfg;
+	const std = String(content.testStandard || content.category || "").toUpperCase();
+	const isHighStakesExam = /\b(IELTS|PTE|TOEFL|OET|DET)\b/.test(std);
+	const diff = String(content.difficulty || "Beginner");
+	if (effectiveCohort === "early") {
+		if (isHighStakesExam && content.targetCohort !== "early") return {
+			eligible: false,
+			developmentalEligibility: false,
+			academicSuitability: "unsuitable",
+			adaptiveDifficulty: "Beginner",
+			reason: `Developmental protection: ${effectiveCfg.name} (${effectiveCfg.ageRange}) cannot access high-stakes exam content (${std}).`,
+			alternativeSuggestion: "Try Little Explorers Phonics, Word Builder, or Picture Story Time."
+		};
+		if (/advanced|executive|university/i.test(diff) || content.contentSafety === "adult_professional") return {
+			eligible: false,
+			developmentalEligibility: false,
+			academicSuitability: "unsuitable",
+			adaptiveDifficulty: "Beginner",
+			reason: `Content difficulty "${diff}" exceeds maximum developmental level for ${effectiveCfg.name}.`,
+			alternativeSuggestion: "Switch to Foundation / Beginner activities."
+		};
+	}
+	if (content.minAge != null && student.actualAge != null && student.actualAge < content.minAge) return {
+		eligible: false,
+		developmentalEligibility: false,
+		academicSuitability: "unsuitable",
+		adaptiveDifficulty: "Beginner",
+		reason: `Minimum age (${content.minAge}) not met for this resource.`
+	};
+	if (content.targetCohort && effectiveCohort === "early" && content.targetCohort !== "early") return {
+		eligible: false,
+		developmentalEligibility: false,
+		academicSuitability: "unsuitable",
+		adaptiveDifficulty: "Beginner",
+		reason: `Resource is targeted to "${content.targetCohort}" and restricted for Little Explorers.`
+	};
+	return {
+		eligible: true,
+		developmentalEligibility: true,
+		academicSuitability: "matched",
+		adaptiveDifficulty: student.ability === "accelerated" && effectiveCfg.maxAllowedDifficulty === "Advanced" ? "Advanced" : student.ability === "foundational" ? "Beginner" : effectiveCfg.maxAllowedDifficulty === "Beginner" ? "Beginner" : "Intermediate",
+		reason: `Eligible for ${effectiveCfg.name} (${effectiveCfg.ageRange}).`
+	};
+}
+/**
+* Evidence-Based Adaptive Difficulty Progression:
+* Never increases difficulty on a single correct answer alone.
+*/
+function evaluateAdaptiveDifficultyProgression(recentScoresPct, currentDifficulty, maxAllowed = "Advanced", minStreak = 3, minScorePct = 80) {
+	const order = [
+		"Beginner",
+		"Intermediate",
+		"Advanced"
+	];
+	const curIdx = order.indexOf(currentDifficulty);
+	const maxIdx = order.indexOf(maxAllowed);
+	if (recentScoresPct.length >= minStreak) {
+		const tail = recentScoresPct.slice(-minStreak);
+		if (tail.every((s) => s >= minScorePct) && curIdx < maxIdx) {
+			const next = order[curIdx + 1];
+			return {
+				nextDifficulty: next,
+				changed: true,
+				rationale: `Sustained mastery across ${minStreak} consecutive assessments (>= ${minScorePct}%). Promoted from ${currentDifficulty} to ${next}.`
+			};
+		}
+		if (tail.every((s) => s < 50) && curIdx > 0) {
+			const next = order[curIdx - 1];
+			return {
+				nextDifficulty: next,
+				changed: true,
+				rationale: `Scores below 50% across ${minStreak} attempts. Adjusted from ${currentDifficulty} to ${next} for foundational reinforcement.`
+			};
+		}
+	}
+	return {
+		nextDifficulty: currentDifficulty,
+		changed: false,
+		rationale: `Maintaining ${currentDifficulty} (requires ${minStreak} consistent >=${minScorePct}% scores before advancing).`
+	};
+}
+async function updateCohortConfig(id, patch, actorName) {
+	await ensureDevelopmentalFrameworkTables();
+	const prev = (await getCohortConfigs()).find((c) => c.id === id) || memCohortConfigs.get(id);
+	const updated = {
+		...prev,
+		...patch,
+		id,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	memCohortConfigs.set(id, updated);
+	if (isDbConfigured()) {
+		const sql = getSql();
+		await sql`
+      UPDATE df_cohort_configs
+      SET min_touch_target_px = ${updated.minTouchTargetPx},
+          default_speech_rate = ${updated.defaultSpeechRate},
+          read_to_me_recommended = ${updated.readToMeRecommended},
+          reduced_motion_default = ${updated.reducedMotionDefault},
+          allow_high_stakes_exams = ${updated.allowHighStakesExams},
+          max_allowed_difficulty = ${updated.maxAllowedDifficulty},
+          progression_min_streak = ${updated.progressionMinStreak},
+          progression_min_score_pct = ${updated.progressionMinScorePct},
+          ai_guidance_style = ${updated.aiGuidanceStyle},
+          reward_theme = ${updated.rewardTheme},
+          updated_at = ${updated.updatedAt}
+      WHERE id = ${id}
+    `;
+		await sql`
+      INSERT INTO df_config_audit_logs (id, actor_name, entity_id, summary, previous_json, new_json, created_at)
+      VALUES (${uid("dfaud")}, ${actorName}, ${id}, ${`Updated developmental config for ${updated.name}`}, ${JSON.stringify(prev)}, ${JSON.stringify(updated)}, ${updated.updatedAt})
+    `;
+	} else memConfigAudit.unshift({
+		id: uid("dfaud"),
+		actorName,
+		entityId: id,
+		summary: `Updated developmental config for ${updated.name}`,
+		createdAt: updated.updatedAt
+	});
+	return updated;
+}
+async function getFrameworkOverview() {
+	const configs = await getCohortConfigs();
+	let auditLogs = memConfigAudit.slice(0, 50);
+	if (isDbConfigured()) auditLogs = (await getSql()`SELECT id, actor_name, entity_id, summary, created_at FROM df_config_audit_logs ORDER BY created_at DESC LIMIT 50`).map((r) => ({
+		id: r.id,
+		actorName: r.actor_name,
+		entityId: r.entity_id,
+		summary: r.summary,
+		createdAt: r.created_at
+	}));
+	return {
+		configs,
+		auditLogs
+	};
+}
 // server/app.ts
 var dbInitialized = false;
 var dbInitPromise = null;
@@ -39450,6 +39898,7 @@ async function ensureDbInitialized() {
 			await ensureVirtualAssistantTables();
 			await ensureAiVideoTables();
 			await ensureDailyLearningTables();
+			await ensureDevelopmentalFrameworkTables();
 			dbInitialized = true;
 		} catch (err) {
 			console.warn("[EduBridge DB Init Note]", err.message);
@@ -41265,7 +41714,7 @@ serverApp.get("/api/admin/smtp/logs", authenticateToken, requireAdmin, async (_r
 		logs
 	});
 });
-serverApp.get("/api/tests", async (req, res) => {
+serverApp.get("/api/tests", authenticateTokenOptional, async (req, res) => {
 	try {
 		const filter = {
 			testStandard: req.query.testStandard,
@@ -41276,6 +41725,30 @@ serverApp.get("/api/tests", async (req, res) => {
 			limit: req.query.limit ? Math.min(Math.max(parseInt(String(req.query.limit), 10) || 100, 1), 200) : 100
 		};
 		const items = await DbStorage.getStandardTests(filter);
+		const reqCohort = req.user?.role === "student" ? normalizeCohortId(req.user.cohort) : req.query.cohort ? normalizeCohortId(String(req.query.cohort)) : null;
+		if (reqCohort) {
+			const eligibleItems = [];
+			for (const t of items) if ((await evaluateContentEligibility({
+				userId: req.user?.id,
+				cohort: reqCohort
+			}, {
+				id: t.id,
+				title: t.title,
+				targetCohort: t.ageCohort,
+				minAge: t.minAge,
+				maxAge: t.maxAge,
+				difficulty: t.difficulty,
+				testStandard: t.testStandard || t.exam,
+				category: t.category,
+				subject: t.subject
+			})).eligible) eligibleItems.push(t);
+			res.json({
+				success: true,
+				items: eligibleItems,
+				total: eligibleItems.length
+			});
+			return;
+		}
 		res.json({
 			success: true,
 			items,
@@ -41288,7 +41761,7 @@ serverApp.get("/api/tests", async (req, res) => {
 		});
 	}
 });
-serverApp.get("/api/tests/:id", async (req, res) => {
+serverApp.get("/api/tests/:id", authenticateTokenOptional, async (req, res) => {
 	try {
 		const test = await DbStorage.getStandardTestById(req.params.id);
 		if (!test) {
@@ -41297,6 +41770,32 @@ serverApp.get("/api/tests/:id", async (req, res) => {
 				error: "Test not found"
 			});
 			return;
+		}
+		const reqCohort = req.user?.role === "student" ? normalizeCohortId(req.user.cohort) : req.query.cohort ? normalizeCohortId(String(req.query.cohort)) : null;
+		if (reqCohort) {
+			const dec = await evaluateContentEligibility({
+				userId: req.user?.id,
+				cohort: reqCohort
+			}, {
+				id: test.id,
+				title: test.title,
+				targetCohort: test.ageCohort,
+				minAge: test.minAge,
+				maxAge: test.maxAge,
+				difficulty: test.difficulty,
+				testStandard: test.testStandard || test.exam,
+				category: test.category,
+				subject: test.subject
+			});
+			if (!dec.eligible) {
+				res.status(403).json({
+					success: false,
+					restricted: true,
+					error: dec.reason,
+					alternativeSuggestion: dec.alternativeSuggestion || null
+				});
+				return;
+			}
 		}
 		res.json({
 			success: true,
@@ -44704,6 +45203,87 @@ serverApp.get("/api/admin/system/resources", authenticateToken, requireAdmin, as
 			externalMb: Number((m.external / 1048576).toFixed(2))
 		}
 	});
+});
+serverApp.get("/api/framework/configs", async (_req, res) => {
+	try {
+		const configs = await getCohortConfigs();
+		res.json({
+			success: true,
+			configs
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load developmental configs."
+		});
+	}
+});
+serverApp.post("/api/framework/eligibility-check", authenticateTokenOptional, async (req, res) => {
+	try {
+		const body = req.body || {};
+		const cohort = req.user?.role === "student" ? normalizeCohortId(req.user.cohort) : normalizeCohortId(body.cohort || "academy", body.actualAge);
+		const decision = await evaluateContentEligibility({
+			userId: req.user?.id,
+			cohort,
+			actualAge: body.actualAge ?? null,
+			ability: body.ability,
+			gradeLevel: body.gradeLevel
+		}, body.content || {});
+		res.json({
+			success: true,
+			decision
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Eligibility check failed."
+		});
+	}
+});
+serverApp.post("/api/framework/progression", authenticateTokenOptional, async (req, res) => {
+	try {
+		const body = req.body || {};
+		const cohort = normalizeCohortId(body.cohort || req.user?.cohort || "academy");
+		const cfg = (await getCohortConfigs()).find((c) => c.id === cohort);
+		const result = evaluateAdaptiveDifficultyProgression(Array.isArray(body.recentScoresPct) ? body.recentScoresPct.map(Number) : [], body.currentDifficulty || "Beginner", cfg?.maxAllowedDifficulty || "Advanced", cfg?.progressionMinStreak || 3, cfg?.progressionMinScorePct || 80);
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Progression evaluation failed."
+		});
+	}
+});
+serverApp.get("/api/admin/framework/overview", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const overview = await getFrameworkOverview();
+		res.json({
+			success: true,
+			...overview
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load framework overview."
+		});
+	}
+});
+serverApp.put("/api/admin/framework/cohorts/:id", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const updated = await updateCohortConfig(normalizeCohortId(String(req.params.id)), req.body || {}, String(req.user?.name || "Admin"));
+		res.json({
+			success: true,
+			config: updated
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update developmental config."
+		});
+	}
 });
 serverApp.use((err, _req, res, _next) => {
 	console.error("[EduBridge Server Error]:", err);
