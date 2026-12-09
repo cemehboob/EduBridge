@@ -31,6 +31,14 @@ interface AdminPlayLearnPanelProps {
   users?: UserAccount[];
 }
 
+const COHORT_ADVICE: Record<AgeCohortId, string> = {
+  early: 'Little Explorers · Ages 3–8',
+  junior: 'Junior Scholars · Ages 9–14',
+  academy: 'Academy · Ages 15–24',
+  pro: 'Professional · Ages 25–54',
+  senior: 'Golden Age · Ages 55+'
+};
+
 export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users = [] }) => {
   const [subTab, setSubTab] = useState<'analytics' | 'visibility' | 'catalogue' | 'ai_queue' | 'audit'>('visibility');
   const [config, setConfig] = useState<PlayLearnStudioConfig | null>(null);
@@ -164,12 +172,14 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
     if (!newGameTitle.trim()) return;
     setCreatingGame(true);
     setNotice(null);
+    const rawTitle = newGameTitle.trim();
+    const advisedTitle = rawTitle.includes('(') ? rawTitle : `${rawTitle} (${COHORT_ADVICE[newGameCohort]})`;
     try {
       const res = await fetch('/api/play-learn/admin/games', {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({
-          title: newGameTitle.trim(),
+          title: advisedTitle,
           ageCohorts: [newGameCohort],
           engineType: newGameEngine,
           category: newGameCat
@@ -477,17 +487,17 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
             </button>
           </form>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-slate-600">Filter Age Cohort:</span>
             {['all', 'early', 'junior', 'academy', 'pro', 'senior'].map((c) => (
               <button
                 key={c}
                 onClick={() => setCohortFilter(c)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
                   cohortFilter === c ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
                 }`}
               >
-                {c}
+                {c === 'all' ? 'ALL' : `${c.toUpperCase()} (${COHORT_ADVICE[c as AgeCohortId]})`}
               </button>
             ))}
           </div>
@@ -497,9 +507,13 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
               <div key={g.id} className="p-3 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
                   <span className="mr-1.5">{g.icon}</span>
-                  <span className="font-black text-slate-900">{g.title}</span>
+                  <span className="font-black text-slate-900">
+                    {g.title.includes('(')
+                      ? g.title
+                      : `${g.title} (${g.ageCohorts.map((c) => COHORT_ADVICE[c] || c).join(', ')})`}
+                  </span>
                   <span className="ml-2 text-[11px] text-slate-500">
-                    [{g.ageCohorts.join(', ')}] • {g.engineType} • {g.questionsPerSession} Qs/session
+                    • {g.engineType} • {g.questionsPerSession} Qs/session
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -537,11 +551,11 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
               required
             />
             <select value={aiCohort} onChange={(e) => setAiCohort(e.target.value as AgeCohortId)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
-              <option value="early">early</option>
-              <option value="junior">junior</option>
-              <option value="academy">academy</option>
-              <option value="pro">pro</option>
-              <option value="senior">senior</option>
+              <option value="early">early ({COHORT_ADVICE.early})</option>
+              <option value="junior">junior ({COHORT_ADVICE.junior})</option>
+              <option value="academy">academy ({COHORT_ADVICE.academy})</option>
+              <option value="pro">pro ({COHORT_ADVICE.pro})</option>
+              <option value="senior">senior ({COHORT_ADVICE.senior})</option>
             </select>
             <select value={aiEngine} onChange={(e) => setAiEngine(e.target.value as PlayLearnEngineType)} className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
               <option value="quiz">quiz</option>
