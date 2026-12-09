@@ -217,6 +217,15 @@ function createMysqlSqlAdapter(pool: mysql.Pool): Sql {
   };
   (sqlTag as any).unsafe = (rawSql: string, params: any[] = []) => {
     const translatedSql = translatePgToMysqlSql(rawSql);
+    if (params.length > 0 && /\$\d+/.test(translatedSql)) {
+      const reordered: any[] = [];
+      const qSql = translatedSql.replace(/\$(\d+)/g, (_m, n) => {
+        const idx = parseInt(n, 10) - 1;
+        reordered.push(idx >= 0 && idx < params.length ? params[idx] : null);
+        return '?';
+      });
+      return pool.query(qSql, reordered).then(([rows]) => (Array.isArray(rows) ? rows : []));
+    }
     return pool.query(translatedSql, params).then(([rows]) => (Array.isArray(rows) ? rows : []));
   };
   return sqlTag as unknown as Sql;
