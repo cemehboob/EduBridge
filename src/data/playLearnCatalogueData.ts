@@ -49,6 +49,13 @@ function buildCohortGames(cohort: AgeCohortId, specs: GameSpec[], startOrder: nu
     pro: ['Intermediate', 'Advanced'],
     senior: ['Beginner', 'Intermediate']
   };
+  const ageBounds: Record<AgeCohortId, { minAge: number; maxAge: number }> = {
+    early: { minAge: 3, maxAge: 8 },
+    junior: { minAge: 9, maxAge: 14 },
+    academy: { minAge: 15, maxAge: 24 },
+    pro: { minAge: 25, maxAge: 54 },
+    senior: { minAge: 55, maxAge: 120 }
+  };
   return specs.map((s, idx) => ({
     id: `plg_${s.code.toLowerCase()}`,
     gameCode: s.code,
@@ -57,6 +64,8 @@ function buildCohortGames(cohort: AgeCohortId, specs: GameSpec[], startOrder: nu
     category: s.cat,
     engineType: s.eng,
     ageCohorts: [cohort],
+    minAge: ageBounds[cohort].minAge,
+    maxAge: ageBounds[cohort].maxAge,
     learningObjectives: s.obj,
     difficultyLevels: diffMap[cohort],
     instructions: s.inst,

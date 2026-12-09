@@ -43,14 +43,28 @@ function safeJson<T>(raw: any, fallback: T): T {
   }
 }
 
-function cohortFromDob(dob?: string | null): AgeCohortId {
-  if (!dob) return 'academy';
+function calcExactAge(dob?: string | null): number | null {
+  if (!dob) return null;
   const d = new Date(dob);
-  if (Number.isNaN(d.getTime())) return 'academy';
+  if (Number.isNaN(d.getTime())) return null;
   const now = new Date();
   let age = now.getFullYear() - d.getFullYear();
   const m = now.getMonth() - d.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return age >= 0 ? age : 0;
+}
+
+const COHORT_AGE_BOUNDS: Record<AgeCohortId, { minAge: number; maxAge: number }> = {
+  early: { minAge: 3, maxAge: 8 },
+  junior: { minAge: 9, maxAge: 14 },
+  academy: { minAge: 15, maxAge: 24 },
+  pro: { minAge: 25, maxAge: 54 },
+  senior: { minAge: 55, maxAge: 120 }
+};
+
+function cohortFromDob(dob?: string | null): AgeCohortId {
+  const age = calcExactAge(dob);
+  if (age === null) return 'academy';
   if (age <= 8) return 'early';
   if (age <= 14) return 'junior';
   if (age <= 24) return 'academy';
@@ -692,6 +706,9 @@ export async function listVisibilityAuditLogs(limit = 50): Promise<PlayLearnVisi
 }
 
 function mapGameRow(r: any): PlayLearnGame {
+  const cohorts = safeJson<AgeCohortId[]>(r.age_cohorts_json, ['early']);
+  const minAge = cohorts.length > 0 ? Math.min(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.minAge ?? 3)) : 3;
+  const maxAge = cohorts.length > 0 ? Math.max(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.maxAge ?? 120)) : 120;
   return {
     id: r.id,
     gameCode: r.game_code,
@@ -699,7 +716,9 @@ function mapGameRow(r: any): PlayLearnGame {
     description: r.description,
     category: r.category,
     engineType: r.engine_type as PlayLearnEngineType,
-    ageCohorts: safeJson<AgeCohortId[]>(r.age_cohorts_json, ['early']),
+    ageCohorts: cohorts,
+    minAge,
+    maxAge,
     learningObjectives: r.learning_objectives,
     difficultyLevels: safeJson(r.difficulty_levels_json, ['Beginner']),
     instructions: r.instructions,
@@ -970,10 +989,12 @@ export async function getPlayLearnStudioHome(userId: string, portalContext: Play
   }
 
   let cohort: AgeCohortId = 'academy';
+  let actualAge: number | null = null;
   if (isDbConfigured() && userId) {
     const sql = getSql();
     const uRows = await sql.unsafe(`SELECT date_of_birth FROM users WHERE id = $1`, [userId]);
     if (uRows?.[0]?.date_of_birth) {
+      actualAge = calcExactAge(uRows[0].date_of_birth);
       cohort = cohortFromDob(uRows[0].date_of_birth);
     }
   }
@@ -982,7 +1003,12 @@ export async function getPlayLearnStudioHome(userId: string, portalContext: Play
   const games =
     portalContext === 'admin' || portalContext === 'teacher' || portalContext === 'parent'
       ? allGames
-      : allGames.filter((g) => g.ageCohorts.includes(cohort));
+      : allGames.filter((g) => {
+          if (!g.ageCohorts.includes(cohort)) return false;
+          if (actualAge !== null && g.minAge !== undefined && actualAge < g.minAge) return false;
+          if (actualAge !== null && g.maxAge !== undefined && actualAge > g.maxAge) return false;
+          return true;
+        });
 
   let recentSessions: PlayLearnSessionRecord[] = [];
   if (isDbConfigured() && userId) {
@@ -1019,6 +1045,7 @@ export async function getPlayLearnStudioHome(userId: string, portalContext: Play
     allowed: true as const,
     access,
     cohort,
+    actualAge,
     games,
     recentSessions,
     totalStars,

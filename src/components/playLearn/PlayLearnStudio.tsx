@@ -42,6 +42,8 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
   const [loading, setLoading] = useState(true);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const [cohort, setCohort] = useState<AgeCohortId>('early');
+  const [actualAge, setActualAge] = useState<number | null>(null);
+  const [selectedAgeGroup, setSelectedAgeGroup] = useState<string>('auto');
   const [games, setGames] = useState<PlayLearnGame[]>([]);
   const [recentSessions, setRecentSessions] = useState<PlayLearnSessionRecord[]>([]);
   const [totalStars, setTotalStars] = useState(0);
@@ -81,6 +83,7 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
         return;
       }
       setCohort(data.cohort || 'early');
+      setActualAge(data.actualAge ?? null);
       setGames(data.games || []);
       setRecentSessions(data.recentSessions || []);
       setTotalStars(Number(data.totalStars ?? 0));
@@ -179,8 +182,24 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
     );
   }
 
-  const featuredGames = games.filter((g) => g.isFeatured).slice(0, 4);
-  const filteredGames = games.filter((g) => {
+  const COHORT_LABELS: Record<AgeCohortId, string> = {
+    early: 'Little Explorers (Ages 3–8)',
+    junior: 'Junior Scholars (Ages 9–14)',
+    academy: 'Academy (Ages 15–24)',
+    pro: 'Professional (Ages 25–54)',
+    senior: 'Golden Age (Ages 55+)'
+  };
+  const isStaffOrGuardian = portalContext === 'admin' || portalContext === 'teacher' || portalContext === 'parent';
+  const activeCohortFilter: string =
+    isStaffOrGuardian
+      ? (selectedAgeGroup === 'auto' ? 'all' : selectedAgeGroup)
+      : cohort;
+
+  const ageFilteredGames = games.filter((g) =>
+    activeCohortFilter === 'all' ? true : g.ageCohorts.includes(activeCohortFilter as AgeCohortId)
+  );
+  const featuredGames = ageFilteredGames.filter((g) => g.isFeatured).slice(0, 4);
+  const filteredGames = ageFilteredGames.filter((g) => {
     const matchesCat = selectedCategory === 'All' || g.category === selectedCategory;
     const matchesQuery =
       !searchQuery.trim() ||
@@ -215,7 +234,7 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
             </div>
             <div>
               <span className="text-xs font-black uppercase tracking-wider text-indigo-100 block">
-                EduBridge Play &amp; Learn Studio • {cohort.toUpperCase()} Track ({games.length} Games)
+                EduBridge Play &amp; Learn Studio • {COHORT_LABELS[cohort]}{actualAge !== null ? ` • Age ${actualAge}` : ''} ({ageFilteredGames.length} Games)
               </span>
               <h2 className="text-2xl sm:text-3xl font-black">
                 Welcome, {userName.split(' ')[0]}!
@@ -324,11 +343,25 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
           >
-            <option value="All">All Categories ({games.length})</option>
+            <option value="All">All Categories ({ageFilteredGames.length})</option>
             {PLAY_LEARN_CATEGORIES.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
+          {isStaffOrGuardian && (
+            <select
+              value={selectedAgeGroup}
+              onChange={(e) => setSelectedAgeGroup(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-indigo-300 text-xs font-bold bg-indigo-50 text-indigo-900"
+            >
+              <option value="auto">All Age Groups ({games.length})</option>
+              <option value="early">Little Explorers (Ages 3–8)</option>
+              <option value="junior">Junior Scholars (Ages 9–14)</option>
+              <option value="academy">Academy (Ages 15–24)</option>
+              <option value="pro">Professional (Ages 25–54)</option>
+              <option value="senior">Golden Age (Ages 55+)</option>
+            </select>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
@@ -343,6 +376,9 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
                 <span className="text-[10px] font-bold text-slate-500">{g.questionsPerSession} Qs • +{g.rewardXp} XP</span>
               </div>
               <div>
+                <span className="inline-block text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full mb-1">
+                  {g.ageCohorts.map((c) => COHORT_LABELS[c] || c).join(', ')}
+                </span>
                 <h4 className="text-sm font-black text-slate-900">{g.title}</h4>
                 <p className="text-[11px] text-slate-600 line-clamp-2">{g.description}</p>
               </div>

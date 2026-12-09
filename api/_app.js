@@ -42715,6 +42715,28 @@ function buildCohortGames(cohort, specs, startOrder) {
 		pro: ["Intermediate", "Advanced"],
 		senior: ["Beginner", "Intermediate"]
 	};
+	const ageBounds = {
+		early: {
+			minAge: 3,
+			maxAge: 8
+		},
+		junior: {
+			minAge: 9,
+			maxAge: 14
+		},
+		academy: {
+			minAge: 15,
+			maxAge: 24
+		},
+		pro: {
+			minAge: 25,
+			maxAge: 54
+		},
+		senior: {
+			minAge: 55,
+			maxAge: 120
+		}
+	};
 	return specs.map((s, idx) => ({
 		id: `plg_${s.code.toLowerCase()}`,
 		gameCode: s.code,
@@ -42723,6 +42745,8 @@ function buildCohortGames(cohort, specs, startOrder) {
 		category: s.cat,
 		engineType: s.eng,
 		ageCohorts: [cohort],
+		minAge: ageBounds[cohort].minAge,
+		maxAge: ageBounds[cohort].maxAge,
 		learningObjectives: s.obj,
 		difficultyLevels: diffMap[cohort],
 		instructions: s.inst,
@@ -44496,14 +44520,41 @@ function safeJson(raw, fallback) {
 		return fallback;
 	}
 }
-function cohortFromDob(dob) {
-	if (!dob) return "academy";
+function calcExactAge(dob) {
+	if (!dob) return null;
 	const d = new Date(dob);
-	if (Number.isNaN(d.getTime())) return "academy";
+	if (Number.isNaN(d.getTime())) return null;
 	const now = /* @__PURE__ */ new Date();
 	let age = now.getFullYear() - d.getFullYear();
 	const m = now.getMonth() - d.getMonth();
 	if (m < 0 || m === 0 && now.getDate() < d.getDate()) age--;
+	return age >= 0 ? age : 0;
+}
+var COHORT_AGE_BOUNDS = {
+	early: {
+		minAge: 3,
+		maxAge: 8
+	},
+	junior: {
+		minAge: 9,
+		maxAge: 14
+	},
+	academy: {
+		minAge: 15,
+		maxAge: 24
+	},
+	pro: {
+		minAge: 25,
+		maxAge: 54
+	},
+	senior: {
+		minAge: 55,
+		maxAge: 120
+	}
+};
+function cohortFromDob(dob) {
+	const age = calcExactAge(dob);
+	if (age === null) return "academy";
 	if (age <= 8) return "early";
 	if (age <= 14) return "junior";
 	if (age <= 24) return "academy";
@@ -45103,6 +45154,9 @@ async function listVisibilityAuditLogs(limit = 50) {
 	}));
 }
 function mapGameRow(r) {
+	const cohorts = safeJson(r.age_cohorts_json, ["early"]);
+	const minAge = cohorts.length > 0 ? Math.min(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.minAge ?? 3)) : 3;
+	const maxAge = cohorts.length > 0 ? Math.max(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.maxAge ?? 120)) : 120;
 	return {
 		id: r.id,
 		gameCode: r.game_code,
@@ -45110,7 +45164,9 @@ function mapGameRow(r) {
 		description: r.description,
 		category: r.category,
 		engineType: r.engine_type,
-		ageCohorts: safeJson(r.age_cohorts_json, ["early"]),
+		ageCohorts: cohorts,
+		minAge,
+		maxAge,
 		learningObjectives: r.learning_objectives,
 		difficultyLevels: safeJson(r.difficulty_levels_json, ["Beginner"]),
 		instructions: r.instructions,
@@ -45385,12 +45441,21 @@ async function getPlayLearnStudioHome(userId, portalContext) {
 		allowed: false
 	};
 	let cohort = "academy";
+	let actualAge = null;
 	if (isDbConfigured() && userId) {
 		const uRows = await getSql().unsafe(`SELECT date_of_birth FROM users WHERE id = $1`, [userId]);
-		if (uRows?.[0]?.date_of_birth) cohort = cohortFromDob(uRows[0].date_of_birth);
+		if (uRows?.[0]?.date_of_birth) {
+			actualAge = calcExactAge(uRows[0].date_of_birth);
+			cohort = cohortFromDob(uRows[0].date_of_birth);
+		}
 	}
 	const allGames = await listPlayLearnGames(false);
-	const games = portalContext === "admin" || portalContext === "teacher" || portalContext === "parent" ? allGames : allGames.filter((g) => g.ageCohorts.includes(cohort));
+	const games = portalContext === "admin" || portalContext === "teacher" || portalContext === "parent" ? allGames : allGames.filter((g) => {
+		if (!g.ageCohorts.includes(cohort)) return false;
+		if (actualAge !== null && g.minAge !== void 0 && actualAge < g.minAge) return false;
+		if (actualAge !== null && g.maxAge !== void 0 && actualAge > g.maxAge) return false;
+		return true;
+	});
 	let recentSessions = [];
 	if (isDbConfigured() && userId) recentSessions = (await getSql().unsafe(`SELECT s.*, g.title AS game_title FROM pl_game_sessions s LEFT JOIN pl_games g ON g.id = s.game_id WHERE s.user_id = $1 ORDER BY s.created_at DESC LIMIT 30`, [userId]) || []).map((r) => ({
 		id: r.id,
@@ -45417,6 +45482,7 @@ async function getPlayLearnStudioHome(userId, portalContext) {
 		allowed: true,
 		access,
 		cohort,
+		actualAge,
 		games,
 		recentSessions,
 		totalStars,

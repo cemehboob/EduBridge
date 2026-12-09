@@ -70,6 +70,8 @@ export interface PlayLearnGame {
   category: string;
   engineType: PlayLearnEngineType;
   ageCohorts: AgeCohortId[];
+  minAge?: number;
+  maxAge?: number;
   learningObjectives: string;
   difficultyLevels: Array<'Beginner' | 'Intermediate' | 'Advanced'>;
   instructions: string;

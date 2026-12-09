@@ -12,6 +12,7 @@ import {
   Search
 } from 'lucide-react';
 import type { AgeCohortId, UserAccount } from '../../types';
+import { StorageService } from '../../services/storage';
 import type {
   PlayLearnContentItem,
   PlayLearnEngineType,
@@ -59,6 +60,7 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
   const [newGameCohort, setNewGameCohort] = useState<AgeCohortId>('early');
   const [newGameEngine, setNewGameEngine] = useState<PlayLearnEngineType>('quiz');
   const [newGameCat, setNewGameCat] = useState<string>(PLAY_LEARN_CATEGORIES[0]);
+  const [creatingGame, setCreatingGame] = useState(false);
 
   // AI generation form
   const [aiTopic, setAiTopic] = useState('Solar System');
@@ -69,15 +71,17 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
+    const activeUser = StorageService.getActiveUser();
     const h: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) h.Authorization = `Bearer ${token}`;
+    if (activeUser?.id) h['X-User-Id'] = activeUser.id;
     return h;
   };
 
   const loadAll = async () => {
     try {
       const res = await fetch('/api/play-learn/admin/analytics', { headers: authHeaders(), cache: 'no-store' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         setConfig(data.config);
         setPortals(data.portals || []);
@@ -94,8 +98,12 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
           totalSessions: data.totalSessions ?? 0,
           aiLogsCount: data.aiLogsCount ?? 0
         });
+      } else {
+        setNotice(data.error || `Unable to load Play & Learn Studio data (HTTP ${res.status}).`);
       }
-    } catch {}
+    } catch (err: any) {
+      setNotice(err?.message || 'Network error loading Play & Learn Studio data.');
+    }
   };
 
   useEffect(() => {
@@ -154,20 +162,32 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
   const handleCreateGame = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGameTitle.trim()) return;
-    const res = await fetch('/api/play-learn/admin/games', {
-      method: 'POST',
-      headers: authHeaders(),
-      body: JSON.stringify({
-        title: newGameTitle.trim(),
-        ageCohorts: [newGameCohort],
-        engineType: newGameEngine,
-        category: newGameCat
-      })
-    });
-    if (res.ok) {
-      setNewGameTitle('');
-      setNotice('New game created from reusable template.');
-      loadAll();
+    setCreatingGame(true);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/play-learn/admin/games', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          title: newGameTitle.trim(),
+          ageCohorts: [newGameCohort],
+          engineType: newGameEngine,
+          category: newGameCat
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setNewGameTitle('');
+        setCohortFilter(newGameCohort);
+        setNotice(`Created "${data.game?.title || newGameTitle.trim()}" for ${newGameCohort}.`);
+        await loadAll();
+      } else {
+        setNotice(data.error || `Failed to create game (HTTP ${res.status}).`);
+      }
+    } catch (err: any) {
+      setNotice(err?.message || 'Network error while creating game.');
+    } finally {
+      setCreatingGame(false);
     }
   };
 
@@ -452,8 +472,8 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
             >
               {PLAY_LEARN_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <button type="submit" className="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
-              <Plus className="w-4 h-4" /> Create Game
+            <button type="submit" disabled={creatingGame} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
+              <Plus className="w-4 h-4" /> {creatingGame ? 'Creating...' : 'Create Game'}
             </button>
           </form>
 
