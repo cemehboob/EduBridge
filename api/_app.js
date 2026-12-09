@@ -45134,19 +45134,24 @@ async function updateUserVisibilityOverride(adminId, userId, status, reason) {
 async function listUserOverrides() {
 	if (!isDbConfigured()) return [];
 	await ensurePlayLearnTables();
-	return (await getSql().unsafe(`SELECT o.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
-     FROM pl_user_visibility_overrides o
-     LEFT JOIN users u ON u.id = o.user_id
-     ORDER BY o.updated_at DESC`) || []).map((r) => ({
-		userId: r.user_id,
-		userName: r.user_name || void 0,
-		userEmail: r.user_email || void 0,
-		userRole: r.user_role || void 0,
-		status: r.status,
-		reason: r.reason || void 0,
-		updatedBy: r.updated_by || void 0,
-		updatedAt: String(r.updated_at)
-	}));
+	const sql = getSql();
+	const rows = await sql.unsafe(`SELECT * FROM pl_user_visibility_overrides ORDER BY updated_at DESC`);
+	if (!rows || rows.length === 0) return [];
+	const uRows = await sql.unsafe(`SELECT id, name, email, role FROM users`);
+	const userMap = new Map((uRows || []).map((u) => [String(u.id), u]));
+	return rows.map((r) => {
+		const u = userMap.get(String(r.user_id));
+		return {
+			userId: r.user_id,
+			userName: u?.name || void 0,
+			userEmail: u?.email || void 0,
+			userRole: u?.role || void 0,
+			status: r.status,
+			reason: r.reason || void 0,
+			updatedBy: r.updated_by || void 0,
+			updatedAt: String(r.updated_at)
+		};
+	});
 }
 async function listVisibilityAuditLogs(limit = 50) {
 	if (!isDbConfigured()) return [];
@@ -45466,25 +45471,29 @@ async function getPlayLearnStudioHome(userId, portalContext) {
 		return true;
 	});
 	let recentSessions = [];
-	if (isDbConfigured() && userId) recentSessions = (await getSql().unsafe(`SELECT s.*, g.title AS game_title FROM pl_game_sessions s LEFT JOIN pl_games g ON g.id = s.game_id WHERE s.user_id = $1 ORDER BY s.created_at DESC LIMIT 30`, [userId]) || []).map((r) => ({
-		id: r.id,
-		userId: r.user_id,
-		gameId: r.game_id,
-		gameTitle: r.game_title || void 0,
-		ageCohortAtPlay: r.age_cohort_at_play,
-		gameVersion: Number(r.game_version ?? 1),
-		presentedItemIds: safeJson(r.presented_item_ids_json, []),
-		correctCount: Number(r.correct_count ?? 0),
-		incorrectCount: Number(r.incorrect_count ?? 0),
-		scorePct: Number(r.score_pct ?? 0),
-		attempts: Number(r.attempts ?? 1),
-		durationSec: Number(r.duration_sec ?? 0),
-		starsEarned: Number(r.stars_earned ?? 0),
-		xpAwarded: Number(r.xp_awarded ?? 0),
-		completionStatus: r.completion_status,
-		completedAt: r.completed_at || void 0,
-		createdAt: String(r.created_at)
-	}));
+	if (isDbConfigured() && userId) {
+		const sql = getSql();
+		const gameTitleMap = new Map(allGames.map((g) => [g.id, g.title]));
+		recentSessions = (await sql.unsafe(`SELECT * FROM pl_game_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30`, [userId]) || []).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			gameId: r.game_id,
+			gameTitle: gameTitleMap.get(String(r.game_id)) || void 0,
+			ageCohortAtPlay: r.age_cohort_at_play,
+			gameVersion: Number(r.game_version ?? 1),
+			presentedItemIds: safeJson(r.presented_item_ids_json, []),
+			correctCount: Number(r.correct_count ?? 0),
+			incorrectCount: Number(r.incorrect_count ?? 0),
+			scorePct: Number(r.score_pct ?? 0),
+			attempts: Number(r.attempts ?? 1),
+			durationSec: Number(r.duration_sec ?? 0),
+			starsEarned: Number(r.stars_earned ?? 0),
+			xpAwarded: Number(r.xp_awarded ?? 0),
+			completionStatus: r.completion_status,
+			completedAt: r.completed_at || void 0,
+			createdAt: String(r.created_at)
+		}));
+	}
 	const totalStars = recentSessions.reduce((s, r) => s + r.starsEarned, 0);
 	const totalXp = recentSessions.reduce((s, r) => s + r.xpAwarded, 0);
 	return {

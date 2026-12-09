@@ -380,7 +380,9 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
                   {g.ageCohorts.map((c) => COHORT_LABELS[c] || c).join(', ')}
                 </span>
                 <h4 className="text-sm font-black text-slate-900">{g.title}</h4>
-                <p className="text-[11px] text-slate-600 line-clamp-2">{g.description}</p>
+                <p className="text-[11px] text-slate-600 line-clamp-2">
+                  {g.description} (Recommended for {g.ageCohorts.map((c) => COHORT_LABELS[c] || c).join(', ')})
+                </p>
               </div>
             </button>
           ))}

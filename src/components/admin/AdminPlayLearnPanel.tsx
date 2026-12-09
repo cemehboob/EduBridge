@@ -64,6 +64,8 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
 
   // Catalogue filter & new game form
   const [cohortFilter, setCohortFilter] = useState<string>('all');
+  const [engineFilter, setEngineFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [newGameTitle, setNewGameTitle] = useState('');
   const [newGameCohort, setNewGameCohort] = useState<AgeCohortId>('early');
   const [newGameEngine, setNewGameEngine] = useState<PlayLearnEngineType>('quiz');
@@ -253,7 +255,12 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
     })
     .slice(0, 12);
 
-  const filteredGames = games.filter((g) => cohortFilter === 'all' || g.ageCohorts.includes(cohortFilter as AgeCohortId));
+  const filteredGames = games.filter((g) => {
+    const matchCohort = cohortFilter === 'all' || g.ageCohorts.includes(cohortFilter as AgeCohortId);
+    const matchEngine = engineFilter === 'all' || g.engineType === engineFilter;
+    const matchCat = categoryFilter === 'all' || g.category === categoryFilter;
+    return matchCohort && matchEngine && matchCat;
+  });
   const pendingItems = contentBank.filter((c) => c.approvalStatus === 'pending');
 
   return (
@@ -446,43 +453,67 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
       {/* 3. Game Catalogue & Template Creation */}
       {subTab === 'catalogue' && (
         <div className="space-y-4">
-          <form onSubmit={handleCreateGame} className="grid grid-cols-1 sm:grid-cols-5 gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-            <input
-              type="text"
-              value={newGameTitle}
-              onChange={(e) => setNewGameTitle(e.target.value)}
-              placeholder="New Game Title"
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
-              required
-            />
-            <select
-              value={newGameCohort}
-              onChange={(e) => setNewGameCohort(e.target.value as AgeCohortId)}
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
-            >
-              <option value="early">early (Little Explorers 5–8)</option>
-              <option value="junior">junior (Junior Scholars 9–14)</option>
-              <option value="academy">academy (Academy 15–24)</option>
-              <option value="pro">pro (Professional 25–54)</option>
-              <option value="senior">senior (Golden Age 55+)</option>
-            </select>
-            <select
-              value={newGameEngine}
-              onChange={(e) => setNewGameEngine(e.target.value as PlayLearnEngineType)}
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
-            >
-              {['quiz', 'matching', 'memory', 'counting', 'sequencing', 'pattern', 'word_game', 'listening', 'spatial', 'puzzle', 'timed_challenge'].map((e) => (
-                <option key={e} value={e}>{e}</option>
-              ))}
-            </select>
-            <select
-              value={newGameCat}
-              onChange={(e) => setNewGameCat(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
-            >
-              {PLAY_LEARN_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <button type="submit" disabled={creatingGame} className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
+          <form onSubmit={handleCreateGame} className="grid grid-cols-1 sm:grid-cols-5 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 items-end">
+            <label className="text-[11px] font-bold text-slate-600 space-y-1 block">
+              <span>Game Name / Title</span>
+              <input
+                type="text"
+                value={newGameTitle}
+                onChange={(e) => setNewGameTitle(e.target.value)}
+                placeholder="e.g., Fruit Matching Adventure"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                required
+              />
+            </label>
+            <label className="text-[11px] font-bold text-slate-600 space-y-1 block">
+              <span>Target Age Group</span>
+              <select
+                value={newGameCohort}
+                onChange={(e) => {
+                  const val = e.target.value as AgeCohortId;
+                  setNewGameCohort(val);
+                  setCohortFilter(val);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+              >
+                <option value="early">early (Little Explorers 3–8)</option>
+                <option value="junior">junior (Junior Scholars 9–14)</option>
+                <option value="academy">academy (Academy 15–24)</option>
+                <option value="pro">pro (Professional 25–54)</option>
+                <option value="senior">senior (Golden Age 55+)</option>
+              </select>
+            </label>
+            <label className="text-[11px] font-bold text-slate-600 space-y-1 block">
+              <span>Game Type / Engine (filters list)</span>
+              <select
+                value={newGameEngine}
+                onChange={(e) => {
+                  const val = e.target.value as PlayLearnEngineType;
+                  setNewGameEngine(val);
+                  setEngineFilter(val);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+              >
+                {['quiz', 'matching', 'memory', 'counting', 'sequencing', 'pattern', 'word_game', 'listening', 'spatial', 'puzzle', 'timed_challenge'].map((e) => (
+                  <option key={e} value={e}>{e}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-[11px] font-bold text-slate-600 space-y-1 block">
+              <span>Game Category (filters list)</span>
+              <select
+                value={newGameCat}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNewGameCat(val);
+                  setCategoryFilter(val);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900"
+              >
+                {PLAY_LEARN_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <button type="submit" disabled={creatingGame} className="h-[34px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-black flex items-center justify-center gap-1 cursor-pointer">
               <Plus className="w-4 h-4" /> {creatingGame ? 'Creating...' : 'Create Game'}
             </button>
           </form>
@@ -500,20 +531,31 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
                 {c === 'all' ? 'ALL' : `${c.toUpperCase()} (${COHORT_ADVICE[c as AgeCohortId]})`}
               </button>
             ))}
+            {(engineFilter !== 'all' || categoryFilter !== 'all') && (
+              <button
+                onClick={() => {
+                  setEngineFilter('all');
+                  setCategoryFilter('all');
+                }}
+                className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 cursor-pointer"
+              >
+                Reset Type/Category Filter ({engineFilter !== 'all' ? engineFilter : ''}{categoryFilter !== 'all' ? ` · ${categoryFilter}` : ''})
+              </button>
+            )}
           </div>
 
           <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-            {filteredGames.map((g) => (
+            {filteredGames.map((g) => {
+              const ageAdvice = g.ageCohorts.map((c) => COHORT_ADVICE[c] || c).join(', ');
+              return (
               <div key={g.id} className="p-3 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
                   <span className="mr-1.5">{g.icon}</span>
                   <span className="font-black text-slate-900">
-                    {g.title.includes('(')
-                      ? g.title
-                      : `${g.title} (${g.ageCohorts.map((c) => COHORT_ADVICE[c] || c).join(', ')})`}
+                    {g.title.includes('(') ? g.title : `${g.title} (${ageAdvice})`}
                   </span>
-                  <span className="ml-2 text-[11px] text-slate-500">
-                    • {g.engineType} • {g.questionsPerSession} Qs/session
+                  <span className="block text-[11px] text-slate-600 mt-0.5">
+                    {g.description} <strong className="text-indigo-700">(Recommended for {ageAdvice})</strong> • {g.engineType} • {g.category} • {g.questionsPerSession} Qs/session
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -533,7 +575,8 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

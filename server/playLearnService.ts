@@ -670,22 +670,23 @@ export async function listUserOverrides(): Promise<PlayLearnUserOverride[]> {
   if (!isDbConfigured()) return [];
   await ensurePlayLearnTables();
   const sql = getSql();
-  const rows = await sql.unsafe(
-    `SELECT o.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
-     FROM pl_user_visibility_overrides o
-     LEFT JOIN users u ON u.id = o.user_id
-     ORDER BY o.updated_at DESC`
-  );
-  return (rows || []).map((r: any) => ({
-    userId: r.user_id,
-    userName: r.user_name || undefined,
-    userEmail: r.user_email || undefined,
-    userRole: r.user_role || undefined,
-    status: r.status as UserOverrideStatus,
-    reason: r.reason || undefined,
-    updatedBy: r.updated_by || undefined,
-    updatedAt: String(r.updated_at)
-  }));
+  const rows = await sql.unsafe(`SELECT * FROM pl_user_visibility_overrides ORDER BY updated_at DESC`);
+  if (!rows || rows.length === 0) return [];
+  const uRows = await sql.unsafe(`SELECT id, name, email, role FROM users`);
+  const userMap = new Map<string, any>((uRows || []).map((u: any) => [String(u.id), u]));
+  return rows.map((r: any) => {
+    const u = userMap.get(String(r.user_id));
+    return {
+      userId: r.user_id,
+      userName: u?.name || undefined,
+      userEmail: u?.email || undefined,
+      userRole: u?.role || undefined,
+      status: r.status as UserOverrideStatus,
+      reason: r.reason || undefined,
+      updatedBy: r.updated_by || undefined,
+      updatedAt: String(r.updated_at)
+    };
+  });
 }
 
 export async function listVisibilityAuditLogs(limit = 50): Promise<PlayLearnVisibilityAuditLog[]> {
@@ -1013,15 +1014,16 @@ export async function getPlayLearnStudioHome(userId: string, portalContext: Play
   let recentSessions: PlayLearnSessionRecord[] = [];
   if (isDbConfigured() && userId) {
     const sql = getSql();
+    const gameTitleMap = new Map<string, string>(allGames.map((g) => [g.id, g.title]));
     const sRows = await sql.unsafe(
-      `SELECT s.*, g.title AS game_title FROM pl_game_sessions s LEFT JOIN pl_games g ON g.id = s.game_id WHERE s.user_id = $1 ORDER BY s.created_at DESC LIMIT 30`,
+      `SELECT * FROM pl_game_sessions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30`,
       [userId]
     );
     recentSessions = (sRows || []).map((r: any) => ({
       id: r.id,
       userId: r.user_id,
       gameId: r.game_id,
-      gameTitle: r.game_title || undefined,
+      gameTitle: gameTitleMap.get(String(r.game_id)) || undefined,
       ageCohortAtPlay: r.age_cohort_at_play as AgeCohortId,
       gameVersion: Number(r.game_version ?? 1),
       presentedItemIds: safeJson<string[]>(r.presented_item_ids_json, []),
