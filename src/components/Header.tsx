@@ -28,7 +28,8 @@ import {
   PinOff,
   ChevronRight,
   ChevronLeft,
-  Sparkles
+  Sparkles,
+  Gamepad2
 } from 'lucide-react';
 import { UserProfile, UserRole, UserAccount, FontScale } from '../types';
 import { sound } from '../utils/audio';
@@ -60,6 +61,9 @@ interface HeaderProps {
   onOpenRegister?: () => void;
   isELearningActive?: boolean;
   onOpenELearning?: () => void;
+  isPlayAndLearnActive?: boolean;
+  playAndLearnVisible?: boolean;
+  onOpenPlayAndLearn?: () => void;
   studentPortalLocked?: boolean;
   onOpenStudentPortal?: () => void;
 }
@@ -91,6 +95,9 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenRegister,
   isELearningActive,
   onOpenELearning,
+  isPlayAndLearnActive,
+  playAndLearnVisible = true,
+  onOpenPlayAndLearn,
   studentPortalLocked = false,
   onOpenStudentPortal
 }) => {
@@ -240,11 +247,26 @@ export const Header: React.FC<HeaderProps> = ({
         label: 'eLearning Hub',
         shortLabel: 'eLearning',
         icon: <Sparkles className="w-4 h-4" />,
-        isActive: Boolean(isELearningActive),
+        isActive: Boolean(isELearningActive) && !isPlayAndLearnActive,
         tooltip: 'Open eLearning Hub & Classrooms',
         onClick: () => {
           sound.playClick();
           onOpenELearning();
+        }
+      });
+    }
+
+    if (onOpenPlayAndLearn && playAndLearnVisible) {
+      portalItems.push({
+        key: 'play_and_learn',
+        label: 'Play & Learn Studio',
+        shortLabel: 'Play & Learn',
+        icon: <Gamepad2 className="w-4 h-4" />,
+        isActive: Boolean(isPlayAndLearnActive),
+        tooltip: 'Open EduBridge Play & Learn Studio (100+ Age-Adaptive Games)',
+        onClick: () => {
+          sound.playClick();
+          onOpenPlayAndLearn();
         }
       });
     }

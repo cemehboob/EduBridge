@@ -5269,6 +5269,90 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     console.log('PASS: Database-driven Game Registry (10 games), global & age-specific enable/disable, audit history & backend 403 enforcement verified.');
   }
 
+  // Test 134: EduBridge Play & Learn Studio (100 Games = 20 per Cohort, Portal Visibility Precedence, User Overrides, AI Approval & Portal Menu)
+  console.log('\nTest 134: Verifying EduBridge Play & Learn Studio (100+ Games, 20/Cohort, Portal Visibility Precedence, User Overrides & AI Approval)...');
+  let test134Ok = false;
+  try {
+    const plService = await import('../../server/playLearnService');
+    const headerSrc134 = fs.readFileSync(path.join(process.cwd(), 'src/components/Header.tsx'), 'utf-8');
+    const appSrc134 = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf-8');
+    const adminPlSrc134 = fs.readFileSync(path.join(process.cwd(), 'src/components/admin/AdminPlayLearnPanel.tsx'), 'utf-8');
+
+    await plService.ensurePlayLearnTables();
+    const games = await plService.listPlayLearnGames(false);
+    const countByCohort: Record<string, number> = { early: 0, junior: 0, academy: 0, pro: 0, senior: 0 };
+    for (const g of games) {
+      for (const c of g.ageCohorts) {
+        if (countByCohort[c] !== undefined) countByCohort[c]++;
+      }
+    }
+    const allCohortsHave20 =
+      countByCohort.early >= 20 &&
+      countByCohort.junior >= 20 &&
+      countByCohort.academy >= 20 &&
+      countByCohort.pro >= 20 &&
+      countByCohort.senior >= 20;
+
+    // 1. Test Individual User Override ('hide') blocks even when student portal is 'show'
+    const testUser = 'usr_pl_visibility_test';
+    await plService.updateUserVisibilityOverride('test_admin', testUser, 'hide', 'Test hide single student');
+    const hiddenDecision = await plService.evaluatePlayLearnAccess(testUser, 'student');
+    await plService.updateUserVisibilityOverride('test_admin', testUser, 'default', 'Restore default');
+    const restoredDecision = await plService.evaluatePlayLearnAccess(testUser, 'student');
+
+    // 2. Test Portal-level hide blocks student portal
+    await plService.updatePortalVisibility('test_admin', 'student', 'hide', 'Test portal hide');
+    const portalHidden = await plService.evaluatePlayLearnAccess(testUser, 'student');
+    await plService.updatePortalVisibility('test_admin', 'student', 'show', 'Restore portal show');
+
+    // 3. Test Global disable blocks everyone
+    await plService.updateStudioGlobalConfig('test_admin', { globalEnabled: false });
+    const globalBlocked = await plService.evaluatePlayLearnAccess(testUser, 'admin');
+    await plService.updateStudioGlobalConfig('test_admin', { globalEnabled: true });
+
+    // 4. Test AI draft generation -> pending -> approved
+    const aiGen = await plService.generateAiPlayLearnContent({
+      adminId: 'test_admin',
+      ageCohort: 'junior',
+      category: 'Science Exploration',
+      topic: 'Photosynthesis',
+      engineType: 'quiz',
+      difficulty: 'Intermediate',
+      count: 2
+    });
+    const pendingBefore = aiGen.generated.every((i) => i.approvalStatus === 'pending');
+    if (aiGen.generated[0]) {
+      await plService.reviewContentItem(aiGen.generated[0].id, 'approved');
+    }
+
+    const visAudits = await plService.listVisibilityAuditLogs(20);
+
+    test134Ok =
+      games.length >= 100 &&
+      allCohortsHave20 &&
+      hiddenDecision.allowed === false &&
+      hiddenDecision.precedenceRule === 'user_override' &&
+      restoredDecision.allowed === true &&
+      portalHidden.allowed === false &&
+      portalHidden.precedenceRule === 'portal_policy' &&
+      globalBlocked.allowed === false &&
+      globalBlocked.precedenceRule === 'global_disabled' &&
+      pendingBefore &&
+      visAudits.length > 0 &&
+      headerSrc134.includes('Play & Learn Studio') &&
+      appSrc134.includes('PlayLearnStudio') &&
+      adminPlSrc134.includes('Portal Visibility & Access');
+  } catch (err: any) {
+    console.error('Test 134 error:', err?.message || err);
+  }
+
+  if (!test134Ok) {
+    console.error('FAIL: Test 134 EduBridge Play & Learn Studio verification failed');
+    failures++;
+  } else {
+    console.log('PASS: EduBridge Play & Learn Studio (100+ games / 20 per cohort, visibility precedence, user overrides, AI approval & portal menu) verified.');
+  }
+
   // Cleanup transient test records from Prisma Postgres database if configured
   if (dbConnectionString) {
     try {
@@ -5285,7 +5369,7 @@ English (C2 Fluent), Urdu (Native), Arabic (B1)`;
     }
   }
 
-  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 133 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
+  console.log(`\n=== VERIFICATION COMPLETE: ${failures === 0 ? 'ALL 134 TESTS PASSED' : failures + ' TESTS FAILED'} ===`);
   if (failures > 0) process.exit(1);
   process.exit(0);
 }

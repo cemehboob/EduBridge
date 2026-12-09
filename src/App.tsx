@@ -46,6 +46,7 @@ import { OfflineSyncModal } from './components/common/OfflineSyncModal';
 import { CelebrationModal, CelebrationType } from './components/student/CelebrationModal';
 import { AuthModal } from './components/auth/AuthModal';
 import { ELearningHub } from './components/elearning/ELearningHub';
+import { PlayLearnStudio } from './components/playLearn/PlayLearnStudio';
 import { ProfileSetupModal } from './components/auth/ProfileSetupModal';
 import { FeedbackModal } from './components/feedback/FeedbackModal';
 import { BridgieAssistantWidget, AssistantNavTarget } from './components/assistant/BridgieAssistantWidget';
@@ -241,7 +242,30 @@ export default function App() {
   const [studentTab, setStudentTab] = useState<StudentTab>('dashboard');
   const [homeResetKey, setHomeResetKey] = useState<number>(0);
   const [isELearningView, setIsELearningView] = useState<boolean>(false);
+  const [isPlayAndLearnView, setIsPlayAndLearnView] = useState<boolean>(false);
+  const [playAndLearnVisible, setPlayAndLearnVisible] = useState<boolean>(true);
   const [hasUnsavedCvChanges, setHasUnsavedCvChanges] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setPlayAndLearnVisible(false);
+      setIsPlayAndLearnView(false);
+      return;
+    }
+    const portalCtx = isELearningView ? 'elearning' : (activeRole || currentUser.role || 'student');
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
+    const headers: Record<string, string> = { 'X-User-Id': currentUser.id };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    fetch(`/api/play-learn/access?portal=${encodeURIComponent(portalCtx)}`, { headers, cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d && d.success && d.access) {
+          setPlayAndLearnVisible(Boolean(d.access.visibleInMenu && d.access.allowed));
+          if (!d.access.allowed) setIsPlayAndLearnView(false);
+        }
+      })
+      .catch(() => {});
+  }, [currentUser?.id, activeRole, isELearningView]);
 
   const confirmLeaveUnsavedCv = (): boolean => {
     if (!hasUnsavedCvChanges) return true;
@@ -1424,19 +1448,29 @@ export default function App() {
           const isGuardian = currentUser?.role === 'parent' || currentUser?.role === 'teacher';
           if (isUserAdmin || newRole === currentUser?.role || (isGuardian && newRole === 'student')) {
             setIsELearningView(false);
+            setIsPlayAndLearnView(false);
             setActiveRole(newRole);
           }
         }}
         isELearningActive={isELearningView}
         onOpenELearning={() => {
           if (!isELearningView && !confirmLeaveUnsavedCv()) return;
+          setIsPlayAndLearnView(false);
           setIsELearningView(true);
+        }}
+        isPlayAndLearnActive={isPlayAndLearnView}
+        playAndLearnVisible={playAndLearnVisible}
+        onOpenPlayAndLearn={() => {
+          if (!isPlayAndLearnView && !confirmLeaveUnsavedCv()) return;
+          setIsELearningView(false);
+          setIsPlayAndLearnView(true);
         }}
         studentPortalLocked={studentPortalLock.portalLocked}
         onOpenStudentPortal={() => {
           if (!studentPortalLock.portalLocked) {
-            if ((isELearningView || activeRole !== 'student') && !confirmLeaveUnsavedCv()) return;
+            if ((isELearningView || isPlayAndLearnView || activeRole !== 'student') && !confirmLeaveUnsavedCv()) return;
             setIsELearningView(false);
+            setIsPlayAndLearnView(false);
             setActiveRole('student');
           }
         }}
@@ -1499,7 +1533,15 @@ export default function App() {
           />
         ) : (
           <div className="py-4 sm:py-6">
-            {isELearningView ? (
+            {isPlayAndLearnView ? (
+              <main className="w-full px-3 sm:px-4 lg:px-6">
+                <PlayLearnStudio
+                  userId={currentUser.id}
+                  userName={currentUser.name}
+                  portalContext={isELearningView ? 'elearning' : (activeRole || currentUser.role || 'student')}
+                />
+              </main>
+            ) : isELearningView ? (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <ELearningHub currentUser={currentUser} initialTaskId={pendingDeepTaskId} />
               </main>
@@ -1588,13 +1630,13 @@ export default function App() {
               />
             )}
 
-            {!isELearningView && effectiveRole === 'parent' && (
+            {!isELearningView && !isPlayAndLearnView && effectiveRole === 'parent' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <ParentPortal progress={childProgress} currentUser={currentUser} onOpenELearning={() => setIsELearningView(true)} />
               </main>
             )}
 
-            {!isELearningView && effectiveRole === 'teacher' && (
+            {!isELearningView && !isPlayAndLearnView && effectiveRole === 'teacher' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <TeacherPortal
                   assignments={assignments}
@@ -1607,7 +1649,7 @@ export default function App() {
               </main>
             )}
 
-            {!isELearningView && effectiveRole === 'admin' && isUserAdmin && (
+            {!isELearningView && !isPlayAndLearnView && effectiveRole === 'admin' && isUserAdmin && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <AdminPortal
                   models={ollamaModels}

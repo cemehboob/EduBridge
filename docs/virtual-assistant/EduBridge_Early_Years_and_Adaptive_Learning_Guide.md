@@ -1,6 +1,12 @@
-# EduBridge Early Years (Tiny Touch & Learn), Family Dashboard & Adaptive Learning Guide
+# EduBridge Play & Learn Studio, Early Years & Adaptive Learning Guide
 
-## 1. EduBridge Early Years – Tiny Touch & Learn (Ages 3–5)
+## 0. EduBridge Play & Learn Studio (Unified All-Age Gaming & Relaxation Zone)
+EduBridge Play & Learn Studio serves all five existing age groups (`early` Little Explorers, `junior` Junior Scholars, `academy` Academy, `pro` Professional, and `senior` Golden Age) with **100+ distinct age-adaptive games** (20+ per age group) powered by reusable game engines (`matching`, `memory`, `counting`, `sequencing`, `pattern`, `word_game`, `listening`, `quiz`, `multiple_choice`, `object_recognition`, `spatial`, `puzzle`, `timed_challenge`).
+- **Portal Menu Entry:** Appears in the portal selection menu alongside Student, Parent Portal, Teacher Studio, Admin Cluster, and eLearning Hub when permitted.
+- **Visibility Hierarchy:** Global Enablement -> Individual User Override (`enable`/`hide`/`disable`/`default`) -> Portal Policy (`show`/`hide`/`disable`). Hiding Play & Learn Studio for a user never affects their other portals.
+- **Content Bank & AI Approval:** Administrators can generate draft questions/objects with AI quotas into an Approval Queue (`pending` -> `approved`) and configure session quantities (`questionsPerSession`, `objectsPerRound`) separately from total bank size.
+
+## 1. EduBridge Early Years (Ages 3–5) & Bridgie Mascot
 EduBridge Early Years is a separate, colourful, audio-guided preschool learning environment designed for children aged **3–5**. It is kept completely separate from Little Explorers (Ages 5–8) and older cohorts.
 
 ### Age Levels & Eligibility

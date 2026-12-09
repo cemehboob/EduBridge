@@ -211,9 +211,9 @@ export const StudentView: React.FC<StudentViewProps> = ({
     },
     {
       id: 'early_years',
-      label: '🧸 Tiny Touch & Learn',
+      label: '🎮 Play & Learn Studio',
       icon: <Sparkles className="w-4 h-4 text-amber-500" />,
-      badge: 'Ages 3–5',
+      badge: 'All Ages',
       isKidDefault: true
     },
     {

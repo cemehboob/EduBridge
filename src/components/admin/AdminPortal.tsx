@@ -68,6 +68,7 @@ import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
 import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { AdminDevelopmentalFrameworkPanel } from './AdminDevelopmentalFrameworkPanel';
 import { AdminEarlyYearsPanel } from '../earlyYears/AdminEarlyYearsPanel';
+import { AdminPlayLearnPanel } from './AdminPlayLearnPanel';
 import { applyThemeToDom } from '../../utils/themeManager';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
@@ -2795,6 +2796,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {/* 1.5. Age Groups & Curriculum Content Governance Tab */}
       {activeAdminTab === 'cohorts' && (
         <div className="space-y-6">
+          <AdminPlayLearnPanel users={users} />
           <AdminDevelopmentalFrameworkPanel />
           <AdminEarlyYearsPanel />
           {/* Header & Controls */}

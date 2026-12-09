@@ -97,6 +97,23 @@ import {
   checkGameAvailability,
   getAvailableGamesForStudent
 } from './earlyYearsService';
+import {
+  ensurePlayLearnTables,
+  evaluatePlayLearnAccess,
+  getPlayLearnStudioHome,
+  startPlayLearnSession,
+  completePlayLearnSession,
+  getPlayLearnAdminAnalytics,
+  updateStudioGlobalConfig,
+  updatePortalVisibility,
+  updateUserVisibilityOverride,
+  listPlayLearnGames,
+  upsertAdminPlayLearnGame,
+  listContentBank,
+  reviewContentItem,
+  generateAiPlayLearnContent
+} from './playLearnService';
+import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
 let dbInitialized = false;
@@ -116,6 +133,7 @@ export async function ensureDbInitialized(): Promise<void> {
       await ensureDevelopmentalFrameworkTables();
       await ensureFamilyLearningTables();
       await ensureEarlyYearsTables();
+      await ensurePlayLearnTables();
       dbInitialized = true;
     } catch (err: any) {
       console.warn('[EduBridge DB Init Note]', err.message);
@@ -5622,6 +5640,197 @@ serverApp.post('/api/early-years/admin/games/:id', authenticateToken, async (req
     res.json({ success: true, game: updated, auditLogs });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to update game configuration.' });
+  }
+});
+
+// ==========================================
+// EDU BRIDGE PLAY & LEARN STUDIO
+// ==========================================
+
+serverApp.get('/api/play-learn/access', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const portalContext = (String(req.query.portal || req.user?.role || 'student') as PlayLearnPortalId);
+    const decision = await evaluatePlayLearnAccess(userId, portalContext);
+    res.json({ success: true, access: decision });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Access check failed.' });
+  }
+});
+
+serverApp.get('/api/play-learn/studio', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const portalContext = (String(req.query.portal || req.user?.role || 'student') as PlayLearnPortalId);
+    const home = await getPlayLearnStudioHome(userId, portalContext);
+    if (!home.allowed) {
+      res.status(403).json({ success: false, error: home.access.reason, access: home.access });
+      return;
+    }
+    res.json({ success: true, ...home });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Play & Learn Studio.' });
+  }
+});
+
+serverApp.post('/api/play-learn/session/start', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const portalContext = (String(req.body?.portal || req.user?.role || 'student') as PlayLearnPortalId);
+    const gameId = String(req.body?.gameId || '');
+    const session = await startPlayLearnSession(userId, gameId, portalContext);
+    res.json({ success: true, ...session });
+  } catch (err: any) {
+    res.status(403).json({ success: false, error: err?.message || 'Unable to start game session.' });
+  }
+});
+
+serverApp.post('/api/play-learn/session/complete', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const portalContext = (String(req.body?.portal || req.user?.role || 'student') as PlayLearnPortalId);
+    const result = await completePlayLearnSession({
+      userId,
+      gameId: String(req.body?.gameId || ''),
+      portalContext,
+      presentedItemIds: Array.isArray(req.body?.presentedItemIds) ? req.body.presentedItemIds : [],
+      correctCount: Number(req.body?.correctCount ?? 0),
+      incorrectCount: Number(req.body?.incorrectCount ?? 0),
+      attempts: Number(req.body?.attempts ?? 1),
+      durationSec: Number(req.body?.durationSec ?? 0),
+      clientEventId: req.body?.clientEventId ? String(req.body.clientEventId) : undefined
+    });
+    res.json(result);
+  } catch (err: any) {
+    res.status(403).json({ success: false, error: err?.message || 'Unable to complete game session.' });
+  }
+});
+
+serverApp.get('/api/play-learn/oversight/student/:studentId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actorId = String(req.user?.id || '');
+    const studentId = String(req.params.studentId);
+    const allowed = await canActorManageChild(actorId, studentId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Not authorized to view this student’s gaming progress.' });
+      return;
+    }
+    const home = await getPlayLearnStudioHome(studentId, 'parent');
+    res.json({ success: true, recentSessions: home.allowed ? home.recentSessions : [], totalStars: home.allowed ? home.totalStars : 0 });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Oversight lookup failed.' });
+  }
+});
+
+serverApp.get('/api/play-learn/admin/analytics', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const analytics = await getPlayLearnAdminAnalytics();
+    const games = await listPlayLearnGames(true);
+    const contentBank = await listContentBank();
+    res.json({ success: true, ...analytics, games, contentBank });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Play & Learn analytics.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const config = await updateStudioGlobalConfig(String(req.user!.id), req.body || {});
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to update config.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/visibility/portal', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const portals = await updatePortalVisibility(
+      String(req.user!.id),
+      req.body?.portalId,
+      req.body?.status,
+      req.body?.reason
+    );
+    res.json({ success: true, portals });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update portal visibility.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/visibility/user', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const override = await updateUserVisibilityOverride(
+      String(req.user!.id),
+      String(req.body?.userId || ''),
+      req.body?.status,
+      req.body?.reason
+    );
+    res.json({ success: true, override });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update user visibility override.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/games', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const game = await upsertAdminPlayLearnGame(req.body || {});
+    res.json({ success: true, game });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save game.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/ai-generate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const result = await generateAiPlayLearnContent({
+      adminId: String(req.user!.id),
+      gameId: req.body?.gameId,
+      ageCohort: req.body?.ageCohort || 'early',
+      category: String(req.body?.category || 'Educational Quizzes'),
+      topic: String(req.body?.topic || 'General Knowledge'),
+      engineType: req.body?.engineType || 'quiz',
+      difficulty: req.body?.difficulty || 'Beginner',
+      count: Number(req.body?.count ?? 3)
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'AI generation failed.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/content/:id/review', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const ok = await reviewContentItem(String(req.params.id), req.body?.approvalStatus || 'approved');
+    res.json({ success: ok });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Review failed.' });
   }
 });
 

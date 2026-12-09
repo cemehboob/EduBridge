@@ -37165,7 +37165,7 @@ function nowIso$1() {
 function todayDateStr() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function safeJson$1(raw, fallback) {
+function safeJson$2(raw, fallback) {
 	if (raw && typeof raw === "object") return raw;
 	if (typeof raw === "string") try {
 		return JSON.parse(raw);
@@ -38512,7 +38512,7 @@ async function getExamTypes() {
 		description: r.description,
 		isEnabled: Boolean(r.is_enabled),
 		minRecommendedCohort: normalizeAgeCohort(r.min_recommended_cohort),
-		officialFormatsJson: safeJson$1(r.official_formats_json, []),
+		officialFormatsJson: safeJson$2(r.official_formats_json, []),
 		updatedAt: r.updated_at
 	}));
 }
@@ -38541,9 +38541,9 @@ async function getTopics() {
 		minProficiency: r.min_proficiency,
 		maxProficiency: r.max_proficiency,
 		defaultDifficulty: r.default_difficulty,
-		examIds: safeJson$1(r.exam_ids_json, []),
-		moduleCodes: safeJson$1(r.module_codes_json, []),
-		assessmentTypes: safeJson$1(r.assessment_types_json, []),
+		examIds: safeJson$2(r.exam_ids_json, []),
+		moduleCodes: safeJson$2(r.module_codes_json, []),
+		assessmentTypes: safeJson$2(r.assessment_types_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
@@ -38567,7 +38567,7 @@ async function getAgeGroupContent(topicId) {
 		readingComplexity: r.reading_complexity,
 		minDifficulty: r.min_difficulty,
 		maxDifficulty: r.max_difficulty,
-		allowedAssessmentTypes: safeJson$1(r.allowed_assessment_types_json, [])
+		allowedAssessmentTypes: safeJson$2(r.allowed_assessment_types_json, [])
 	}));
 }
 async function getDailySchedules() {
@@ -38580,11 +38580,11 @@ async function getDailySchedules() {
 		themeTitle: r.theme_title,
 		themeDescription: r.theme_description,
 		pathway: r.pathway,
-		categoryIds: safeJson$1(r.category_ids_json, []),
-		topicIds: safeJson$1(r.topic_ids_json, []),
-		ageCohorts: safeJson$1(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$1(r.exam_ids_json, []),
-		assessmentTypes: safeJson$1(r.assessment_types_json, ["practice", "quiz"]),
+		categoryIds: safeJson$2(r.category_ids_json, []),
+		topicIds: safeJson$2(r.topic_ids_json, []),
+		ageCohorts: safeJson$2(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$2(r.exam_ids_json, []),
+		assessmentTypes: safeJson$2(r.assessment_types_json, ["practice", "quiz"]),
 		difficulty: r.difficulty || "Adaptive",
 		isActive: Boolean(r.is_active),
 		updatedAt: r.updated_at
@@ -38598,10 +38598,10 @@ async function getScheduleOverrides() {
 		overrideDate: r.override_date,
 		campaignTitle: r.campaign_title,
 		pathway: r.pathway,
-		categoryIds: safeJson$1(r.category_ids_json, []),
-		topicIds: safeJson$1(r.topic_ids_json, []),
-		ageCohorts: safeJson$1(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$1(r.exam_ids_json, []),
+		categoryIds: safeJson$2(r.category_ids_json, []),
+		topicIds: safeJson$2(r.topic_ids_json, []),
+		ageCohorts: safeJson$2(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$2(r.exam_ids_json, []),
 		isActive: Boolean(r.is_active),
 		createdBy: r.created_by,
 		createdAt: r.created_at
@@ -38614,14 +38614,14 @@ async function getQuotaCategoryConfigs() {
 		id: r.id,
 		categoryName: r.category_name,
 		description: r.description,
-		dailyLimitByCohort: safeJson$1(r.daily_limit_by_cohort_json, {
+		dailyLimitByCohort: safeJson$2(r.daily_limit_by_cohort_json, {
 			early: 5,
 			junior: 5,
 			academy: 8,
 			pro: 8,
 			senior: 5
 		}),
-		weeklyLimitByCohort: safeJson$1(r.weekly_limit_by_cohort_json, {
+		weeklyLimitByCohort: safeJson$2(r.weekly_limit_by_cohort_json, {
 			early: 25,
 			junior: 25,
 			academy: 40,
@@ -41492,7 +41492,7 @@ var SEED_GAME_REGISTRY = [
 	}
 ];
 var tablesReady = false;
-function safeJson(raw, fallback) {
+function safeJson$1(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -42020,7 +42020,7 @@ async function getChildEarlyYearsSettings(userId, config) {
 		reducedMotion: Boolean(r.reduced_motion),
 		dailyUsageMinutesLimit: Number(r.daily_usage_minutes_limit ?? 20),
 		breakReminderMinutes: Number(r.break_reminder_minutes ?? cfg.defaultSessionMinutes),
-		teacherRecommendedCategories: safeJson(r.teacher_recommended_json, []),
+		teacherRecommendedCategories: safeJson$1(r.teacher_recommended_json, []),
 		updatedBy: r.updated_by || void 0,
 		updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
 	};
@@ -42098,7 +42098,7 @@ function mapActivityRow(r) {
 		maxAge: Number(r.max_age ?? 6),
 		difficulty: Number(r.difficulty ?? 1),
 		instructionsAudioText: r.instructions_audio_text,
-		rounds: safeJson(r.rounds_json, []),
+		rounds: safeJson$1(r.rounds_json, []),
 		rewardStars: Number(r.reward_stars ?? 2),
 		rewardXp: Number(r.reward_xp ?? 10),
 		isPublished: Boolean(r.is_published),
@@ -42471,7 +42471,7 @@ async function getEarlyYearsDashboard(userId) {
 				attempts: Number(r.attempts ?? 1),
 				correctSelections: Number(r.correct_selections ?? 0),
 				incorrectSelections: Number(r.incorrect_selections ?? 0),
-				skillsPracticed: safeJson(r.skills_practiced_json, []),
+				skillsPracticed: safeJson$1(r.skills_practiced_json, []),
 				starsEarned: Number(r.stars_earned ?? 0),
 				xpAwarded: xp,
 				clientEventId: r.client_event_id || void 0,
@@ -42593,7 +42593,7 @@ async function recordEarlyYearsCompletion(input) {
 	if (xpAwarded > 0) {
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson(uRows[0].profile_stats, {});
+			const stats = safeJson$1(uRows[0].profile_stats, {});
 			const prevXp = Number(stats.xp ?? 0);
 			const prevToday = Number(stats.todayXp ?? 0);
 			const nextXp = prevXp + xpAwarded;
@@ -42706,6 +42706,2847 @@ async function updateChildEarlyYearsSettings(actorId, childId, patch) {
 	}
 	return next;
 }
+// src/data/playLearnCatalogueData.ts
+function buildCohortGames(cohort, specs, startOrder) {
+	const diffMap = {
+		early: ["Beginner"],
+		junior: ["Beginner", "Intermediate"],
+		academy: ["Intermediate", "Advanced"],
+		pro: ["Intermediate", "Advanced"],
+		senior: ["Beginner", "Intermediate"]
+	};
+	return specs.map((s, idx) => ({
+		id: `plg_${s.code.toLowerCase()}`,
+		gameCode: s.code,
+		title: s.title,
+		description: s.desc,
+		category: s.cat,
+		engineType: s.eng,
+		ageCohorts: [cohort],
+		learningObjectives: s.obj,
+		difficultyLevels: diffMap[cohort],
+		instructions: s.inst,
+		icon: s.icon,
+		questionsPerSession: cohort === "early" ? 4 : 5,
+		objectsPerRound: cohort === "early" ? 3 : 4,
+		roundsCount: cohort === "early" ? 2 : 3,
+		attemptsAllowed: 3,
+		timeLimitSec: s.time ?? 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: cohort === "early" ? 12 : cohort === "junior" ? 18 : 25,
+		rewardStars: cohort === "early" ? 2 : 3,
+		isActive: true,
+		isFeatured: Boolean(s.featured),
+		publicationStatus: "published",
+		displayOrder: startOrder + idx,
+		version: 1,
+		updatedAt: "2026-12-09T00:00:00.000Z"
+	}));
+}
+var EARLY_SPECS = [
+	{
+		code: "EARLY_MATCH_PICTURE",
+		title: "Find the Same Picture",
+		desc: "Match identical fruits, toys, and animals.",
+		cat: "Matching and Association",
+		eng: "matching",
+		icon: "🧩",
+		obj: "Visual recognition and attention",
+		inst: "Tap two pictures that match!",
+		featured: true
+	},
+	{
+		code: "EARLY_COUNT_OBJECTS",
+		title: "Count the Objects",
+		desc: "Count apples, ducks, and stars up to 10.",
+		cat: "Mathematics and Numbers",
+		eng: "counting",
+		icon: "🔢",
+		obj: "One-to-one counting & quantity awareness",
+		inst: "Count the pictures and tap the number!",
+		featured: true
+	},
+	{
+		code: "EARLY_COLOUR_SPLASH",
+		title: "Colour Recognition",
+		desc: "Find bright primary and secondary colours.",
+		cat: "Colours and Shapes",
+		eng: "object_recognition",
+		icon: "🎨",
+		obj: "Colour discrimination",
+		inst: "Tap the colour Bridgie asks for!",
+		featured: true
+	},
+	{
+		code: "EARLY_ANIMAL_EXPLORER",
+		title: "Animal Explorer",
+		desc: "Meet friendly animals and hear their habitats.",
+		cat: "Listening and Sound Recognition",
+		eng: "listening",
+		icon: "🦁",
+		obj: "Animal vocabulary and listening",
+		inst: "Listen and tap the friendly animal!",
+		featured: true
+	},
+	{
+		code: "EARLY_FEELINGS_FACES",
+		title: "Feelings & Emotions",
+		desc: "Recognize happy, sad, surprised, and calm faces.",
+		cat: "Picture and Object Recognition",
+		eng: "multiple_choice",
+		icon: "😊",
+		obj: "Emotional vocabulary & empathy",
+		inst: "How is this friend feeling?",
+		featured: true
+	},
+	{
+		code: "EARLY_MEMORY_CARDS",
+		title: "Memory Flip Cards",
+		desc: "Untimed card flipping to find matching pairs.",
+		cat: "Memory and Recall",
+		eng: "memory",
+		icon: "🃏",
+		obj: "Working memory & visual recall",
+		inst: "Turn over two cards to find a match!"
+	},
+	{
+		code: "EARLY_SHAPE_SORTER",
+		title: "Shape Sorting",
+		desc: "Identify circles, squares, triangles, and stars.",
+		cat: "Colours and Shapes",
+		eng: "spatial",
+		icon: "🔺",
+		obj: "Geometric shape recognition",
+		inst: "Tap the shape that matches!"
+	},
+	{
+		code: "EARLY_ALPHABET_EXPLORER",
+		title: "Alphabet Explorer",
+		desc: "Connect letters A–Z with familiar pictures.",
+		cat: "Alphabet and Vocabulary",
+		eng: "word_game",
+		icon: "🔤",
+		obj: "Letter-sound awareness",
+		inst: "Find the picture that starts with the letter!"
+	},
+	{
+		code: "EARLY_WORD_BUILDER",
+		title: "Phonics Word Builder",
+		desc: "Build 3-letter words like CAT, SUN, and DOG.",
+		cat: "Word Games",
+		eng: "word_game",
+		icon: "🧱",
+		obj: "Early phonics blending",
+		inst: "Tap the word that matches the picture!"
+	},
+	{
+		code: "EARLY_PICTURE_VOCAB",
+		title: "Picture Vocabulary",
+		desc: "Learn everyday home, food, and school words.",
+		cat: "Alphabet and Vocabulary",
+		eng: "object_recognition",
+		icon: "📘",
+		obj: "Expressive vocabulary",
+		inst: "Tap the picture for the spoken word!"
+	},
+	{
+		code: "EARLY_PATTERN_DETECTIVE",
+		title: "Pattern Detective",
+		desc: "Spot what comes next in simple AB patterns.",
+		cat: "Pattern Recognition",
+		eng: "pattern",
+		icon: "🔷",
+		obj: "Early pattern prediction",
+		inst: "Look at the pattern and tap what comes next!"
+	},
+	{
+		code: "EARLY_COMPLETE_SEQUENCE",
+		title: "Complete the Sequence",
+		desc: "Order numbers 1–5 and daily routines.",
+		cat: "Sequencing and Ordering",
+		eng: "sequencing",
+		icon: "🪜",
+		obj: "Sequential ordering",
+		inst: "Find the missing step in the order!"
+	},
+	{
+		code: "EARLY_NATURE_EXPLORER",
+		title: "Nature Explorer",
+		desc: "Explore sun, moon, rain, plants, and seasons.",
+		cat: "Science Exploration",
+		eng: "object_recognition",
+		icon: "🌻",
+		obj: "Environmental awareness",
+		inst: "Tap the nature picture that answers the clue!"
+	},
+	{
+		code: "EARLY_STORY_TIME",
+		title: "Kindness Story Time",
+		desc: "Short narrated picture stories with friendly questions.",
+		cat: "Reading and Comprehension",
+		eng: "quiz",
+		icon: "📖",
+		obj: "Listening comprehension",
+		inst: "Listen to the story and answer the question!"
+	},
+	{
+		code: "EARLY_ODD_ONE_OUT",
+		title: "Find What Does Not Belong",
+		desc: "Spot the item that belongs to a different group.",
+		cat: "Logical Reasoning",
+		eng: "multiple_choice",
+		icon: "🔍",
+		obj: "Early categorization",
+		inst: "Which picture is different from the rest?"
+	},
+	{
+		code: "EARLY_SHADOW_MATCH",
+		title: "Match Pairs & Shadows",
+		desc: "Match everyday objects with their silhouettes.",
+		cat: "Spatial Reasoning",
+		eng: "matching",
+		icon: "🌗",
+		obj: "Visual-spatial discrimination",
+		inst: "Match each object with its partner!"
+	},
+	{
+		code: "EARLY_LISTEN_IDENTIFY",
+		title: "Listen and Identify",
+		desc: "Hear clues and tap the matching sound source.",
+		cat: "Listening and Sound Recognition",
+		eng: "listening",
+		icon: "🔊",
+		obj: "Auditory attention",
+		inst: "Listen carefully and tap the right picture!"
+	},
+	{
+		code: "EARLY_PUZZLE_BUILDER",
+		title: "Mini Picture Puzzle",
+		desc: "Solve gentle 2-step visual logic puzzles.",
+		cat: "Puzzle Solving",
+		eng: "puzzle",
+		icon: "🧠",
+		obj: "Early problem-solving",
+		inst: "Pick the piece that completes the puzzle!"
+	},
+	{
+		code: "EARLY_WEATHER_WATCH",
+		title: "Weather & Sky Quiz",
+		desc: "Recognize sunny, rainy, snowy, and starry skies.",
+		cat: "Geography and General Knowledge",
+		eng: "quiz",
+		icon: "🌦️",
+		obj: "Everyday science observation",
+		inst: "Which sky matches the clue?"
+	},
+	{
+		code: "EARLY_DAILY_CHALLENGE",
+		title: "Daily Little Explorer Quest",
+		desc: "Fresh daily mix of counting, colours, and animals.",
+		cat: "Daily Challenges",
+		eng: "quiz",
+		icon: "⭐",
+		obj: "Daily playful practice",
+		inst: "Complete today’s fun mini-quest!"
+	}
+];
+var JUNIOR_SPECS = [
+	{
+		code: "JUNIOR_MATH_QUEST",
+		title: "Mathematical Challenge",
+		desc: "Mental arithmetic, fractions, and multi-step word problems.",
+		cat: "Mathematics and Numbers",
+		eng: "counting",
+		icon: "➕",
+		obj: "Fluency in arithmetic & ratios",
+		inst: "Solve the math challenge accurately!",
+		featured: true
+	},
+	{
+		code: "JUNIOR_SCIENCE_EXPLORER",
+		title: "Science Explorer Lab",
+		desc: "Forces, ecosystems, matter, and human body trivia.",
+		cat: "Science Exploration",
+		eng: "quiz",
+		icon: "🔬",
+		obj: "Scientific inquiry & concepts",
+		inst: "Choose the scientifically accurate answer!",
+		featured: true
+	},
+	{
+		code: "JUNIOR_CODING_SEQUENCE",
+		title: "Coding Sequence",
+		desc: "Arrange logic blocks, loops, and conditionals.",
+		cat: "Coding and Computational Thinking",
+		eng: "sequencing",
+		icon: "💻",
+		obj: "Algorithmic thinking",
+		inst: "Predict the next step in the code sequence!",
+		featured: true
+	},
+	{
+		code: "JUNIOR_LOGIC_MASTER",
+		title: "Logic Master",
+		desc: "Deductive reasoning riddles and truth tables.",
+		cat: "Logical Reasoning",
+		eng: "multiple_choice",
+		icon: "♟️",
+		obj: "Deductive reasoning",
+		inst: "Use logic clues to pick the valid conclusion!",
+		featured: true
+	},
+	{
+		code: "JUNIOR_WORD_ASSOCIATION",
+		title: "Word Association",
+		desc: "Connect synonyms, antonyms, and root words.",
+		cat: "Word Games",
+		eng: "matching",
+		icon: "📝",
+		obj: "Semantic vocabulary depth",
+		inst: "Match each word with its closest pair!"
+	},
+	{
+		code: "JUNIOR_MEMORY_MATRIX",
+		title: "Memory Matrix Recall",
+		desc: "Recall multi-item scientific & historical pairs.",
+		cat: "Memory and Recall",
+		eng: "memory",
+		icon: "🧠",
+		obj: "Working memory capacity",
+		inst: "Match all pairs in as few flips as possible!"
+	},
+	{
+		code: "JUNIOR_GEOGRAPHY_ATLAS",
+		title: "World Geography Explorer",
+		desc: "Continents, capitals, landmarks, and climates.",
+		cat: "Geography and General Knowledge",
+		eng: "quiz",
+		icon: "🌍",
+		obj: "Global geographic literacy",
+		inst: "Answer the geography clue!"
+	},
+	{
+		code: "JUNIOR_PATTERN_MATRIX",
+		title: "Number & Visual Patterns",
+		desc: "Decode Fibonacci-style and geometric progressions.",
+		cat: "Pattern Recognition",
+		eng: "pattern",
+		icon: "📐",
+		obj: "Abstract pattern recognition",
+		inst: "Identify the missing element in the pattern!"
+	},
+	{
+		code: "JUNIOR_READING_DETECTIVE",
+		title: "Reading Comprehension Detective",
+		desc: "Infer main idea and evidence from short passages.",
+		cat: "Reading and Comprehension",
+		eng: "quiz",
+		icon: "📚",
+		obj: "Critical reading comprehension",
+		inst: "Read the passage and answer carefully!"
+	},
+	{
+		code: "JUNIOR_SPATIAL_ROTATION",
+		title: "Spatial Reasoning Challenge",
+		desc: "Symmetry, angles, and 3D shape nets.",
+		cat: "Spatial Reasoning",
+		eng: "spatial",
+		icon: "🧊",
+		obj: "Mental rotation & geometry",
+		inst: "Select the matching geometric view!"
+	},
+	{
+		code: "JUNIOR_VOCAB_BUILDER",
+		title: "Academic Vocabulary Builder",
+		desc: "Master middle-school tier-2 academic words.",
+		cat: "Alphabet and Vocabulary",
+		eng: "word_game",
+		icon: "🏛️",
+		obj: "Academic lexicon growth",
+		inst: "Choose the word that fits the definition!"
+	},
+	{
+		code: "JUNIOR_PUZZLE_VAULT",
+		title: "STEM Puzzle Vault",
+		desc: "Solve balance-scale and algebraic puzzles.",
+		cat: "Puzzle Solving",
+		eng: "puzzle",
+		icon: "🔐",
+		obj: "Algebraic problem-solving",
+		inst: "Crack the puzzle code!"
+	},
+	{
+		code: "JUNIOR_CRITICAL_CLUES",
+		title: "Fact vs Opinion Lab",
+		desc: "Distinguish verifiable facts from opinions.",
+		cat: "Critical Thinking",
+		eng: "multiple_choice",
+		icon: "⚖️",
+		obj: "Media & evidence literacy",
+		inst: "Identify the evidence-backed statement!"
+	},
+	{
+		code: "JUNIOR_ATTENTION_SPRINT",
+		title: "Focus & Attention Sprint",
+		desc: "Rapidly spot target symbols under calm timing.",
+		cat: "Attention and Concentration",
+		eng: "timed_challenge",
+		icon: "🎯",
+		obj: "Sustained visual attention",
+		inst: "Find the right target before the timer ends!",
+		time: 45
+	},
+	{
+		code: "JUNIOR_STRATEGY_MOVES",
+		title: "Resource Strategy Quest",
+		desc: "Make optimal choices in resource scenarios.",
+		cat: "Strategy and Decision Making",
+		eng: "multiple_choice",
+		icon: "🧭",
+		obj: "Strategic planning",
+		inst: "Pick the smartest next move!"
+	},
+	{
+		code: "JUNIOR_CREATIVE_STORY",
+		title: "Creative Story Twist",
+		desc: "Choose vivid metaphors and narrative endings.",
+		cat: "Creative Thinking",
+		eng: "word_game",
+		icon: "✨",
+		obj: "Creative expression",
+		inst: "Pick the strongest literary device!"
+	},
+	{
+		code: "JUNIOR_AUDIO_DICTATION",
+		title: "Listen & Spell Challenge",
+		desc: "Hear spoken academic terms and match them.",
+		cat: "Listening and Sound Recognition",
+		eng: "listening",
+		icon: "🎧",
+		obj: "Auditory processing",
+		inst: "Listen to the clue and select the matching term!"
+	},
+	{
+		code: "JUNIOR_BRAIN_TEASERS",
+		title: "Junior Brain Teasers",
+		desc: "Lateral thinking riddles and number tricks.",
+		cat: "Cognitive Training and Mental Agility",
+		eng: "puzzle",
+		icon: "💡",
+		obj: "Cognitive flexibility",
+		inst: "Think outside the box to solve the teaser!"
+	},
+	{
+		code: "JUNIOR_PERIODIC_MATCH",
+		title: "Elements & Planets Match",
+		desc: "Pair planets, elements, and discoveries.",
+		cat: "Matching and Association",
+		eng: "matching",
+		icon: "🪐",
+		obj: "STEM conceptual association",
+		inst: "Pair each scientific item with its match!"
+	},
+	{
+		code: "JUNIOR_DAILY_SCHOLAR",
+		title: "Daily Junior Scholar Challenge",
+		desc: "Mixed daily STEM, logic, and vocabulary quest.",
+		cat: "Daily Challenges",
+		eng: "quiz",
+		icon: "🏆",
+		obj: "Consistent daily mastery",
+		inst: "Complete today’s Junior Scholar challenge!"
+	}
+];
+var ACADEMY_SPECS = [
+	{
+		code: "ACADEMY_TFNG_LOGIC",
+		title: "True / False / Not Given Arena",
+		desc: "High-stakes IELTS reading inference precision.",
+		cat: "Reading and Comprehension",
+		eng: "multiple_choice",
+		icon: "📜",
+		obj: "Strict textual evidence verification",
+		inst: "Evaluate the claim strictly against the passage!",
+		featured: true
+	},
+	{
+		code: "ACADEMY_ADVANCED_MATH",
+		title: "Calculus & Algebra Sprint",
+		desc: "Derivatives, quadratics, and probability.",
+		cat: "Mathematics and Numbers",
+		eng: "timed_challenge",
+		icon: "∫",
+		obj: "Timed quantitative fluency",
+		inst: "Solve the quantitative problem quickly!",
+		time: 60,
+		featured: true
+	},
+	{
+		code: "ACADEMY_ALGORITHM_TRACE",
+		title: "Algorithm & Big-O Trace",
+		desc: "Trace loops, recursion, and time complexity.",
+		cat: "Coding and Computational Thinking",
+		eng: "sequencing",
+		icon: "⚙️",
+		obj: "Computational analysis",
+		inst: "Identify the correct output or complexity!",
+		featured: true
+	},
+	{
+		code: "ACADEMY_CRITICAL_ARGUMENT",
+		title: "Fallacy & Argument Spotter",
+		desc: "Detect strawman, ad hominem, and weak premises.",
+		cat: "Critical Thinking",
+		eng: "multiple_choice",
+		icon: "🎓",
+		obj: "Analytical argumentation",
+		inst: "Identify the logical flaw or strongest premise!",
+		featured: true
+	},
+	{
+		code: "ACADEMY_BAND9_VOCAB",
+		title: "Band 9 Academic Lexicon",
+		desc: "Precision collocations for IELTS/TOEFL writing.",
+		cat: "Alphabet and Vocabulary",
+		eng: "word_game",
+		icon: "🖋️",
+		obj: "C1/C2 academic vocabulary",
+		inst: "Select the most precise academic collocation!"
+	},
+	{
+		code: "ACADEMY_PHYSICS_SIM",
+		title: "Physics & Chemistry Reasoning",
+		desc: "Kinematics, thermodynamics, and stoichiometry.",
+		cat: "Science Exploration",
+		eng: "quiz",
+		icon: "⚛️",
+		obj: "Applied physical sciences",
+		inst: "Apply the governing law to solve!"
+	},
+	{
+		code: "ACADEMY_MEMORY_CONCEPTS",
+		title: "Concept Recall Matrix",
+		desc: "Pair theorems, formulas, and historical treaties.",
+		cat: "Memory and Recall",
+		eng: "memory",
+		icon: "🧬",
+		obj: "Rapid conceptual recall",
+		inst: "Match each theorem with its pair!"
+	},
+	{
+		code: "ACADEMY_LOGIC_DEDUCTION",
+		title: "Formal Logic Deduction",
+		desc: "Syllogisms, contrapositives, and set logic.",
+		cat: "Logical Reasoning",
+		eng: "puzzle",
+		icon: "⚖️",
+		obj: "Formal deductive reasoning",
+		inst: "Determine which statement must be true!"
+	},
+	{
+		code: "ACADEMY_PATTERN_QUANT",
+		title: "Quantitative Sequence Lab",
+		desc: "Non-linear series and matrix reasoning.",
+		cat: "Pattern Recognition",
+		eng: "pattern",
+		icon: "📈",
+		obj: "Abstract quantitative reasoning",
+		inst: "Find the next term in the sequence!"
+	},
+	{
+		code: "ACADEMY_SPATIAL_VECTORS",
+		title: "3D Spatial & Vector Match",
+		desc: "Coordinate transformations and geometric proofs.",
+		cat: "Spatial Reasoning",
+		eng: "spatial",
+		icon: "🧭",
+		obj: "Spatial-mathematical modeling",
+		inst: "Select the valid geometric transformation!"
+	},
+	{
+		code: "ACADEMY_GLOBAL_ECONOMICS",
+		title: "Global Affairs & Economics",
+		desc: "Macroeconomics, geopolitics, and climate policy.",
+		cat: "Geography and General Knowledge",
+		eng: "quiz",
+		icon: "🌐",
+		obj: "General academic awareness",
+		inst: "Select the accurate policy or economic concept!"
+	},
+	{
+		code: "ACADEMY_LISTENING_CUE",
+		title: "Academic Lecture Listening",
+		desc: "Extract key claims from spoken academic cues.",
+		cat: "Listening and Sound Recognition",
+		eng: "listening",
+		icon: "🎙️",
+		obj: "Academic listening focus",
+		inst: "Listen to the spoken note and answer!"
+	},
+	{
+		code: "ACADEMY_SYNONYM_MATCH",
+		title: "Nuance & Register Match",
+		desc: "Pair formal academic verbs with definitions.",
+		cat: "Matching and Association",
+		eng: "matching",
+		icon: "🔗",
+		obj: "Register & lexical precision",
+		inst: "Match each formal term with its meaning!"
+	},
+	{
+		code: "ACADEMY_STRATEGY_CASE",
+		title: "Exam Time Strategy",
+		desc: "Optimize pacing and triage in high-stakes exams.",
+		cat: "Strategy and Decision Making",
+		eng: "multiple_choice",
+		icon: "⏱️",
+		obj: "Test-taking strategy",
+		inst: "Choose the optimal exam strategy!"
+	},
+	{
+		code: "ACADEMY_CRYPTO_PUZZLE",
+		title: "Cipher & Logic Puzzle",
+		desc: "Decode substitution ciphers and logic grids.",
+		cat: "Puzzle Solving",
+		eng: "puzzle",
+		icon: "🔑",
+		obj: "Structured deduction",
+		inst: "Crack the cipher clue!"
+	},
+	{
+		code: "ACADEMY_ATTENTION_DATA",
+		title: "Data Interpretation Sprint",
+		desc: "Spot anomalies in rapid statistical prompts.",
+		cat: "Attention and Concentration",
+		eng: "timed_challenge",
+		icon: "📊",
+		obj: "Quantitative attention",
+		inst: "Spot the accurate data conclusion!",
+		time: 45
+	},
+	{
+		code: "ACADEMY_CREATIVE_RHETORIC",
+		title: "Rhetoric & Synthesis",
+		desc: "Craft persuasive thesis statements and hooks.",
+		cat: "Creative Thinking",
+		eng: "word_game",
+		icon: "🎭",
+		obj: "Rhetorical composition",
+		inst: "Pick the strongest rhetorical framing!"
+	},
+	{
+		code: "ACADEMY_MENTAL_AGILITY",
+		title: "Cognitive Switch Drill",
+		desc: "Alternate rapidly between verbal and math rules.",
+		cat: "Cognitive Training and Mental Agility",
+		eng: "timed_challenge",
+		icon: "⚡",
+		obj: "Task-switching agility",
+		inst: "Answer accurately before time expires!",
+		time: 40
+	},
+	{
+		code: "ACADEMY_ORDER_TIMELINE",
+		title: "Scientific Discovery Timeline",
+		desc: "Sequence landmark scientific breakthroughs.",
+		cat: "Sequencing and Ordering",
+		eng: "sequencing",
+		icon: "🕰️",
+		obj: "Historical-scientific synthesis",
+		inst: "Identify the next milestone in sequence!"
+	},
+	{
+		code: "ACADEMY_DAILY_EXAM",
+		title: "Daily Academy Mastery Drill",
+		desc: "Daily mixed IELTS/STEM/Logic readiness drill.",
+		cat: "Daily Challenges",
+		eng: "quiz",
+		icon: "🏅",
+		obj: "Daily exam readiness",
+		inst: "Complete today’s Academy challenge!"
+	}
+];
+var PRO_SPECS = [
+	{
+		code: "PRO_EMAIL_DIPLOMACY",
+		title: "Executive Email Diplomacy",
+		desc: "Choose assertive, tactful stakeholder phrasing.",
+		cat: "Critical Thinking",
+		eng: "multiple_choice",
+		icon: "💼",
+		obj: "Executive written communication",
+		inst: "Select the most diplomatic executive response!",
+		featured: true
+	},
+	{
+		code: "PRO_DECISION_MATRIX",
+		title: "Strategic Decision Matrix",
+		desc: "Evaluate risk, ROI, and trade-offs under pressure.",
+		cat: "Strategy and Decision Making",
+		eng: "multiple_choice",
+		icon: "♟️",
+		obj: "Structured executive decision-making",
+		inst: "Pick the highest-leverage strategic option!",
+		featured: true
+	},
+	{
+		code: "PRO_SYSTEMS_ARCHITECTURE",
+		title: "Systems & Cloud Thinking",
+		desc: "Scalability, caching, and fault-tolerance scenarios.",
+		cat: "Coding and Computational Thinking",
+		eng: "quiz",
+		icon: "☁️",
+		obj: "Technical architecture reasoning",
+		inst: "Select the resilient architectural pattern!",
+		featured: true
+	},
+	{
+		code: "PRO_DATA_LITERACY",
+		title: "KPI & Financial Reasoning",
+		desc: "Margin, CAC/LTV, and variance interpretation.",
+		cat: "Mathematics and Numbers",
+		eng: "counting",
+		icon: "📉",
+		obj: "Business quantitative fluency",
+		inst: "Compute the correct business metric!",
+		featured: true
+	},
+	{
+		code: "PRO_NEGOTIATION_LAB",
+		title: "Negotiation & Conflict Lab",
+		desc: "Win-win framing and objection handling.",
+		cat: "Word Games",
+		eng: "word_game",
+		icon: "🤝",
+		obj: "Principled negotiation skills",
+		inst: "Select the constructive negotiation response!"
+	},
+	{
+		code: "PRO_MEMORY_STAKEHOLDER",
+		title: "Executive Recall Grid",
+		desc: "Match frameworks (OKR, SWOT, RACI) cleanly.",
+		cat: "Memory and Recall",
+		eng: "memory",
+		icon: "🗂️",
+		obj: "Framework recall",
+		inst: "Match each management framework pair!"
+	},
+	{
+		code: "PRO_AGILE_SEQUENCING",
+		title: "Project Critical Path",
+		desc: "Sequence sprint dependencies and releases.",
+		cat: "Sequencing and Ordering",
+		eng: "sequencing",
+		icon: "📋",
+		obj: "Operations & delivery sequencing",
+		inst: "Identify the next critical-path milestone!"
+	},
+	{
+		code: "PRO_PATTERN_TRENDS",
+		title: "Market & Metric Patterns",
+		desc: "Spot leading indicators and seasonal anomalies.",
+		cat: "Pattern Recognition",
+		eng: "pattern",
+		icon: "📊",
+		obj: "Analytical trend recognition",
+		inst: "Predict the next trend in the sequence!"
+	},
+	{
+		code: "PRO_GLOBAL_COMPLIANCE",
+		title: "Ethics, Privacy & Governance",
+		desc: "GDPR, AI governance, and security hygiene.",
+		cat: "Geography and General Knowledge",
+		eng: "quiz",
+		icon: "🛡️",
+		obj: "Compliance & governance",
+		inst: "Select the compliant governance action!"
+	},
+	{
+		code: "PRO_PITCH_CONCISENESS",
+		title: "60-Second Pitch Editor",
+		desc: "Replace jargon with crisp executive clarity.",
+		cat: "Alphabet and Vocabulary",
+		eng: "word_game",
+		icon: "🎤",
+		obj: "Concise executive speaking",
+		inst: "Pick the clearest, jargon-free phrasing!"
+	},
+	{
+		code: "PRO_BRIEF_COMPREHENSION",
+		title: "Executive Brief Synthesis",
+		desc: "Extract the bottom-line recommendation fast.",
+		cat: "Reading and Comprehension",
+		eng: "quiz",
+		icon: "📑",
+		obj: "Rapid brief synthesis",
+		inst: "Identify the key takeaway from the brief!"
+	},
+	{
+		code: "PRO_LOGIC_ROOTCAUSE",
+		title: "Root Cause 5-Whys Puzzle",
+		desc: "Isolate systemic root causes from symptoms.",
+		cat: "Logical Reasoning",
+		eng: "puzzle",
+		icon: "🔎",
+		obj: "Root-cause analysis",
+		inst: "Pinpoint the true root cause!"
+	},
+	{
+		code: "PRO_FOCUS_SPRINT",
+		title: "Deep-Work Attention Sprint",
+		desc: "Filter signal from noise under timed focus.",
+		cat: "Attention and Concentration",
+		eng: "timed_challenge",
+		icon: "🎯",
+		obj: "Distraction resistance",
+		inst: "Select the accurate item quickly!",
+		time: 45
+	},
+	{
+		code: "PRO_TERMINOLOGY_MATCH",
+		title: "Cross-Functional Jargon Match",
+		desc: "Bridge Finance, Engineering, and Product terms.",
+		cat: "Matching and Association",
+		eng: "matching",
+		icon: "🌉",
+		obj: "Cross-functional alignment",
+		inst: "Match each role term with its definition!"
+	},
+	{
+		code: "PRO_AUDIO_BRIEFING",
+		title: "Commute Audio Briefing",
+		desc: "Listen to short executive prompts hands-free.",
+		cat: "Listening and Sound Recognition",
+		eng: "listening",
+		icon: "🎧",
+		obj: "Auditory retention",
+		inst: "Listen to the brief and pick the answer!"
+	},
+	{
+		code: "PRO_INNOVATION_PIVOT",
+		title: "Creative Product Framing",
+		desc: "Reframe constraints into product opportunities.",
+		cat: "Creative Thinking",
+		eng: "multiple_choice",
+		icon: "💡",
+		obj: "Product innovation thinking",
+		inst: "Choose the strongest creative reframe!"
+	},
+	{
+		code: "PRO_SCIENCE_AI",
+		title: "Applied AI & Science Literacy",
+		desc: "Evaluate LLM limits, RAG, and bias responsibly.",
+		cat: "Science Exploration",
+		eng: "quiz",
+		icon: "🤖",
+		obj: "Practical AI literacy",
+		inst: "Select the accurate AI engineering principle!"
+	},
+	{
+		code: "PRO_SPATIAL_WORKFLOW",
+		title: "Workflow Topology Puzzle",
+		desc: "Optimize bottlenecks in process diagrams.",
+		cat: "Spatial Reasoning",
+		eng: "spatial",
+		icon: "🔀",
+		obj: "Process flow optimization",
+		inst: "Pick the bottleneck-free topology!"
+	},
+	{
+		code: "PRO_MENTAL_AGILITY",
+		title: "Executive Cognitive Reset",
+		desc: "Quick 2-minute analytical agility refresher.",
+		cat: "Cognitive Training and Mental Agility",
+		eng: "puzzle",
+		icon: "⚡",
+		obj: "Mental agility & stress reset",
+		inst: "Solve the quick analytical puzzle!"
+	},
+	{
+		code: "PRO_DAILY_BRIEF",
+		title: "Daily Leadership Micro-Drill",
+		desc: "Daily 3-minute leadership & strategy challenge.",
+		cat: "Daily Challenges",
+		eng: "quiz",
+		icon: "🏆",
+		obj: "Continuous executive growth",
+		inst: "Complete today’s Leadership micro-drill!"
+	}
+];
+var SENIOR_SPECS = [
+	{
+		code: "SENIOR_MEMORY_GARDEN",
+		title: "Memory Garden Pairs",
+		desc: "Calm, untimed matching of classic proverbs & flowers.",
+		cat: "Memory and Recall",
+		eng: "memory",
+		icon: "🌷",
+		obj: "Gentle visual & verbal recall",
+		inst: "Take your time and match each lovely pair!",
+		featured: true
+	},
+	{
+		code: "SENIOR_WORD_ASSOCIATION",
+		title: "Classic Word Association",
+		desc: "Connect timeless idioms, synonyms, and pairs.",
+		cat: "Word Games",
+		eng: "matching",
+		icon: "📖",
+		obj: "Verbal fluency & cognitive reserve",
+		inst: "Match each word with its familiar companion!",
+		featured: true
+	},
+	{
+		code: "SENIOR_PATTERN_HARMONY",
+		title: "Pattern Harmony",
+		desc: "Peaceful visual and number pattern completion.",
+		cat: "Pattern Recognition",
+		eng: "pattern",
+		icon: "🪷",
+		obj: "Pattern recognition without rush",
+		inst: "Look calmly at the pattern and pick what fits!",
+		featured: true
+	},
+	{
+		code: "SENIOR_ATTENTION_FOCUS",
+		title: "Mindful Attention & Focus",
+		desc: "Spot subtle details in calm, clear layouts.",
+		cat: "Attention and Concentration",
+		eng: "object_recognition",
+		icon: "🕊️",
+		obj: "Sustained calm concentration",
+		inst: "Find the matching detail at your own pace!",
+		featured: true
+	},
+	{
+		code: "SENIOR_DIGITAL_SAFETY",
+		title: "Everyday Digital Safety",
+		desc: "Spot phishing texts, safe passwords, and scam calls.",
+		cat: "Critical Thinking",
+		eng: "multiple_choice",
+		icon: "🛡️",
+		obj: "Practical online safety confidence",
+		inst: "Choose the safest everyday digital habit!"
+	},
+	{
+		code: "SENIOR_VOCAB_HERITAGE",
+		title: "Rich Vocabulary Treasury",
+		desc: "Explore expressive words and gentle definitions.",
+		cat: "Alphabet and Vocabulary",
+		eng: "word_game",
+		icon: "🖋️",
+		obj: "Lexical preservation & curiosity",
+		inst: "Select the word that matches the meaning!"
+	},
+	{
+		code: "SENIOR_LOGIC_BRIDGE",
+		title: "Gentle Logic Puzzles",
+		desc: "Step-by-step everyday reasoning puzzles.",
+		cat: "Logical Reasoning",
+		eng: "puzzle",
+		icon: "🧩",
+		obj: "Analytical agility without timers",
+		inst: "Use the clues to find the fitting answer!"
+	},
+	{
+		code: "SENIOR_WORLD_HERITAGE",
+		title: "World Heritage & History",
+		desc: "Explore famous landmarks, music, and history.",
+		cat: "Geography and General Knowledge",
+		eng: "quiz",
+		icon: "🏛️",
+		obj: "Lifelong cultural exploration",
+		inst: "Select the landmark or historical fact!"
+	},
+	{
+		code: "SENIOR_CALM_LISTENING",
+		title: "Calm Listening & Recall",
+		desc: "Clear 0.82x spoken stories and gentle questions.",
+		cat: "Listening and Sound Recognition",
+		eng: "listening",
+		icon: "📻",
+		obj: "Auditory clarity & recall",
+		inst: "Listen calmly and tap the matching answer!"
+	},
+	{
+		code: "SENIOR_NUMBER_WELLNESS",
+		title: "Everyday Number Agility",
+		desc: "Light mental math, budgeting, and number sequences.",
+		cat: "Mathematics and Numbers",
+		eng: "counting",
+		icon: "🧮",
+		obj: "Numerical confidence",
+		inst: "Solve the gentle number question!"
+	},
+	{
+		code: "SENIOR_NATURE_SEASONS",
+		title: "Botany & Nature Wisdom",
+		desc: "Identify trees, birds, seasons, and constellations.",
+		cat: "Science Exploration",
+		eng: "object_recognition",
+		icon: "🌿",
+		obj: "Natural science enjoyment",
+		inst: "Tap the natural wonder that matches!"
+	},
+	{
+		code: "SENIOR_SEQUENCE_RECIPES",
+		title: "Life & Story Sequencing",
+		desc: "Arrange classic proverbs and seasonal cycles.",
+		cat: "Sequencing and Ordering",
+		eng: "sequencing",
+		icon: "🍂",
+		obj: "Sequential memory",
+		inst: "Pick what comes next in the sequence!"
+	},
+	{
+		code: "SENIOR_COLOUR_SHAPES_ART",
+		title: "Art & Symmetry Appreciation",
+		desc: "Recognize geometric mosaics and colour harmony.",
+		cat: "Colours and Shapes",
+		eng: "spatial",
+		icon: "🖼️",
+		obj: "Visual-spatial appreciation",
+		inst: "Choose the harmonious pattern!"
+	},
+	{
+		code: "SENIOR_READING_REFLECTIONS",
+		title: "Short Classic Reflections",
+		desc: "Read uplifting micro-passages with clear type.",
+		cat: "Reading and Comprehension",
+		eng: "quiz",
+		icon: "☕",
+		obj: "Reflective reading",
+		inst: "Read the short reflection and answer!"
+	},
+	{
+		code: "SENIOR_CREATIVE_PROVERBS",
+		title: "Proverb & Wisdom Builder",
+		desc: "Complete timeless sayings from world cultures.",
+		cat: "Creative Thinking",
+		eng: "word_game",
+		icon: "🌟",
+		obj: "Cultural & creative recall",
+		inst: "Complete the classic proverb!"
+	},
+	{
+		code: "SENIOR_SPATIAL_TANGRAM",
+		title: "Calm Spatial Shapes",
+		desc: "Gentle shape-fitting and mirror-image puzzles.",
+		cat: "Spatial Reasoning",
+		eng: "spatial",
+		icon: "🔷",
+		obj: "Visuospatial maintenance",
+		inst: "Pick the matching mirror shape!"
+	},
+	{
+		code: "SENIOR_STRATEGY_CHESS",
+		title: "Calm Strategy Choices",
+		desc: "Thoughtful next-move scenarios with zero rush.",
+		cat: "Strategy and Decision Making",
+		eng: "multiple_choice",
+		icon: "♟️",
+		obj: "Planning & foresight",
+		inst: "Choose the most thoughtful next step!"
+	},
+	{
+		code: "SENIOR_COGNITIVE_AGILITY",
+		title: "Neuroplasticity Word Gym",
+		desc: "Errorless-learning word & category warmups.",
+		cat: "Cognitive Training and Mental Agility",
+		eng: "puzzle",
+		icon: "🧠",
+		obj: "Cognitive reserve preservation",
+		inst: "Enjoy this zero-penalty brain warmup!"
+	},
+	{
+		code: "SENIOR_PHOTO_OBJECTS",
+		title: "Familiar Treasures Match",
+		desc: "Recognize classic instruments, tools, and crafts.",
+		cat: "Picture and Object Recognition",
+		eng: "matching",
+		icon: "🎻",
+		obj: "Object naming & association",
+		inst: "Match each classic item with its pair!"
+	},
+	{
+		code: "SENIOR_DAILY_SUNRISE",
+		title: "Daily Sunrise Mindful Quiz",
+		desc: "Gentle daily mix of memory, words, and nature.",
+		cat: "Daily Challenges",
+		eng: "quiz",
+		icon: "🌅",
+		obj: "Consistent joyful mental activity",
+		inst: "Enjoy today’s calm daily activity!"
+	}
+];
+var SEED_PLAY_LEARN_GAMES = [
+	...buildCohortGames("early", EARLY_SPECS, 1),
+	...buildCohortGames("junior", JUNIOR_SPECS, 21),
+	...buildCohortGames("academy", ACADEMY_SPECS, 41),
+	...buildCohortGames("pro", PRO_SPECS, 61),
+	...buildCohortGames("senior", SENIOR_SPECS, 81)
+];
+var NOW_ISO = "2026-12-09T00:00:00.000Z";
+function makeItem(id, cohorts, engineType, category, topic, payload, difficulty = "Beginner", gameCode) {
+	return {
+		id,
+		contentType: engineType === "matching" || engineType === "memory" ? "object" : "question",
+		category,
+		subject: category,
+		topic,
+		ageCohorts: cohorts,
+		difficulty,
+		language: "en",
+		learningObjective: `Practice ${topic} in ${category}`,
+		gameCode,
+		engineType,
+		payload,
+		source: "manual",
+		approvalStatus: "approved",
+		version: 1,
+		createdAt: NOW_ISO,
+		updatedAt: NOW_ISO
+	};
+}
+var SEED_PLAY_LEARN_CONTENT_BANK = [
+	makeItem("cb_match_early_1", ["early"], "matching", "Matching and Association", "Fruits & Toys", {
+		prompt: "Match each picture with its twin!",
+		audioText: "Match each picture with its twin!",
+		options: [
+			{
+				id: "l1",
+				label: "Apple",
+				emoji: "🍎",
+				matchKey: "apple"
+			},
+			{
+				id: "l2",
+				label: "Teddy",
+				emoji: "🧸",
+				matchKey: "teddy"
+			},
+			{
+				id: "l3",
+				label: "Rocket",
+				emoji: "🚀",
+				matchKey: "rocket"
+			},
+			{
+				id: "r1",
+				label: "Rocket",
+				emoji: "🚀",
+				matchKey: "rocket"
+			},
+			{
+				id: "r2",
+				label: "Apple",
+				emoji: "🍎",
+				matchKey: "apple"
+			},
+			{
+				id: "r3",
+				label: "Teddy",
+				emoji: "🧸",
+				matchKey: "teddy"
+			}
+		]
+	}),
+	makeItem("cb_match_gen_2", [
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "matching", "Word Games", "Synonyms & Concepts", {
+		prompt: "Match each concept with its partner!",
+		audioText: "Match each concept with its partner!",
+		options: [
+			{
+				id: "a1",
+				label: "Solar",
+				emoji: "☀️",
+				matchKey: "sun"
+			},
+			{
+				id: "a2",
+				label: "Lunar",
+				emoji: "🌙",
+				matchKey: "moon"
+			},
+			{
+				id: "a3",
+				label: "Oceanic",
+				emoji: "🌊",
+				matchKey: "sea"
+			},
+			{
+				id: "b1",
+				label: "Sea",
+				emoji: "🌊",
+				matchKey: "sea"
+			},
+			{
+				id: "b2",
+				label: "Sun",
+				emoji: "☀️",
+				matchKey: "sun"
+			},
+			{
+				id: "b3",
+				label: "Moon",
+				emoji: "🌙",
+				matchKey: "moon"
+			}
+		]
+	}),
+	makeItem("cb_mem_early_1", ["early", "senior"], "memory", "Memory and Recall", "Garden Pairs", {
+		prompt: "Turn over two cards to find matching pairs!",
+		audioText: "Turn over two cards to find matching pairs!",
+		options: [
+			{
+				id: "m1",
+				label: "Sunflower",
+				emoji: "🌻",
+				matchKey: "sunflower"
+			},
+			{
+				id: "m2",
+				label: "Sunflower",
+				emoji: "🌻",
+				matchKey: "sunflower"
+			},
+			{
+				id: "m3",
+				label: "Butterfly",
+				emoji: "🦋",
+				matchKey: "butterfly"
+			},
+			{
+				id: "m4",
+				label: "Butterfly",
+				emoji: "🦋",
+				matchKey: "butterfly"
+			},
+			{
+				id: "m5",
+				label: "Tulip",
+				emoji: "🌷",
+				matchKey: "tulip"
+			},
+			{
+				id: "m6",
+				label: "Tulip",
+				emoji: "🌷",
+				matchKey: "tulip"
+			}
+		]
+	}),
+	makeItem("cb_mem_adv_1", [
+		"junior",
+		"academy",
+		"pro"
+	], "memory", "Memory and Recall", "STEM & Strategy Pairs", {
+		prompt: "Find all matching STEM pairs!",
+		audioText: "Find all matching STEM pairs!",
+		options: [
+			{
+				id: "m1",
+				label: "Atom",
+				emoji: "⚛️",
+				matchKey: "atom"
+			},
+			{
+				id: "m2",
+				label: "Atom",
+				emoji: "⚛️",
+				matchKey: "atom"
+			},
+			{
+				id: "m3",
+				label: "Compass",
+				emoji: "🧭",
+				matchKey: "compass"
+			},
+			{
+				id: "m4",
+				label: "Compass",
+				emoji: "🧭",
+				matchKey: "compass"
+			},
+			{
+				id: "m5",
+				label: "Microscope",
+				emoji: "🔬",
+				matchKey: "scope"
+			},
+			{
+				id: "m6",
+				label: "Microscope",
+				emoji: "🔬",
+				matchKey: "scope"
+			}
+		]
+	}),
+	makeItem("cb_cnt_early_1", ["early"], "counting", "Mathematics and Numbers", "Counting Apples", {
+		prompt: "How many apples can you see?",
+		audioText: "How many apples can you see? Count them with me!",
+		emoji: "🍎",
+		visualCount: 3,
+		hint: "Count slowly: 1, 2, 3.",
+		options: [
+			{
+				id: "o1",
+				label: "2",
+				emoji: "2️⃣",
+				isCorrect: false
+			},
+			{
+				id: "o2",
+				label: "3",
+				emoji: "3️⃣",
+				isCorrect: true
+			},
+			{
+				id: "o3",
+				label: "4",
+				emoji: "4️⃣",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_cnt_early_2", ["early"], "counting", "Mathematics and Numbers", "Counting Ducks", {
+		prompt: "How many ducks are swimming?",
+		audioText: "How many ducks are swimming?",
+		emoji: "🦆",
+		visualCount: 4,
+		hint: "Touch each duck as you count!",
+		options: [
+			{
+				id: "o1",
+				label: "3",
+				emoji: "3️⃣",
+				isCorrect: false
+			},
+			{
+				id: "o2",
+				label: "4",
+				emoji: "4️⃣",
+				isCorrect: true
+			},
+			{
+				id: "o3",
+				label: "5",
+				emoji: "5️⃣",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_cnt_adv_1", [
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "counting", "Mathematics and Numbers", "Mental Math", {
+		prompt: "What is 15 × 4 − 12?",
+		audioText: "What is fifteen times four minus twelve?",
+		hint: "15 × 4 = 60, then subtract 12.",
+		options: [
+			{
+				id: "o1",
+				label: "48",
+				emoji: "✅",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "52",
+				emoji: "🔢",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "44",
+				emoji: "🔢",
+				isCorrect: false
+			}
+		]
+	}, "Intermediate"),
+	makeItem("cb_pat_1", [
+		"early",
+		"junior",
+		"senior"
+	], "pattern", "Pattern Recognition", "Fruit Pattern", {
+		prompt: "What comes next in the pattern?",
+		audioText: "Apple, banana, apple, banana... what comes next?",
+		sequence: [
+			{
+				label: "Apple",
+				emoji: "🍎"
+			},
+			{
+				label: "Banana",
+				emoji: "🍌"
+			},
+			{
+				label: "Apple",
+				emoji: "🍎"
+			},
+			{
+				label: "Banana",
+				emoji: "🍌"
+			}
+		],
+		hint: "Look at how apple and banana take turns!",
+		options: [
+			{
+				id: "o1",
+				label: "Apple",
+				emoji: "🍎",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Banana",
+				emoji: "🍌",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Grapes",
+				emoji: "🍇",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_seq_1", [
+		"early",
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "sequencing", "Sequencing and Ordering", "Number Sequence", {
+		prompt: "Which number completes the sequence: 2, 4, 6, ?, 10",
+		audioText: "Which number completes the sequence: two, four, six, missing number, ten?",
+		sequence: [
+			{
+				label: "2",
+				emoji: "2️⃣"
+			},
+			{
+				label: "4",
+				emoji: "4️⃣"
+			},
+			{
+				label: "6",
+				emoji: "6️⃣"
+			},
+			{
+				label: "?",
+				emoji: "❓"
+			}
+		],
+		hint: "We are counting by twos!",
+		options: [
+			{
+				id: "o1",
+				label: "7",
+				emoji: "7️⃣",
+				isCorrect: false
+			},
+			{
+				id: "o2",
+				label: "8",
+				emoji: "8️⃣",
+				isCorrect: true
+			},
+			{
+				id: "o3",
+				label: "9",
+				emoji: "9️⃣",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_lst_1", [
+		"early",
+		"junior",
+		"senior"
+	], "listening", "Listening and Sound Recognition", "Animal Sounds", {
+		prompt: "Where is the Lion?",
+		audioText: "Where is the friendly lion? Roar! Tap the lion!",
+		hint: "The lion has a fluffy golden mane!",
+		options: [
+			{
+				id: "o1",
+				label: "Lion",
+				emoji: "🦁",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Frog",
+				emoji: "🐸",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Whale",
+				emoji: "🐋",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_obj_1", ["early", "senior"], "object_recognition", "Colours and Shapes", "Primary Colours", {
+		prompt: "Tap the RED circle!",
+		audioText: "Can you tap the red circle?",
+		hint: "Red is the colour of a strawberry!",
+		options: [
+			{
+				id: "o1",
+				label: "Red Circle",
+				emoji: "🔴",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Blue Circle",
+				emoji: "🔵",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Yellow Star",
+				emoji: "⭐",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_spa_1", [
+		"early",
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "spatial", "Spatial Reasoning", "Geometry Shapes", {
+		prompt: "Which shape has 3 sides and 3 corners?",
+		audioText: "Which shape has three sides and three corners?",
+		hint: "Think of a slice of pizza!",
+		options: [
+			{
+				id: "o1",
+				label: "Triangle",
+				emoji: "🔺",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Square",
+				emoji: "🟦",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Circle",
+				emoji: "🟢",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_wrd_1", ["early", "junior"], "word_game", "Alphabet and Vocabulary", "Beginning Sounds", {
+		prompt: "Which picture starts with the letter B?",
+		audioText: "Buh, buh! Which picture starts with the letter B?",
+		hint: "A round ball bounces!",
+		options: [
+			{
+				id: "o1",
+				label: "Ball",
+				emoji: "⚽",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Sun",
+				emoji: "☀️",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Tree",
+				emoji: "🌳",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_wrd_2", [
+		"academy",
+		"pro",
+		"senior"
+	], "word_game", "Word Games", "Precision Vocabulary", {
+		prompt: "Which word means \"clear, brief, and to the point\"?",
+		audioText: "Which word means clear, brief, and to the point?",
+		hint: "Starts with C!",
+		options: [
+			{
+				id: "o1",
+				label: "Concise",
+				emoji: "✨",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Ambiguous",
+				emoji: "🌫️",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Verbose",
+				emoji: "📜",
+				isCorrect: false
+			}
+		]
+	}, "Intermediate"),
+	makeItem("cb_mcq_early_emo", ["early"], "multiple_choice", "Picture and Object Recognition", "Emotions", {
+		prompt: "Look at the big smile! How is this character feeling?",
+		audioText: "Look at the big smile! How is this character feeling?",
+		emoji: "😄",
+		hint: "A big smile shows a happy feeling!",
+		options: [
+			{
+				id: "o1",
+				label: "Happy",
+				emoji: "😄",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Sad",
+				emoji: "😢",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Surprised",
+				emoji: "😮",
+				isCorrect: false
+			}
+		]
+	}),
+	makeItem("cb_quiz_acad_1", ["academy", "pro"], "multiple_choice", "Critical Thinking", "Evidence & Logic", {
+		prompt: "A passage states: \"Solar adoption rose 40% in 2025, though battery costs stayed flat.\" Claim: \"Battery costs fell sharply in 2025.\"",
+		audioText: "Evaluate whether the claim is True, False, or Not Given.",
+		hint: "Check what the passage explicitly says about battery costs.",
+		options: [
+			{
+				id: "o1",
+				label: "False",
+				emoji: "❌",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "True",
+				emoji: "✅",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Not Given",
+				emoji: "❓",
+				isCorrect: false
+			}
+		]
+	}, "Advanced"),
+	makeItem("cb_quiz_pro_1", ["pro", "senior"], "multiple_choice", "Critical Thinking", "Digital Safety", {
+		prompt: "You receive an urgent SMS asking you to click a shortened link to verify your bank PIN. What is the safest action?",
+		audioText: "What is the safest action when receiving an urgent SMS asking for your bank PIN?",
+		hint: "Banks never ask for PINs via shortened SMS links.",
+		options: [
+			{
+				id: "o1",
+				label: "Ignore & verify via official app",
+				emoji: "🛡️",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Click the link immediately",
+				emoji: "⚠️",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Reply with your PIN",
+				emoji: "🚫",
+				isCorrect: false
+			}
+		]
+	}, "Intermediate"),
+	makeItem("cb_puz_1", [
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "puzzle", "Puzzle Solving", "Logical Deduction", {
+		prompt: "All roses are flowers. Some flowers fade quickly. Which statement MUST be true?",
+		audioText: "All roses are flowers. Some flowers fade quickly. Which statement must be true?",
+		hint: "Only rely on what is guaranteed for all roses.",
+		options: [
+			{
+				id: "o1",
+				label: "Every rose is a flower",
+				emoji: "🌹",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "All roses fade quickly",
+				emoji: "🥀",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "No flowers are roses",
+				emoji: "🚫",
+				isCorrect: false
+			}
+		]
+	}, "Intermediate"),
+	makeItem("cb_tim_1", [
+		"junior",
+		"academy",
+		"pro"
+	], "timed_challenge", "Attention and Concentration", "Rapid Focus", {
+		prompt: "Which number is a prime number?",
+		audioText: "Which number is a prime number?",
+		hint: "A prime number has only two factors: 1 and itself.",
+		options: [
+			{
+				id: "o1",
+				label: "29",
+				emoji: "⚡",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "21",
+				emoji: "🔢",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "27",
+				emoji: "🔢",
+				isCorrect: false
+			}
+		]
+	}, "Intermediate"),
+	makeItem("cb_quiz_sci_1", [
+		"early",
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "quiz", "Science Exploration", "Earth & Sky", {
+		prompt: "Which force pulls objects toward the centre of the Earth?",
+		audioText: "Which force pulls objects toward the centre of the Earth?",
+		hint: "It keeps our feet on the ground!",
+		options: [
+			{
+				id: "o1",
+				label: "Gravity",
+				emoji: "🌍",
+				isCorrect: true
+			},
+			{
+				id: "o2",
+				label: "Magnetism",
+				emoji: "🧲",
+				isCorrect: false
+			},
+			{
+				id: "o3",
+				label: "Friction",
+				emoji: "🛞",
+				isCorrect: false
+			}
+		]
+	})
+];
+// server/playLearnService.ts
+/**
+* EduBridge Play & Learn Studio – Unified Backend Service
+*
+* Implements:
+* - Permission Hierarchy: Account Status -> Global Status -> Individual User Override -> Portal Visibility
+* - 100+ Age-Adaptive Games (20+ per each of the 5 existing EduBridge cohorts)
+* - Reusable Content Bank separated from Session Quantities
+* - AI-Assisted Content Generation with Approval Queue & Quota Enforcement
+* - Server-Side Session Scoring, Repeat Avoidance & Audit Logging
+*/
+var plReady = false;
+function safeJson(raw, fallback) {
+	if (raw == null) return fallback;
+	if (typeof raw === "object") return raw;
+	try {
+		return JSON.parse(String(raw));
+	} catch {
+		return fallback;
+	}
+}
+function cohortFromDob(dob) {
+	if (!dob) return "academy";
+	const d = new Date(dob);
+	if (Number.isNaN(d.getTime())) return "academy";
+	const now = /* @__PURE__ */ new Date();
+	let age = now.getFullYear() - d.getFullYear();
+	const m = now.getMonth() - d.getMonth();
+	if (m < 0 || m === 0 && now.getDate() < d.getDate()) age--;
+	if (age <= 8) return "early";
+	if (age <= 14) return "junior";
+	if (age <= 24) return "academy";
+	if (age <= 54) return "pro";
+	return "senior";
+}
+var DEFAULT_STUDIO_CONFIG = {
+	id: "default",
+	globalEnabled: true,
+	allowOfflineCache: true,
+	defaultQuestionsPerSession: 5,
+	defaultObjectsPerRound: 4,
+	aiDailyQuotaPerAdmin: 50,
+	updatedAt: "2026-12-09T00:00:00.000Z"
+};
+async function ensurePlayLearnTables() {
+	if (plReady || !isDbConfigured()) return;
+	const sql = getSql();
+	if (isMysql()) {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_studio_config (
+        id VARCHAR(64) PRIMARY KEY,
+        global_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        allow_offline_cache TINYINT(1) NOT NULL DEFAULT 1,
+        default_questions_per_session INT NOT NULL DEFAULT 5,
+        default_objects_per_round INT NOT NULL DEFAULT 4,
+        ai_daily_quota_per_admin INT NOT NULL DEFAULT 50,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_portal_visibility (
+        portal_id VARCHAR(32) PRIMARY KEY,
+        status VARCHAR(16) NOT NULL DEFAULT 'show',
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_user_visibility_overrides (
+        user_id VARCHAR(96) PRIMARY KEY,
+        status VARCHAR(16) NOT NULL DEFAULT 'default',
+        reason TEXT NULL,
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_visibility_audit_logs (
+        id VARCHAR(96) PRIMARY KEY,
+        admin_id VARCHAR(96) NOT NULL,
+        target_type VARCHAR(24) NOT NULL,
+        target_id VARCHAR(96) NOT NULL,
+        previous_value VARCHAR(64) NOT NULL,
+        new_value VARCHAR(64) NOT NULL,
+        reason TEXT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_pl_vis_audit (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_games (
+        id VARCHAR(96) PRIMARY KEY,
+        game_code VARCHAR(64) NOT NULL UNIQUE,
+        title VARCHAR(191) NOT NULL,
+        description TEXT NOT NULL,
+        category VARCHAR(64) NOT NULL,
+        engine_type VARCHAR(32) NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        learning_objectives TEXT NOT NULL,
+        difficulty_levels_json TEXT NOT NULL,
+        instructions TEXT NOT NULL,
+        icon VARCHAR(32) NOT NULL DEFAULT '🎮',
+        questions_per_session INT NOT NULL DEFAULT 5,
+        objects_per_round INT NOT NULL DEFAULT 4,
+        rounds_count INT NOT NULL DEFAULT 3,
+        attempts_allowed INT NOT NULL DEFAULT 3,
+        time_limit_sec INT NOT NULL DEFAULT 0,
+        hints_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        random_selection TINYINT(1) NOT NULL DEFAULT 1,
+        repeat_avoidance TINYINT(1) NOT NULL DEFAULT 1,
+        audio_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        reward_xp INT NOT NULL DEFAULT 15,
+        reward_stars INT NOT NULL DEFAULT 2,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        is_featured TINYINT(1) NOT NULL DEFAULT 0,
+        publication_status VARCHAR(24) NOT NULL DEFAULT 'published',
+        display_order INT NOT NULL DEFAULT 1,
+        version INT NOT NULL DEFAULT 1,
+        updated_at VARCHAR(40) NOT NULL,
+        INDEX idx_pl_games_cat (category, publication_status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_content_bank (
+        id VARCHAR(96) PRIMARY KEY,
+        content_type VARCHAR(24) NOT NULL,
+        category VARCHAR(64) NOT NULL,
+        subject VARCHAR(64) NOT NULL,
+        topic VARCHAR(128) NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        difficulty VARCHAR(24) NOT NULL DEFAULT 'Beginner',
+        language VARCHAR(24) NOT NULL DEFAULT 'en',
+        learning_objective TEXT NOT NULL,
+        game_code VARCHAR(64) NULL,
+        engine_type VARCHAR(32) NOT NULL,
+        payload_json LONGTEXT NOT NULL,
+        source VARCHAR(24) NOT NULL DEFAULT 'manual',
+        approval_status VARCHAR(24) NOT NULL DEFAULT 'approved',
+        version INT NOT NULL DEFAULT 1,
+        created_at VARCHAR(40) NOT NULL,
+        updated_at VARCHAR(40) NOT NULL,
+        INDEX idx_pl_cb_status (approval_status, engine_type)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_game_sessions (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        game_id VARCHAR(96) NOT NULL,
+        age_cohort_at_play VARCHAR(24) NOT NULL,
+        game_version INT NOT NULL DEFAULT 1,
+        presented_item_ids_json TEXT NULL,
+        correct_count INT NOT NULL DEFAULT 0,
+        incorrect_count INT NOT NULL DEFAULT 0,
+        score_pct INT NOT NULL DEFAULT 0,
+        attempts INT NOT NULL DEFAULT 1,
+        duration_sec INT NOT NULL DEFAULT 0,
+        stars_earned INT NOT NULL DEFAULT 0,
+        xp_awarded INT NOT NULL DEFAULT 0,
+        completion_status VARCHAR(24) NOT NULL DEFAULT 'completed',
+        client_event_id VARCHAR(128) NULL UNIQUE,
+        completed_at VARCHAR(40) NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_pl_sess_user (user_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_ai_generation_logs (
+        id VARCHAR(96) PRIMARY KEY,
+        admin_id VARCHAR(96) NOT NULL,
+        game_id VARCHAR(96) NULL,
+        age_cohort VARCHAR(24) NOT NULL,
+        category VARCHAR(64) NOT NULL,
+        requested_count INT NOT NULL DEFAULT 5,
+        generated_count INT NOT NULL DEFAULT 0,
+        status VARCHAR(24) NOT NULL DEFAULT 'success',
+        created_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_studio_config (
+        id TEXT PRIMARY KEY,
+        global_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        allow_offline_cache BOOLEAN NOT NULL DEFAULT TRUE,
+        default_questions_per_session INT NOT NULL DEFAULT 5,
+        default_objects_per_round INT NOT NULL DEFAULT 4,
+        ai_daily_quota_per_admin INT NOT NULL DEFAULT 50,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_portal_visibility (
+        portal_id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'show',
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_user_visibility_overrides (
+        user_id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'default',
+        reason TEXT,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_visibility_audit_logs (
+        id TEXT PRIMARY KEY,
+        admin_id TEXT NOT NULL,
+        target_type TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        previous_value TEXT NOT NULL,
+        new_value TEXT NOT NULL,
+        reason TEXT,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_pl_vis_audit ON pl_visibility_audit_logs (created_at)`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_games (
+        id TEXT PRIMARY KEY,
+        game_code TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        category TEXT NOT NULL,
+        engine_type TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        learning_objectives TEXT NOT NULL,
+        difficulty_levels_json TEXT NOT NULL,
+        instructions TEXT NOT NULL,
+        icon TEXT NOT NULL DEFAULT '🎮',
+        questions_per_session INT NOT NULL DEFAULT 5,
+        objects_per_round INT NOT NULL DEFAULT 4,
+        rounds_count INT NOT NULL DEFAULT 3,
+        attempts_allowed INT NOT NULL DEFAULT 3,
+        time_limit_sec INT NOT NULL DEFAULT 0,
+        hints_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        random_selection BOOLEAN NOT NULL DEFAULT TRUE,
+        repeat_avoidance BOOLEAN NOT NULL DEFAULT TRUE,
+        audio_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        reward_xp INT NOT NULL DEFAULT 15,
+        reward_stars INT NOT NULL DEFAULT 2,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+        publication_status TEXT NOT NULL DEFAULT 'published',
+        display_order INT NOT NULL DEFAULT 1,
+        version INT NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_content_bank (
+        id TEXT PRIMARY KEY,
+        content_type TEXT NOT NULL,
+        category TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        difficulty TEXT NOT NULL DEFAULT 'Beginner',
+        language TEXT NOT NULL DEFAULT 'en',
+        learning_objective TEXT NOT NULL,
+        game_code TEXT,
+        engine_type TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'manual',
+        approval_status TEXT NOT NULL DEFAULT 'approved',
+        version INT NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_pl_cb_status ON pl_content_bank (approval_status, engine_type)`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_game_sessions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        age_cohort_at_play TEXT NOT NULL,
+        game_version INT NOT NULL DEFAULT 1,
+        presented_item_ids_json TEXT,
+        correct_count INT NOT NULL DEFAULT 0,
+        incorrect_count INT NOT NULL DEFAULT 0,
+        score_pct INT NOT NULL DEFAULT 0,
+        attempts INT NOT NULL DEFAULT 1,
+        duration_sec INT NOT NULL DEFAULT 0,
+        stars_earned INT NOT NULL DEFAULT 0,
+        xp_awarded INT NOT NULL DEFAULT 0,
+        completion_status TEXT NOT NULL DEFAULT 'completed',
+        client_event_id TEXT UNIQUE,
+        completed_at TEXT,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_pl_sess_user ON pl_game_sessions (user_id, created_at)`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_ai_generation_logs (
+        id TEXT PRIMARY KEY,
+        admin_id TEXT NOT NULL,
+        game_id TEXT,
+        age_cohort TEXT NOT NULL,
+        category TEXT NOT NULL,
+        requested_count INT NOT NULL DEFAULT 5,
+        generated_count INT NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'success',
+        created_at TEXT NOT NULL
+      )
+    `);
+	}
+	const cfgRows = await sql.unsafe(`SELECT id FROM pl_studio_config WHERE id = $1`, ["default"]);
+	if (!cfgRows || cfgRows.length === 0) await sql.unsafe(`INSERT INTO pl_studio_config (id, global_enabled, allow_offline_cache, default_questions_per_session, default_objects_per_round, ai_daily_quota_per_admin, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
+		"default",
+		true,
+		true,
+		5,
+		4,
+		50,
+		(/* @__PURE__ */ new Date()).toISOString()
+	]);
+	for (const pid of [
+		"student",
+		"parent",
+		"teacher",
+		"admin",
+		"elearning"
+	]) {
+		const pRows = await sql.unsafe(`SELECT portal_id FROM pl_portal_visibility WHERE portal_id = $1`, [pid]);
+		if (!pRows || pRows.length === 0) await sql.unsafe(`INSERT INTO pl_portal_visibility (portal_id, status, updated_by, updated_at) VALUES ($1,$2,$3,$4)`, [
+			pid,
+			"show",
+			"system",
+			(/* @__PURE__ */ new Date()).toISOString()
+		]);
+	}
+	const gCntRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_games`);
+	if (Number(gCntRows?.[0]?.cnt ?? 0) === 0) {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		for (const g of SEED_PLAY_LEARN_GAMES) await sql.unsafe(`INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`, [
+			g.id,
+			g.gameCode,
+			g.title,
+			g.description,
+			g.category,
+			g.engineType,
+			JSON.stringify(g.ageCohorts),
+			g.learningObjectives,
+			JSON.stringify(g.difficultyLevels),
+			g.instructions,
+			g.icon,
+			g.questionsPerSession,
+			g.objectsPerRound,
+			g.roundsCount,
+			g.attemptsAllowed,
+			g.timeLimitSec,
+			g.hintsEnabled,
+			g.randomSelection,
+			g.repeatAvoidance,
+			g.audioEnabled,
+			g.rewardXp,
+			g.rewardStars,
+			g.isActive,
+			g.isFeatured,
+			g.publicationStatus,
+			g.displayOrder,
+			g.version,
+			now
+		]);
+	}
+	const cbCntRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_content_bank`);
+	if (Number(cbCntRows?.[0]?.cnt ?? 0) === 0) for (const item of SEED_PLAY_LEARN_CONTENT_BANK) await sql.unsafe(`INSERT INTO pl_content_bank (id, content_type, category, subject, topic, age_cohorts_json, difficulty, language, learning_objective, game_code, engine_type, payload_json, source, approval_status, version, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, [
+		item.id,
+		item.contentType,
+		item.category,
+		item.subject,
+		item.topic,
+		JSON.stringify(item.ageCohorts),
+		item.difficulty,
+		item.language,
+		item.learningObjective,
+		item.gameCode || null,
+		item.engineType,
+		JSON.stringify(item.payload),
+		item.source,
+		item.approvalStatus,
+		item.version,
+		item.createdAt,
+		item.updatedAt
+	]);
+	plReady = true;
+}
+async function getPlayLearnStudioConfig() {
+	if (!isDbConfigured()) return DEFAULT_STUDIO_CONFIG;
+	await ensurePlayLearnTables();
+	const r = (await getSql().unsafe(`SELECT * FROM pl_studio_config WHERE id = $1`, ["default"]))?.[0];
+	if (!r) return DEFAULT_STUDIO_CONFIG;
+	return {
+		id: r.id,
+		globalEnabled: Boolean(r.global_enabled),
+		allowOfflineCache: Boolean(r.allow_offline_cache),
+		defaultQuestionsPerSession: Number(r.default_questions_per_session ?? 5),
+		defaultObjectsPerRound: Number(r.default_objects_per_round ?? 4),
+		aiDailyQuotaPerAdmin: Number(r.ai_daily_quota_per_admin ?? 50),
+		updatedAt: String(r.updated_at || DEFAULT_STUDIO_CONFIG.updatedAt)
+	};
+}
+async function listPortalVisibility() {
+	const defaults = [
+		"student",
+		"parent",
+		"teacher",
+		"admin",
+		"elearning"
+	].map((p) => ({
+		portalId: p,
+		status: "show",
+		updatedAt: DEFAULT_STUDIO_CONFIG.updatedAt
+	}));
+	if (!isDbConfigured()) return defaults;
+	await ensurePlayLearnTables();
+	const rows = await getSql().unsafe(`SELECT * FROM pl_portal_visibility ORDER BY portal_id ASC`);
+	if (!rows || rows.length === 0) return defaults;
+	return rows.map((r) => ({
+		portalId: r.portal_id,
+		status: r.status || "show",
+		updatedBy: r.updated_by || void 0,
+		updatedAt: String(r.updated_at || "")
+	}));
+}
+/**
+* Strict Permission Precedence Hierarchy:
+* 1. Account Status (active user)
+* 2. Global Enablement (pl_studio_config.global_enabled)
+* 3. Individual User Override (pl_user_visibility_overrides)
+* 4. Portal / User-Type Visibility (pl_portal_visibility)
+*/
+async function evaluatePlayLearnAccess(userId, portalContext) {
+	const config = await getPlayLearnStudioConfig();
+	const portalStatus = (await listPortalVisibility()).find((p) => p.portalId === portalContext)?.status || "show";
+	let userOverrideStatus = "default";
+	let accountActive = true;
+	if (isDbConfigured() && userId) {
+		await ensurePlayLearnTables();
+		const sql = getSql();
+		const uRows = await sql.unsafe(`SELECT status FROM users WHERE id = $1`, [userId]);
+		if (uRows?.[0] && String(uRows[0].status || "active").toLowerCase() !== "active") accountActive = false;
+		const ovRows = await sql.unsafe(`SELECT status FROM pl_user_visibility_overrides WHERE user_id = $1`, [userId]);
+		if (ovRows?.[0]?.status) userOverrideStatus = ovRows[0].status;
+	}
+	if (!accountActive) return {
+		allowed: false,
+		visibleInMenu: false,
+		reason: "User account is not active.",
+		precedenceRule: "account_status",
+		portalId: portalContext,
+		portalStatus,
+		userOverrideStatus
+	};
+	if (!config.globalEnabled) return {
+		allowed: false,
+		visibleInMenu: false,
+		reason: "Play & Learn Studio is globally disabled by an administrator.",
+		precedenceRule: "global_disabled",
+		portalId: portalContext,
+		portalStatus,
+		userOverrideStatus
+	};
+	if (userOverrideStatus === "hide" || userOverrideStatus === "disable") return {
+		allowed: false,
+		visibleInMenu: false,
+		reason: "Play & Learn Studio access is hidden or disabled for your user account.",
+		precedenceRule: "user_override",
+		portalId: portalContext,
+		portalStatus,
+		userOverrideStatus
+	};
+	if (userOverrideStatus === "enable") return {
+		allowed: true,
+		visibleInMenu: true,
+		reason: "Explicitly enabled via administrator user override.",
+		precedenceRule: "user_override",
+		portalId: portalContext,
+		portalStatus,
+		userOverrideStatus
+	};
+	if (portalStatus !== "show") return {
+		allowed: false,
+		visibleInMenu: false,
+		reason: `Play & Learn Studio is currently ${portalStatus === "hide" ? "hidden" : "disabled"} for the ${portalContext} portal.`,
+		precedenceRule: "portal_policy",
+		portalId: portalContext,
+		portalStatus,
+		userOverrideStatus
+	};
+	return {
+		allowed: true,
+		visibleInMenu: true,
+		reason: "Permitted by portal visibility policy.",
+		precedenceRule: "portal_policy",
+		portalId: portalContext,
+		portalStatus,
+		userOverrideStatus
+	};
+}
+async function logVisibilityAudit(adminId, targetType, targetId, previousValue, newValue, reason) {
+	if (!isDbConfigured()) return;
+	await getSql().unsafe(`INSERT INTO pl_visibility_audit_logs (id, admin_id, target_type, target_id, previous_value, new_value, reason, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [
+		`plaud_${crypto.randomBytes(6).toString("hex")}`,
+		adminId,
+		targetType,
+		targetId,
+		previousValue,
+		newValue,
+		reason || null,
+		(/* @__PURE__ */ new Date()).toISOString()
+	]);
+}
+async function updateStudioGlobalConfig(adminId, patch) {
+	const current = await getPlayLearnStudioConfig();
+	const next = {
+		...current,
+		globalEnabled: patch.globalEnabled !== void 0 ? Boolean(patch.globalEnabled) : current.globalEnabled,
+		allowOfflineCache: patch.allowOfflineCache !== void 0 ? Boolean(patch.allowOfflineCache) : current.allowOfflineCache,
+		defaultQuestionsPerSession: Math.max(1, Math.min(30, Number(patch.defaultQuestionsPerSession ?? current.defaultQuestionsPerSession))),
+		defaultObjectsPerRound: Math.max(2, Math.min(12, Number(patch.defaultObjectsPerRound ?? current.defaultObjectsPerRound))),
+		aiDailyQuotaPerAdmin: Math.max(5, Math.min(500, Number(patch.aiDailyQuotaPerAdmin ?? current.aiDailyQuotaPerAdmin))),
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) {
+		await ensurePlayLearnTables();
+		await getSql().unsafe(`UPDATE pl_studio_config SET global_enabled=$1, allow_offline_cache=$2, default_questions_per_session=$3, default_objects_per_round=$4, ai_daily_quota_per_admin=$5, updated_at=$6 WHERE id=$7`, [
+			next.globalEnabled,
+			next.allowOfflineCache,
+			next.defaultQuestionsPerSession,
+			next.defaultObjectsPerRound,
+			next.aiDailyQuotaPerAdmin,
+			next.updatedAt,
+			"default"
+		]);
+		if (patch.globalEnabled !== void 0 && patch.globalEnabled !== current.globalEnabled) await logVisibilityAudit(adminId, "global", "studio", String(current.globalEnabled), String(next.globalEnabled), "Global Studio Toggle");
+	}
+	return next;
+}
+async function updatePortalVisibility(adminId, portalId, status, reason) {
+	await ensurePlayLearnTables();
+	const prev = (await listPortalVisibility()).find((p) => p.portalId === portalId)?.status || "show";
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (isDbConfigured()) {
+		await getSql().unsafe(`UPDATE pl_portal_visibility SET status=$1, updated_by=$2, updated_at=$3 WHERE portal_id=$4`, [
+			status,
+			adminId,
+			now,
+			portalId
+		]);
+		if (prev !== status) await logVisibilityAudit(adminId, "portal", portalId, prev, status, reason);
+	}
+	return listPortalVisibility();
+}
+async function updateUserVisibilityOverride(adminId, userId, status, reason) {
+	await ensurePlayLearnTables();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	let prev = "default";
+	if (isDbConfigured()) {
+		const sql = getSql();
+		const existing = await sql.unsafe(`SELECT status FROM pl_user_visibility_overrides WHERE user_id = $1`, [userId]);
+		if (existing?.[0]) prev = String(existing[0].status);
+		if (status === "default") await sql.unsafe(`DELETE FROM pl_user_visibility_overrides WHERE user_id = $1`, [userId]);
+		else if (existing && existing.length > 0) await sql.unsafe(`UPDATE pl_user_visibility_overrides SET status=$1, reason=$2, updated_by=$3, updated_at=$4 WHERE user_id=$5`, [
+			status,
+			reason || null,
+			adminId,
+			now,
+			userId
+		]);
+		else await sql.unsafe(`INSERT INTO pl_user_visibility_overrides (user_id, status, reason, updated_by, updated_at) VALUES ($1,$2,$3,$4,$5)`, [
+			userId,
+			status,
+			reason || null,
+			adminId,
+			now
+		]);
+		if (prev !== status) await logVisibilityAudit(adminId, "user", userId, prev, status, reason);
+	}
+	return {
+		userId,
+		status,
+		reason,
+		updatedBy: adminId,
+		updatedAt: now
+	};
+}
+async function listUserOverrides() {
+	if (!isDbConfigured()) return [];
+	await ensurePlayLearnTables();
+	return (await getSql().unsafe(`SELECT o.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
+     FROM pl_user_visibility_overrides o
+     LEFT JOIN users u ON u.id = o.user_id
+     ORDER BY o.updated_at DESC`) || []).map((r) => ({
+		userId: r.user_id,
+		userName: r.user_name || void 0,
+		userEmail: r.user_email || void 0,
+		userRole: r.user_role || void 0,
+		status: r.status,
+		reason: r.reason || void 0,
+		updatedBy: r.updated_by || void 0,
+		updatedAt: String(r.updated_at)
+	}));
+}
+async function listVisibilityAuditLogs(limit = 50) {
+	if (!isDbConfigured()) return [];
+	await ensurePlayLearnTables();
+	return (await getSql().unsafe(`SELECT * FROM pl_visibility_audit_logs ORDER BY created_at DESC LIMIT $1`, [limit]) || []).map((r) => ({
+		id: r.id,
+		adminId: r.admin_id,
+		targetType: r.target_type,
+		targetId: r.target_id,
+		previousValue: r.previous_value,
+		newValue: r.new_value,
+		reason: r.reason || void 0,
+		createdAt: String(r.created_at)
+	}));
+}
+function mapGameRow(r) {
+	return {
+		id: r.id,
+		gameCode: r.game_code,
+		title: r.title,
+		description: r.description,
+		category: r.category,
+		engineType: r.engine_type,
+		ageCohorts: safeJson(r.age_cohorts_json, ["early"]),
+		learningObjectives: r.learning_objectives,
+		difficultyLevels: safeJson(r.difficulty_levels_json, ["Beginner"]),
+		instructions: r.instructions,
+		icon: r.icon || "🎮",
+		questionsPerSession: Number(r.questions_per_session ?? 5),
+		objectsPerRound: Number(r.objects_per_round ?? 4),
+		roundsCount: Number(r.rounds_count ?? 3),
+		attemptsAllowed: Number(r.attempts_allowed ?? 3),
+		timeLimitSec: Number(r.time_limit_sec ?? 0),
+		hintsEnabled: Boolean(r.hints_enabled),
+		randomSelection: Boolean(r.random_selection),
+		repeatAvoidance: Boolean(r.repeat_avoidance),
+		audioEnabled: Boolean(r.audio_enabled),
+		rewardXp: Number(r.reward_xp ?? 15),
+		rewardStars: Number(r.reward_stars ?? 2),
+		isActive: Boolean(r.is_active),
+		isFeatured: Boolean(r.is_featured),
+		publicationStatus: r.publication_status || "published",
+		displayOrder: Number(r.display_order ?? 1),
+		version: Number(r.version ?? 1),
+		updatedAt: r.updated_at ? String(r.updated_at) : void 0
+	};
+}
+async function listPlayLearnGames(includeInactive = false) {
+	if (!isDbConfigured()) return includeInactive ? SEED_PLAY_LEARN_GAMES : SEED_PLAY_LEARN_GAMES.filter((g) => g.isActive && g.publicationStatus === "published");
+	await ensurePlayLearnTables();
+	const sql = getSql();
+	return ((includeInactive ? await sql.unsafe(`SELECT * FROM pl_games ORDER BY display_order ASC, title ASC`) : await sql.unsafe(`SELECT * FROM pl_games WHERE is_active = $1 AND publication_status = $2 ORDER BY display_order ASC, title ASC`, [true, "published"])) || []).map(mapGameRow);
+}
+async function upsertAdminPlayLearnGame(input) {
+	const id = input.id?.trim() || `plg_${crypto.randomBytes(4).toString("hex")}`;
+	const code = (input.gameCode || id).toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const game = {
+		id,
+		gameCode: code,
+		title: String(input.title || "New Studio Game").trim(),
+		description: String(input.description || "Interactive age-adaptive game").trim(),
+		category: String(input.category || "Educational Quizzes").trim(),
+		engineType: input.engineType || "quiz",
+		ageCohorts: Array.isArray(input.ageCohorts) && input.ageCohorts.length > 0 ? input.ageCohorts : ["early"],
+		learningObjectives: String(input.learningObjectives || "Build domain fluency").trim(),
+		difficultyLevels: Array.isArray(input.difficultyLevels) && input.difficultyLevels.length > 0 ? input.difficultyLevels : ["Beginner"],
+		instructions: String(input.instructions || "Tap or select the best answer!").trim(),
+		icon: input.icon || "🎮",
+		questionsPerSession: Math.max(1, Math.min(30, Number(input.questionsPerSession ?? 5))),
+		objectsPerRound: Math.max(2, Math.min(12, Number(input.objectsPerRound ?? 4))),
+		roundsCount: Math.max(1, Math.min(10, Number(input.roundsCount ?? 3))),
+		attemptsAllowed: Math.max(1, Math.min(5, Number(input.attemptsAllowed ?? 3))),
+		timeLimitSec: Math.max(0, Math.min(600, Number(input.timeLimitSec ?? 0))),
+		hintsEnabled: input.hintsEnabled !== void 0 ? Boolean(input.hintsEnabled) : true,
+		randomSelection: input.randomSelection !== void 0 ? Boolean(input.randomSelection) : true,
+		repeatAvoidance: input.repeatAvoidance !== void 0 ? Boolean(input.repeatAvoidance) : true,
+		audioEnabled: input.audioEnabled !== void 0 ? Boolean(input.audioEnabled) : true,
+		rewardXp: Math.max(5, Math.min(100, Number(input.rewardXp ?? 15))),
+		rewardStars: Math.max(1, Math.min(5, Number(input.rewardStars ?? 2))),
+		isActive: input.isActive !== void 0 ? Boolean(input.isActive) : true,
+		isFeatured: input.isFeatured !== void 0 ? Boolean(input.isFeatured) : false,
+		publicationStatus: input.publicationStatus || "published",
+		displayOrder: Number(input.displayOrder ?? 101),
+		version: Number(input.version ?? 1),
+		updatedAt: now
+	};
+	if (isDbConfigured()) {
+		await ensurePlayLearnTables();
+		const sql = getSql();
+		const ex = await sql.unsafe(`SELECT id, version FROM pl_games WHERE id = $1`, [id]);
+		if (ex && ex.length > 0) {
+			game.version = Number(ex[0].version ?? 1) + 1;
+			await sql.unsafe(`UPDATE pl_games SET game_code=$1, title=$2, description=$3, category=$4, engine_type=$5, age_cohorts_json=$6, learning_objectives=$7, difficulty_levels_json=$8, instructions=$9, icon=$10, questions_per_session=$11, objects_per_round=$12, rounds_count=$13, attempts_allowed=$14, time_limit_sec=$15, hints_enabled=$16, random_selection=$17, repeat_avoidance=$18, audio_enabled=$19, reward_xp=$20, reward_stars=$21, is_active=$22, is_featured=$23, publication_status=$24, display_order=$25, version=$26, updated_at=$27 WHERE id=$28`, [
+				game.gameCode,
+				game.title,
+				game.description,
+				game.category,
+				game.engineType,
+				JSON.stringify(game.ageCohorts),
+				game.learningObjectives,
+				JSON.stringify(game.difficultyLevels),
+				game.instructions,
+				game.icon,
+				game.questionsPerSession,
+				game.objectsPerRound,
+				game.roundsCount,
+				game.attemptsAllowed,
+				game.timeLimitSec,
+				game.hintsEnabled,
+				game.randomSelection,
+				game.repeatAvoidance,
+				game.audioEnabled,
+				game.rewardXp,
+				game.rewardStars,
+				game.isActive,
+				game.isFeatured,
+				game.publicationStatus,
+				game.displayOrder,
+				game.version,
+				now,
+				id
+			]);
+		} else await sql.unsafe(`INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`, [
+			game.id,
+			game.gameCode,
+			game.title,
+			game.description,
+			game.category,
+			game.engineType,
+			JSON.stringify(game.ageCohorts),
+			game.learningObjectives,
+			JSON.stringify(game.difficultyLevels),
+			game.instructions,
+			game.icon,
+			game.questionsPerSession,
+			game.objectsPerRound,
+			game.roundsCount,
+			game.attemptsAllowed,
+			game.timeLimitSec,
+			game.hintsEnabled,
+			game.randomSelection,
+			game.repeatAvoidance,
+			game.audioEnabled,
+			game.rewardXp,
+			game.rewardStars,
+			game.isActive,
+			game.isFeatured,
+			game.publicationStatus,
+			game.displayOrder,
+			game.version,
+			now
+		]);
+	}
+	return game;
+}
+function mapContentRow(r) {
+	return {
+		id: r.id,
+		contentType: r.content_type,
+		category: r.category,
+		subject: r.subject,
+		topic: r.topic,
+		ageCohorts: safeJson(r.age_cohorts_json, ["early"]),
+		difficulty: r.difficulty,
+		language: r.language || "en",
+		learningObjective: r.learning_objective,
+		gameCode: r.game_code || void 0,
+		engineType: r.engine_type,
+		payload: safeJson(r.payload_json, { prompt: "" }),
+		source: r.source,
+		approvalStatus: r.approval_status,
+		version: Number(r.version ?? 1),
+		createdAt: String(r.created_at),
+		updatedAt: String(r.updated_at)
+	};
+}
+async function listContentBank(statusFilter) {
+	if (!isDbConfigured()) return statusFilter ? SEED_PLAY_LEARN_CONTENT_BANK.filter((i) => i.approvalStatus === statusFilter) : SEED_PLAY_LEARN_CONTENT_BANK;
+	await ensurePlayLearnTables();
+	const sql = getSql();
+	return ((statusFilter ? await sql.unsafe(`SELECT * FROM pl_content_bank WHERE approval_status = $1 ORDER BY updated_at DESC`, [statusFilter]) : await sql.unsafe(`SELECT * FROM pl_content_bank ORDER BY updated_at DESC LIMIT 300`)) || []).map(mapContentRow);
+}
+async function reviewContentItem(id, status) {
+	if (!isDbConfigured()) return false;
+	await ensurePlayLearnTables();
+	await getSql().unsafe(`UPDATE pl_content_bank SET approval_status=$1, updated_at=$2 WHERE id=$3`, [
+		status,
+		(/* @__PURE__ */ new Date()).toISOString(),
+		id
+	]);
+	return true;
+}
+async function generateAiPlayLearnContent(input) {
+	await ensurePlayLearnTables();
+	const cfg = await getPlayLearnStudioConfig();
+	const reqCount = Math.max(1, Math.min(10, Number(input.count || 3)));
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const todayPrefix = now.slice(0, 10);
+	let usedToday = 0;
+	if (isDbConfigured()) {
+		const qRows = await getSql().unsafe(`SELECT COALESCE(SUM(generated_count), 0) AS cnt FROM pl_ai_generation_logs WHERE admin_id = $1 AND created_at LIKE $2`, [input.adminId, `${todayPrefix}%`]);
+		usedToday = Number(qRows?.[0]?.cnt ?? 0);
+		if (usedToday + reqCount > cfg.aiDailyQuotaPerAdmin) throw new Error(`Daily AI generation quota exceeded (${usedToday}/${cfg.aiDailyQuotaPerAdmin}).`);
+	}
+	const generated = [];
+	for (let i = 0; i < reqCount; i++) {
+		const item = {
+			id: `plcb_ai_${crypto.randomBytes(5).toString("hex")}`,
+			contentType: input.engineType === "matching" || input.engineType === "memory" ? "object" : "question",
+			category: input.category,
+			subject: input.category,
+			topic: input.topic,
+			ageCohorts: [input.ageCohort],
+			difficulty: input.difficulty,
+			language: "en",
+			learningObjective: `AI-assisted practice for ${input.topic} (${input.ageCohort})`,
+			gameCode: input.gameId,
+			engineType: input.engineType,
+			payload: {
+				prompt: `[${input.ageCohort.toUpperCase()} • ${input.topic}] Challenge ${i + 1}: Which option best demonstrates ${input.topic}?`,
+				audioText: `Challenge ${i + 1}: Which option best demonstrates ${input.topic}?`,
+				hint: `Think carefully about the core principle of ${input.topic}.`,
+				options: [
+					{
+						id: "a1",
+						label: `${input.topic} — Key Concept`,
+						emoji: "✅",
+						isCorrect: true
+					},
+					{
+						id: "a2",
+						label: "Unrelated Distractor A",
+						emoji: "🔹",
+						isCorrect: false
+					},
+					{
+						id: "a3",
+						label: "Unrelated Distractor B",
+						emoji: "🔸",
+						isCorrect: false
+					}
+				]
+			},
+			source: "ai_generated",
+			approvalStatus: "pending",
+			version: 1,
+			createdAt: now,
+			updatedAt: now
+		};
+		generated.push(item);
+		if (isDbConfigured()) await getSql().unsafe(`INSERT INTO pl_content_bank (id, content_type, category, subject, topic, age_cohorts_json, difficulty, language, learning_objective, game_code, engine_type, payload_json, source, approval_status, version, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, [
+			item.id,
+			item.contentType,
+			item.category,
+			item.subject,
+			item.topic,
+			JSON.stringify(item.ageCohorts),
+			item.difficulty,
+			item.language,
+			item.learningObjective,
+			item.gameCode || null,
+			item.engineType,
+			JSON.stringify(item.payload),
+			item.source,
+			item.approvalStatus,
+			item.version,
+			item.createdAt,
+			item.updatedAt
+		]);
+	}
+	if (isDbConfigured()) await getSql().unsafe(`INSERT INTO pl_ai_generation_logs (id, admin_id, game_id, age_cohort, category, requested_count, generated_count, status, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
+		`plai_${crypto.randomBytes(5).toString("hex")}`,
+		input.adminId,
+		input.gameId || null,
+		input.ageCohort,
+		input.category,
+		reqCount,
+		generated.length,
+		"success",
+		now
+	]);
+	return {
+		generated,
+		quotaUsedToday: usedToday + generated.length,
+		quotaLimit: cfg.aiDailyQuotaPerAdmin
+	};
+}
+async function getPlayLearnStudioHome(userId, portalContext) {
+	const access = await evaluatePlayLearnAccess(userId, portalContext);
+	if (!access.allowed) return {
+		access,
+		allowed: false
+	};
+	let cohort = "academy";
+	if (isDbConfigured() && userId) {
+		const uRows = await getSql().unsafe(`SELECT date_of_birth FROM users WHERE id = $1`, [userId]);
+		if (uRows?.[0]?.date_of_birth) cohort = cohortFromDob(uRows[0].date_of_birth);
+	}
+	const allGames = await listPlayLearnGames(false);
+	const games = portalContext === "admin" || portalContext === "teacher" || portalContext === "parent" ? allGames : allGames.filter((g) => g.ageCohorts.includes(cohort));
+	let recentSessions = [];
+	if (isDbConfigured() && userId) recentSessions = (await getSql().unsafe(`SELECT s.*, g.title AS game_title FROM pl_game_sessions s LEFT JOIN pl_games g ON g.id = s.game_id WHERE s.user_id = $1 ORDER BY s.created_at DESC LIMIT 30`, [userId]) || []).map((r) => ({
+		id: r.id,
+		userId: r.user_id,
+		gameId: r.game_id,
+		gameTitle: r.game_title || void 0,
+		ageCohortAtPlay: r.age_cohort_at_play,
+		gameVersion: Number(r.game_version ?? 1),
+		presentedItemIds: safeJson(r.presented_item_ids_json, []),
+		correctCount: Number(r.correct_count ?? 0),
+		incorrectCount: Number(r.incorrect_count ?? 0),
+		scorePct: Number(r.score_pct ?? 0),
+		attempts: Number(r.attempts ?? 1),
+		durationSec: Number(r.duration_sec ?? 0),
+		starsEarned: Number(r.stars_earned ?? 0),
+		xpAwarded: Number(r.xp_awarded ?? 0),
+		completionStatus: r.completion_status,
+		completedAt: r.completed_at || void 0,
+		createdAt: String(r.created_at)
+	}));
+	const totalStars = recentSessions.reduce((s, r) => s + r.starsEarned, 0);
+	const totalXp = recentSessions.reduce((s, r) => s + r.xpAwarded, 0);
+	return {
+		allowed: true,
+		access,
+		cohort,
+		games,
+		recentSessions,
+		totalStars,
+		totalXp
+	};
+}
+async function startPlayLearnSession(userId, gameIdOrCode, portalContext) {
+	const access = await evaluatePlayLearnAccess(userId, portalContext);
+	if (!access.allowed) throw new Error(access.reason);
+	const game = (await listPlayLearnGames(false)).find((g) => g.id === gameIdOrCode || g.gameCode === gameIdOrCode);
+	if (!game) throw new Error("Requested game is not active or not published.");
+	let cohort = game.ageCohorts[0] || "early";
+	if (isDbConfigured() && userId) {
+		const uRows = await getSql().unsafe(`SELECT date_of_birth, role FROM users WHERE id = $1`, [userId]);
+		if (uRows?.[0]) {
+			const role = String(uRows[0].role || "student").toLowerCase();
+			if (uRows[0].date_of_birth) cohort = cohortFromDob(uRows[0].date_of_birth);
+			if (role === "student" && !game.ageCohorts.includes(cohort)) throw new Error(`This game is not eligible for your age group (${cohort}).`);
+		}
+	}
+	const approved = await listContentBank("approved");
+	const exactPool = approved.filter((item) => item.engineType === game.engineType && item.ageCohorts.some((c) => game.ageCohorts.includes(c)));
+	const fallbackPool = approved.filter((item) => item.engineType === game.engineType);
+	const shuffled = [...exactPool.length > 0 ? exactPool : fallbackPool.length > 0 ? fallbackPool : approved].sort(() => Math.random() - .5);
+	return {
+		game,
+		items: shuffled.slice(0, Math.min(game.questionsPerSession, shuffled.length)),
+		cohort
+	};
+}
+async function completePlayLearnSession(input) {
+	const access = await evaluatePlayLearnAccess(input.userId, input.portalContext);
+	if (!access.allowed) throw new Error(access.reason);
+	const game = (await listPlayLearnGames(false)).find((g) => g.id === input.gameId || g.gameCode === input.gameId);
+	if (!game) throw new Error("Game not active.");
+	const totalAns = Math.max(1, input.correctCount + input.incorrectCount);
+	const scorePct = Math.round(input.correctCount / totalAns * 100);
+	const starsEarned = scorePct >= 50 ? game.rewardStars : 1;
+	const xpAwarded = game.rewardXp;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const clientEventId = input.clientEventId || `pls_${input.userId}_${game.id}_${crypto.randomBytes(6).toString("hex")}`;
+	if (isDbConfigured()) {
+		await ensurePlayLearnTables();
+		const sql = getSql();
+		const dup = await sql.unsafe(`SELECT stars_earned, xp_awarded, score_pct FROM pl_game_sessions WHERE client_event_id = $1`, [clientEventId]);
+		if (dup && dup.length > 0) return {
+			success: true,
+			starsEarned: Number(dup[0].stars_earned ?? 0),
+			xpAwarded: Number(dup[0].xp_awarded ?? 0),
+			scorePct: Number(dup[0].score_pct ?? 0)
+		};
+		await sql.unsafe(`INSERT INTO pl_game_sessions (id, user_id, game_id, age_cohort_at_play, game_version, presented_item_ids_json, correct_count, incorrect_count, score_pct, attempts, duration_sec, stars_earned, xp_awarded, completion_status, client_event_id, completed_at, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`, [
+			`pls_${crypto.randomBytes(6).toString("hex")}`,
+			input.userId,
+			game.id,
+			game.ageCohorts[0] || "early",
+			game.version,
+			JSON.stringify(input.presentedItemIds || []),
+			input.correctCount,
+			input.incorrectCount,
+			scorePct,
+			Math.max(1, input.attempts),
+			Math.max(0, input.durationSec),
+			starsEarned,
+			xpAwarded,
+			"completed",
+			clientEventId,
+			now,
+			now
+		]);
+		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
+		if (uRows?.[0]) {
+			const stats = safeJson(uRows[0].profile_stats, {});
+			const nextXp = Number(stats.xp ?? 0) + xpAwarded;
+			await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify({
+				...stats,
+				xp: nextXp,
+				todayXp: Number(stats.todayXp ?? 0) + xpAwarded,
+				level: Math.max(1, Math.floor(nextXp / 250) + 1)
+			}), input.userId]);
+		}
+	}
+	return {
+		success: true,
+		starsEarned,
+		xpAwarded,
+		scorePct
+	};
+}
+async function getPlayLearnAdminAnalytics() {
+	const games = await listPlayLearnGames(true);
+	const bank = await listContentBank();
+	const portals = await listPortalVisibility();
+	const overrides = await listUserOverrides();
+	const auditLogs = await listVisibilityAuditLogs(50);
+	const config = await getPlayLearnStudioConfig();
+	let totalSessions = 0;
+	let aiLogsCount = 0;
+	if (isDbConfigured()) {
+		const sql = getSql();
+		const sRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_game_sessions`);
+		totalSessions = Number(sRows?.[0]?.cnt ?? 0);
+		const aRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_ai_generation_logs`);
+		aiLogsCount = Number(aRows?.[0]?.cnt ?? 0);
+	}
+	const gamesByCohort = {
+		early: 0,
+		junior: 0,
+		academy: 0,
+		pro: 0,
+		senior: 0
+	};
+	for (const g of games) if (g.isActive && g.publicationStatus === "published") {
+		for (const c of g.ageCohorts) if (gamesByCohort[c] !== void 0) gamesByCohort[c]++;
+	}
+	return {
+		config,
+		totalGames: games.length,
+		gamesByCohort,
+		approvedBankCount: bank.filter((b) => b.approvalStatus === "approved").length,
+		pendingApprovalCount: bank.filter((b) => b.approvalStatus === "pending").length,
+		rejectedBankCount: bank.filter((b) => b.approvalStatus === "rejected").length,
+		totalSessions,
+		aiLogsCount,
+		portals,
+		overrides,
+		auditLogs
+	};
+}
 // server/app.ts
 var dbInitialized = false;
 var dbInitPromise = null;
@@ -42724,6 +45565,7 @@ async function ensureDbInitialized() {
 			await ensureDevelopmentalFrameworkTables();
 			await ensureFamilyLearningTables();
 			await ensureEarlyYearsTables();
+			await ensurePlayLearnTables();
 			dbInitialized = true;
 		} catch (err) {
 			console.warn("[EduBridge DB Init Note]", err.message);
@@ -48533,6 +51375,262 @@ serverApp.post("/api/early-years/admin/games/:id", authenticateToken, async (req
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Failed to update game configuration."
+		});
+	}
+});
+serverApp.get("/api/play-learn/access", authenticateToken, async (req, res) => {
+	try {
+		const decision = await evaluatePlayLearnAccess(String(req.user?.id || ""), String(req.query.portal || req.user?.role || "student"));
+		res.json({
+			success: true,
+			access: decision
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Access check failed."
+		});
+	}
+});
+serverApp.get("/api/play-learn/studio", authenticateToken, async (req, res) => {
+	try {
+		const home = await getPlayLearnStudioHome(String(req.user?.id || ""), String(req.query.portal || req.user?.role || "student"));
+		if (!home.allowed) {
+			res.status(403).json({
+				success: false,
+				error: home.access.reason,
+				access: home.access
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			...home
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Play & Learn Studio."
+		});
+	}
+});
+serverApp.post("/api/play-learn/session/start", authenticateToken, async (req, res) => {
+	try {
+		const userId = String(req.user?.id || "");
+		const portalContext = String(req.body?.portal || req.user?.role || "student");
+		const session = await startPlayLearnSession(userId, String(req.body?.gameId || ""), portalContext);
+		res.json({
+			success: true,
+			...session
+		});
+	} catch (err) {
+		res.status(403).json({
+			success: false,
+			error: err?.message || "Unable to start game session."
+		});
+	}
+});
+serverApp.post("/api/play-learn/session/complete", authenticateToken, async (req, res) => {
+	try {
+		const userId = String(req.user?.id || "");
+		const portalContext = String(req.body?.portal || req.user?.role || "student");
+		const result = await completePlayLearnSession({
+			userId,
+			gameId: String(req.body?.gameId || ""),
+			portalContext,
+			presentedItemIds: Array.isArray(req.body?.presentedItemIds) ? req.body.presentedItemIds : [],
+			correctCount: Number(req.body?.correctCount ?? 0),
+			incorrectCount: Number(req.body?.incorrectCount ?? 0),
+			attempts: Number(req.body?.attempts ?? 1),
+			durationSec: Number(req.body?.durationSec ?? 0),
+			clientEventId: req.body?.clientEventId ? String(req.body.clientEventId) : void 0
+		});
+		res.json(result);
+	} catch (err) {
+		res.status(403).json({
+			success: false,
+			error: err?.message || "Unable to complete game session."
+		});
+	}
+});
+serverApp.get("/api/play-learn/oversight/student/:studentId", authenticateToken, async (req, res) => {
+	try {
+		const actorId = String(req.user?.id || "");
+		const studentId = String(req.params.studentId);
+		if (!await canActorManageChild(actorId, studentId)) {
+			res.status(403).json({
+				success: false,
+				error: "Not authorized to view this student’s gaming progress."
+			});
+			return;
+		}
+		const home = await getPlayLearnStudioHome(studentId, "parent");
+		res.json({
+			success: true,
+			recentSessions: home.allowed ? home.recentSessions : [],
+			totalStars: home.allowed ? home.totalStars : 0
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Oversight lookup failed."
+		});
+	}
+});
+serverApp.get("/api/play-learn/admin/analytics", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const analytics = await getPlayLearnAdminAnalytics();
+		const games = await listPlayLearnGames(true);
+		const contentBank = await listContentBank();
+		res.json({
+			success: true,
+			...analytics,
+			games,
+			contentBank
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Play & Learn analytics."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/config", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const config = await updateStudioGlobalConfig(String(req.user.id), req.body || {});
+		res.json({
+			success: true,
+			config
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to update config."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/visibility/portal", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const portals = await updatePortalVisibility(String(req.user.id), req.body?.portalId, req.body?.status, req.body?.reason);
+		res.json({
+			success: true,
+			portals
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update portal visibility."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/visibility/user", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const override = await updateUserVisibilityOverride(String(req.user.id), String(req.body?.userId || ""), req.body?.status, req.body?.reason);
+		res.json({
+			success: true,
+			override
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update user visibility override."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/games", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const game = await upsertAdminPlayLearnGame(req.body || {});
+		res.json({
+			success: true,
+			game
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save game."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/ai-generate", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const result = await generateAiPlayLearnContent({
+			adminId: String(req.user.id),
+			gameId: req.body?.gameId,
+			ageCohort: req.body?.ageCohort || "early",
+			category: String(req.body?.category || "Educational Quizzes"),
+			topic: String(req.body?.topic || "General Knowledge"),
+			engineType: req.body?.engineType || "quiz",
+			difficulty: req.body?.difficulty || "Beginner",
+			count: Number(req.body?.count ?? 3)
+		});
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "AI generation failed."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/content/:id/review", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const ok = await reviewContentItem(String(req.params.id), req.body?.approvalStatus || "approved");
+		res.json({ success: ok });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Review failed."
 		});
 	}
 });
