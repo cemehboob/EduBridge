@@ -111,7 +111,8 @@ import {
   upsertAdminPlayLearnGame,
   listContentBank,
   reviewContentItem,
-  generateAiPlayLearnContent
+  generateAiPlayLearnContent,
+  purgeAndRegenerateAllAiQuestions
 } from './playLearnService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
@@ -5831,6 +5832,19 @@ serverApp.post('/api/play-learn/admin/content/:id/review', authenticateToken, as
     res.json({ success: ok });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Review failed.' });
+  }
+});
+
+serverApp.post('/api/play-learn/admin/ai-regenerate-all', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const result = await purgeAndRegenerateAllAiQuestions(String(req.user!.id));
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to purge & regenerate AI questions.' });
   }
 });
 

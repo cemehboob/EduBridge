@@ -243,6 +243,25 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
     }
   };
 
+  const handlePurgeAndRegenerate = async () => {
+    setAiGenerating(true);
+    try {
+      const res = await fetch('/api/play-learn/admin/ai-regenerate-all', {
+        method: 'POST',
+        headers: authHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setNotice(`Purged ${data.purgedCount} old AI items & regenerated ${data.regeneratedCount} authentic questions.`);
+        loadAll();
+      } else {
+        setNotice(data.error || 'Failed to purge & regenerate.');
+      }
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
   const filteredUsers = users
     .filter((u) => {
       if (!userSearch.trim()) return true;
@@ -617,6 +636,17 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
               {aiGenerating ? 'Generating...' : 'Generate AI Drafts'}
             </button>
           </form>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handlePurgeAndRegenerate}
+              disabled={aiGenerating}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-black cursor-pointer"
+            >
+              Purge Old AI Questions &amp; Regenerate Authentic Bank
+            </button>
+          </div>
 
           <div className="space-y-2 max-h-72 overflow-y-auto">
             {pendingItems.length === 0 ? (

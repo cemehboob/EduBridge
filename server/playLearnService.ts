@@ -14,6 +14,7 @@ import {
   SEED_PLAY_LEARN_CONTENT_BANK,
   SEED_PLAY_LEARN_GAMES
 } from '../src/data/playLearnCatalogueData';
+import { generateAuthenticPlayLearnDrafts } from './playLearnAiGenerator';
 import type { AgeCohortId } from '../src/types';
 import type {
   PlayLearnAccessDecision,
@@ -827,7 +828,74 @@ export async function upsertAdminPlayLearnGame(input: Partial<PlayLearnGame>): P
       );
     }
   }
+  await ensureGameContentPool(game);
   return game;
+}
+
+async function ensureGameContentPool(game: PlayLearnGame): Promise<PlayLearnContentItem[]> {
+  const approved = await listContentBank('approved');
+  const cleanTitleTopic = game.title.replace(/\s*\([^)]*\)\s*/g, '').trim() || game.category;
+  const matched = approved.filter(
+    (item) =>
+      (item.gameCode === game.gameCode ||
+        (item.category === game.category && item.engineType === game.engineType)) &&
+      item.ageCohorts.some((c) => game.ageCohorts.includes(c))
+  );
+  if (matched.length >= game.questionsPerSession) {
+    return matched;
+  }
+
+  const needed = Math.max(1, game.questionsPerSession - matched.length);
+  const cohort = game.ageCohorts[0] || 'junior';
+  const drafts = await generateAuthenticPlayLearnDrafts({
+    ageCohort: cohort,
+    category: game.category,
+    topic: cleanTitleTopic,
+    engineType: game.engineType,
+    difficulty: game.difficultyLevels[0] || 'Intermediate',
+    count: needed
+  });
+
+  const now = new Date().toISOString();
+  const inserted: PlayLearnContentItem[] = [];
+  for (const d of drafts) {
+    const id = `plcb_auto_${crypto.randomBytes(5).toString('hex')}`;
+    const item: PlayLearnContentItem = {
+      id,
+      contentType: game.engineType === 'matching' || game.engineType === 'memory' ? 'object' : 'question',
+      category: game.category,
+      subject: game.category,
+      topic: cleanTitleTopic,
+      ageCohorts: game.ageCohorts,
+      difficulty: game.difficultyLevels[0] || 'Intermediate',
+      language: 'en',
+      learningObjective: game.learningObjectives,
+      gameCode: game.gameCode,
+      engineType: game.engineType,
+      payload: d,
+      source: 'ai_generated',
+      approvalStatus: 'approved',
+      version: 1,
+      createdAt: now,
+      updatedAt: now
+    };
+    inserted.push(item);
+    if (isDbConfigured()) {
+      const sql = getSql();
+      await sql.unsafe(
+        `INSERT INTO pl_content_bank (id, content_type, category, subject, topic, age_cohorts_json, difficulty, language, learning_objective, game_code, engine_type, payload_json, source, approval_status, version, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+        [
+          item.id, item.contentType, item.category, item.subject, item.topic,
+          JSON.stringify(item.ageCohorts), item.difficulty, item.language,
+          item.learningObjective, item.gameCode || null, item.engineType,
+          JSON.stringify(item.payload), item.source, item.approvalStatus,
+          item.version, item.createdAt, item.updatedAt
+        ]
+      );
+    }
+  }
+  return [...matched, ...inserted];
 }
 
 function mapContentRow(r: any): PlayLearnContentItem {
@@ -907,9 +975,17 @@ export async function generateAiPlayLearnContent(input: {
     }
   }
 
-  // Generate structured, age-validated draft items (saved as 'pending' for Admin approval!)
+  // Generate authentic, age-validated draft items (saved as 'pending' for Admin approval!)
+  const drafts = await generateAuthenticPlayLearnDrafts({
+    ageCohort: input.ageCohort,
+    category: input.category,
+    topic: input.topic,
+    engineType: input.engineType,
+    difficulty: input.difficulty,
+    count: reqCount
+  });
   const generated: PlayLearnContentItem[] = [];
-  for (let i = 0; i < reqCount; i++) {
+  for (const draft of drafts) {
     const id = `plcb_ai_${crypto.randomBytes(5).toString('hex')}`;
     const item: PlayLearnContentItem = {
       id,
@@ -920,19 +996,10 @@ export async function generateAiPlayLearnContent(input: {
       ageCohorts: [input.ageCohort],
       difficulty: input.difficulty,
       language: 'en',
-      learningObjective: `AI-assisted practice for ${input.topic} (${input.ageCohort})`,
+      learningObjective: `Practice ${input.topic} (${input.ageCohort})`,
       gameCode: input.gameId,
       engineType: input.engineType,
-      payload: {
-        prompt: `[${input.ageCohort.toUpperCase()} • ${input.topic}] Challenge ${i + 1}: Which option best demonstrates ${input.topic}?`,
-        audioText: `Challenge ${i + 1}: Which option best demonstrates ${input.topic}?`,
-        hint: `Think carefully about the core principle of ${input.topic}.`,
-        options: [
-          { id: 'a1', label: `${input.topic} — Key Concept`, emoji: '✅', isCorrect: true },
-          { id: 'a2', label: 'Unrelated Distractor A', emoji: '🔹', isCorrect: false },
-          { id: 'a3', label: 'Unrelated Distractor B', emoji: '🔸', isCorrect: false }
-        ]
-      },
+      payload: draft,
       source: 'ai_generated',
       approvalStatus: 'pending',
       version: 1,
@@ -1088,21 +1155,56 @@ export async function startPlayLearnSession(
     }
   }
 
-  // Only approved content items (never expose pending/rejected AI drafts!)
-  const approved = await listContentBank('approved');
-  const exactPool = approved.filter(
-    (item) =>
-      item.engineType === game.engineType &&
-      item.ageCohorts.some((c) => game.ageCohorts.includes(c))
-  );
-  const fallbackPool = approved.filter((item) => item.engineType === game.engineType);
-  const pool = exactPool.length > 0 ? exactPool : fallbackPool.length > 0 ? fallbackPool : approved;
+  // Strict category & gameCode matching; auto-populate authentic questions if pool < questionsPerSession
+  const pool = await ensureGameContentPool(game);
 
   // Shuffle & select up to questionsPerSession without duplicates
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   const items = shuffled.slice(0, Math.min(game.questionsPerSession, shuffled.length));
 
   return { game, items, cohort };
+}
+
+export async function purgeAndRegenerateAllAiQuestions(adminId: string): Promise<{
+  purgedCount: number;
+  regeneratedCount: number;
+}> {
+  await ensurePlayLearnTables();
+  let purgedCount = 0;
+  if (isDbConfigured()) {
+    const sql = getSql();
+    const oldRows = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_content_bank WHERE source = $1`, ['ai_generated']);
+    purgedCount = Number(oldRows?.[0]?.cnt ?? 0);
+    await sql.unsafe(`DELETE FROM pl_content_bank WHERE source = $1`, ['ai_generated']);
+  }
+
+  // Regenerate fresh authentic questions across all active games missing full pools
+  const games = await listPlayLearnGames(false);
+  let regeneratedCount = 0;
+  for (const g of games.slice(0, 25)) {
+    const before = (await listContentBank('approved')).filter(
+      (item) =>
+        (item.gameCode === g.gameCode || (item.category === g.category && item.engineType === g.engineType)) &&
+        item.ageCohorts.some((c) => g.ageCohorts.includes(c))
+    ).length;
+    if (before < g.questionsPerSession) {
+      await ensureGameContentPool(g);
+      regeneratedCount += Math.max(0, g.questionsPerSession - before);
+    }
+  }
+
+  // Also regenerate 5 fresh pending AI samples for Admin review
+  await generateAiPlayLearnContent({
+    adminId,
+    ageCohort: 'junior',
+    category: 'Mathematics and Numbers',
+    topic: 'Algebra & Linear Equations',
+    engineType: 'quiz',
+    difficulty: 'Intermediate',
+    count: 5
+  });
+
+  return { purgedCount, regeneratedCount: regeneratedCount + 5 };
 }
 
 export async function completePlayLearnSession(input: {
