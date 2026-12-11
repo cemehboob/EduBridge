@@ -278,10 +278,10 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-      <div className="w-full px-3 sm:px-5 lg:px-7">
-        <div className="flex items-center justify-between h-16 gap-3">
+      <div className="w-full px-2.5 sm:px-4 lg:px-5">
+        <div className="flex items-center justify-between min-h-16 py-1.5 gap-2">
           {/* Left: Dock Toggle + Logo & Tagline */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -306,7 +306,7 @@ export const Header: React.FC<HeaderProps> = ({
                 sound.playClick();
                 onNavigateHome?.();
               }}
-              className="flex items-center gap-2.5 text-left group focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-2xl p-1 -m-1 transition-all cursor-pointer select-none"
+              className="flex items-center gap-2 text-left group focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-2xl p-1 -m-1 transition-all cursor-pointer select-none"
               title="Return to EduBridge Homepage (stops any ongoing test/practice/quiz)"
               aria-label="EduBridge Homepage"
               data-testid="header-home-button"
@@ -317,15 +317,15 @@ export const Header: React.FC<HeaderProps> = ({
                 className="w-9 h-9 rounded-xl object-cover shadow-sm group-hover:scale-105 group-hover:shadow-md transition-all border border-slate-200 bg-white shrink-0"
               />
               <div className="hidden sm:block leading-tight">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <span className="font-extrabold text-slate-900 group-hover:text-indigo-600 transition-colors tracking-tight text-base whitespace-nowrap">
                     EduBridge
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md whitespace-nowrap border border-indigo-100">
+                  <span className="hidden 2xl:inline-block text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md whitespace-nowrap border border-indigo-100">
                     Self-Hosted Core
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 hidden xl:block whitespace-nowrap">
+                <p className="text-[11px] text-slate-500 hidden 2xl:block whitespace-nowrap">
                   Bridging Learning, Skills and Future Success
                 </p>
               </div>
@@ -339,11 +339,11 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* Center: Top Bar Portal Navigation (Moved from Left Vertical Portal Bar) */}
+          {/* Center: Expanded Top Bar Portal Navigation (No Horizontal Scrollbar) */}
           {currentUser && portalItems.length > 0 && (
             <nav
               aria-label="Portal Navigation"
-              className="hidden md:flex items-center gap-1.5 overflow-x-auto py-1"
+              className="hidden md:flex flex-1 min-w-0 flex-wrap items-center justify-center gap-1.5 py-0.5"
             >
               {portalItems.map((item) => (
                 <button
@@ -353,7 +353,7 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={item.onClick}
                   title={item.tooltip}
                   aria-label={item.label}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
                     item.locked
                       ? 'bg-amber-50 text-amber-800 border border-amber-200 cursor-not-allowed'
                       : item.isActive
@@ -368,34 +368,33 @@ export const Header: React.FC<HeaderProps> = ({
             </nav>
           )}
 
-          {/* Right: User Guide, Feedback, Full Mode & User Account Menu */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Right: Mobile-only Guide/Feedback, Full Mode & User Account Menu */}
+          <div className="flex items-center gap-2 shrink-0">
 
-            {/* User Guide Button (Windows Style) */}
+            {/* Mobile-only User Guide & Feedback (Desktop moved to Left Vertical Bar) */}
             <button
               onClick={() => {
                 sound.playClick();
                 onOpenGuideModal();
               }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-all cursor-pointer"
+              className="md:hidden flex items-center justify-center p-2 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-all cursor-pointer"
               title="Open Windows-Style User Manual & Architecture Docs"
+              aria-label="User Guide"
             >
               <HelpCircle className="w-4 h-4 text-indigo-600" />
-              <span className="hidden lg:inline">User Guide</span>
             </button>
 
-            {/* Feedback / Bug Report Button (Only for Signed-In Users) */}
             {currentUser && (
               <button
                 onClick={() => {
                   sound.playClick();
                   onOpenFeedbackModal();
                 }}
-                className="relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-all cursor-pointer"
+                className="md:hidden relative flex items-center justify-center p-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-all cursor-pointer"
                 title="Feedback &amp; Admin Bug Report Mechanism"
+                aria-label="Feedback"
               >
                 <MessageSquare className="w-4 h-4 text-slate-600" />
-                <span className="hidden lg:inline">Feedback</span>
                 {feedbackTicketCount > 0 && (
                   <span className="w-2 h-2 rounded-full bg-indigo-600 absolute -top-0.5 -right-0.5 ring-2 ring-white"></span>
                 )}
@@ -832,6 +831,41 @@ export const Header: React.FC<HeaderProps> = ({
             >
               {isOnline ? <Wifi className="w-4 h-4 text-emerald-600 shrink-0" /> : <WifiOff className="w-4 h-4 text-amber-600 shrink-0" />}
               {isDockExpanded && <span className="truncate">{isOnline ? 'Offline-Ready' : 'Offline Mode'}</span>}
+            </button>
+          )}
+
+          {/* User Guide (Moved from Top Bar) */}
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              onOpenGuideModal();
+            }}
+            className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5' : 'justify-center'} h-9 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-all cursor-pointer`}
+            title="Open Windows-Style User Manual & Architecture Docs"
+            aria-label="User Guide"
+          >
+            <HelpCircle className="w-4 h-4 text-indigo-600 shrink-0" />
+            {isDockExpanded && <span className="truncate">User Guide</span>}
+          </button>
+
+          {/* Feedback / Bug Report (Moved from Top Bar) */}
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onOpenFeedbackModal();
+              }}
+              className={`relative w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5' : 'justify-center'} h-9 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-all cursor-pointer`}
+              title="Feedback & Admin Bug Report Mechanism"
+              aria-label="Feedback"
+            >
+              <MessageSquare className="w-4 h-4 text-slate-600 shrink-0" />
+              {isDockExpanded && <span className="truncate">Feedback</span>}
+              {feedbackTicketCount > 0 && (
+                <span className="w-2 h-2 rounded-full bg-indigo-600 absolute top-1 right-1 ring-2 ring-white"></span>
+              )}
             </button>
           )}
         </aside>
