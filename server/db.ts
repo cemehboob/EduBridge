@@ -1966,6 +1966,40 @@ export async function seedInitialData(): Promise<void> {
           ON CONFLICT (id) DO NOTHING
         `;
       }
+    } else {
+      // Self-heal legacy duplicated Sets 6–10 (where Set 6–10 previously wrapped around to Sets 1–5)
+      const dupCanary = await sql`SELECT subject FROM standard_tests WHERE id = 'pt_age_pro_reading_08' LIMIT 1`;
+      if (dupCanary?.[0]?.subject === 'Supply Chain Resilience & Logistics') {
+        console.log('[EduBridge DB] Healing legacy duplicated age-banded Sets 6–10 with unique topics & questions...');
+        const nowStr = new Date().toISOString();
+        const sets6to10Mock = ageAdaptiveMockTests.filter((t) => /_(06|07|08|09|10)$/.test(t.id));
+        for (const test of sets6to10Mock) {
+          await sql`
+            UPDATE standard_tests
+               SET title = ${test.title},
+                   subject = ${test.subject || 'General'},
+                   question_count = ${test.questions.length},
+                   sections = ${JSON.stringify(test.sections)},
+                   questions = ${JSON.stringify(test.questions)},
+                   metadata = ${JSON.stringify({ ageCohort: test.ageCohort, minAge: test.minAge, maxAge: test.maxAge })},
+                   updated_at = ${nowStr}
+             WHERE id = ${test.id}
+          `;
+        }
+        const sets6to10Practice = ageAdaptivePracticeTests.filter((t) => /_(06|07|08|09|10)$/.test(t.id));
+        for (const pt of sets6to10Practice) {
+          await sql`
+            UPDATE standard_tests
+               SET title = ${pt.title},
+                   subject = ${pt.subject || 'IELTS ' + pt.module},
+                   question_count = ${pt.questionCount},
+                   questions = ${JSON.stringify(pt.questions || [])},
+                   metadata = ${JSON.stringify({ module: pt.module, passage: pt.passage || '', audioTranscript: pt.audioTranscript || '', ageCohort: pt.ageCohort, minAge: pt.minAge, maxAge: pt.maxAge })},
+                   updated_at = ${nowStr}
+             WHERE id = ${pt.id}
+          `;
+        }
+      }
     }
   } catch (err: any) {
     console.warn('[EduBridge DB] Age-banded test seed note:', err.message);
@@ -2018,6 +2052,24 @@ export async function seedInitialData(): Promise<void> {
           )
           ON CONFLICT (id) DO NOTHING
         `;
+      }
+    } else {
+      const quizDupCanary = await sql`SELECT category FROM quizzes WHERE id = 'quiz_age_pro_08' LIMIT 1`;
+      if (quizDupCanary?.[0]?.category === 'Supply Chain Resilience & Logistics') {
+        const sets6to10Quizzes = ageAdaptiveQuizzes.filter((q) => /_(06|07|08|09|10)$/.test(q.id));
+        for (const q of sets6to10Quizzes) {
+          await sql`
+            UPDATE quizzes
+               SET category = ${q.category},
+                   word = ${q.word || ''},
+                   prompt = ${q.prompt},
+                   options = ${JSON.stringify(q.options || [])},
+                   correct_answer = ${q.correctAnswer},
+                   explanation = ${q.explanation || ''},
+                   audio_prompt = ${q.audioPrompt || ''}
+             WHERE id = ${q.id}
+          `;
+        }
       }
     }
   } catch (err: any) {

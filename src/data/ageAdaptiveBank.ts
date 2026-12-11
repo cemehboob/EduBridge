@@ -1,6 +1,7 @@
 import { AgeCohortId, ExamType, IELTSPracticeTest, MockTest, PracticeTestQuestion } from '../types';
 import type { CohortQuizQuestion } from './cohortQuizzesData';
 import { deduplicateQuestionList } from '../utils/questionDeduplicator';
+import { EXTRA_COHORT_TOPICS } from './ageAdaptiveExtraTopics';
 
 export interface AgeCohortConfig {
   id: AgeCohortId;
@@ -496,6 +497,18 @@ const COHORT_TOPICS: Record<AgeCohortId, TopicTemplate[]> = {
 };
 
 const COHORT_IDS: AgeCohortId[] = ['early', 'junior', 'academy', 'pro', 'senior'];
+
+/**
+ * Full 10-topic bank per developmental age cohort (Sets 1–5 + Sets 6–10).
+ * Guarantees zero repeated exam topics or questions within an age group.
+ */
+const FULL_COHORT_TOPICS: Record<AgeCohortId, TopicTemplate[]> = {
+  early: [...COHORT_TOPICS.early, ...EXTRA_COHORT_TOPICS.early],
+  junior: [...COHORT_TOPICS.junior, ...EXTRA_COHORT_TOPICS.junior],
+  academy: [...COHORT_TOPICS.academy, ...EXTRA_COHORT_TOPICS.academy],
+  pro: [...COHORT_TOPICS.pro, ...EXTRA_COHORT_TOPICS.pro],
+  senior: [...COHORT_TOPICS.senior, ...EXTRA_COHORT_TOPICS.senior]
+};
 const EXAM_STANDARDS: ExamType[] = ['IELTS', 'PTE', 'TOEFL', 'OET', 'DET', 'Cambridge English'];
 const MODULES: ('Listening' | 'Reading' | 'Writing' | 'Speaking')[] = ['Listening', 'Reading', 'Writing', 'Speaking'];
 
@@ -709,10 +722,13 @@ export function generateAgeAdaptiveMockTests(): MockTest[] {
   const result: MockTest[] = [];
   for (const cohort of COHORT_IDS) {
     const cfg = AGE_COHORT_CONFIGS[cohort];
-    const topics = COHORT_TOPICS[cohort];
+    const topics = FULL_COHORT_TOPICS[cohort];
     for (const exam of EXAM_STANDARDS) {
-      for (let i = 1; i <= 10; i++) {
-        const topic = topics[(i - 1) % topics.length];
+      const seenSubjects = new Set<string>();
+      for (let i = 1; i <= topics.length; i++) {
+        const topic = topics[i - 1];
+        if (!topic || seenSubjects.has(topic.subject.toLowerCase())) continue;
+        seenSubjects.add(topic.subject.toLowerCase());
         const questions = build10QuestionsForMock(cohort, exam, topic, i);
         result.push({
           id: `mock_age_${cohort}_${exam.toLowerCase().replace(/\s+/g, '_')}_${String(i).padStart(2, '0')}`,
@@ -777,10 +793,13 @@ export function generateAgeAdaptivePracticeTests(): IELTSPracticeTest[] {
   const result: IELTSPracticeTest[] = [];
   for (const cohort of COHORT_IDS) {
     const cfg = AGE_COHORT_CONFIGS[cohort];
-    const topics = COHORT_TOPICS[cohort];
+    const topics = FULL_COHORT_TOPICS[cohort];
     for (const mod of MODULES) {
-      for (let i = 1; i <= 10; i++) {
-        const topic = topics[(i - 1) % topics.length];
+      const seenSubjects = new Set<string>();
+      for (let i = 1; i <= topics.length; i++) {
+        const topic = topics[i - 1];
+        if (!topic || seenSubjects.has(topic.subject.toLowerCase())) continue;
+        seenSubjects.add(topic.subject.toLowerCase());
         const questions = build10QuestionsForPractice(cohort, mod, topic, i);
         result.push({
           id: `pt_age_${cohort}_${mod.toLowerCase()}_${String(i).padStart(2, '0')}`,
@@ -817,10 +836,14 @@ export function generateAgeAdaptiveQuizzes(): CohortQuizQuestion[] {
   const result: CohortQuizQuestion[] = [];
   for (const cohort of COHORT_IDS) {
     const cfg = AGE_COHORT_CONFIGS[cohort];
-    const topics = COHORT_TOPICS[cohort];
-    for (let i = 1; i <= 10; i++) {
-      const topic = topics[(i - 1) % topics.length];
-      const fact = topic.facts[(i - 1) % topic.facts.length];
+    const topics = FULL_COHORT_TOPICS[cohort];
+    const seenPrompts = new Set<string>();
+    for (let i = 1; i <= topics.length; i++) {
+      const topic = topics[i - 1];
+      const fact = topic.facts[0];
+      const normPrompt = fact.prompt.trim().toLowerCase();
+      if (seenPrompts.has(normPrompt)) continue;
+      seenPrompts.add(normPrompt);
       result.push({
         id: `quiz_age_${cohort}_${String(i).padStart(2, '0')}`,
         cohort,
