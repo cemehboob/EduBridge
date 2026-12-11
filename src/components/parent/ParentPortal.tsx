@@ -26,6 +26,7 @@ import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
 import { FamilyLearningDashboard } from './FamilyLearningDashboard';
 import { ParentEarlyYearsPanel } from '../earlyYears/ParentEarlyYearsPanel';
+import { ParentActivityCustomizer } from './ParentActivityCustomizer';
 
 interface ParentPortalProps {
   progress: ChildProgress;
@@ -504,6 +505,11 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({ progress, currentUse
             parentId={activeUser?.id || ''}
             childId={activeStudent.id}
             childName={displayChildName}
+          />
+          <ParentActivityCustomizer
+            parentUserId={activeUser?.id || ''}
+            parentName={activeUser?.name || 'Parent'}
+            linkedChildren={linkedStudents.map((s) => ({ id: s.id, name: s.name }))}
           />
           <TestAttemptHistoryReview
             studentId={activeStudent.id}

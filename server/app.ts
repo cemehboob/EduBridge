@@ -141,6 +141,20 @@ import {
   claimLearningMissionReward,
   getAdventureAdminDashboard
 } from './adventurePetService';
+import {
+  getParentCustomizationConfig,
+  updateParentCustomizationConfig,
+  listParentCustomizations,
+  saveParentCustomizationDraft,
+  approveAndPublishCustomization,
+  setCustomizationStatus,
+  getPublishedMergedActivityForStudent,
+  generateParentAiDraftWithQuota,
+  listParentLibraries,
+  saveParentLibraryCollection,
+  applyLibraryToActivity,
+  copyCustomizationToAnotherChild
+} from './parentCustomizationService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -6200,6 +6214,211 @@ serverApp.get('/api/adventure-pet/admin/preview-user/:userId', authenticateToken
     res.json({ success: true, permission });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Preview failed.' });
+  }
+});
+
+// ============================================================================
+// PARENT-CUSTOMIZED LEARNING ACTIVITIES & REUSABLE CONTENT LIBRARY APIS
+// ============================================================================
+
+async function canCustomizeForTarget(actorId: string, actorRole: string, targetStudentId: string): Promise<boolean> {
+  if (actorRole === 'admin') return true;
+  if (actorId === targetStudentId) return true; // Parent toddler session without separate child login
+  return canActorManageChild(actorId, targetStudentId);
+}
+
+serverApp.get('/api/parent-custom/studio', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const parentId = String(req.user!.id);
+    const [config, customizations, libraries] = await Promise.all([
+      getParentCustomizationConfig(),
+      listParentCustomizations(parentId),
+      listParentLibraries(parentId)
+    ]);
+    res.json({ success: true, config, customizations, libraries });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load customization studio.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/ai-generate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const parentId = String(req.user!.id);
+    const targetStudentId = String(req.body?.targetStudentId || parentId);
+    if (!(await canCustomizeForTarget(parentId, role, targetStudentId))) {
+      res.status(403).json({ success: false, error: 'Not authorized to customize content for this student.' });
+      return;
+    }
+    const result = await generateParentAiDraftWithQuota({
+      parentUserId: parentId,
+      targetStudentId,
+      originalActivityId: req.body?.originalActivityId ? String(req.body.originalActivityId) : undefined,
+      prompt: String(req.body?.prompt || ''),
+      count: Number(req.body?.count ?? 6)
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'AI draft generation failed.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/draft', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const parentId = String(req.user!.id);
+    const targetStudentId = String(req.body?.targetStudentId || parentId);
+    if (!(await canCustomizeForTarget(parentId, role, targetStudentId))) {
+      res.status(403).json({ success: false, error: 'Not authorized to customize content for this student.' });
+      return;
+    }
+    const customization = await saveParentCustomizationDraft({
+      parentUserId: parentId,
+      targetStudentId,
+      originalActivityId: String(req.body?.originalActivityId || ''),
+      name: req.body?.name ? String(req.body.name) : undefined,
+      description: req.body?.description ? String(req.body.description) : undefined,
+      items: Array.isArray(req.body?.items) ? req.body.items : []
+    });
+    res.json({ success: true, customization });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save draft customization.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/:id/publish', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const result = await approveAndPublishCustomization(String(req.user!.id), String(req.params.id), role === 'admin');
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(403).json({ success: false, error: err?.message || 'Failed to approve & publish customization.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/:id/status', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    await setCustomizationStatus(String(req.user!.id), String(req.params.id), req.body?.status || 'disabled', role === 'admin');
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(403).json({ success: false, error: err?.message || 'Failed to update status.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/:id/copy-to-child', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const parentId = String(req.user!.id);
+    const destChildId = String(req.body?.destinationStudentId || '');
+    if (!destChildId || !(await canCustomizeForTarget(parentId, role, destChildId))) {
+      res.status(403).json({ success: false, error: 'Destination child is not linked to your parent account.' });
+      return;
+    }
+    const copied = await copyCustomizationToAnotherChild({
+      parentUserId: parentId,
+      sourceCustomizationId: String(req.params.id),
+      destinationStudentId: destChildId
+    });
+    res.json({ success: true, customization: copied });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to copy customization.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/library', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const library = await saveParentLibraryCollection({
+      parentUserId: String(req.user!.id),
+      collectionName: String(req.body?.collectionName || 'My Custom Collection'),
+      description: req.body?.description ? String(req.body.description) : undefined,
+      ageSuitability: req.body?.ageSuitability ? String(req.body.ageSuitability) : 'Ages 3-5',
+      approveImmediately: Boolean(req.body?.approveImmediately),
+      items: Array.isArray(req.body?.items) ? req.body.items : []
+    });
+    res.json({ success: true, library });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save library collection.' });
+  }
+});
+
+serverApp.post('/api/parent-custom/library/:id/apply', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'parent' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Parent or Admin account required.' });
+      return;
+    }
+    const parentId = String(req.user!.id);
+    const targetStudentId = String(req.body?.targetStudentId || parentId);
+    if (!(await canCustomizeForTarget(parentId, role, targetStudentId))) {
+      res.status(403).json({ success: false, error: 'Not authorized for target student.' });
+      return;
+    }
+    const draft = await applyLibraryToActivity({
+      parentUserId: parentId,
+      libraryId: String(req.params.id),
+      targetStudentId,
+      originalActivityId: String(req.body?.originalActivityId || 'ey_match_a1')
+    });
+    res.json({ success: true, customization: draft });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to apply library collection.' });
+  }
+});
+
+// Child Activity Loading Endpoint: Returns Original + Approved Published Customizations (ZERO AI calls!)
+serverApp.get('/api/parent-custom/merged/:activityId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const merged = await getPublishedMergedActivityForStudent(userId, String(req.params.activityId));
+    res.json({ success: true, ...merged });
+  } catch (err: any) {
+    res.status(404).json({ success: false, error: err?.message || 'Activity not found.' });
+  }
+});
+
+// Admin Control Endpoint for Parent Customization Feature
+serverApp.post('/api/parent-custom/admin/config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const config = await updateParentCustomizationConfig(req.body || {});
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update config.' });
   }
 });
 

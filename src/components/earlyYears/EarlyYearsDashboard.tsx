@@ -215,6 +215,21 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
     earlyYearsAudio.configure({ audioEnabled, musicEnabled: next });
   };
 
+  const openActivityWithCustomizations = async (baseAct: EarlyYearsActivity) => {
+    try {
+      const mRes = await fetch(`/api/parent-custom/merged/${encodeURIComponent(baseAct.id)}`, {
+        headers: authHeaders(),
+        cache: 'no-store'
+      });
+      const mData = await mRes.json();
+      if (mRes.ok && mData.success && mData.activity) {
+        setActiveActivity(mData.activity);
+        return;
+      }
+    } catch {}
+    setActiveActivity(baseAct);
+  };
+
   const handleLaunchGame = async (game: EarlyYearsGameRegistryItem) => {
     earlyYearsAudio.playGentleTap();
     setDirectUrlError(null);
@@ -230,14 +245,14 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
         return;
       }
       if (Array.isArray(data.activities) && data.activities[0]) {
-        setActiveActivity(data.activities[0]);
+        await openActivityWithCustomizations(data.activities[0]);
       } else {
         const fallbackAct = (dashboard?.activities || []).find((a) => a.category === game.category);
-        if (fallbackAct) setActiveActivity(fallbackAct);
+        if (fallbackAct) await openActivityWithCustomizations(fallbackAct);
       }
     } catch {
       const fallbackAct = (dashboard?.activities || []).find((a) => a.category === game.category);
-      if (fallbackAct) setActiveActivity(fallbackAct);
+      if (fallbackAct) await openActivityWithCustomizations(fallbackAct);
     }
   };
 
@@ -474,7 +489,7 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
             <button
               onClick={() => {
                 earlyYearsAudio.playGentleTap();
-                setActiveActivity(recommendedAct);
+                openActivityWithCustomizations(recommendedAct);
               }}
               className="min-h-[64px] px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white text-base font-black flex items-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer"
             >
@@ -567,7 +582,7 @@ export const EarlyYearsDashboard: React.FC<EarlyYearsDashboardProps> = ({
                   key={act.id}
                   onClick={() => {
                     earlyYearsAudio.playGentleTap();
-                    setActiveActivity(act);
+                    openActivityWithCustomizations(act);
                   }}
                   className={`min-h-[120px] text-left p-5 rounded-3xl border-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                     isDone
