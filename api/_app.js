@@ -50184,249 +50184,566 @@ function makeEnvBenchmark(code, name, studentInstructions, idealSummary, idealOb
 	};
 }
 var SEED_ADMIN_IDEAL_SCENARIOS = [
-	makeEnvBenchmark("GARDEN_WORLD", "Garden World", "Create a beautiful garden with trees, flowers, and a comfortable place to relax.", "Cozy Cottage surrounded by two Blooming Oak Trees, Rainbow Flower Beds, and a Tranquil Pond.", [
+	makeEnvBenchmark("GARDEN_WORLD", "Garden World", "Create a beautiful garden with trees, flowers, and a comfortable place to relax.", "Cozy Cottage surrounded by 2 Blooming Oak Trees, 2 Rainbow Flower Beds, an Arch Bridge, and a Tranquil Pond.", [
 		{
 			objectCode: "COZY_COTTAGE",
 			minQty: 1,
 			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "OAK_TREE",
 			minQty: 2,
 			suggestedX: 1,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 1,
+				y: 1
+			}, {
+				x: 4,
+				y: 2
+			}]
 		},
 		{
 			objectCode: "FLOWER_BED",
+			minQty: 2,
+			suggestedX: 2,
+			suggestedY: 2,
+			positions: [{
+				x: 2,
+				y: 2
+			}, {
+				x: 3,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
 			minQty: 1,
 			suggestedX: 3,
-			suggestedY: 2
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "KOI_POND",
 			minQty: 1,
 			suggestedX: 4,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 4,
+				y: 1
+			}]
 		}
-	], ["nature", "building"], 3, ALL_COHORTS, "Beginner"),
-	makeEnvBenchmark("FAIRY_TALE_ISLAND", "Fairy Tale Island", "Build a magical storybook island with cozy homes, bridges, and colourful blooms.", "Storybook Cozy Cottage linked by an Arch Bridge to Rainbow Flower Beds and Oak Trees.", [
+	], [
+		"nature",
+		"building",
+		"decoration"
+	], 4, ALL_COHORTS, "Beginner"),
+	makeEnvBenchmark("FAIRY_TALE_ISLAND", "Fairy Tale Island", "Build a magical storybook island with cozy homes, bridges, and colourful blooms.", "Storybook Cozy Cottage linked by an Arch Bridge to 2 Rainbow Flower Beds, a Blooming Oak Tree, and a Tranquil Pond.", [
 		{
 			objectCode: "COZY_COTTAGE",
 			minQty: 1,
 			suggestedX: 1,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 1,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "WOODEN_BRIDGE",
 			minQty: 1,
 			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "FLOWER_BED",
+			minQty: 2,
+			suggestedX: 3,
+			suggestedY: 2,
+			positions: [{
+				x: 2,
+				y: 2
+			}, {
+				x: 3,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "OAK_TREE",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 1,
+			positions: [{
+				x: 4,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "KOI_POND",
 			minQty: 1,
 			suggestedX: 3,
-			suggestedY: 2
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
 		}
 	], [
 		"building",
 		"nature",
 		"infrastructure"
-	], 3, ["early", "junior"], "Beginner"),
-	makeEnvBenchmark("ANIMAL_FOREST", "Animal Forest", "Create a safe, shaded woodland sanctuary with greenery and fresh water.", "Woodland grove of Oak Trees, a Tranquil Pond, and a Botanical Greenhouse shelter.", [
+	], 4, ["early", "junior"], "Beginner"),
+	makeEnvBenchmark("ANIMAL_FOREST", "Animal Forest", "Create a safe, shaded woodland sanctuary with greenery and fresh water.", "Woodland grove of 3 Blooming Oak Trees, a Tranquil Pond, Rainbow Flower Bed, and a Botanical Greenhouse shelter.", [
 		{
 			objectCode: "OAK_TREE",
-			minQty: 2,
+			minQty: 3,
 			suggestedX: 1,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [
+				{
+					x: 1,
+					y: 1
+				},
+				{
+					x: 2,
+					y: 1
+				},
+				{
+					x: 1,
+					y: 2
+				}
+			]
 		},
 		{
 			objectCode: "KOI_POND",
 			minQty: 1,
 			suggestedX: 3,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "GREENHOUSE",
 			minQty: 1,
 			suggestedX: 4,
-			suggestedY: 2
+			suggestedY: 2,
+			positions: [{
+				x: 4,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "FLOWER_BED",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 2,
+			positions: [{
+				x: 3,
+				y: 2
+			}]
 		}
-	], ["nature", "decoration"], 3, [
+	], ["nature", "decoration"], 4, [
 		"early",
 		"junior",
 		"senior"
 	], "Beginner"),
-	makeEnvBenchmark("OCEAN_WORLD", "Ocean World", "Build a welcoming coastal reef sanctuary with bridges, ponds, and exploration spaces.", "Coastal Arch Bridge, Tranquil Pond, and Solar Science Lab.", [
-		{
-			objectCode: "KOI_POND",
-			minQty: 1,
-			suggestedX: 2,
-			suggestedY: 1
-		},
-		{
-			objectCode: "WOODEN_BRIDGE",
-			minQty: 1,
-			suggestedX: 3,
-			suggestedY: 1
-		},
+	makeEnvBenchmark("OCEAN_WORLD", "Ocean World", "Build a welcoming coastal reef sanctuary with bridges, ponds, and exploration spaces.", "Coastal Cozy Cottage connected by an Arch Bridge to 2 Tranquil Ponds, a Solar Science Lab, and a Rainbow Flower Bed.", [
 		{
 			objectCode: "COZY_COTTAGE",
 			minQty: 1,
 			suggestedX: 1,
-			suggestedY: 2
+			suggestedY: 2,
+			positions: [{
+				x: 1,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "KOI_POND",
+			minQty: 2,
+			suggestedX: 3,
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}, {
+				x: 3,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "SOLAR_LAB",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 1,
+			positions: [{
+				x: 4,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "FLOWER_BED",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 2,
+			positions: [{
+				x: 2,
+				y: 2
+			}]
 		}
-	], ["decoration", "infrastructure"], 3, ALL_COHORTS, "Intermediate"),
-	makeEnvBenchmark("SCIENCE_CITY", "Science City", "Build a clean-energy science campus where learners can explore and innovate.", "Solar Science Lab powered by a Wind Energy Turbine alongside a Grand Library Hall.", [
+	], [
+		"decoration",
+		"infrastructure",
+		"building"
+	], 4, ALL_COHORTS, "Intermediate"),
+	makeEnvBenchmark("SCIENCE_CITY", "Science City", "Build a clean-energy science campus where learners can explore and innovate.", "Solar Science Lab powered by 2 Wind Energy Turbines alongside a Grand Library Hall and Botanical Greenhouse.", [
 		{
 			objectCode: "SOLAR_LAB",
 			minQty: 1,
 			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "WIND_TURBINE",
-			minQty: 1,
+			minQty: 2,
 			suggestedX: 4,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 4,
+				y: 1
+			}, {
+				x: 4,
+				y: 2
+			}]
 		},
 		{
 			objectCode: "LIBRARY_HALL",
 			minQty: 1,
 			suggestedX: 1,
-			suggestedY: 2
+			suggestedY: 2,
+			positions: [{
+				x: 1,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "GREENHOUSE",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 2,
+			positions: [{
+				x: 3,
+				y: 2
+			}]
 		}
 	], [
 		"science",
 		"infrastructure",
 		"building"
-	], 3, [
+	], 4, [
 		"junior",
 		"academy",
 		"pro"
 	], "Intermediate"),
-	makeEnvBenchmark("SPACE_STATION", "Space Station", "Assemble an orbital research station with observatories, solar labs, and life-support greenery.", "Star Observatory Dome, Solar Science Lab, and Botanical Greenhouse.", [
+	makeEnvBenchmark("SPACE_STATION", "Space Station", "Assemble an orbital research station with observatories, solar labs, and life-support greenery.", "Star Observatory Dome, 2 Solar Science Labs, a Wind Energy Turbine, and a Botanical Greenhouse bio-dome.", [
 		{
 			objectCode: "OBSERVATORY",
 			minQty: 1,
 			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "SOLAR_LAB",
+			minQty: 2,
+			suggestedX: 3,
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}, {
+				x: 3,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "GREENHOUSE",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 2,
+			positions: [{
+				x: 1,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "WIND_TURBINE",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 1,
+			positions: [{
+				x: 4,
+				y: 1
+			}]
+		}
+	], [
+		"science",
+		"nature",
+		"infrastructure"
+	], 4, [
+		"junior",
+		"academy",
+		"pro"
+	], "Advanced"),
+	makeEnvBenchmark("ENGINEERING_TOWN", "Engineering Town", "Design smart infrastructure connecting clean energy, bridges, and homes.", "2 Wind Energy Turbines, an Arch Bridge, Solar Science Lab, and Cozy Cottage connected cleanly.", [
+		{
+			objectCode: "WIND_TURBINE",
+			minQty: 2,
+			suggestedX: 1,
+			suggestedY: 1,
+			positions: [{
+				x: 1,
+				y: 1
+			}, {
+				x: 4,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "SOLAR_LAB",
 			minQty: 1,
 			suggestedX: 3,
-			suggestedY: 1
-		},
-		{
-			objectCode: "GREENHOUSE",
-			minQty: 1,
-			suggestedX: 1,
-			suggestedY: 2
-		}
-	], ["science", "nature"], 3, [
-		"junior",
-		"academy",
-		"pro"
-	], "Advanced"),
-	makeEnvBenchmark("ENGINEERING_TOWN", "Engineering Town", "Design smart infrastructure connecting clean energy, bridges, and homes.", "Wind Energy Turbine, Arch Bridge, and Cozy Cottage.", [
-		{
-			objectCode: "WIND_TURBINE",
-			minQty: 1,
-			suggestedX: 1,
-			suggestedY: 1
-		},
-		{
-			objectCode: "WOODEN_BRIDGE",
-			minQty: 1,
-			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "COZY_COTTAGE",
 			minQty: 1,
-			suggestedX: 4,
-			suggestedY: 2
+			suggestedX: 2,
+			suggestedY: 2,
+			positions: [{
+				x: 2,
+				y: 2
+			}]
 		}
-	], ["infrastructure", "building"], 3, [
+	], [
+		"infrastructure",
+		"building",
+		"science"
+	], 4, [
 		"junior",
 		"academy",
 		"pro"
 	], "Intermediate"),
-	makeEnvBenchmark("KNOWLEDGE_CITY", "Knowledge City", "Design an inspiring academic campus with libraries, serene gardens, and study spaces.", "Grand Library Hall flanked by Oak Trees and a Tranquil Pond.", [
+	makeEnvBenchmark("KNOWLEDGE_CITY", "Knowledge City", "Design an inspiring academic campus with libraries, serene gardens, and study spaces.", "Grand Library Hall flanked by 2 Blooming Oak Trees, a Tranquil Pond, and a Star Observatory Dome.", [
 		{
 			objectCode: "LIBRARY_HALL",
 			minQty: 1,
 			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "OAK_TREE",
-			minQty: 1,
+			minQty: 2,
 			suggestedX: 1,
-			suggestedY: 2
+			suggestedY: 2,
+			positions: [{
+				x: 1,
+				y: 2
+			}, {
+				x: 3,
+				y: 2
+			}]
 		},
 		{
 			objectCode: "KOI_POND",
 			minQty: 1,
 			suggestedX: 4,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 4,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "OBSERVATORY",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
 		}
-	], ["building", "nature"], 3, [
+	], [
+		"building",
+		"nature",
+		"decoration"
+	], 4, [
 		"academy",
 		"pro",
 		"senior"
 	], "Intermediate"),
-	makeEnvBenchmark("HISTORICAL_WORLD", "Historical World", "Restore a timeless heritage site with classic stone halls, bridges, and gardens.", "Grand Library Hall, Arch Bridge, and Rainbow Flower Bed.", [
+	makeEnvBenchmark("HISTORICAL_WORLD", "Historical World", "Restore a timeless heritage site with classic stone halls, bridges, and gardens.", "Grand Library Hall, Arch Bridge, 2 Rainbow Flower Beds, a Blooming Oak Tree, and a Tranquil Pond.", [
 		{
 			objectCode: "LIBRARY_HALL",
 			minQty: 1,
 			suggestedX: 2,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "WOODEN_BRIDGE",
 			minQty: 1,
 			suggestedX: 3,
-			suggestedY: 2
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "FLOWER_BED",
+			minQty: 2,
+			suggestedX: 1,
+			suggestedY: 2,
+			positions: [{
+				x: 1,
+				y: 2
+			}, {
+				x: 2,
+				y: 2
+			}]
+		},
+		{
+			objectCode: "OAK_TREE",
 			minQty: 1,
 			suggestedX: 1,
-			suggestedY: 2
+			suggestedY: 1,
+			positions: [{
+				x: 1,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "KOI_POND",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 2,
+			positions: [{
+				x: 4,
+				y: 2
+			}]
 		}
 	], [
 		"building",
 		"infrastructure",
 		"nature"
-	], 3, [
+	], 4, [
 		"junior",
 		"academy",
 		"pro",
 		"senior"
 	], "Intermediate"),
-	makeEnvBenchmark("NATURE_RESERVE", "Nature Reserve", "Create a flourishing conservation park with trees, flowers, water, and a greenhouse.", "Two Oak Trees, Botanical Greenhouse, Rainbow Flower Bed, and Tranquil Pond.", [
+	makeEnvBenchmark("NATURE_RESERVE", "Nature Reserve", "Create a flourishing conservation park with trees, flowers, water, and a greenhouse.", "2 Blooming Oak Trees, Botanical Greenhouse, 2 Rainbow Flower Beds, and a Tranquil Pond.", [
 		{
 			objectCode: "OAK_TREE",
 			minQty: 2,
 			suggestedX: 1,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 1,
+				y: 1
+			}, {
+				x: 2,
+				y: 1
+			}]
 		},
 		{
 			objectCode: "GREENHOUSE",
 			minQty: 1,
 			suggestedX: 3,
-			suggestedY: 1
+			suggestedY: 1,
+			positions: [{
+				x: 3,
+				y: 1
+			}]
+		},
+		{
+			objectCode: "FLOWER_BED",
+			minQty: 2,
+			suggestedX: 2,
+			suggestedY: 2,
+			positions: [{
+				x: 2,
+				y: 2
+			}, {
+				x: 3,
+				y: 2
+			}]
 		},
 		{
 			objectCode: "KOI_POND",
 			minQty: 1,
 			suggestedX: 4,
-			suggestedY: 2
+			suggestedY: 2,
+			positions: [{
+				x: 4,
+				y: 2
+			}]
 		}
-	], ["nature", "decoration"], 3, ALL_COHORTS, "Beginner"),
+	], ["nature", "decoration"], 4, ALL_COHORTS, "Beginner"),
 	{
 		id: "bench_pet_academy",
 		scenarioCode: "SCEN_PET_CARE_TRAIN",
@@ -50435,7 +50752,7 @@ var SEED_ADMIN_IDEAL_SCENARIOS = [
 		name: "AI Pet Academy — Care, Training & Growth Challenge",
 		adminDescription: "Confidential Admin benchmark evaluating pet adoption, care balance, training level, and accessories.",
 		studentInstructions: "Help your virtual pet stay happy, energetic, clean, trained, and accessorized!",
-		idealSceneSummary: "Adopted companion at Level 2+, 80%+ Happiness/Energy/Cleanliness, with 1+ equipped accessory.",
+		idealSceneSummary: "Adopted companion at Level 2+, 80%+ avg Happiness/Energy/Cleanliness, 1+ equipped accessory, and active training XP.",
 		idealObjects: [],
 		requiredCategories: [
 			"care",
@@ -50447,10 +50764,11 @@ var SEED_ADMIN_IDEAL_SCENARIOS = [
 		minPetHappiness: 80,
 		minPetAccessories: 1,
 		objectives: [
-			"Adopt and name a virtual companion",
-			"Maintain balanced Happiness, Energy, and Cleanliness (80%+)",
-			"Train or Explore to reach Level 2+",
-			"Equip at least 1 unlocked pet accessory or habitat"
+			"Adopt and name a virtual companion (25%)",
+			"Maintain balanced Happiness, Energy, and Cleanliness averaging 80%+ (30%)",
+			"Equip at least 1 unlocked pet accessory or habitat item (20%)",
+			"Train or Explore to reach Academy Level 2+ (15%)",
+			"Earn active Pet XP through positive engagement (10%)"
 		],
 		scoringCriteria: STANDARD_PET_CRITERIA,
 		qualifyingThresholdPct: 50,
@@ -50892,7 +51210,7 @@ async function ensureAdventureBenchmarkTables() {
 		]);
 	}
 	for (const s of SEED_ADMIN_IDEAL_SCENARIOS) {
-		const ex = await sql.unsafe(`SELECT id FROM apw_ideal_scenarios WHERE scenario_code = $1`, [s.scenarioCode]);
+		const ex = await sql.unsafe(`SELECT id, version, ideal_objects_json FROM apw_ideal_scenarios WHERE scenario_code = $1`, [s.scenarioCode]);
 		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_ideal_scenarios (id, scenario_code, experience_id, env_or_activity_code, name, admin_description, student_instructions, ideal_scene_summary, ideal_objects_json, required_categories_json, min_total_structures, min_pet_level, min_pet_happiness, min_pet_accessories, objectives_json, scoring_criteria_json, qualifying_threshold_pct, tier_rewards_json, age_cohorts_json, difficulty, version, status, updated_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`, [
 			s.id,
@@ -50919,6 +51237,20 @@ async function ensureAdventureBenchmarkTables() {
 			s.status,
 			s.updatedAt
 		]);
+		else if (Number(ex[0].version ?? 1) === 1 && s.experienceId === "adventure_world") {
+			const existingObjs = safeJson$1(ex[0].ideal_objects_json, []);
+			if (existingObjs.length === 0 || existingObjs.some((o) => !Array.isArray(o?.positions))) await sql.unsafe(`UPDATE apw_ideal_scenarios
+             SET ideal_scene_summary=$1, ideal_objects_json=$2, required_categories_json=$3, min_total_structures=$4, objectives_json=$5, updated_at=$6
+           WHERE scenario_code=$7 AND version=1`, [
+				s.idealSceneSummary,
+				JSON.stringify(s.idealObjects),
+				JSON.stringify(s.requiredCategories),
+				s.minTotalStructures,
+				JSON.stringify(s.objectives),
+				(/* @__PURE__ */ new Date()).toISOString(),
+				s.scenarioCode
+			]);
+		}
 	}
 	benchReady = true;
 }
@@ -51148,6 +51480,58 @@ async function listAdminIdealScenarios() {
 	if (!isDbConfigured()) return SEED_ADMIN_IDEAL_SCENARIOS;
 	await ensureAdventureBenchmarkTables();
 	return (await getSql().unsafe(`SELECT * FROM apw_ideal_scenarios ORDER BY experience_id ASC, name ASC`) || []).map(mapScenarioRow);
+}
+async function updateAdminIdealScenario(scenarioCode, patch) {
+	await ensureAdventureBenchmarkTables();
+	const current = (await listAdminIdealScenarios()).find((s) => s.scenarioCode === scenarioCode);
+	if (!current) throw new Error(`Benchmark scenario not found: ${scenarioCode}`);
+	const nextCriteria = Array.isArray(patch.scoringCriteria) && patch.scoringCriteria.length > 0 ? patch.scoringCriteria.map((c) => ({
+		key: c.key,
+		label: String(c.label || c.key).trim(),
+		weight: Math.max(0, Math.min(100, Math.round(Number(c.weight ?? 0))))
+	})) : current.scoringCriteria;
+	const weightSum = nextCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+	if (weightSum !== 100) throw new Error(`Scoring criteria weights must sum to exactly 100% (currently ${weightSum}%).`);
+	const nextThreshold = Math.max(10, Math.min(100, Math.round(Number(patch.qualifyingThresholdPct ?? current.qualifyingThresholdPct))));
+	const nextIdealObjects = Array.isArray(patch.idealObjects) ? patch.idealObjects : current.idealObjects;
+	const nextCategories = Array.isArray(patch.requiredCategories) && patch.requiredCategories.length > 0 ? patch.requiredCategories : current.requiredCategories;
+	const updated = {
+		...current,
+		idealSceneSummary: patch.idealSceneSummary !== void 0 ? String(patch.idealSceneSummary).trim() : current.idealSceneSummary,
+		studentInstructions: patch.studentInstructions !== void 0 ? String(patch.studentInstructions).trim() : current.studentInstructions,
+		idealObjects: nextIdealObjects,
+		requiredCategories: nextCategories,
+		minTotalStructures: Math.max(1, Math.min(24, Math.round(Number(patch.minTotalStructures ?? current.minTotalStructures)))),
+		minPetLevel: patch.minPetLevel !== void 0 ? Math.max(1, Math.min(20, Math.round(Number(patch.minPetLevel)))) : current.minPetLevel,
+		minPetHappiness: patch.minPetHappiness !== void 0 ? Math.max(10, Math.min(100, Math.round(Number(patch.minPetHappiness)))) : current.minPetHappiness,
+		minPetAccessories: patch.minPetAccessories !== void 0 ? Math.max(0, Math.min(10, Math.round(Number(patch.minPetAccessories)))) : current.minPetAccessories,
+		objectives: Array.isArray(patch.objectives) ? patch.objectives : current.objectives,
+		scoringCriteria: nextCriteria,
+		qualifyingThresholdPct: nextThreshold,
+		version: current.version + 1,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) await getSql().unsafe(`UPDATE apw_ideal_scenarios
+         SET ideal_scene_summary=$1, student_instructions=$2, ideal_objects_json=$3, required_categories_json=$4,
+             min_total_structures=$5, min_pet_level=$6, min_pet_happiness=$7, min_pet_accessories=$8,
+             objectives_json=$9, scoring_criteria_json=$10, qualifying_threshold_pct=$11, version=$12, updated_at=$13
+       WHERE scenario_code=$14`, [
+		updated.idealSceneSummary,
+		updated.studentInstructions,
+		JSON.stringify(updated.idealObjects),
+		JSON.stringify(updated.requiredCategories),
+		updated.minTotalStructures,
+		updated.minPetLevel ?? null,
+		updated.minPetHappiness ?? null,
+		updated.minPetAccessories ?? null,
+		JSON.stringify(updated.objectives),
+		JSON.stringify(updated.scoringCriteria),
+		updated.qualifyingThresholdPct,
+		updated.version,
+		updated.updatedAt,
+		scenarioCode
+	]);
+	return updated;
 }
 async function submitStudentChallengeEvaluation(userId, experienceId, environmentOrActivityCode) {
 	const perm = await evaluateUserAdventurePermissions(userId, experienceId);
@@ -59337,6 +59721,27 @@ serverApp.get("/api/adventure-pet/admin/benchmarks", authenticateToken, async (r
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Failed to load Admin benchmarks."
+		});
+	}
+});
+serverApp.put("/api/adventure-pet/admin/benchmarks/:scenarioCode", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access strictly required to update ideal benchmarks."
+			});
+			return;
+		}
+		const scenario = await updateAdminIdealScenario(String(req.params.scenarioCode), req.body || {});
+		res.json({
+			success: true,
+			scenario
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update benchmark."
 		});
 	}
 });

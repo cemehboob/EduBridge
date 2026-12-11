@@ -413,15 +413,16 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'GARDEN_WORLD',
     'Garden World',
     'Create a beautiful garden with trees, flowers, and a comfortable place to relax.',
-    'Cozy Cottage surrounded by two Blooming Oak Trees, Rainbow Flower Beds, and a Tranquil Pond.',
+    'Cozy Cottage surrounded by 2 Blooming Oak Trees, 2 Rainbow Flower Beds, an Arch Bridge, and a Tranquil Pond.',
     [
-      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'OAK_TREE', minQty: 2, suggestedX: 1, suggestedY: 1 },
-      { objectCode: 'FLOWER_BED', minQty: 1, suggestedX: 3, suggestedY: 2 },
-      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 1 }
+      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'OAK_TREE', minQty: 2, suggestedX: 1, suggestedY: 1, positions: [{ x: 1, y: 1 }, { x: 4, y: 2 }] },
+      { objectCode: 'FLOWER_BED', minQty: 2, suggestedX: 2, suggestedY: 2, positions: [{ x: 2, y: 2 }, { x: 3, y: 2 }] },
+      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] },
+      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 1, positions: [{ x: 4, y: 1 }] }
     ],
-    ['nature', 'building'],
-    3,
+    ['nature', 'building', 'decoration'],
+    4,
     ALL_COHORTS,
     'Beginner'
   ),
@@ -429,14 +430,16 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'FAIRY_TALE_ISLAND',
     'Fairy Tale Island',
     'Build a magical storybook island with cozy homes, bridges, and colourful blooms.',
-    'Storybook Cozy Cottage linked by an Arch Bridge to Rainbow Flower Beds and Oak Trees.',
+    'Storybook Cozy Cottage linked by an Arch Bridge to 2 Rainbow Flower Beds, a Blooming Oak Tree, and a Tranquil Pond.',
     [
-      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 1, suggestedY: 1 },
-      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'FLOWER_BED', minQty: 1, suggestedX: 3, suggestedY: 2 }
+      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 1, suggestedY: 1, positions: [{ x: 1, y: 1 }] },
+      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'FLOWER_BED', minQty: 2, suggestedX: 3, suggestedY: 2, positions: [{ x: 2, y: 2 }, { x: 3, y: 2 }] },
+      { objectCode: 'OAK_TREE', minQty: 1, suggestedX: 4, suggestedY: 1, positions: [{ x: 4, y: 1 }] },
+      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] }
     ],
     ['building', 'nature', 'infrastructure'],
-    3,
+    4,
     ['early', 'junior'],
     'Beginner'
   ),
@@ -444,14 +447,15 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'ANIMAL_FOREST',
     'Animal Forest',
     'Create a safe, shaded woodland sanctuary with greenery and fresh water.',
-    'Woodland grove of Oak Trees, a Tranquil Pond, and a Botanical Greenhouse shelter.',
+    'Woodland grove of 3 Blooming Oak Trees, a Tranquil Pond, Rainbow Flower Bed, and a Botanical Greenhouse shelter.',
     [
-      { objectCode: 'OAK_TREE', minQty: 2, suggestedX: 1, suggestedY: 1 },
-      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 3, suggestedY: 1 },
-      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 4, suggestedY: 2 }
+      { objectCode: 'OAK_TREE', minQty: 3, suggestedX: 1, suggestedY: 1, positions: [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }] },
+      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] },
+      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 4, suggestedY: 2, positions: [{ x: 4, y: 2 }] },
+      { objectCode: 'FLOWER_BED', minQty: 1, suggestedX: 3, suggestedY: 2, positions: [{ x: 3, y: 2 }] }
     ],
     ['nature', 'decoration'],
-    3,
+    4,
     ['early', 'junior', 'senior'],
     'Beginner'
   ),
@@ -459,14 +463,16 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'OCEAN_WORLD',
     'Ocean World',
     'Build a welcoming coastal reef sanctuary with bridges, ponds, and exploration spaces.',
-    'Coastal Arch Bridge, Tranquil Pond, and Solar Science Lab.',
+    'Coastal Cozy Cottage connected by an Arch Bridge to 2 Tranquil Ponds, a Solar Science Lab, and a Rainbow Flower Bed.',
     [
-      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 3, suggestedY: 1 },
-      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 1, suggestedY: 2 }
+      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 1, suggestedY: 2, positions: [{ x: 1, y: 2 }] },
+      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'KOI_POND', minQty: 2, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }, { x: 3, y: 2 }] },
+      { objectCode: 'SOLAR_LAB', minQty: 1, suggestedX: 4, suggestedY: 1, positions: [{ x: 4, y: 1 }] },
+      { objectCode: 'FLOWER_BED', minQty: 1, suggestedX: 2, suggestedY: 2, positions: [{ x: 2, y: 2 }] }
     ],
-    ['decoration', 'infrastructure'],
-    3,
+    ['decoration', 'infrastructure', 'building'],
+    4,
     ALL_COHORTS,
     'Intermediate'
   ),
@@ -474,14 +480,15 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'SCIENCE_CITY',
     'Science City',
     'Build a clean-energy science campus where learners can explore and innovate.',
-    'Solar Science Lab powered by a Wind Energy Turbine alongside a Grand Library Hall.',
+    'Solar Science Lab powered by 2 Wind Energy Turbines alongside a Grand Library Hall and Botanical Greenhouse.',
     [
-      { objectCode: 'SOLAR_LAB', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'WIND_TURBINE', minQty: 1, suggestedX: 4, suggestedY: 1 },
-      { objectCode: 'LIBRARY_HALL', minQty: 1, suggestedX: 1, suggestedY: 2 }
+      { objectCode: 'SOLAR_LAB', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'WIND_TURBINE', minQty: 2, suggestedX: 4, suggestedY: 1, positions: [{ x: 4, y: 1 }, { x: 4, y: 2 }] },
+      { objectCode: 'LIBRARY_HALL', minQty: 1, suggestedX: 1, suggestedY: 2, positions: [{ x: 1, y: 2 }] },
+      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 3, suggestedY: 2, positions: [{ x: 3, y: 2 }] }
     ],
     ['science', 'infrastructure', 'building'],
-    3,
+    4,
     ['junior', 'academy', 'pro'],
     'Intermediate'
   ),
@@ -489,14 +496,15 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'SPACE_STATION',
     'Space Station',
     'Assemble an orbital research station with observatories, solar labs, and life-support greenery.',
-    'Star Observatory Dome, Solar Science Lab, and Botanical Greenhouse.',
+    'Star Observatory Dome, 2 Solar Science Labs, a Wind Energy Turbine, and a Botanical Greenhouse bio-dome.',
     [
-      { objectCode: 'OBSERVATORY', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'SOLAR_LAB', minQty: 1, suggestedX: 3, suggestedY: 1 },
-      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 1, suggestedY: 2 }
+      { objectCode: 'OBSERVATORY', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'SOLAR_LAB', minQty: 2, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }, { x: 3, y: 2 }] },
+      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 1, suggestedY: 2, positions: [{ x: 1, y: 2 }] },
+      { objectCode: 'WIND_TURBINE', minQty: 1, suggestedX: 4, suggestedY: 1, positions: [{ x: 4, y: 1 }] }
     ],
-    ['science', 'nature'],
-    3,
+    ['science', 'nature', 'infrastructure'],
+    4,
     ['junior', 'academy', 'pro'],
     'Advanced'
   ),
@@ -504,14 +512,15 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'ENGINEERING_TOWN',
     'Engineering Town',
     'Design smart infrastructure connecting clean energy, bridges, and homes.',
-    'Wind Energy Turbine, Arch Bridge, and Cozy Cottage.',
+    '2 Wind Energy Turbines, an Arch Bridge, Solar Science Lab, and Cozy Cottage connected cleanly.',
     [
-      { objectCode: 'WIND_TURBINE', minQty: 1, suggestedX: 1, suggestedY: 1 },
-      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 4, suggestedY: 2 }
+      { objectCode: 'WIND_TURBINE', minQty: 2, suggestedX: 1, suggestedY: 1, positions: [{ x: 1, y: 1 }, { x: 4, y: 1 }] },
+      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'SOLAR_LAB', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] },
+      { objectCode: 'COZY_COTTAGE', minQty: 1, suggestedX: 2, suggestedY: 2, positions: [{ x: 2, y: 2 }] }
     ],
-    ['infrastructure', 'building'],
-    3,
+    ['infrastructure', 'building', 'science'],
+    4,
     ['junior', 'academy', 'pro'],
     'Intermediate'
   ),
@@ -519,14 +528,15 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'KNOWLEDGE_CITY',
     'Knowledge City',
     'Design an inspiring academic campus with libraries, serene gardens, and study spaces.',
-    'Grand Library Hall flanked by Oak Trees and a Tranquil Pond.',
+    'Grand Library Hall flanked by 2 Blooming Oak Trees, a Tranquil Pond, and a Star Observatory Dome.',
     [
-      { objectCode: 'LIBRARY_HALL', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'OAK_TREE', minQty: 1, suggestedX: 1, suggestedY: 2 },
-      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 1 }
+      { objectCode: 'LIBRARY_HALL', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'OAK_TREE', minQty: 2, suggestedX: 1, suggestedY: 2, positions: [{ x: 1, y: 2 }, { x: 3, y: 2 }] },
+      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 1, positions: [{ x: 4, y: 1 }] },
+      { objectCode: 'OBSERVATORY', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] }
     ],
-    ['building', 'nature'],
-    3,
+    ['building', 'nature', 'decoration'],
+    4,
     ['academy', 'pro', 'senior'],
     'Intermediate'
   ),
@@ -534,14 +544,16 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'HISTORICAL_WORLD',
     'Historical World',
     'Restore a timeless heritage site with classic stone halls, bridges, and gardens.',
-    'Grand Library Hall, Arch Bridge, and Rainbow Flower Bed.',
+    'Grand Library Hall, Arch Bridge, 2 Rainbow Flower Beds, a Blooming Oak Tree, and a Tranquil Pond.',
     [
-      { objectCode: 'LIBRARY_HALL', minQty: 1, suggestedX: 2, suggestedY: 1 },
-      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 3, suggestedY: 2 },
-      { objectCode: 'FLOWER_BED', minQty: 1, suggestedX: 1, suggestedY: 2 }
+      { objectCode: 'LIBRARY_HALL', minQty: 1, suggestedX: 2, suggestedY: 1, positions: [{ x: 2, y: 1 }] },
+      { objectCode: 'WOODEN_BRIDGE', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] },
+      { objectCode: 'FLOWER_BED', minQty: 2, suggestedX: 1, suggestedY: 2, positions: [{ x: 1, y: 2 }, { x: 2, y: 2 }] },
+      { objectCode: 'OAK_TREE', minQty: 1, suggestedX: 1, suggestedY: 1, positions: [{ x: 1, y: 1 }] },
+      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 2, positions: [{ x: 4, y: 2 }] }
     ],
     ['building', 'infrastructure', 'nature'],
-    3,
+    4,
     ['junior', 'academy', 'pro', 'senior'],
     'Intermediate'
   ),
@@ -549,14 +561,15 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     'NATURE_RESERVE',
     'Nature Reserve',
     'Create a flourishing conservation park with trees, flowers, water, and a greenhouse.',
-    'Two Oak Trees, Botanical Greenhouse, Rainbow Flower Bed, and Tranquil Pond.',
+    '2 Blooming Oak Trees, Botanical Greenhouse, 2 Rainbow Flower Beds, and a Tranquil Pond.',
     [
-      { objectCode: 'OAK_TREE', minQty: 2, suggestedX: 1, suggestedY: 1 },
-      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 3, suggestedY: 1 },
-      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 2 }
+      { objectCode: 'OAK_TREE', minQty: 2, suggestedX: 1, suggestedY: 1, positions: [{ x: 1, y: 1 }, { x: 2, y: 1 }] },
+      { objectCode: 'GREENHOUSE', minQty: 1, suggestedX: 3, suggestedY: 1, positions: [{ x: 3, y: 1 }] },
+      { objectCode: 'FLOWER_BED', minQty: 2, suggestedX: 2, suggestedY: 2, positions: [{ x: 2, y: 2 }, { x: 3, y: 2 }] },
+      { objectCode: 'KOI_POND', minQty: 1, suggestedX: 4, suggestedY: 2, positions: [{ x: 4, y: 2 }] }
     ],
     ['nature', 'decoration'],
-    3,
+    4,
     ALL_COHORTS,
     'Beginner'
   ),
@@ -569,7 +582,7 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     name: 'AI Pet Academy — Care, Training & Growth Challenge',
     adminDescription: 'Confidential Admin benchmark evaluating pet adoption, care balance, training level, and accessories.',
     studentInstructions: 'Help your virtual pet stay happy, energetic, clean, trained, and accessorized!',
-    idealSceneSummary: 'Adopted companion at Level 2+, 80%+ Happiness/Energy/Cleanliness, with 1+ equipped accessory.',
+    idealSceneSummary: 'Adopted companion at Level 2+, 80%+ avg Happiness/Energy/Cleanliness, 1+ equipped accessory, and active training XP.',
     idealObjects: [],
     requiredCategories: ['care', 'training', 'accessories'],
     minTotalStructures: 1,
@@ -577,10 +590,11 @@ export const SEED_ADMIN_IDEAL_SCENARIOS: AdminIdealScenario[] = [
     minPetHappiness: 80,
     minPetAccessories: 1,
     objectives: [
-      'Adopt and name a virtual companion',
-      'Maintain balanced Happiness, Energy, and Cleanliness (80%+)',
-      'Train or Explore to reach Level 2+',
-      'Equip at least 1 unlocked pet accessory or habitat'
+      'Adopt and name a virtual companion (25%)',
+      'Maintain balanced Happiness, Energy, and Cleanliness averaging 80%+ (30%)',
+      'Equip at least 1 unlocked pet accessory or habitat item (20%)',
+      'Train or Explore to reach Academy Level 2+ (15%)',
+      'Earn active Pet XP through positive engagement (10%)'
     ],
     scoringCriteria: STANDARD_PET_CRITERIA,
     qualifyingThresholdPct: 50,

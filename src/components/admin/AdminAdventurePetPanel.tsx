@@ -10,9 +10,11 @@ import {
   Eye,
   Trophy
 } from 'lucide-react';
-import { SEED_ADVENTURE_OBJECTS } from '../../data/adventurePetCatalogueData';
+import { SEED_ADVENTURE_ENVIRONMENTS, SEED_ADVENTURE_OBJECTS, SEED_PET_ACCESSORIES } from '../../data/adventurePetCatalogueData';
 import type {
   AdminIdealScenario,
+  BenchmarkCriterion,
+  IdealSceneObjectSpec,
   PreviewExperienceConfig,
   ScenarioEvaluationRecord,
   ScenarioGuideSection
@@ -52,6 +54,10 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
     recentEvaluations: ScenarioEvaluationRecord[];
   } | null>(null);
   const [selectedScenarioCode, setSelectedScenarioCode] = useState<string>('SCEN_GARDEN_WORLD');
+  const [editingBenchmark, setEditingBenchmark] = useState<boolean>(false);
+  const [editDraft, setEditDraft] = useState<AdminIdealScenario | null>(null);
+  const [editBrushCode, setEditBrushCode] = useState<string>('COZY_COTTAGE');
+  const [savingBenchmark, setSavingBenchmark] = useState<boolean>(false);
   const [config, setConfig] = useState<AdventureGlobalConfig | null>(null);
   const [rolePerms, setRolePerms] = useState<AdventureRolePermission[]>([]);
   const [cohortPerms, setCohortPerms] = useState<AdventureCohortPermission[]>([]);
@@ -105,6 +111,157 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
       setNotice(`Updated ${exp} preview settings.`);
       loadDashboard();
     }
+  };
+
+  const buildIdealGridMap = (idealObjects: IdealSceneObjectSpec[]): Map<string, { objectCode: string; minQty: number }> => {
+    const cellMap = new Map<string, { objectCode: string; minQty: number }>();
+    const occupied = new Set<string>();
+    const placeOnFree = (objectCode: string, minQty: number) => {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 6; c++) {
+          const k = `${c}_${r}`;
+          if (!occupied.has(k)) {
+            occupied.add(k);
+            cellMap.set(k, { objectCode, minQty });
+            return;
+          }
+        }
+      }
+    };
+    for (const io of idealObjects || []) {
+      const qty = Math.max(1, Number(io.minQty || 1));
+      const coords = Array.isArray(io.positions) && io.positions.length > 0
+        ? io.positions
+        : io.suggestedX !== undefined && io.suggestedY !== undefined
+          ? [{ x: io.suggestedX, y: io.suggestedY }]
+          : [];
+      let placed = 0;
+      for (const pos of coords) {
+        const k = `${pos.x}_${pos.y}`;
+        if (!occupied.has(k)) {
+          occupied.add(k);
+          cellMap.set(k, { objectCode: io.objectCode, minQty: qty });
+          placed++;
+        }
+      }
+      while (placed < qty) {
+        placeOnFree(io.objectCode, qty);
+        placed++;
+      }
+    }
+    return cellMap;
+  };
+
+  const startEditingBenchmark = (scenario: AdminIdealScenario) => {
+    setEditDraft(JSON.parse(JSON.stringify(scenario)));
+    setEditingBenchmark(true);
+  };
+
+  const toggleEditGridCell = (col: number, row: number) => {
+    if (!editDraft) return;
+    const objMapLocal = new Map(SEED_ADVENTURE_OBJECTS.map((o) => [o.code, o]));
+    const cellMap = buildIdealGridMap(editDraft.idealObjects);
+    const key = `${col}_${row}`;
+    const existing = cellMap.get(key);
+    if (editBrushCode === '__ERASE__' || (existing && existing.objectCode === editBrushCode)) {
+      cellMap.delete(key);
+    } else {
+      cellMap.set(key, { objectCode: editBrushCode, minQty: 1 });
+    }
+    // Rebuild idealObjects grouped by objectCode with exact positions & minQty
+    const grouped = new Map<string, Array<{ x: number; y: number }>>();
+    for (const [k, v] of cellMap.entries()) {
+      const [xStr, yStr] = k.split('_');
+      const arr = grouped.get(v.objectCode) || [];
+      arr.push({ x: Number(xStr), y: Number(yStr) });
+      grouped.set(v.objectCode, arr);
+    }
+    const nextIdealObjects: IdealSceneObjectSpec[] = Array.from(grouped.entries()).map(([code, positions]) => ({
+      objectCode: code,
+      minQty: positions.length,
+      suggestedX: positions[0].x,
+      suggestedY: positions[0].y,
+      positions
+    }));
+    const derivedCats = Array.from(
+      new Set(
+        nextIdealObjects
+          .map((io) => objMapLocal.get(io.objectCode)?.category)
+          .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      )
+    );
+    setEditDraft({
+      ...editDraft,
+      idealObjects: nextIdealObjects,
+      requiredCategories: derivedCats.length > 0 ? derivedCats : editDraft.requiredCategories
+    });
+  };
+
+  const saveEditedBenchmark = async () => {
+    if (!editDraft) return;
+    const weightSum = editDraft.scoringCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+    if (weightSum !== 100) {
+      setNotice(`Cannot save: Scoring criteria weights must sum to 100% (currently ${weightSum}%).`);
+      return;
+    }
+    setSavingBenchmark(true);
+    try {
+      const res = await fetch(`/api/adventure-pet/admin/benchmarks/${encodeURIComponent(editDraft.scenarioCode)}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify(editDraft)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setNotice(`Saved benchmark ${editDraft.name} (v${data.scenario?.version ?? editDraft.version + 1}).`);
+        setEditingBenchmark(false);
+        setEditDraft(null);
+        await loadDashboard();
+      } else {
+        setNotice(data.error || 'Failed to save benchmark.');
+      }
+    } finally {
+      setSavingBenchmark(false);
+    }
+  };
+
+  const explainCriterionFormula = (
+    scenario: AdminIdealScenario,
+    sc: BenchmarkCriterion,
+    objMapLocal: Map<string, (typeof SEED_ADVENTURE_OBJECTS)[number]>
+  ): string => {
+    if (scenario.experienceId === 'pet_academy') {
+      if (sc.key === 'required_objects') return '100% of weight once the student has adopted at least 1 active pet in AI Pet Academy.';
+      if (sc.key === 'object_categories') {
+        const target = scenario.minPetHappiness ?? 80;
+        return `Proportional to average of (Happiness + Energy + Cleanliness) ÷ 3 compared to target ${target}% (caps at 100%).`;
+      }
+      if (sc.key === 'environment_elements') {
+        const reqAcc = scenario.minPetAccessories ?? 1;
+        return `Proportional to equipped accessories/habitats ÷ ${reqAcc} required item(s) (caps at 100%).`;
+      }
+      if (sc.key === 'objectives_completed') {
+        const reqLvl = scenario.minPetLevel ?? 2;
+        return `Proportional to pet Academy Level ÷ Level ${reqLvl} target (earned via Train & Explore XP).`;
+      }
+      return '100% of weight when Pet XP > 0 (40% baseline if adopted with 0 XP yet).';
+    }
+    if (sc.key === 'required_objects') {
+      const list = scenario.idealObjects
+        .map((io) => `${io.minQty}× ${objMapLocal.get(io.objectCode)?.name || io.objectCode}`)
+        .join(', ');
+      return `Equal partial credit across each required item (${list || 'any structure'}). Exact coordinates are NOT forced — creative placement counts!`;
+    }
+    if (sc.key === 'object_categories') {
+      return `Equal credit for placing at least 1 item from each required category: ${(scenario.requiredCategories || []).join(', ') || 'any'}.`;
+    }
+    if (sc.key === 'environment_elements') {
+      return `100% when student is actively building inside ${scenario.environmentOrActivityCode} with ≥ 1 structure placed (50% if empty).`;
+    }
+    if (sc.key === 'objectives_completed') {
+      return `Proportional to total structures placed ÷ ${scenario.minTotalStructures} minimum structures (caps at 100%).`;
+    }
+    return 'Rewards spreading items across multiple rows & columns: min(100%, (distinctCols + distinctRows) ÷ 4 × 100%).';
   };
 
   useEffect(() => {
@@ -635,6 +792,7 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
                   <thead>
                     <tr className="border-b border-slate-200 text-[10px] uppercase text-slate-500">
                       <th className="py-2 pr-2">Scenario</th>
+                      <th className="py-2 px-2">Experience</th>
                       <th className="py-2 px-2">Ideal Scene</th>
                       <th className="py-2 px-2">Scoring 100%</th>
                       <th className="py-2 px-2">Published Guide</th>
@@ -643,65 +801,449 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {benchData.coverage.map((c: any) => (
-                      <tr key={c.scenarioCode} className="hover:bg-slate-50">
-                        <td className="py-2 pr-2 font-bold text-slate-900">{c.name}</td>
-                        <td className="py-2 px-2">{c.hasIdealScene ? <span className="text-emerald-700 font-black">✓ Complete</span> : <span className="text-rose-600 font-black">✕ Missing</span>}</td>
-                        <td className="py-2 px-2">{c.hasScoring100 ? <span className="text-emerald-700 font-black">✓ 100%</span> : <span className="text-rose-600 font-black">✕ Invalid</span>}</td>
-                        <td className="py-2 px-2">{c.hasCompleteGuide ? <span className="text-emerald-700 font-black">✓ Published</span> : <span className="text-amber-600 font-black">✕ Required</span>}</td>
-                        <td className="py-2 px-2 font-mono font-bold">{c.qualifyingThresholdPct}%</td>
-                        <td className="py-2 pl-2">
-                          <button
-                            onClick={() => setSelectedScenarioCode(c.scenarioCode)}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 font-black cursor-pointer hover:bg-indigo-100"
-                          >
-                            View Ideal
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {benchData.coverage.map((c: any) => {
+                      const isSel = selectedScenario?.scenarioCode === c.scenarioCode;
+                      return (
+                        <tr key={c.scenarioCode} className={isSel ? 'bg-amber-50/80' : 'hover:bg-slate-50'}>
+                          <td className="py-2 pr-2 font-bold text-slate-900">{c.name}</td>
+                          <td className="py-2 px-2">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${c.experienceId === 'pet_academy' ? 'bg-fuchsia-100 text-fuchsia-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                              {c.experienceId === 'pet_academy' ? '🐾 Pet Academy' : '🗺️ Adventure World'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2">{c.hasIdealScene ? <span className="text-emerald-700 font-black">✓ Complete</span> : <span className="text-rose-600 font-black">✕ Missing</span>}</td>
+                          <td className="py-2 px-2">{c.hasScoring100 ? <span className="text-emerald-700 font-black">✓ 100%</span> : <span className="text-rose-600 font-black">✕ Invalid</span>}</td>
+                          <td className="py-2 px-2">{c.hasCompleteGuide ? <span className="text-emerald-700 font-black">✓ Published</span> : <span className="text-amber-600 font-black">✕ Required</span>}</td>
+                          <td className="py-2 px-2 font-mono font-bold">≥ {c.qualifyingThresholdPct}%</td>
+                          <td className="py-2 pl-2">
+                            <button
+                              onClick={() => {
+                                setSelectedScenarioCode(c.scenarioCode);
+                                setEditingBenchmark(false);
+                                setEditDraft(null);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${isSel ? 'bg-amber-500 text-white' : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'}`}
+                            >
+                              {isSel ? 'Viewing' : 'View / Edit'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Confidential Admin Ideal Scenario Viewer */}
-            {selectedScenario && (
-              <div className="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/40 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-black uppercase text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">Admin-Only Confidential Benchmark</span>
-                    <h4 className="text-sm font-black text-slate-900 mt-1">{selectedScenario.name} (v{selectedScenario.version})</h4>
+            {/* Confidential Admin Ideal Scenario Viewer & Editor (ALL Adventure Worlds + AI Pet Academy) */}
+            {selectedScenario && (() => {
+              const activeScenario = editingBenchmark && editDraft ? editDraft : selectedScenario;
+              const isPetScenario = activeScenario.experienceId === 'pet_academy';
+              const envMeta = SEED_ADVENTURE_ENVIRONMENTS.find((e) => e.code === activeScenario.environmentOrActivityCode);
+              const idealGridMap = buildIdealGridMap(activeScenario.idealObjects);
+              const totalIdealPieces = activeScenario.idealObjects.reduce((s, io) => s + Math.max(1, io.minQty), 0);
+              const weightTotal = activeScenario.scoringCriteria.reduce((s, c) => s + Number(c.weight || 0), 0);
+              return (
+                <div className="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/40 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-black uppercase text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
+                          Admin-Only Confidential Benchmark
+                        </span>
+                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${isPetScenario ? 'bg-fuchsia-100 text-fuchsia-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                          {isPetScenario ? '🐾 AI Pet Academy' : `${envMeta?.icon || '🗺️'} ${envMeta?.name || activeScenario.environmentOrActivityCode}`}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                          Difficulty: {activeScenario.difficulty}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-black text-slate-900 mt-1.5">
+                        {activeScenario.name} (v{activeScenario.version})
+                      </h4>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 font-black">
+                        Qualifying Threshold: ≥ {activeScenario.qualifyingThresholdPct}%
+                      </span>
+                      {!editingBenchmark ? (
+                        <button
+                          onClick={() => startEditingBenchmark(selectedScenario)}
+                          className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-black cursor-pointer hover:bg-indigo-700"
+                        >
+                          ✏️ Edit Ideal &amp; Scoring
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            disabled={savingBenchmark || weightTotal !== 100}
+                            onClick={saveEditedBenchmark}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black cursor-pointer hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            {savingBenchmark ? 'Saving...' : '💾 Save Benchmark'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingBenchmark(false);
+                              setEditDraft(null);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-black cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <span className="font-bold text-amber-900">Qualifying Threshold: ≥ {selectedScenario.qualifyingThresholdPct}%</span>
-                </div>
-                <p className="text-slate-700"><strong>Ideal Scene Reference:</strong> {selectedScenario.idealSceneSummary}</p>
 
-                {selectedScenario.idealObjects.length > 0 && (
-                  <div className="grid grid-cols-6 gap-1.5 max-w-md bg-emerald-100 p-2.5 rounded-2xl border-2 border-emerald-300">
-                    {Array.from({ length: 4 }).map((_, row) =>
-                      Array.from({ length: 6 }).map((__, col) => {
-                        const match = selectedScenario.idealObjects.find((io) => io.suggestedX === col && io.suggestedY === row);
-                        const def = match ? objMap.get(match.objectCode) : null;
-                        return (
-                          <div key={`${col}_${row}`} className="aspect-square rounded-lg bg-white/75 flex items-center justify-center text-xl border border-emerald-200" title={def?.name || ''}>
-                            {def ? def.icon : ''}
+                  {/* Ideal Scene Summary (editable) */}
+                  {editingBenchmark && editDraft ? (
+                    <div className="grid md:grid-cols-3 gap-3 bg-white p-3 rounded-xl border border-amber-200">
+                      <div className="md:col-span-2">
+                        <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Ideal Scene Reference Summary</label>
+                        <input
+                          type="text"
+                          value={editDraft.idealSceneSummary}
+                          onChange={(e) => setEditDraft({ ...editDraft, idealSceneSummary: e.target.value })}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Qualifying %</label>
+                          <input
+                            type="number"
+                            min={10}
+                            max={100}
+                            value={editDraft.qualifyingThresholdPct}
+                            onChange={(e) => setEditDraft({ ...editDraft, qualifyingThresholdPct: Number(e.target.value) })}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-black"
+                          />
+                        </div>
+                        {!isPetScenario ? (
+                          <div>
+                            <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Min Total Items</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={24}
+                              value={editDraft.minTotalStructures}
+                              onChange={(e) => setEditDraft({ ...editDraft, minTotalStructures: Number(e.target.value) })}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-black"
+                            />
                           </div>
-                        );
-                      })
+                        ) : (
+                          <div>
+                            <label className="text-[10px] font-black uppercase text-slate-500 block mb-1">Min Pet Level</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={20}
+                              value={editDraft.minPetLevel ?? 2}
+                              onChange={(e) => setEditDraft({ ...editDraft, minPetLevel: Number(e.target.value) })}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-black"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-slate-700 bg-white/80 px-3 py-2 rounded-xl border border-amber-200">
+                      <strong>Ideal Scene Reference:</strong> {activeScenario.idealSceneSummary}
+                    </p>
+                  )}
+
+                  {/* Visual Ideal Scene (Adventure World 6x4 Grid OR AI Pet Academy Sanctuary Target) + Required Checklist */}
+                  <div className="grid lg:grid-cols-12 gap-4 items-start">
+                    {!isPetScenario ? (
+                      <>
+                        <div className="lg:col-span-6 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-black text-slate-800">
+                              🗺️ Ideal 6×4 Island Layout ({totalIdealPieces} Structures Placed)
+                            </span>
+                            {editingBenchmark && (
+                              <span className="text-[10px] font-bold text-indigo-700">Click any tile to place/remove</span>
+                            )}
+                          </div>
+                          {editingBenchmark && (
+                            <div className="flex flex-wrap gap-1.5 p-2 rounded-xl bg-white border border-indigo-200">
+                              {SEED_ADVENTURE_OBJECTS.map((obj) => (
+                                <button
+                                  key={obj.code}
+                                  onClick={() => setEditBrushCode(obj.code)}
+                                  className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                                    editBrushCode === obj.code
+                                      ? 'bg-indigo-600 text-white border-indigo-600'
+                                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50'
+                                  }`}
+                                >
+                                  {obj.icon} {obj.name.split(' ')[0]}
+                                </button>
+                              ))}
+                              <button
+                                onClick={() => setEditBrushCode('__ERASE__')}
+                                className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                                  editBrushCode === '__ERASE__'
+                                    ? 'bg-rose-600 text-white border-rose-600'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                              >
+                                🗑️ Eraser
+                              </button>
+                            </div>
+                          )}
+                          <div
+                            className={`grid grid-cols-6 gap-1.5 p-2.5 rounded-2xl border-2 border-emerald-300 bg-gradient-to-br ${envMeta?.themeGradient || 'from-emerald-100 to-teal-50'}`}
+                          >
+                            {Array.from({ length: 4 }).map((_, row) =>
+                              Array.from({ length: 6 }).map((__, col) => {
+                                const cell = idealGridMap.get(`${col}_${row}`);
+                                const def = cell ? objMap.get(cell.objectCode) : null;
+                                return (
+                                  <button
+                                    key={`${col}_${row}`}
+                                    type="button"
+                                    disabled={!editingBenchmark}
+                                    onClick={() => editingBenchmark && toggleEditGridCell(col, row)}
+                                    title={def ? `${def.name} (${def.category}) — Req: ×${cell?.minQty}` : `Plot (${col + 1}, ${row + 1})`}
+                                    className={`relative aspect-square rounded-xl flex flex-col items-center justify-center border transition ${
+                                      def
+                                        ? 'bg-white/95 border-emerald-400 shadow-sm'
+                                        : 'bg-white/60 border-white/70'
+                                    } ${editingBenchmark ? 'cursor-pointer hover:ring-2 hover:ring-indigo-500' : 'cursor-default'}`}
+                                  >
+                                    {def ? (
+                                      <>
+                                        <span className="text-xl leading-none">{def.icon}</span>
+                                        <span className="text-[8px] font-black text-slate-700 truncate max-w-[92%] mt-0.5">
+                                          {def.name.split(' ')[0]}
+                                        </span>
+                                        {cell && cell.minQty > 1 && (
+                                          <span className="absolute -top-1 -right-1 px-1 py-0.2 rounded-full bg-indigo-600 text-white text-[8px] font-black leading-tight">
+                                            ×{cell.minQty}
+                                          </span>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <span className="text-[9px] text-slate-400 font-bold">·</span>
+                                    )}
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Exact Required Structures & Categories Checklist */}
+                        <div className="lg:col-span-6 space-y-2.5 bg-white p-3.5 rounded-2xl border border-amber-200">
+                          <h5 className="font-black text-slate-900 text-xs">✅ Required Structures &amp; Category Targets</h5>
+                          <div className="grid sm:grid-cols-2 gap-1.5">
+                            {activeScenario.idealObjects.map((io) => {
+                              const def = objMap.get(io.objectCode);
+                              return (
+                                <div key={io.objectCode} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-base">{def?.icon || '🏗️'}</span>
+                                    <div className="min-w-0">
+                                      <div className="font-black text-slate-900 text-[11px] truncate">{def?.name || io.objectCode}</div>
+                                      <div className="text-[10px] text-slate-500 capitalize">{def?.category || 'structure'}</div>
+                                    </div>
+                                  </div>
+                                  <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-black text-[10px] shrink-0">
+                                    ×{io.minQty}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2 text-[11px]">
+                            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
+                              Required Categories: <strong>{(activeScenario.requiredCategories || []).join(', ')}</strong>
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 font-bold">
+                              Min Total Structures: <strong>{activeScenario.minTotalStructures}</strong>
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      /* AI Pet Academy Visual Ideal Sanctuary Target Card */
+                      <>
+                        <div className="lg:col-span-6 p-4 rounded-2xl border-2 border-fuchsia-300 bg-gradient-to-br from-fuchsia-50 via-purple-50 to-sky-50 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="font-black text-fuchsia-950 text-xs">🐾 Ideal AI Pet Sanctuary Target State</span>
+                            <span className="px-2 py-0.5 rounded-full bg-fuchsia-600 text-white text-[10px] font-black">
+                              Level ≥ {activeScenario.minPetLevel ?? 2}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 bg-white/85 p-3 rounded-xl border border-fuchsia-200">
+                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-100 to-fuchsia-100 flex items-center justify-center text-3xl border border-fuchsia-200">
+                              🦉
+                            </div>
+                            <div className="flex-1 space-y-1.5">
+                              <div className="font-black text-slate-900 text-xs">Adopted &amp; Active Companion (+ Equipped Gear)</div>
+                              {(['Happiness', 'Energy', 'Cleanliness'] as const).map((bar) => (
+                                <div key={bar} className="flex items-center gap-2 text-[10px]">
+                                  <span className="w-20 font-bold text-slate-600">{bar}</span>
+                                  <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                                    <div
+                                      className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full"
+                                      style={{ width: `${activeScenario.minPetHappiness ?? 80}%` }}
+                                    />
+                                  </div>
+                                  <span className="font-black text-emerald-700 w-10 text-right">≥ {activeScenario.minPetHappiness ?? 80}%</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {SEED_PET_ACCESSORIES.slice(0, 4).map((acc) => (
+                              <span key={acc.code} className="px-2 py-1 rounded-lg bg-white border border-fuchsia-200 text-[10px] font-bold text-slate-700">
+                                {acc.icon} {acc.name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Pet Academy Editable Target Parameters */}
+                        <div className="lg:col-span-6 bg-white p-3.5 rounded-2xl border border-fuchsia-200 space-y-2.5">
+                          <h5 className="font-black text-slate-900 text-xs">✅ AI Pet Academy Ideal Target Rules</h5>
+                          {editingBenchmark && editDraft ? (
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <label className="text-[10px] font-black text-slate-500 block mb-1">Care Avg Target %</label>
+                                <input
+                                  type="number"
+                                  min={10}
+                                  max={100}
+                                  value={editDraft.minPetHappiness ?? 80}
+                                  onChange={(e) => setEditDraft({ ...editDraft, minPetHappiness: Number(e.target.value) })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-black text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] font-black text-slate-500 block mb-1">Min Accessories</label>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={10}
+                                  value={editDraft.minPetAccessories ?? 1}
+                                  onChange={(e) => setEditDraft({ ...editDraft, minPetAccessories: Number(e.target.value) })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-black text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] font-black text-slate-500 block mb-1">Min Pet Level</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={editDraft.minPetLevel ?? 2}
+                                  onChange={(e) => setEditDraft({ ...editDraft, minPetLevel: Number(e.target.value) })}
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-black text-xs"
+                                />
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="p-2.5 rounded-xl bg-fuchsia-50 border border-fuchsia-100">
+                                <div className="text-[10px] text-fuchsia-700 font-bold">Pet Adopted</div>
+                                <div className="font-black text-slate-900">≥ 1 Active Pet</div>
+                              </div>
+                              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                                <div className="text-[10px] text-emerald-700 font-bold">Care Balance Avg</div>
+                                <div className="font-black text-slate-900">≥ {activeScenario.minPetHappiness ?? 80}%</div>
+                              </div>
+                              <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-100">
+                                <div className="text-[10px] text-indigo-700 font-bold">Equipped Gear</div>
+                                <div className="font-black text-slate-900">≥ {activeScenario.minPetAccessories ?? 1} Accessory</div>
+                              </div>
+                              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-100">
+                                <div className="text-[10px] text-amber-700 font-bold">Training Growth</div>
+                                <div className="font-black text-slate-900">Level ≥ {activeScenario.minPetLevel ?? 2} &amp; XP &gt; 0</div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </>
                     )}
                   </div>
-                )}
 
-                <div className="flex flex-wrap gap-2">
-                  {selectedScenario.scoringCriteria.map((sc) => (
-                    <span key={sc.key} className="px-2.5 py-1 rounded-lg bg-white border border-amber-200 font-bold text-slate-800">
-                      {sc.label}: <strong>{sc.weight}%</strong>
-                    </span>
-                  ))}
+                  {/* Exact 100% Scoring Breakdown Table (Crystal-Clear Admin Guide) */}
+                  <div className="bg-white rounded-2xl border border-amber-200 p-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h5 className="font-black text-slate-900 text-xs">🧮 How Students Earn Their Score (100% Formula Breakdown)</h5>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${weightTotal === 100 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                        Total Weight: {weightTotal}% {weightTotal === 100 ? '✓ Valid' : '✕ Must Equal 100%'}
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-[10px] uppercase text-slate-500">
+                            <th className="py-1.5 pr-2">Scoring Criterion</th>
+                            <th className="py-1.5 px-2 w-24">Weight</th>
+                            <th className="py-1.5 pl-2">How Student Points Are Calculated</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {activeScenario.scoringCriteria.map((sc, idx) => (
+                            <tr key={sc.key}>
+                              <td className="py-2 pr-2 font-black text-slate-900">{sc.label}</td>
+                              <td className="py-2 px-2">
+                                {editingBenchmark && editDraft ? (
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    value={sc.weight}
+                                    onChange={(e) => {
+                                      const next = [...editDraft.scoringCriteria];
+                                      next[idx] = { ...next[idx], weight: Number(e.target.value) };
+                                      setEditDraft({ ...editDraft, scoringCriteria: next });
+                                    }}
+                                    className="w-16 px-2 py-1 rounded-lg border border-indigo-300 font-black text-center"
+                                  />
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-black">{sc.weight}%</span>
+                                )}
+                              </td>
+                              <td className="py-2 pl-2 text-slate-600">{explainCriterionFormula(activeScenario, sc, objMap)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Reward Tiers Scale */}
+                    <div className="pt-2 border-t border-slate-100 grid sm:grid-cols-4 gap-2">
+                      {(
+                        [
+                          { id: 'bronze', label: `🥉 Bronze (${activeScenario.qualifyingThresholdPct}–64%)`, cls: 'bg-orange-50 border-orange-200 text-orange-900' },
+                          { id: 'silver', label: '🥈 Silver (65–79%)', cls: 'bg-slate-50 border-slate-200 text-slate-800' },
+                          { id: 'gold', label: '🥇 Gold (80–94%)', cls: 'bg-amber-50 border-amber-200 text-amber-900' },
+                          { id: 'platinum', label: '💎 Platinum (95–100%)', cls: 'bg-indigo-50 border-indigo-200 text-indigo-900' }
+                        ] as const
+                      ).map((t) => {
+                        const rw = activeScenario.tierRewards?.[t.id];
+                        const resStr = rw?.resources
+                          ? Object.entries(rw.resources)
+                              .map(([k, v]) => `+${v} ${k}`)
+                              .join(', ')
+                          : '';
+                        return (
+                          <div key={t.id} className={`p-2 rounded-xl border text-[10px] ${t.cls}`}>
+                            <div className="font-black">{t.label}</div>
+                            <div className="mt-0.5 opacity-90">+{rw?.xp ?? 0} XP {resStr ? `• ${resStr}` : ''}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Admin Ideal-vs-Actual Student Evaluation Reports */}
             <div className="p-4 rounded-2xl border border-slate-200 space-y-2">

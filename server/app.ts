@@ -150,7 +150,8 @@ import {
   upsertScenarioGuide,
   recordGuideFeedback,
   submitStudentChallengeEvaluation,
-  getAdminBenchmarksAndCoverage
+  getAdminBenchmarksAndCoverage,
+  updateAdminIdealScenario
 } from './adventureBenchmarksService';
 import {
   getParentCustomizationConfig,
@@ -6293,6 +6294,19 @@ serverApp.get('/api/adventure-pet/admin/benchmarks', authenticateToken, async (r
     res.json({ success: true, ...data });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to load Admin benchmarks.' });
+  }
+});
+
+serverApp.put('/api/adventure-pet/admin/benchmarks/:scenarioCode', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access strictly required to update ideal benchmarks.' });
+      return;
+    }
+    const scenario = await updateAdminIdealScenario(String(req.params.scenarioCode), req.body || {});
+    res.json({ success: true, scenario });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update benchmark.' });
   }
 });
 

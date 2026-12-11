@@ -484,9 +484,9 @@ export async function ensureAdventureBenchmarkTables(): Promise<void> {
     }
   }
 
-  // Seed Admin-only Ideal Scenarios
+  // Seed Admin-only Ideal Scenarios (and upgrade unedited v1 rows missing multi-tile positions)
   for (const s of SEED_ADMIN_IDEAL_SCENARIOS) {
-    const ex = await sql.unsafe(`SELECT id FROM apw_ideal_scenarios WHERE scenario_code = $1`, [s.scenarioCode]);
+    const ex = await sql.unsafe(`SELECT id, version, ideal_objects_json FROM apw_ideal_scenarios WHERE scenario_code = $1`, [s.scenarioCode]);
     if (!ex || ex.length === 0) {
       await sql.unsafe(
         `INSERT INTO apw_ideal_scenarios (id, scenario_code, experience_id, env_or_activity_code, name, admin_description, student_instructions, ideal_scene_summary, ideal_objects_json, required_categories_json, min_total_structures, min_pet_level, min_pet_happiness, min_pet_accessories, objectives_json, scoring_criteria_json, qualifying_threshold_pct, tier_rewards_json, age_cohorts_json, difficulty, version, status, updated_at)
@@ -500,6 +500,25 @@ export async function ensureAdventureBenchmarkTables(): Promise<void> {
           JSON.stringify(s.ageCohorts), s.difficulty, s.version, s.status, s.updatedAt
         ]
       );
+    } else if (Number(ex[0].version ?? 1) === 1 && s.experienceId === 'adventure_world') {
+      const existingObjs = safeJson<any[]>(ex[0].ideal_objects_json, []);
+      const lacksPositions = existingObjs.length === 0 || existingObjs.some((o) => !Array.isArray(o?.positions));
+      if (lacksPositions) {
+        await sql.unsafe(
+          `UPDATE apw_ideal_scenarios
+             SET ideal_scene_summary=$1, ideal_objects_json=$2, required_categories_json=$3, min_total_structures=$4, objectives_json=$5, updated_at=$6
+           WHERE scenario_code=$7 AND version=1`,
+          [
+            s.idealSceneSummary,
+            JSON.stringify(s.idealObjects),
+            JSON.stringify(s.requiredCategories),
+            s.minTotalStructures,
+            JSON.stringify(s.objectives),
+            new Date().toISOString(),
+            s.scenarioCode
+          ]
+        );
+      }
     }
   }
 
@@ -750,6 +769,84 @@ export async function listAdminIdealScenarios(): Promise<AdminIdealScenario[]> {
   const sql = getSql();
   const rows = await sql.unsafe(`SELECT * FROM apw_ideal_scenarios ORDER BY experience_id ASC, name ASC`);
   return (rows || []).map(mapScenarioRow);
+}
+
+export async function updateAdminIdealScenario(
+  scenarioCode: string,
+  patch: Partial<AdminIdealScenario>
+): Promise<AdminIdealScenario> {
+  await ensureAdventureBenchmarkTables();
+  const all = await listAdminIdealScenarios();
+  const current = all.find((s) => s.scenarioCode === scenarioCode);
+  if (!current) throw new Error(`Benchmark scenario not found: ${scenarioCode}`);
+
+  const nextCriteria = Array.isArray(patch.scoringCriteria) && patch.scoringCriteria.length > 0
+    ? patch.scoringCriteria.map((c) => ({
+        key: c.key,
+        label: String(c.label || c.key).trim(),
+        weight: Math.max(0, Math.min(100, Math.round(Number(c.weight ?? 0))))
+      }))
+    : current.scoringCriteria;
+
+  const weightSum = nextCriteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
+  if (weightSum !== 100) {
+    throw new Error(`Scoring criteria weights must sum to exactly 100% (currently ${weightSum}%).`);
+  }
+
+  const nextThreshold = Math.max(
+    10,
+    Math.min(100, Math.round(Number(patch.qualifyingThresholdPct ?? current.qualifyingThresholdPct)))
+  );
+
+  const nextIdealObjects = Array.isArray(patch.idealObjects) ? patch.idealObjects : current.idealObjects;
+  const nextCategories = Array.isArray(patch.requiredCategories) && patch.requiredCategories.length > 0
+    ? patch.requiredCategories
+    : current.requiredCategories;
+
+  const updated: AdminIdealScenario = {
+    ...current,
+    idealSceneSummary: patch.idealSceneSummary !== undefined ? String(patch.idealSceneSummary).trim() : current.idealSceneSummary,
+    studentInstructions: patch.studentInstructions !== undefined ? String(patch.studentInstructions).trim() : current.studentInstructions,
+    idealObjects: nextIdealObjects,
+    requiredCategories: nextCategories,
+    minTotalStructures: Math.max(1, Math.min(24, Math.round(Number(patch.minTotalStructures ?? current.minTotalStructures)))),
+    minPetLevel: patch.minPetLevel !== undefined ? Math.max(1, Math.min(20, Math.round(Number(patch.minPetLevel)))) : current.minPetLevel,
+    minPetHappiness: patch.minPetHappiness !== undefined ? Math.max(10, Math.min(100, Math.round(Number(patch.minPetHappiness)))) : current.minPetHappiness,
+    minPetAccessories: patch.minPetAccessories !== undefined ? Math.max(0, Math.min(10, Math.round(Number(patch.minPetAccessories)))) : current.minPetAccessories,
+    objectives: Array.isArray(patch.objectives) ? patch.objectives : current.objectives,
+    scoringCriteria: nextCriteria,
+    qualifyingThresholdPct: nextThreshold,
+    version: current.version + 1,
+    updatedAt: new Date().toISOString()
+  };
+
+  if (isDbConfigured()) {
+    const sql = getSql();
+    await sql.unsafe(
+      `UPDATE apw_ideal_scenarios
+         SET ideal_scene_summary=$1, student_instructions=$2, ideal_objects_json=$3, required_categories_json=$4,
+             min_total_structures=$5, min_pet_level=$6, min_pet_happiness=$7, min_pet_accessories=$8,
+             objectives_json=$9, scoring_criteria_json=$10, qualifying_threshold_pct=$11, version=$12, updated_at=$13
+       WHERE scenario_code=$14`,
+      [
+        updated.idealSceneSummary,
+        updated.studentInstructions,
+        JSON.stringify(updated.idealObjects),
+        JSON.stringify(updated.requiredCategories),
+        updated.minTotalStructures,
+        updated.minPetLevel ?? null,
+        updated.minPetHappiness ?? null,
+        updated.minPetAccessories ?? null,
+        JSON.stringify(updated.objectives),
+        JSON.stringify(updated.scoringCriteria),
+        updated.qualifyingThresholdPct,
+        updated.version,
+        updated.updatedAt,
+        scenarioCode
+      ]
+    );
+  }
+  return updated;
 }
 
 export async function submitStudentChallengeEvaluation(

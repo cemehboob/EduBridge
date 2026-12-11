@@ -52,6 +52,8 @@ export interface IdealSceneObjectSpec {
   minQty: number;
   suggestedX?: number;
   suggestedY?: number;
+  /** Optional explicit grid coordinates for every required instance (e.g., 2 trees on 2 tiles) */
+  positions?: Array<{ x: number; y: number }>;
 }
 
 export interface AdminIdealScenario {

@@ -58,7 +58,9 @@ function run() {
       { uid: '2', objectCode: 'OAK_TREE', x: 0, y: 0, placedAt: '' },
       { uid: '3', objectCode: 'OAK_TREE', x: 2, y: 2, placedAt: '' },
       { uid: '4', objectCode: 'FLOWER_BED', x: 4, y: 0, placedAt: '' },
-      { uid: '5', objectCode: 'KOI_POND', x: 1, y: 3, placedAt: '' }
+      { uid: '5', objectCode: 'FLOWER_BED', x: 3, y: 3, placedAt: '' },
+      { uid: '6', objectCode: 'WOODEN_BRIDGE', x: 0, y: 2, placedAt: '' },
+      { uid: '7', objectCode: 'KOI_POND', x: 1, y: 3, placedAt: '' }
     ],
     'GARDEN_WORLD',
     gardenBench
