@@ -123,6 +123,24 @@ import {
   createTeacherGameChallenge,
   listTeacherGameChallenges
 } from './playLearnDiscoveryService';
+import {
+  evaluateUserAdventurePermissions,
+  updateAdventureGlobalConfig,
+  updateAdventureRolePermission,
+  updateAdventureCohortPermission,
+  upsertAdventureUserOverride
+} from './adventurePetPermissionService';
+import {
+  getAdventurePetHubState,
+  unlockOrSelectEnvironment,
+  placeAdventureWorldObject,
+  removeAdventureWorldObject,
+  adoptStudentPet,
+  performPetCareAction,
+  equipPetAccessory,
+  claimLearningMissionReward,
+  getAdventureAdminDashboard
+} from './adventurePetService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -5953,6 +5971,235 @@ serverApp.post('/api/play-learn/teacher/challenges', authenticateToken, async (r
     res.json({ success: true, challenge });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to create teacher game challenge.' });
+  }
+});
+
+// ============================================================================
+// ADVENTURE & PET WORLD – PERMISSIONS, WORLD BUILDER, PET ACADEMY & ADMIN APIS
+// ============================================================================
+
+serverApp.get('/api/adventure-pet/permissions', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const decision = await evaluateUserAdventurePermissions(String(req.user?.id || ''));
+    res.json({ success: true, permission: decision });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Permission evaluation failed.' });
+  }
+});
+
+serverApp.get('/api/adventure-pet/hub', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const state = await getAdventurePetHubState(String(req.user?.id || ''));
+    if (!state.allowed) {
+      res.status(403).json({ success: false, error: state.permission.reason, permission: state.permission });
+      return;
+    }
+    res.json({ success: true, ...state });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Adventure & Pet World.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/world/environment', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const world = await unlockOrSelectEnvironment(String(req.user?.id || ''), String(req.body?.envCode || ''));
+    res.json({ success: true, world });
+  } catch (err: any) {
+    res.status(403).json({ success: false, error: err?.message || 'Unable to unlock or select environment.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/world/place', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const world = await placeAdventureWorldObject(
+      String(req.user?.id || ''),
+      String(req.body?.objectCode || ''),
+      Number(req.body?.x ?? 0),
+      Number(req.body?.y ?? 0)
+    );
+    res.json({ success: true, world });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Unable to build object.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/world/remove', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const world = await removeAdventureWorldObject(String(req.user?.id || ''), String(req.body?.uid || ''));
+    res.json({ success: true, world });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Unable to remove object.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/pets/adopt', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await adoptStudentPet(
+      String(req.user?.id || ''),
+      String(req.body?.petCode || ''),
+      String(req.body?.nickname || '')
+    );
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Unable to adopt pet.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/pets/care', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await performPetCareAction(
+      String(req.user?.id || ''),
+      String(req.body?.petId || ''),
+      req.body?.action || 'play'
+    );
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Unable to perform pet care action.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/pets/accessory', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await equipPetAccessory(
+      String(req.user?.id || ''),
+      String(req.body?.petId || ''),
+      String(req.body?.accessoryCode || '')
+    );
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Unable to equip accessory.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/missions/claim', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await claimLearningMissionReward(String(req.user?.id || ''), String(req.body?.missionCode || ''));
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Mission claim rejected.' });
+  }
+});
+
+// Parent / Teacher authorized oversight of student's Adventure & Pet progress
+serverApp.get('/api/adventure-pet/oversight/:studentId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const actorId = String(req.user?.id || '');
+    const studentId = String(req.params.studentId);
+    const allowed = await canActorManageChild(actorId, studentId);
+    if (!allowed) {
+      res.status(403).json({ success: false, error: 'Not authorized to inspect this student’s Adventure & Pet World progress.' });
+      return;
+    }
+    const state = await getAdventurePetHubState(studentId);
+    if (!state.allowed) {
+      res.json({ success: true, allowed: false, permission: state.permission });
+      return;
+    }
+    res.json({
+      success: true,
+      allowed: true,
+      verifiedLearningCount: state.verifiedLearningCount,
+      world: state.world,
+      pets: state.studentPets,
+      claimedMissionCodes: state.claimedMissionCodes
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Oversight query failed.' });
+  }
+});
+
+// Admin Portal Management APIs
+serverApp.get('/api/adventure-pet/admin/dashboard', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const data = await getAdventureAdminDashboard();
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Adventure & Pet Admin dashboard.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/config', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const config = await updateAdventureGlobalConfig(String(req.user!.id), req.body || {}, req.body?.reason);
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update global config.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/permissions/role', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const rolePermissions = await updateAdventureRolePermission(
+      String(req.user!.id),
+      req.body?.role,
+      req.body || {},
+      req.body?.reason
+    );
+    res.json({ success: true, rolePermissions });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update role permission.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/permissions/cohort', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const cohortPermissions = await updateAdventureCohortPermission(
+      String(req.user!.id),
+      req.body?.cohort,
+      req.body || {},
+      req.body?.reason
+    );
+    res.json({ success: true, cohortPermissions });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update cohort permission.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/permissions/user', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const override = await upsertAdventureUserOverride(String(req.user!.id), {
+      userId: String(req.body?.userId || ''),
+      mode: req.body?.mode || 'default',
+      adventureWorldOverride: req.body?.adventureWorldOverride || 'inherit',
+      petAcademyOverride: req.body?.petAcademyOverride || 'inherit',
+      reason: req.body?.reason
+    });
+    res.json({ success: true, override });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update user override.' });
+  }
+});
+
+serverApp.get('/api/adventure-pet/admin/preview-user/:userId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const permission = await evaluateUserAdventurePermissions(String(req.params.userId));
+    res.json({ success: true, permission });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Preview failed.' });
   }
 });
 

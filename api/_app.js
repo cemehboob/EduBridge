@@ -37179,7 +37179,7 @@ function nowIso$1() {
 function todayDateStr() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function safeJson$3(raw, fallback) {
+function safeJson$4(raw, fallback) {
 	if (raw && typeof raw === "object") return raw;
 	if (typeof raw === "string") try {
 		return JSON.parse(raw);
@@ -38526,7 +38526,7 @@ async function getExamTypes() {
 		description: r.description,
 		isEnabled: Boolean(r.is_enabled),
 		minRecommendedCohort: normalizeAgeCohort(r.min_recommended_cohort),
-		officialFormatsJson: safeJson$3(r.official_formats_json, []),
+		officialFormatsJson: safeJson$4(r.official_formats_json, []),
 		updatedAt: r.updated_at
 	}));
 }
@@ -38555,9 +38555,9 @@ async function getTopics() {
 		minProficiency: r.min_proficiency,
 		maxProficiency: r.max_proficiency,
 		defaultDifficulty: r.default_difficulty,
-		examIds: safeJson$3(r.exam_ids_json, []),
-		moduleCodes: safeJson$3(r.module_codes_json, []),
-		assessmentTypes: safeJson$3(r.assessment_types_json, []),
+		examIds: safeJson$4(r.exam_ids_json, []),
+		moduleCodes: safeJson$4(r.module_codes_json, []),
+		assessmentTypes: safeJson$4(r.assessment_types_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
@@ -38581,7 +38581,7 @@ async function getAgeGroupContent(topicId) {
 		readingComplexity: r.reading_complexity,
 		minDifficulty: r.min_difficulty,
 		maxDifficulty: r.max_difficulty,
-		allowedAssessmentTypes: safeJson$3(r.allowed_assessment_types_json, [])
+		allowedAssessmentTypes: safeJson$4(r.allowed_assessment_types_json, [])
 	}));
 }
 async function getDailySchedules() {
@@ -38594,11 +38594,11 @@ async function getDailySchedules() {
 		themeTitle: r.theme_title,
 		themeDescription: r.theme_description,
 		pathway: r.pathway,
-		categoryIds: safeJson$3(r.category_ids_json, []),
-		topicIds: safeJson$3(r.topic_ids_json, []),
-		ageCohorts: safeJson$3(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$3(r.exam_ids_json, []),
-		assessmentTypes: safeJson$3(r.assessment_types_json, ["practice", "quiz"]),
+		categoryIds: safeJson$4(r.category_ids_json, []),
+		topicIds: safeJson$4(r.topic_ids_json, []),
+		ageCohorts: safeJson$4(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$4(r.exam_ids_json, []),
+		assessmentTypes: safeJson$4(r.assessment_types_json, ["practice", "quiz"]),
 		difficulty: r.difficulty || "Adaptive",
 		isActive: Boolean(r.is_active),
 		updatedAt: r.updated_at
@@ -38612,10 +38612,10 @@ async function getScheduleOverrides() {
 		overrideDate: r.override_date,
 		campaignTitle: r.campaign_title,
 		pathway: r.pathway,
-		categoryIds: safeJson$3(r.category_ids_json, []),
-		topicIds: safeJson$3(r.topic_ids_json, []),
-		ageCohorts: safeJson$3(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$3(r.exam_ids_json, []),
+		categoryIds: safeJson$4(r.category_ids_json, []),
+		topicIds: safeJson$4(r.topic_ids_json, []),
+		ageCohorts: safeJson$4(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$4(r.exam_ids_json, []),
 		isActive: Boolean(r.is_active),
 		createdBy: r.created_by,
 		createdAt: r.created_at
@@ -38628,14 +38628,14 @@ async function getQuotaCategoryConfigs() {
 		id: r.id,
 		categoryName: r.category_name,
 		description: r.description,
-		dailyLimitByCohort: safeJson$3(r.daily_limit_by_cohort_json, {
+		dailyLimitByCohort: safeJson$4(r.daily_limit_by_cohort_json, {
 			early: 5,
 			junior: 5,
 			academy: 8,
 			pro: 8,
 			senior: 5
 		}),
-		weeklyLimitByCohort: safeJson$3(r.weekly_limit_by_cohort_json, {
+		weeklyLimitByCohort: safeJson$4(r.weekly_limit_by_cohort_json, {
 			early: 25,
 			junior: 25,
 			academy: 40,
@@ -41506,7 +41506,7 @@ var SEED_GAME_REGISTRY = [
 	}
 ];
 var tablesReady = false;
-function safeJson$2(raw, fallback) {
+function safeJson$3(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -42034,7 +42034,7 @@ async function getChildEarlyYearsSettings(userId, config) {
 		reducedMotion: Boolean(r.reduced_motion),
 		dailyUsageMinutesLimit: Number(r.daily_usage_minutes_limit ?? 20),
 		breakReminderMinutes: Number(r.break_reminder_minutes ?? cfg.defaultSessionMinutes),
-		teacherRecommendedCategories: safeJson$2(r.teacher_recommended_json, []),
+		teacherRecommendedCategories: safeJson$3(r.teacher_recommended_json, []),
 		updatedBy: r.updated_by || void 0,
 		updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
 	};
@@ -42112,7 +42112,7 @@ function mapActivityRow(r) {
 		maxAge: Number(r.max_age ?? 6),
 		difficulty: Number(r.difficulty ?? 1),
 		instructionsAudioText: r.instructions_audio_text,
-		rounds: safeJson$2(r.rounds_json, []),
+		rounds: safeJson$3(r.rounds_json, []),
 		rewardStars: Number(r.reward_stars ?? 2),
 		rewardXp: Number(r.reward_xp ?? 10),
 		isPublished: Boolean(r.is_published),
@@ -42485,7 +42485,7 @@ async function getEarlyYearsDashboard(userId) {
 				attempts: Number(r.attempts ?? 1),
 				correctSelections: Number(r.correct_selections ?? 0),
 				incorrectSelections: Number(r.incorrect_selections ?? 0),
-				skillsPracticed: safeJson$2(r.skills_practiced_json, []),
+				skillsPracticed: safeJson$3(r.skills_practiced_json, []),
 				starsEarned: Number(r.stars_earned ?? 0),
 				xpAwarded: xp,
 				clientEventId: r.client_event_id || void 0,
@@ -42607,7 +42607,7 @@ async function recordEarlyYearsCompletion(input) {
 	if (xpAwarded > 0) {
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson$2(uRows[0].profile_stats, {});
+			const stats = safeJson$3(uRows[0].profile_stats, {});
 			const prevXp = Number(stats.xp ?? 0);
 			const prevToday = Number(stats.todayXp ?? 0);
 			const nextXp = prevXp + xpAwarded;
@@ -44514,7 +44514,7 @@ var SEED_PLAY_LEARN_CONTENT_BANK = [
 	})
 ];
 // src/data/nineNewGamesData.ts
-var ALL_COHORTS = [
+var ALL_COHORTS$1 = [
 	"early",
 	"junior",
 	"academy",
@@ -44529,7 +44529,7 @@ var NINE_NEW_GAMES = [
 		description: "Wordle-style vocabulary challenge! Deduce the hidden word using colour-coded letter clues tailored to your age group.",
 		category: "Word & Language",
 		engineType: "word_guess",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Build spelling accuracy, vocabulary recall, and deductive reasoning",
@@ -44564,7 +44564,7 @@ var NINE_NEW_GAMES = [
 		description: "Rearrange shuffled letters using definitions, emojis, and hints to uncover the correct term.",
 		category: "Word & Language",
 		engineType: "word_scramble",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Strengthen orthography, anagram solving, and subject-specific terminology",
@@ -44599,7 +44599,7 @@ var NINE_NEW_GAMES = [
 		description: "Solve compact, validated Across & Down crossword grids with age-matched clues and instant letter verification.",
 		category: "Word & Language",
 		engineType: "mini_crossword",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Reinforce vocabulary definitions, spelling intersections, and reading comprehension",
@@ -44634,7 +44634,7 @@ var NINE_NEW_GAMES = [
 		description: "Age-adaptive logic grids: friendly 4×4 Sudoku for younger learners and 6×6 deductive challenges for older learners.",
 		category: "Logic & Reasoning",
 		engineType: "mini_sudoku",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Develop deductive reasoning, constraint satisfaction, and spatial concentration",
@@ -44669,7 +44669,7 @@ var NINE_NEW_GAMES = [
 		description: "Combine the given numbers with +, −, ×, ÷ and brackets to hit the exact target number!",
 		category: "Mathematics",
 		engineType: "math_24",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Master mental arithmetic, order of operations, and algebraic flexibility",
@@ -44704,7 +44704,7 @@ var NINE_NEW_GAMES = [
 		description: "Discover the hidden rule behind arithmetic, geometric, square, and Fibonacci sequences to find the missing number.",
 		category: "Mathematics",
 		engineType: "number_pattern",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Identify numerical patterns, progressions, and mathematical rules",
@@ -44739,7 +44739,7 @@ var NINE_NEW_GAMES = [
 		description: "Flip cards to pair pictures with words, terms with definitions, or equations with answers.",
 		category: "Memory",
 		engineType: "memory_match",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Strengthen working memory, semantic recall, and subject-concept pairing",
@@ -44774,7 +44774,7 @@ var NINE_NEW_GAMES = [
 		description: "Find hidden relationships among 9–16 concepts and group them into their secret categories!",
 		category: "Logic & Reasoning",
 		engineType: "category_sorting",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Develop classification, conceptual association, and lateral thinking",
@@ -44809,7 +44809,7 @@ var NINE_NEW_GAMES = [
 		description: "Rapid-fire multiple-choice challenge with combo multipliers! Answer as many age-matched questions as you can in 60 seconds.",
 		category: "General Knowledge",
 		engineType: "trivia_sprint",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Improve rapid recall, cross-subject fluency, and accuracy under time",
@@ -45505,7 +45505,7 @@ var DEFAULT_RECOMMENDATION_SETTINGS = {
 	refreshHours: 6,
 	excludedGameCodes: []
 };
-function safeJson$1(raw, fallback) {
+function safeJson$2(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -46064,8 +46064,8 @@ async function listTeacherGameChallenges(teacherId) {
 		lessonOrTaskTitle: r.lesson_or_task_title || void 0,
 		gameCode: r.game_code,
 		title: r.title,
-		ageCohorts: safeJson$1(r.age_cohorts_json, ["junior"]),
-		customItems: safeJson$1(r.custom_items_json, []),
+		ageCohorts: safeJson$2(r.age_cohorts_json, ["junior"]),
+		customItems: safeJson$2(r.custom_items_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: String(r.created_at),
 		updatedAt: String(r.updated_at)
@@ -46111,7 +46111,7 @@ async function getDiscoveryAnalytics() {
 * - Server-Side Session Scoring, Repeat Avoidance & Audit Logging
 */
 var plReady = false;
-function safeJson(raw, fallback) {
+function safeJson$1(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -46584,7 +46584,7 @@ async function getPlayLearnStudioConfig() {
 		recommendationsEnabled: r.recommendations_enabled === void 0 ? true : Boolean(r.recommendations_enabled),
 		recommendationSettings: {
 			...DEFAULT_RECOMMENDATION_SETTINGS,
-			...safeJson(r.recommendation_settings_json, {})
+			...safeJson$1(r.recommendation_settings_json, {})
 		},
 		updatedAt: String(r.updated_at || DEFAULT_STUDIO_CONFIG.updatedAt)
 	};
@@ -46833,7 +46833,7 @@ async function listVisibilityAuditLogs(limit = 50) {
 	}));
 }
 function mapGameRow(r) {
-	const cohorts = safeJson(r.age_cohorts_json, ["early"]);
+	const cohorts = safeJson$1(r.age_cohorts_json, ["early"]);
 	const minAge = cohorts.length > 0 ? Math.min(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.minAge ?? 3)) : 3;
 	const maxAge = cohorts.length > 0 ? Math.max(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.maxAge ?? 120)) : 120;
 	return {
@@ -46847,7 +46847,7 @@ function mapGameRow(r) {
 		minAge,
 		maxAge,
 		learningObjectives: r.learning_objectives,
-		difficultyLevels: safeJson(r.difficulty_levels_json, ["Beginner"]),
+		difficultyLevels: safeJson$1(r.difficulty_levels_json, ["Beginner"]),
 		instructions: r.instructions,
 		icon: r.icon || "🎮",
 		questionsPerSession: Number(r.questions_per_session ?? 5),
@@ -47085,13 +47085,13 @@ function mapContentRow(r) {
 		category: r.category,
 		subject: r.subject,
 		topic: r.topic,
-		ageCohorts: safeJson(r.age_cohorts_json, ["early"]),
+		ageCohorts: safeJson$1(r.age_cohorts_json, ["early"]),
 		difficulty: r.difficulty,
 		language: r.language || "en",
 		learningObjective: r.learning_objective,
 		gameCode: r.game_code || void 0,
 		engineType: r.engine_type,
-		payload: safeJson(r.payload_json, { prompt: "" }),
+		payload: safeJson$1(r.payload_json, { prompt: "" }),
 		source: r.source,
 		approvalStatus: r.approval_status,
 		version: Number(r.version ?? 1),
@@ -47229,7 +47229,7 @@ async function getPlayLearnStudioHome(userId, portalContext) {
 			gameTitle: gameTitleMap.get(String(r.game_id)) || void 0,
 			ageCohortAtPlay: r.age_cohort_at_play,
 			gameVersion: Number(r.game_version ?? 1),
-			presentedItemIds: safeJson(r.presented_item_ids_json, []),
+			presentedItemIds: safeJson$1(r.presented_item_ids_json, []),
 			correctCount: Number(r.correct_count ?? 0),
 			incorrectCount: Number(r.incorrect_count ?? 0),
 			scorePct: Number(r.score_pct ?? 0),
@@ -47362,7 +47362,7 @@ async function completePlayLearnSession(input) {
 		]);
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson(uRows[0].profile_stats, {});
+			const stats = safeJson$1(uRows[0].profile_stats, {});
 			const nextXp = Number(stats.xp ?? 0) + xpAwarded;
 			await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify({
 				...stats,
@@ -47420,6 +47420,2349 @@ async function getPlayLearnAdminAnalytics() {
 		portals,
 		overrides,
 		auditLogs
+	};
+}
+// server/adventurePetPermissionService.ts
+/**
+* EduBridge Adventure & Pet World – Centralized Admin Permission Framework
+*
+* Mandatory Precedence Policy (Section 4.5):
+*   1. Account status (inactive account always blocked)
+*   2. Global section disable always blocks both experiences & hides/maintains menu
+*   3. Scheduled availability window (availableFrom / availableUntil) enforced globally
+*   4. Individual-user explicit restrictions (restrict / hide_menu / suspend) ALWAYS block access
+*   5. Individual-user grants may override role/cohort restrictions ONLY when allowIndividualGrantOverride is true
+*   6. User-type (role) permissions apply when no individual override exists
+*   7. Age-group (5 preserved EduBridge cohorts) eligibility enforced
+*   8. Experience-specific enablement & maintenance mode enforced independently
+*/
+var permTablesReady = false;
+var DEFAULT_ADVENTURE_GLOBAL_CONFIG = {
+	id: "default",
+	sectionEnabled: true,
+	menuVisible: true,
+	adventureWorldEnabled: true,
+	petAcademyEnabled: true,
+	adventureMaintenance: false,
+	petMaintenance: false,
+	maintenanceMessage: "Adventure & Pet World is undergoing a quick educational update. Your progress is safely saved!",
+	disabledBehavior: "hide",
+	allowIndividualGrantOverride: true,
+	availableFrom: null,
+	availableUntil: null,
+	aiCompanionEnabled: true,
+	dailyMissionClaimCap: 5,
+	updatedAt: "2026-12-11T00:00:00.000Z"
+};
+function cohortFromDateOfBirth(dob) {
+	if (!dob) return "junior";
+	const d = new Date(dob);
+	if (Number.isNaN(d.getTime())) return "junior";
+	const now = /* @__PURE__ */ new Date();
+	let age = now.getFullYear() - d.getFullYear();
+	const m = now.getMonth() - d.getMonth();
+	if (m < 0 || m === 0 && now.getDate() < d.getDate()) age--;
+	if (age <= 8) return "early";
+	if (age <= 14) return "junior";
+	if (age <= 24) return "academy";
+	if (age <= 54) return "pro";
+	return "senior";
+}
+/**
+* Pure, deterministic 8-level permission evaluator.
+* Used by both Express API enforcement and automated permission tests.
+*/
+function resolveAdventurePermissionDecision(input) {
+	const { accountActive, role, cohort, globalConfig, rolePerm, cohortPerm, userOverride } = input;
+	const nowMs = input.nowMs ?? Date.now();
+	if (!accountActive) return {
+		sectionAllowed: false,
+		menuVisible: false,
+		adventureWorldAllowed: false,
+		petAcademyAllowed: false,
+		maintenanceMode: false,
+		reason: "User account is not active.",
+		precedenceRule: "account_status",
+		cohort,
+		role
+	};
+	if (!globalConfig.sectionEnabled) {
+		const showMaint = globalConfig.disabledBehavior === "maintenance" && globalConfig.menuVisible;
+		return {
+			sectionAllowed: false,
+			menuVisible: showMaint,
+			adventureWorldAllowed: false,
+			petAcademyAllowed: false,
+			maintenanceMode: showMaint,
+			reason: showMaint ? globalConfig.maintenanceMessage : "Adventure & Pet World is globally disabled by an administrator.",
+			precedenceRule: "global_disabled",
+			cohort,
+			role
+		};
+	}
+	if (globalConfig.availableFrom) {
+		const fromMs = new Date(globalConfig.availableFrom).getTime();
+		if (!Number.isNaN(fromMs) && nowMs < fromMs) return {
+			sectionAllowed: false,
+			menuVisible: false,
+			adventureWorldAllowed: false,
+			petAcademyAllowed: false,
+			maintenanceMode: false,
+			reason: `Adventure & Pet World opens on ${globalConfig.availableFrom}.`,
+			precedenceRule: "schedule_window",
+			cohort,
+			role
+		};
+	}
+	if (globalConfig.availableUntil) {
+		const untilMs = new Date(globalConfig.availableUntil).getTime();
+		if (!Number.isNaN(untilMs) && nowMs > untilMs) return {
+			sectionAllowed: false,
+			menuVisible: false,
+			adventureWorldAllowed: false,
+			petAcademyAllowed: false,
+			maintenanceMode: false,
+			reason: "Adventure & Pet World availability window has ended.",
+			precedenceRule: "schedule_window",
+			cohort,
+			role
+		};
+	}
+	if (userOverride && (userOverride.mode === "restrict" || userOverride.mode === "hide_menu" || userOverride.mode === "suspend")) return {
+		sectionAllowed: false,
+		menuVisible: false,
+		adventureWorldAllowed: false,
+		petAcademyAllowed: false,
+		maintenanceMode: false,
+		reason: userOverride.reason || "Access to Adventure & Pet World is restricted for your account by an administrator.",
+		precedenceRule: "user_restriction",
+		cohort,
+		role
+	};
+	const globalAdvOk = globalConfig.adventureWorldEnabled && !globalConfig.adventureMaintenance;
+	const globalPetOk = globalConfig.petAcademyEnabled && !globalConfig.petMaintenance;
+	if (userOverride && userOverride.mode === "grant" && globalConfig.allowIndividualGrantOverride) {
+		const advOk = globalAdvOk && userOverride.adventureWorldOverride !== "deny";
+		const petOk = globalPetOk && userOverride.petAcademyOverride !== "deny";
+		const anyAllowed = advOk || petOk;
+		return {
+			sectionAllowed: anyAllowed,
+			menuVisible: globalConfig.menuVisible && anyAllowed,
+			adventureWorldAllowed: advOk,
+			petAcademyAllowed: petOk,
+			maintenanceMode: !anyAllowed && (globalConfig.adventureMaintenance || globalConfig.petMaintenance),
+			reason: anyAllowed ? "Access granted via administrator individual-user override." : globalConfig.maintenanceMessage,
+			precedenceRule: "user_grant",
+			cohort,
+			role
+		};
+	}
+	if (!(rolePerm ? rolePerm.sectionAllowed : true)) return {
+		sectionAllowed: false,
+		menuVisible: false,
+		adventureWorldAllowed: false,
+		petAcademyAllowed: false,
+		maintenanceMode: false,
+		reason: `Adventure & Pet World is disabled for the ${role} role.`,
+		precedenceRule: "role_policy",
+		cohort,
+		role
+	};
+	const enforceCohort = role === "student";
+	if (!(!enforceCohort || (cohortPerm ? cohortPerm.sectionAllowed : true))) return {
+		sectionAllowed: false,
+		menuVisible: false,
+		adventureWorldAllowed: false,
+		petAcademyAllowed: false,
+		maintenanceMode: false,
+		reason: `Adventure & Pet World is not enabled for your age group (${cohort}).`,
+		precedenceRule: "cohort_policy",
+		cohort,
+		role
+	};
+	let advAllowed = globalAdvOk && (rolePerm ? rolePerm.adventureWorldAllowed : true) && (!enforceCohort || (cohortPerm ? cohortPerm.adventureWorldAllowed : true));
+	let petAllowed = globalPetOk && (rolePerm ? rolePerm.petAcademyAllowed : true) && (!enforceCohort || (cohortPerm ? cohortPerm.petAcademyAllowed : true));
+	if (userOverride) {
+		if (userOverride.adventureWorldOverride === "deny") advAllowed = false;
+		if (userOverride.petAcademyOverride === "deny") petAllowed = false;
+		if (globalConfig.allowIndividualGrantOverride) {
+			if (userOverride.adventureWorldOverride === "allow" && globalAdvOk) advAllowed = true;
+			if (userOverride.petAcademyOverride === "allow" && globalPetOk) petAllowed = true;
+		}
+	}
+	const anyAllowed = advAllowed || petAllowed;
+	const bothInMaint = globalConfig.adventureMaintenance && globalConfig.petMaintenance;
+	return {
+		sectionAllowed: anyAllowed,
+		menuVisible: globalConfig.menuVisible && (anyAllowed || bothInMaint && globalConfig.disabledBehavior === "maintenance"),
+		adventureWorldAllowed: advAllowed,
+		petAcademyAllowed: petAllowed,
+		maintenanceMode: !anyAllowed && bothInMaint,
+		reason: anyAllowed ? "Access permitted by EduBridge permission policy." : bothInMaint ? globalConfig.maintenanceMessage : "Both Adventure World and AI Pet Academy are currently disabled for your account.",
+		precedenceRule: bothInMaint ? "maintenance" : "experience_policy",
+		cohort,
+		role
+	};
+}
+async function ensureAdventurePermissionTables() {
+	if (permTablesReady || !isDbConfigured()) return;
+	const sql = getSql();
+	if (isMysql()) {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_global_config (
+        id VARCHAR(64) PRIMARY KEY,
+        section_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        menu_visible TINYINT(1) NOT NULL DEFAULT 1,
+        adventure_world_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        pet_academy_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        adventure_maintenance TINYINT(1) NOT NULL DEFAULT 0,
+        pet_maintenance TINYINT(1) NOT NULL DEFAULT 0,
+        maintenance_message VARCHAR(255) NOT NULL,
+        disabled_behavior VARCHAR(24) NOT NULL DEFAULT 'hide',
+        allow_individual_grant_override TINYINT(1) NOT NULL DEFAULT 1,
+        available_from VARCHAR(40) NULL,
+        available_until VARCHAR(40) NULL,
+        ai_companion_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        daily_mission_claim_cap INT NOT NULL DEFAULT 5,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_role_permissions (
+        role VARCHAR(32) PRIMARY KEY,
+        section_allowed TINYINT(1) NOT NULL DEFAULT 1,
+        adventure_world_allowed TINYINT(1) NOT NULL DEFAULT 1,
+        pet_academy_allowed TINYINT(1) NOT NULL DEFAULT 1,
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_cohort_permissions (
+        cohort VARCHAR(32) PRIMARY KEY,
+        section_allowed TINYINT(1) NOT NULL DEFAULT 1,
+        adventure_world_allowed TINYINT(1) NOT NULL DEFAULT 1,
+        pet_academy_allowed TINYINT(1) NOT NULL DEFAULT 1,
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_user_overrides (
+        user_id VARCHAR(96) PRIMARY KEY,
+        mode VARCHAR(24) NOT NULL DEFAULT 'default',
+        adventure_world_override VARCHAR(16) NOT NULL DEFAULT 'inherit',
+        pet_academy_override VARCHAR(16) NOT NULL DEFAULT 'inherit',
+        reason TEXT NULL,
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_audit_logs (
+        id VARCHAR(96) PRIMARY KEY,
+        admin_id VARCHAR(96) NOT NULL,
+        target_type VARCHAR(24) NOT NULL,
+        target_id VARCHAR(96) NOT NULL,
+        previous_value TEXT NOT NULL,
+        new_value TEXT NOT NULL,
+        reason TEXT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_apw_audit_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_global_config (
+        id TEXT PRIMARY KEY,
+        section_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        menu_visible BOOLEAN NOT NULL DEFAULT TRUE,
+        adventure_world_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        pet_academy_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        adventure_maintenance BOOLEAN NOT NULL DEFAULT FALSE,
+        pet_maintenance BOOLEAN NOT NULL DEFAULT FALSE,
+        maintenance_message TEXT NOT NULL,
+        disabled_behavior TEXT NOT NULL DEFAULT 'hide',
+        allow_individual_grant_override BOOLEAN NOT NULL DEFAULT TRUE,
+        available_from TEXT,
+        available_until TEXT,
+        ai_companion_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        daily_mission_claim_cap INT NOT NULL DEFAULT 5,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_role_permissions (
+        role TEXT PRIMARY KEY,
+        section_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+        adventure_world_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+        pet_academy_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_cohort_permissions (
+        cohort TEXT PRIMARY KEY,
+        section_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+        adventure_world_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+        pet_academy_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_user_overrides (
+        user_id TEXT PRIMARY KEY,
+        mode TEXT NOT NULL DEFAULT 'default',
+        adventure_world_override TEXT NOT NULL DEFAULT 'inherit',
+        pet_academy_override TEXT NOT NULL DEFAULT 'inherit',
+        reason TEXT,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_audit_logs (
+        id TEXT PRIMARY KEY,
+        admin_id TEXT NOT NULL,
+        target_type TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        previous_value TEXT NOT NULL,
+        new_value TEXT NOT NULL,
+        reason TEXT,
+        created_at TEXT NOT NULL
+      )
+    `);
+	}
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const cfgRows = await sql.unsafe(`SELECT id FROM apw_global_config WHERE id = $1`, ["default"]);
+	if (!cfgRows || cfgRows.length === 0) {
+		const d = DEFAULT_ADVENTURE_GLOBAL_CONFIG;
+		await sql.unsafe(`INSERT INTO apw_global_config (id, section_enabled, menu_visible, adventure_world_enabled, pet_academy_enabled, adventure_maintenance, pet_maintenance, maintenance_message, disabled_behavior, allow_individual_grant_override, available_from, available_until, ai_companion_enabled, daily_mission_claim_cap, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [
+			"default",
+			d.sectionEnabled,
+			d.menuVisible,
+			d.adventureWorldEnabled,
+			d.petAcademyEnabled,
+			d.adventureMaintenance,
+			d.petMaintenance,
+			d.maintenanceMessage,
+			d.disabledBehavior,
+			d.allowIndividualGrantOverride,
+			null,
+			null,
+			d.aiCompanionEnabled,
+			d.dailyMissionClaimCap,
+			now
+		]);
+	}
+	for (const r of [
+		"student",
+		"parent",
+		"teacher",
+		"admin"
+	]) {
+		const ex = await sql.unsafe(`SELECT role FROM apw_role_permissions WHERE role = $1`, [r]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_role_permissions (role, section_allowed, adventure_world_allowed, pet_academy_allowed, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6)`, [
+			r,
+			true,
+			true,
+			true,
+			"system",
+			now
+		]);
+	}
+	for (const c of [
+		"early",
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	]) {
+		const ex = await sql.unsafe(`SELECT cohort FROM apw_cohort_permissions WHERE cohort = $1`, [c]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_cohort_permissions (cohort, section_allowed, adventure_world_allowed, pet_academy_allowed, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6)`, [
+			c,
+			true,
+			true,
+			true,
+			"system",
+			now
+		]);
+	}
+	permTablesReady = true;
+}
+async function getAdventureGlobalConfig() {
+	if (!isDbConfigured()) return DEFAULT_ADVENTURE_GLOBAL_CONFIG;
+	await ensureAdventurePermissionTables();
+	const r = (await getSql().unsafe(`SELECT * FROM apw_global_config WHERE id = $1`, ["default"]))?.[0];
+	if (!r) return DEFAULT_ADVENTURE_GLOBAL_CONFIG;
+	return {
+		id: r.id,
+		sectionEnabled: Boolean(r.section_enabled),
+		menuVisible: Boolean(r.menu_visible),
+		adventureWorldEnabled: Boolean(r.adventure_world_enabled),
+		petAcademyEnabled: Boolean(r.pet_academy_enabled),
+		adventureMaintenance: Boolean(r.adventure_maintenance),
+		petMaintenance: Boolean(r.pet_maintenance),
+		maintenanceMessage: String(r.maintenance_message || DEFAULT_ADVENTURE_GLOBAL_CONFIG.maintenanceMessage),
+		disabledBehavior: r.disabled_behavior || "hide",
+		allowIndividualGrantOverride: Boolean(r.allow_individual_grant_override),
+		availableFrom: r.available_from || null,
+		availableUntil: r.available_until || null,
+		aiCompanionEnabled: Boolean(r.ai_companion_enabled),
+		dailyMissionClaimCap: Number(r.daily_mission_claim_cap ?? 5),
+		updatedAt: String(r.updated_at || "")
+	};
+}
+async function listAdventureRolePermissions() {
+	const defaults = [
+		"student",
+		"parent",
+		"teacher",
+		"admin"
+	].map((role) => ({
+		role,
+		sectionAllowed: true,
+		adventureWorldAllowed: true,
+		petAcademyAllowed: true,
+		updatedAt: DEFAULT_ADVENTURE_GLOBAL_CONFIG.updatedAt
+	}));
+	if (!isDbConfigured()) return defaults;
+	await ensureAdventurePermissionTables();
+	const rows = await getSql().unsafe(`SELECT * FROM apw_role_permissions ORDER BY role ASC`);
+	if (!rows || rows.length === 0) return defaults;
+	return rows.map((r) => ({
+		role: r.role,
+		sectionAllowed: Boolean(r.section_allowed),
+		adventureWorldAllowed: Boolean(r.adventure_world_allowed),
+		petAcademyAllowed: Boolean(r.pet_academy_allowed),
+		updatedBy: r.updated_by || void 0,
+		updatedAt: String(r.updated_at || "")
+	}));
+}
+async function listAdventureCohortPermissions() {
+	const defaults = [
+		"early",
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	].map((cohort) => ({
+		cohort,
+		sectionAllowed: true,
+		adventureWorldAllowed: true,
+		petAcademyAllowed: true,
+		updatedAt: DEFAULT_ADVENTURE_GLOBAL_CONFIG.updatedAt
+	}));
+	if (!isDbConfigured()) return defaults;
+	await ensureAdventurePermissionTables();
+	const rows = await getSql().unsafe(`SELECT * FROM apw_cohort_permissions ORDER BY cohort ASC`);
+	if (!rows || rows.length === 0) return defaults;
+	return rows.map((r) => ({
+		cohort: r.cohort,
+		sectionAllowed: Boolean(r.section_allowed),
+		adventureWorldAllowed: Boolean(r.adventure_world_allowed),
+		petAcademyAllowed: Boolean(r.pet_academy_allowed),
+		updatedBy: r.updated_by || void 0,
+		updatedAt: String(r.updated_at || "")
+	}));
+}
+async function listAdventureUserOverrides() {
+	if (!isDbConfigured()) return [];
+	await ensureAdventurePermissionTables();
+	const sql = getSql();
+	const rows = await sql.unsafe(`SELECT * FROM apw_user_overrides ORDER BY updated_at DESC LIMIT 200`);
+	if (!rows || rows.length === 0) return [];
+	const uRows = await sql.unsafe(`SELECT id, name, email, role FROM users`);
+	const userMap = new Map((uRows || []).map((u) => [String(u.id), u]));
+	return rows.map((r) => {
+		const u = userMap.get(String(r.user_id));
+		return {
+			userId: r.user_id,
+			userName: u?.name || void 0,
+			userEmail: u?.email || void 0,
+			userRole: u?.role || void 0,
+			mode: r.mode || "default",
+			adventureWorldOverride: r.adventure_world_override || "inherit",
+			petAcademyOverride: r.pet_academy_override || "inherit",
+			reason: r.reason || void 0,
+			updatedBy: r.updated_by || void 0,
+			updatedAt: String(r.updated_at || "")
+		};
+	});
+}
+async function recordAdventureAudit(adminId, targetType, targetId, previousValue, newValue, reason) {
+	if (!isDbConfigured()) return;
+	await ensureAdventurePermissionTables();
+	await getSql().unsafe(`INSERT INTO apw_audit_logs (id, admin_id, target_type, target_id, previous_value, new_value, reason, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [
+		`apwaud_${crypto.randomBytes(6).toString("hex")}`,
+		adminId,
+		targetType,
+		targetId,
+		previousValue,
+		newValue,
+		reason || null,
+		(/* @__PURE__ */ new Date()).toISOString()
+	]);
+}
+async function listAdventureAuditLogs(limit = 60) {
+	if (!isDbConfigured()) return [];
+	await ensureAdventurePermissionTables();
+	return (await getSql().unsafe(`SELECT * FROM apw_audit_logs ORDER BY created_at DESC LIMIT ${Math.min(200, Math.max(10, limit))}`) || []).map((r) => ({
+		id: r.id,
+		adminId: r.admin_id,
+		targetType: r.target_type,
+		targetId: r.target_id,
+		previousValue: String(r.previous_value),
+		newValue: String(r.new_value),
+		reason: r.reason || void 0,
+		createdAt: String(r.created_at)
+	}));
+}
+async function evaluateUserAdventurePermissions(userId, experience) {
+	const globalConfig = await getAdventureGlobalConfig();
+	const [rolePerms, cohortPerms] = await Promise.all([listAdventureRolePermissions(), listAdventureCohortPermissions()]);
+	let accountActive = true;
+	let role = "student";
+	let cohort = "junior";
+	let userOverride = null;
+	if (isDbConfigured() && userId) {
+		await ensureAdventurePermissionTables();
+		const sql = getSql();
+		const uRows = await sql.unsafe(`SELECT status, role, date_of_birth FROM users WHERE id = $1`, [userId]);
+		if (uRows?.[0]) {
+			if (String(uRows[0].status || "active").toLowerCase() !== "active") accountActive = false;
+			role = String(uRows[0].role || "student").toLowerCase() || "student";
+			cohort = cohortFromDateOfBirth(uRows[0].date_of_birth);
+		}
+		const ovRows = await sql.unsafe(`SELECT * FROM apw_user_overrides WHERE user_id = $1`, [userId]);
+		if (ovRows?.[0]) {
+			const r = ovRows[0];
+			userOverride = {
+				userId: r.user_id,
+				mode: r.mode || "default",
+				adventureWorldOverride: r.adventure_world_override || "inherit",
+				petAcademyOverride: r.pet_academy_override || "inherit",
+				reason: r.reason || void 0,
+				updatedBy: r.updated_by || void 0,
+				updatedAt: String(r.updated_at || "")
+			};
+		}
+	}
+	const decision = resolveAdventurePermissionDecision({
+		accountActive,
+		role,
+		cohort,
+		globalConfig,
+		rolePerm: rolePerms.find((p) => p.role === role) || null,
+		cohortPerm: cohortPerms.find((p) => p.cohort === cohort) || null,
+		userOverride
+	});
+	if (experience === "adventure_world" && !decision.adventureWorldAllowed) return {
+		...decision,
+		sectionAllowed: false
+	};
+	if (experience === "pet_academy" && !decision.petAcademyAllowed) return {
+		...decision,
+		sectionAllowed: false
+	};
+	return decision;
+}
+async function updateAdventureGlobalConfig(adminId, patch, reason) {
+	const prev = await getAdventureGlobalConfig();
+	const next = {
+		...prev,
+		sectionEnabled: patch.sectionEnabled !== void 0 ? Boolean(patch.sectionEnabled) : prev.sectionEnabled,
+		menuVisible: patch.menuVisible !== void 0 ? Boolean(patch.menuVisible) : prev.menuVisible,
+		adventureWorldEnabled: patch.adventureWorldEnabled !== void 0 ? Boolean(patch.adventureWorldEnabled) : prev.adventureWorldEnabled,
+		petAcademyEnabled: patch.petAcademyEnabled !== void 0 ? Boolean(patch.petAcademyEnabled) : prev.petAcademyEnabled,
+		adventureMaintenance: patch.adventureMaintenance !== void 0 ? Boolean(patch.adventureMaintenance) : prev.adventureMaintenance,
+		petMaintenance: patch.petMaintenance !== void 0 ? Boolean(patch.petMaintenance) : prev.petMaintenance,
+		maintenanceMessage: patch.maintenanceMessage !== void 0 ? String(patch.maintenanceMessage) : prev.maintenanceMessage,
+		disabledBehavior: patch.disabledBehavior || prev.disabledBehavior,
+		allowIndividualGrantOverride: patch.allowIndividualGrantOverride !== void 0 ? Boolean(patch.allowIndividualGrantOverride) : prev.allowIndividualGrantOverride,
+		availableFrom: patch.availableFrom !== void 0 ? patch.availableFrom : prev.availableFrom,
+		availableUntil: patch.availableUntil !== void 0 ? patch.availableUntil : prev.availableUntil,
+		aiCompanionEnabled: patch.aiCompanionEnabled !== void 0 ? Boolean(patch.aiCompanionEnabled) : prev.aiCompanionEnabled,
+		dailyMissionClaimCap: Math.max(1, Math.min(20, Number(patch.dailyMissionClaimCap ?? prev.dailyMissionClaimCap))),
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) {
+		await ensureAdventurePermissionTables();
+		await getSql().unsafe(`UPDATE apw_global_config
+       SET section_enabled=$1, menu_visible=$2, adventure_world_enabled=$3, pet_academy_enabled=$4,
+           adventure_maintenance=$5, pet_maintenance=$6, maintenance_message=$7, disabled_behavior=$8,
+           allow_individual_grant_override=$9, available_from=$10, available_until=$11,
+           ai_companion_enabled=$12, daily_mission_claim_cap=$13, updated_at=$14
+       WHERE id=$15`, [
+			next.sectionEnabled,
+			next.menuVisible,
+			next.adventureWorldEnabled,
+			next.petAcademyEnabled,
+			next.adventureMaintenance,
+			next.petMaintenance,
+			next.maintenanceMessage,
+			next.disabledBehavior,
+			next.allowIndividualGrantOverride,
+			next.availableFrom || null,
+			next.availableUntil || null,
+			next.aiCompanionEnabled,
+			next.dailyMissionClaimCap,
+			next.updatedAt,
+			"default"
+		]);
+		await recordAdventureAudit(adminId, "global", "adventure_pet_world", JSON.stringify(prev), JSON.stringify(next), reason);
+	}
+	return next;
+}
+async function updateAdventureRolePermission(adminId, role, patch, reason) {
+	await ensureAdventurePermissionTables();
+	const prev = (await listAdventureRolePermissions()).find((r) => r.role === role);
+	const next = {
+		role,
+		sectionAllowed: patch.sectionAllowed !== void 0 ? Boolean(patch.sectionAllowed) : prev?.sectionAllowed ?? true,
+		adventureWorldAllowed: patch.adventureWorldAllowed !== void 0 ? Boolean(patch.adventureWorldAllowed) : prev?.adventureWorldAllowed ?? true,
+		petAcademyAllowed: patch.petAcademyAllowed !== void 0 ? Boolean(patch.petAcademyAllowed) : prev?.petAcademyAllowed ?? true,
+		updatedBy: adminId,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) {
+		await getSql().unsafe(`UPDATE apw_role_permissions
+       SET section_allowed=$1, adventure_world_allowed=$2, pet_academy_allowed=$3, updated_by=$4, updated_at=$5
+       WHERE role=$6`, [
+			next.sectionAllowed,
+			next.adventureWorldAllowed,
+			next.petAcademyAllowed,
+			adminId,
+			next.updatedAt,
+			role
+		]);
+		await recordAdventureAudit(adminId, "role", role, JSON.stringify(prev), JSON.stringify(next), reason);
+	}
+	return listAdventureRolePermissions();
+}
+async function updateAdventureCohortPermission(adminId, cohort, patch, reason) {
+	await ensureAdventurePermissionTables();
+	const prev = (await listAdventureCohortPermissions()).find((c) => c.cohort === cohort);
+	const next = {
+		cohort,
+		sectionAllowed: patch.sectionAllowed !== void 0 ? Boolean(patch.sectionAllowed) : prev?.sectionAllowed ?? true,
+		adventureWorldAllowed: patch.adventureWorldAllowed !== void 0 ? Boolean(patch.adventureWorldAllowed) : prev?.adventureWorldAllowed ?? true,
+		petAcademyAllowed: patch.petAcademyAllowed !== void 0 ? Boolean(patch.petAcademyAllowed) : prev?.petAcademyAllowed ?? true,
+		updatedBy: adminId,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) {
+		await getSql().unsafe(`UPDATE apw_cohort_permissions
+       SET section_allowed=$1, adventure_world_allowed=$2, pet_academy_allowed=$3, updated_by=$4, updated_at=$5
+       WHERE cohort=$6`, [
+			next.sectionAllowed,
+			next.adventureWorldAllowed,
+			next.petAcademyAllowed,
+			adminId,
+			next.updatedAt,
+			cohort
+		]);
+		await recordAdventureAudit(adminId, "cohort", cohort, JSON.stringify(prev), JSON.stringify(next), reason);
+	}
+	return listAdventureCohortPermissions();
+}
+async function upsertAdventureUserOverride(adminId, input) {
+	await ensureAdventurePermissionTables();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const next = {
+		userId: input.userId,
+		mode: input.mode || "default",
+		adventureWorldOverride: input.adventureWorldOverride || "inherit",
+		petAcademyOverride: input.petAcademyOverride || "inherit",
+		reason: input.reason,
+		updatedBy: adminId,
+		updatedAt: now
+	};
+	if (isDbConfigured()) {
+		const sql = getSql();
+		const ex = await sql.unsafe(`SELECT * FROM apw_user_overrides WHERE user_id = $1`, [input.userId]);
+		if (input.mode === "default" && next.adventureWorldOverride === "inherit" && next.petAcademyOverride === "inherit") await sql.unsafe(`DELETE FROM apw_user_overrides WHERE user_id = $1`, [input.userId]);
+		else if (ex && ex.length > 0) await sql.unsafe(`UPDATE apw_user_overrides SET mode=$1, adventure_world_override=$2, pet_academy_override=$3, reason=$4, updated_by=$5, updated_at=$6 WHERE user_id=$7`, [
+			next.mode,
+			next.adventureWorldOverride,
+			next.petAcademyOverride,
+			next.reason || null,
+			adminId,
+			now,
+			input.userId
+		]);
+		else await sql.unsafe(`INSERT INTO apw_user_overrides (user_id, mode, adventure_world_override, pet_academy_override, reason, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
+			next.userId,
+			next.mode,
+			next.adventureWorldOverride,
+			next.petAcademyOverride,
+			next.reason || null,
+			adminId,
+			now
+		]);
+		await recordAdventureAudit(adminId, "user", input.userId, ex?.[0]?.mode || "default", `${next.mode} (adv:${next.adventureWorldOverride}, pet:${next.petAcademyOverride})`, input.reason);
+	}
+	return next;
+}
+// src/data/adventurePetCatalogueData.ts
+var ALL_COHORTS = [
+	"early",
+	"junior",
+	"academy",
+	"pro",
+	"senior"
+];
+var SEED_ADVENTURE_ENVIRONMENTS = [
+	{
+		id: "apw_env_garden",
+		code: "GARDEN_WORLD",
+		name: "Garden World",
+		description: "A sunlit botanical meadow where learners grow trees, flowers, and reading cottages.",
+		themeGradient: "from-emerald-400 via-teal-300 to-sky-200",
+		groundColor: "#bbf7d0",
+		icon: "🌻",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 0,
+		requiredLearningCount: 0,
+		isActive: true,
+		displayOrder: 1
+	},
+	{
+		id: "apw_env_fairytale",
+		code: "FAIRY_TALE_ISLAND",
+		name: "Fairy Tale Island",
+		description: "A whimsical storybook island with enchanted bridges and rainbow gardens.",
+		themeGradient: "from-pink-300 via-purple-200 to-sky-200",
+		groundColor: "#f5d0fe",
+		icon: "🏰",
+		ageCohorts: ["early", "junior"],
+		unlockCostCoins: 40,
+		requiredLearningCount: 2,
+		isActive: true,
+		displayOrder: 2
+	},
+	{
+		id: "apw_env_forest",
+		code: "ANIMAL_FOREST",
+		name: "Animal Forest",
+		description: "A lively woodland sanctuary filled with friendly wildlife and treehouses.",
+		themeGradient: "from-green-500 via-emerald-300 to-lime-200",
+		groundColor: "#d9f99d",
+		icon: "🌲",
+		ageCohorts: [
+			"early",
+			"junior",
+			"senior"
+		],
+		unlockCostCoins: 50,
+		requiredLearningCount: 3,
+		isActive: true,
+		displayOrder: 3
+	},
+	{
+		id: "apw_env_ocean",
+		code: "OCEAN_WORLD",
+		name: "Ocean World",
+		description: "A sparkling coastal reef with coral gardens and marine research stations.",
+		themeGradient: "from-cyan-500 via-sky-300 to-blue-200",
+		groundColor: "#bae6fd",
+		icon: "🌊",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 60,
+		requiredLearningCount: 4,
+		isActive: true,
+		displayOrder: 4
+	},
+	{
+		id: "apw_env_science",
+		code: "SCIENCE_CITY",
+		name: "Science City",
+		description: "A futuristic STEM campus with solar laboratories and discovery hubs.",
+		themeGradient: "from-indigo-500 via-blue-400 to-cyan-200",
+		groundColor: "#dbeafe",
+		icon: "🔬",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		unlockCostCoins: 80,
+		requiredLearningCount: 5,
+		isActive: true,
+		displayOrder: 5
+	},
+	{
+		id: "apw_env_space",
+		code: "SPACE_STATION",
+		name: "Space Station",
+		description: "An orbital observatory among the stars powered by renewable fusion energy.",
+		themeGradient: "from-slate-900 via-indigo-900 to-violet-800",
+		groundColor: "#312e81",
+		icon: "🚀",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		unlockCostCoins: 120,
+		requiredLearningCount: 8,
+		isActive: true,
+		displayOrder: 6
+	},
+	{
+		id: "apw_env_engineering",
+		code: "ENGINEERING_TOWN",
+		name: "Engineering Town",
+		description: "Design smart bridges, wind turbines, and sustainable urban infrastructure.",
+		themeGradient: "from-amber-400 via-orange-300 to-yellow-200",
+		groundColor: "#fef3c7",
+		icon: "⚙️",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		unlockCostCoins: 90,
+		requiredLearningCount: 6,
+		isActive: true,
+		displayOrder: 7
+	},
+	{
+		id: "apw_env_knowledge",
+		code: "KNOWLEDGE_CITY",
+		name: "Knowledge City",
+		description: "A serene academic citadel of grand libraries, lecture halls, and gardens.",
+		themeGradient: "from-violet-500 via-indigo-300 to-slate-200",
+		groundColor: "#e0e7ff",
+		icon: "🏛️",
+		ageCohorts: [
+			"academy",
+			"pro",
+			"senior"
+		],
+		unlockCostCoins: 100,
+		requiredLearningCount: 7,
+		isActive: true,
+		displayOrder: 8
+	},
+	{
+		id: "apw_env_historical",
+		code: "HISTORICAL_WORLD",
+		name: "Historical World",
+		description: "Restore classic heritage arches, amphitheatres, and ancient libraries.",
+		themeGradient: "from-amber-600 via-amber-300 to-orange-100",
+		groundColor: "#fde68a",
+		icon: "🏺",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		unlockCostCoins: 85,
+		requiredLearningCount: 5,
+		isActive: true,
+		displayOrder: 9
+	},
+	{
+		id: "apw_env_nature",
+		code: "NATURE_RESERVE",
+		name: "Nature Reserve",
+		description: "A peaceful eco-sanctuary with tranquil ponds, botanical greenhouses, and trails.",
+		themeGradient: "from-teal-500 via-emerald-300 to-green-100",
+		groundColor: "#a7f3d0",
+		icon: "🌿",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 70,
+		requiredLearningCount: 4,
+		isActive: true,
+		displayOrder: 10
+	}
+];
+var SEED_ADVENTURE_OBJECTS = [
+	{
+		id: "apw_obj_cottage",
+		code: "COZY_COTTAGE",
+		name: "Cozy Cottage",
+		description: "Warm timber home for your island.",
+		category: "building",
+		icon: "🏡",
+		cost: {
+			wood: 15,
+			stone: 10
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_obj_tree",
+		code: "OAK_TREE",
+		name: "Blooming Oak Tree",
+		description: "Adds shade and fresh oxygen.",
+		category: "nature",
+		icon: "🌳",
+		cost: {
+			seeds: 5,
+			water: 5
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_obj_flowers",
+		code: "FLOWER_BED",
+		name: "Rainbow Flower Bed",
+		description: "Colourful garden patch.",
+		category: "nature",
+		icon: "🌷",
+		cost: {
+			seeds: 8,
+			water: 4
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_obj_bridge",
+		code: "WOODEN_BRIDGE",
+		name: "Arch Bridge",
+		description: "Connects pathways across streams.",
+		category: "infrastructure",
+		icon: "🌉",
+		cost: {
+			wood: 20,
+			stone: 15
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_obj_pond",
+		code: "KOI_POND",
+		name: "Tranquil Pond",
+		description: "Peaceful water feature with lilies.",
+		category: "decoration",
+		icon: "⛲",
+		cost: {
+			stone: 12,
+			water: 15
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_obj_greenhouse",
+		code: "GREENHOUSE",
+		name: "Botanical Greenhouse",
+		description: "Cultivates rare plants year-round.",
+		category: "nature",
+		icon: "🪴",
+		cost: {
+			wood: 15,
+			seeds: 15,
+			water: 10
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 2,
+		isActive: true
+	},
+	{
+		id: "apw_obj_library",
+		code: "LIBRARY_HALL",
+		name: "Grand Library Hall",
+		description: "A quiet palace of books and wisdom.",
+		category: "building",
+		icon: "🏛️",
+		cost: {
+			stone: 25,
+			wood: 20,
+			coins: 20
+		},
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 3,
+		isActive: true
+	},
+	{
+		id: "apw_obj_solar",
+		code: "SOLAR_LAB",
+		name: "Solar Science Lab",
+		description: "Clean-energy research facility.",
+		category: "science",
+		icon: "🔬",
+		cost: {
+			stone: 20,
+			energy: 15,
+			coins: 25
+		},
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredLearningCount: 3,
+		isActive: true
+	},
+	{
+		id: "apw_obj_turbine",
+		code: "WIND_TURBINE",
+		name: "Wind Energy Turbine",
+		description: "Generates clean renewable energy.",
+		category: "infrastructure",
+		icon: "🌀",
+		cost: {
+			stone: 15,
+			energy: 10,
+			coins: 15
+		},
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredLearningCount: 2,
+		isActive: true
+	},
+	{
+		id: "apw_obj_observatory",
+		code: "OBSERVATORY",
+		name: "Star Observatory Dome",
+		description: "Explore planets and constellations.",
+		category: "science",
+		icon: "🔭",
+		cost: {
+			stone: 30,
+			energy: 20,
+			coins: 35
+		},
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredLearningCount: 5,
+		isActive: true
+	}
+];
+var SEED_PET_CATALOGUE = [
+	{
+		id: "apw_pet_cat",
+		code: "PET_CAT",
+		name: "Whiskers Cat",
+		species: "Cat",
+		icon: "🐱",
+		description: "Curious feline companion who loves reading time.",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 0,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_pet_dog",
+		code: "PET_DOG",
+		name: "Sunny Puppy",
+		species: "Dog",
+		icon: "🐶",
+		description: "Loyal friend who cheers you on during quizzes.",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 0,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_pet_rabbit",
+		code: "PET_RABBIT",
+		name: "Clover Rabbit",
+		species: "Rabbit",
+		icon: "🐰",
+		description: "Gentle bunny who adores garden quests.",
+		ageCohorts: [
+			"early",
+			"junior",
+			"senior"
+		],
+		unlockCostCoins: 20,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_pet_panda",
+		code: "PET_PANDA",
+		name: "Bamboo Panda",
+		species: "Panda",
+		icon: "🐼",
+		description: "Calm scholar panda who thrives on daily streaks.",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 30,
+		requiredLearningCount: 2,
+		isActive: true
+	},
+	{
+		id: "apw_pet_fox",
+		code: "PET_FOX",
+		name: "Clever Fox",
+		species: "Fox",
+		icon: "🦊",
+		description: "Sharp problem-solver who excels at math & logic.",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		unlockCostCoins: 40,
+		requiredLearningCount: 3,
+		isActive: true
+	},
+	{
+		id: "apw_pet_dino",
+		code: "PET_DINO",
+		name: "Sparky Dino",
+		species: "Dinosaur",
+		icon: "🦕",
+		description: "Friendly prehistoric buddy for young explorers.",
+		ageCohorts: ["early", "junior"],
+		unlockCostCoins: 35,
+		requiredLearningCount: 2,
+		isActive: true
+	},
+	{
+		id: "apw_pet_bird",
+		code: "PET_BIRD",
+		name: "Melody Owl",
+		species: "Bird",
+		icon: "🦉",
+		description: "Wise feathered friend who guides vocabulary study.",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 35,
+		requiredLearningCount: 2,
+		isActive: true
+	},
+	{
+		id: "apw_pet_turtle",
+		code: "PET_TURTLE",
+		name: "Pebble Turtle",
+		species: "Turtle",
+		icon: "🐢",
+		description: "Steady companion celebrating consistent progress.",
+		ageCohorts: ALL_COHORTS,
+		unlockCostCoins: 25,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_pet_phoenix",
+		code: "PET_PHOENIX",
+		name: "Aurora Phoenix",
+		species: "Fantasy",
+		icon: "🦚",
+		description: "Radiant mythical companion unlocked by milestones.",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		unlockCostCoins: 75,
+		requiredLearningCount: 6,
+		isActive: true
+	},
+	{
+		id: "apw_pet_robot",
+		code: "PET_ROBOT",
+		name: "Byte Companion",
+		species: "Robot",
+		icon: "🤖",
+		description: "Smart STEM companion for coding and science quests.",
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		unlockCostCoins: 60,
+		requiredLearningCount: 4,
+		isActive: true
+	}
+];
+var SEED_PET_ACCESSORIES = [
+	{
+		id: "apw_acc_glasses",
+		code: "SCHOLAR_GLASSES",
+		name: "Scholar Glasses",
+		category: "accessory",
+		icon: "👓",
+		costCoins: 15,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_acc_cap",
+		code: "GRAD_CAP",
+		name: "Graduation Cap",
+		category: "accessory",
+		icon: "🎓",
+		costCoins: 30,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 2,
+		isActive: true
+	},
+	{
+		id: "apw_acc_collar",
+		code: "STAR_COLLAR",
+		name: "Starlight Collar",
+		category: "accessory",
+		icon: "⭐",
+		costCoins: 20,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_acc_ball",
+		code: "MATH_BALL",
+		name: "Puzzle Play Ball",
+		category: "toy",
+		icon: "⚽",
+		costCoins: 15,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 0,
+		isActive: true
+	},
+	{
+		id: "apw_acc_book",
+		code: "STORY_BOOK",
+		name: "Reading Cushion",
+		category: "toy",
+		icon: "📚",
+		costCoins: 25,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_acc_bed",
+		code: "COZY_BED",
+		name: "Cloud Pet Bed",
+		category: "habitat",
+		icon: "🛏️",
+		costCoins: 25,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 1,
+		isActive: true
+	},
+	{
+		id: "apw_acc_pod",
+		code: "SPACE_POD",
+		name: "Orbital Pet Pod",
+		category: "habitat",
+		icon: "🛸",
+		costCoins: 50,
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		requiredLearningCount: 4,
+		isActive: true
+	},
+	{
+		id: "apw_acc_berries",
+		code: "BERRY_BOWL",
+		name: "Organic Berry Bowl",
+		category: "food",
+		icon: "🫐",
+		costCoins: 10,
+		ageCohorts: ALL_COHORTS,
+		requiredLearningCount: 0,
+		isActive: true
+	}
+];
+var SEED_ADVENTURE_MISSIONS = [
+	{
+		id: "apw_mis_starter",
+		code: "DAILY_LEARNING_STARTER",
+		title: "Daily Learning Starter",
+		description: "Complete at least 1 EduBridge quiz, game, or practice activity today to earn building supplies.",
+		missionType: "daily",
+		subject: "Any Subject",
+		requiredActivities: 1,
+		rewardResources: {
+			wood: 20,
+			stone: 15,
+			seeds: 10,
+			water: 10,
+			coins: 25
+		},
+		rewardXp: 20,
+		ageCohorts: ALL_COHORTS,
+		isActive: true
+	},
+	{
+		id: "apw_mis_math",
+		code: "MATH_BUILDER_QUEST",
+		title: "Math Builder Challenge",
+		description: "Complete 2 learning sessions to unlock sturdy wood & stone for cottages and bridges.",
+		missionType: "subject",
+		subject: "Mathematics",
+		requiredActivities: 2,
+		rewardResources: {
+			wood: 30,
+			stone: 25,
+			coins: 30
+		},
+		rewardXp: 30,
+		ageCohorts: ALL_COHORTS,
+		isActive: true
+	},
+	{
+		id: "apw_mis_reading",
+		code: "READING_GARDEN_QUEST",
+		title: "Reading Garden Quest",
+		description: "Complete 3 reading, language, or game activities to earn rare garden seeds and fresh water.",
+		missionType: "subject",
+		subject: "Reading & Language",
+		requiredActivities: 3,
+		rewardResources: {
+			seeds: 25,
+			water: 25,
+			coins: 35
+		},
+		rewardXp: 35,
+		ageCohorts: ALL_COHORTS,
+		isActive: true
+	},
+	{
+		id: "apw_mis_science",
+		code: "SCIENCE_ENERGY_LAB",
+		title: "STEM Energy Discovery",
+		description: "Complete 5 total educational activities to harvest clean Energy for Labs & Observatories.",
+		missionType: "milestone",
+		subject: "Science & STEM",
+		requiredActivities: 5,
+		rewardResources: {
+			energy: 30,
+			stone: 20,
+			coins: 50
+		},
+		rewardXp: 50,
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		isActive: true
+	},
+	{
+		id: "apw_mis_weekly",
+		code: "WEEKLY_EXPLORER",
+		title: "Weekly World Explorer",
+		description: "Complete 8 learning activities to earn a Grand Builder resource chest.",
+		missionType: "weekly",
+		subject: "All Subjects",
+		requiredActivities: 8,
+		rewardResources: {
+			wood: 40,
+			stone: 40,
+			seeds: 20,
+			water: 20,
+			energy: 25,
+			coins: 80
+		},
+		rewardXp: 75,
+		ageCohorts: ALL_COHORTS,
+		isActive: true
+	}
+];
+// server/adventurePetService.ts
+/**
+* EduBridge Adventure & Pet World – Core Backend Service
+*
+* Implements:
+* - Adventure World (2.5D Environments, Building/Decoration Placement, Learning-Verified Resource Economy)
+* - AI Pet Academy (Pet Adoption, Naming, Positive Care/Training, Accessories & Habitats)
+* - Configurable Learning Missions verified against actual EduBridge activity & game session records
+* - Idempotent Resource Ledger (UNIQUE tx_key, zero negative balances, zero duplicate reward claims)
+* - Parent/Teacher Authorized Oversight & Admin Catalogue/Analytics Management
+*/
+var apwReady = false;
+var STARTER_BALANCES = {
+	wood: 30,
+	stone: 20,
+	seeds: 15,
+	water: 15,
+	energy: 10,
+	coins: 50
+};
+function safeJson(raw, fallback) {
+	if (raw == null) return fallback;
+	if (typeof raw === "object") return raw;
+	try {
+		return JSON.parse(String(raw));
+	} catch {
+		return fallback;
+	}
+}
+async function ensureAdventurePetTables() {
+	if (apwReady || !isDbConfigured()) return;
+	await ensureAdventurePermissionTables();
+	const sql = getSql();
+	if (isMysql()) {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_environments (
+        id VARCHAR(96) PRIMARY KEY,
+        code VARCHAR(64) NOT NULL UNIQUE,
+        name VARCHAR(128) NOT NULL,
+        description TEXT NOT NULL,
+        theme_gradient VARCHAR(128) NOT NULL,
+        ground_color VARCHAR(32) NOT NULL,
+        icon VARCHAR(32) NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        unlock_cost_coins INT NOT NULL DEFAULT 0,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        display_order INT NOT NULL DEFAULT 1
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_objects (
+        id VARCHAR(96) PRIMARY KEY,
+        code VARCHAR(64) NOT NULL UNIQUE,
+        name VARCHAR(128) NOT NULL,
+        description TEXT NOT NULL,
+        category VARCHAR(32) NOT NULL,
+        icon VARCHAR(32) NOT NULL,
+        cost_json TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active TINYINT(1) NOT NULL DEFAULT 1
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_student_worlds (
+        user_id VARCHAR(96) PRIMARY KEY,
+        active_environment_code VARCHAR(64) NOT NULL DEFAULT 'GARDEN_WORLD',
+        unlocked_environments_json TEXT NOT NULL,
+        placed_objects_json LONGTEXT NOT NULL,
+        balances_json TEXT NOT NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_resource_ledger (
+        id VARCHAR(96) PRIMARY KEY,
+        tx_key VARCHAR(160) NOT NULL UNIQUE,
+        user_id VARCHAR(96) NOT NULL,
+        direction VARCHAR(16) NOT NULL,
+        resource_type VARCHAR(24) NOT NULL,
+        amount INT NOT NULL,
+        balance_after INT NOT NULL,
+        source VARCHAR(128) NOT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_apw_ledger_user (user_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_pet_catalogue (
+        id VARCHAR(96) PRIMARY KEY,
+        code VARCHAR(64) NOT NULL UNIQUE,
+        name VARCHAR(128) NOT NULL,
+        species VARCHAR(64) NOT NULL,
+        icon VARCHAR(32) NOT NULL,
+        description TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        unlock_cost_coins INT NOT NULL DEFAULT 0,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active TINYINT(1) NOT NULL DEFAULT 1
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_pet_accessories (
+        id VARCHAR(96) PRIMARY KEY,
+        code VARCHAR(64) NOT NULL UNIQUE,
+        name VARCHAR(128) NOT NULL,
+        category VARCHAR(32) NOT NULL,
+        icon VARCHAR(32) NOT NULL,
+        cost_coins INT NOT NULL DEFAULT 15,
+        age_cohorts_json TEXT NOT NULL,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active TINYINT(1) NOT NULL DEFAULT 1
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_student_pets (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        pet_code VARCHAR(64) NOT NULL,
+        nickname VARCHAR(96) NOT NULL,
+        level INT NOT NULL DEFAULT 1,
+        xp INT NOT NULL DEFAULT 0,
+        happiness INT NOT NULL DEFAULT 85,
+        energy INT NOT NULL DEFAULT 85,
+        cleanliness INT NOT NULL DEFAULT 90,
+        equipped_accessories_json TEXT NOT NULL,
+        habitat_code VARCHAR(64) NOT NULL DEFAULT 'GARDEN_WORLD',
+        last_cared_at VARCHAR(40) NOT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_apw_pets_user (user_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_missions (
+        id VARCHAR(96) PRIMARY KEY,
+        code VARCHAR(64) NOT NULL UNIQUE,
+        title VARCHAR(160) NOT NULL,
+        description TEXT NOT NULL,
+        mission_type VARCHAR(24) NOT NULL,
+        subject VARCHAR(64) NOT NULL,
+        required_activities INT NOT NULL DEFAULT 1,
+        reward_resources_json TEXT NOT NULL,
+        reward_xp INT NOT NULL DEFAULT 20,
+        age_cohorts_json TEXT NOT NULL,
+        is_active TINYINT(1) NOT NULL DEFAULT 1
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_mission_claims (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        mission_code VARCHAR(64) NOT NULL,
+        period_key VARCHAR(32) NOT NULL,
+        verified_learning_count INT NOT NULL DEFAULT 0,
+        claimed_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uq_apw_mission_claim (user_id, mission_code, period_key),
+        INDEX idx_apw_mc_user (user_id, claimed_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_environments (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        theme_gradient TEXT NOT NULL,
+        ground_color TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        unlock_cost_coins INT NOT NULL DEFAULT 0,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        display_order INT NOT NULL DEFAULT 1
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_objects (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        category TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        cost_json TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_student_worlds (
+        user_id TEXT PRIMARY KEY,
+        active_environment_code TEXT NOT NULL DEFAULT 'GARDEN_WORLD',
+        unlocked_environments_json TEXT NOT NULL,
+        placed_objects_json TEXT NOT NULL,
+        balances_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_resource_ledger (
+        id TEXT PRIMARY KEY,
+        tx_key TEXT NOT NULL UNIQUE,
+        user_id TEXT NOT NULL,
+        direction TEXT NOT NULL,
+        resource_type TEXT NOT NULL,
+        amount INT NOT NULL,
+        balance_after INT NOT NULL,
+        source TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_pet_catalogue (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        species TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        description TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        unlock_cost_coins INT NOT NULL DEFAULT 0,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_pet_accessories (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        cost_coins INT NOT NULL DEFAULT 15,
+        age_cohorts_json TEXT NOT NULL,
+        required_learning_count INT NOT NULL DEFAULT 0,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_student_pets (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        pet_code TEXT NOT NULL,
+        nickname TEXT NOT NULL,
+        level INT NOT NULL DEFAULT 1,
+        xp INT NOT NULL DEFAULT 0,
+        happiness INT NOT NULL DEFAULT 85,
+        energy INT NOT NULL DEFAULT 85,
+        cleanliness INT NOT NULL DEFAULT 90,
+        equipped_accessories_json TEXT NOT NULL,
+        habitat_code TEXT NOT NULL DEFAULT 'GARDEN_WORLD',
+        last_cared_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_missions (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        mission_type TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        required_activities INT NOT NULL DEFAULT 1,
+        reward_resources_json TEXT NOT NULL,
+        reward_xp INT NOT NULL DEFAULT 20,
+        age_cohorts_json TEXT NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_mission_claims (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        mission_code TEXT NOT NULL,
+        period_key TEXT NOT NULL,
+        verified_learning_count INT NOT NULL DEFAULT 0,
+        claimed_at TEXT NOT NULL,
+        UNIQUE (user_id, mission_code, period_key)
+      )
+    `);
+	}
+	for (const e of SEED_ADVENTURE_ENVIRONMENTS) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_environments WHERE code = $1`, [e.code]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_environments (id, code, name, description, theme_gradient, ground_color, icon, age_cohorts_json, unlock_cost_coins, required_learning_count, is_active, display_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [
+			e.id,
+			e.code,
+			e.name,
+			e.description,
+			e.themeGradient,
+			e.groundColor,
+			e.icon,
+			JSON.stringify(e.ageCohorts),
+			e.unlockCostCoins,
+			e.requiredLearningCount,
+			e.isActive,
+			e.displayOrder
+		]);
+	}
+	for (const o of SEED_ADVENTURE_OBJECTS) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_objects WHERE code = $1`, [o.code]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_objects (id, code, name, description, category, icon, cost_json, age_cohorts_json, required_learning_count, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [
+			o.id,
+			o.code,
+			o.name,
+			o.description,
+			o.category,
+			o.icon,
+			JSON.stringify(o.cost),
+			JSON.stringify(o.ageCohorts),
+			o.requiredLearningCount,
+			o.isActive
+		]);
+	}
+	for (const p of SEED_PET_CATALOGUE) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_pet_catalogue WHERE code = $1`, [p.code]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_pet_catalogue (id, code, name, species, icon, description, age_cohorts_json, unlock_cost_coins, required_learning_count, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [
+			p.id,
+			p.code,
+			p.name,
+			p.species,
+			p.icon,
+			p.description,
+			JSON.stringify(p.ageCohorts),
+			p.unlockCostCoins,
+			p.requiredLearningCount,
+			p.isActive
+		]);
+	}
+	for (const a of SEED_PET_ACCESSORIES) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_pet_accessories WHERE code = $1`, [a.code]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_pet_accessories (id, code, name, category, icon, cost_coins, age_cohorts_json, required_learning_count, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
+			a.id,
+			a.code,
+			a.name,
+			a.category,
+			a.icon,
+			a.costCoins,
+			JSON.stringify(a.ageCohorts),
+			a.requiredLearningCount,
+			a.isActive
+		]);
+	}
+	for (const m of SEED_ADVENTURE_MISSIONS) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_missions WHERE code = $1`, [m.code]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_missions (id, code, title, description, mission_type, subject, required_activities, reward_resources_json, reward_xp, age_cohorts_json, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [
+			m.id,
+			m.code,
+			m.title,
+			m.description,
+			m.missionType,
+			m.subject,
+			m.requiredActivities,
+			JSON.stringify(m.rewardResources),
+			m.rewardXp,
+			JSON.stringify(m.ageCohorts),
+			m.isActive
+		]);
+	}
+	apwReady = true;
+}
+/**
+* Counts actual verified educational activities completed by this student across EduBridge
+* (Play & Learn sessions + central learning activities). Cannot be forged by client.
+*/
+async function getVerifiedLearningCount(userId) {
+	if (!isDbConfigured() || !userId) return 0;
+	const sql = getSql();
+	let total = 0;
+	try {
+		const r1 = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_game_sessions WHERE user_id = $1`, [userId]);
+		total += Number(r1?.[0]?.cnt ?? 0);
+	} catch {}
+	try {
+		const r2 = await sql.unsafe(`SELECT COUNT(*) AS cnt FROM activities WHERE user_id = $1`, [userId]);
+		total += Number(r2?.[0]?.cnt ?? 0);
+	} catch {}
+	return total;
+}
+async function getOrCreateStudentWorld(userId) {
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (!isDbConfigured()) return {
+		userId,
+		activeEnvironmentCode: "GARDEN_WORLD",
+		unlockedEnvironments: ["GARDEN_WORLD"],
+		placedObjects: [],
+		balances: { ...STARTER_BALANCES },
+		updatedAt: now
+	};
+	await ensureAdventurePetTables();
+	const sql = getSql();
+	const rows = await sql.unsafe(`SELECT * FROM apw_student_worlds WHERE user_id = $1`, [userId]);
+	if (rows && rows.length > 0) {
+		const r = rows[0];
+		return {
+			userId: r.user_id,
+			activeEnvironmentCode: r.active_environment_code || "GARDEN_WORLD",
+			unlockedEnvironments: safeJson(r.unlocked_environments_json, ["GARDEN_WORLD"]),
+			placedObjects: safeJson(r.placed_objects_json, []),
+			balances: {
+				...STARTER_BALANCES,
+				...safeJson(r.balances_json, STARTER_BALANCES)
+			},
+			updatedAt: String(r.updated_at)
+		};
+	}
+	const initial = {
+		userId,
+		activeEnvironmentCode: "GARDEN_WORLD",
+		unlockedEnvironments: ["GARDEN_WORLD"],
+		placedObjects: [{
+			uid: `obj_init_tree`,
+			objectCode: "OAK_TREE",
+			x: 1,
+			y: 1,
+			placedAt: now
+		}],
+		balances: { ...STARTER_BALANCES },
+		updatedAt: now
+	};
+	await sql.unsafe(`INSERT INTO apw_student_worlds (user_id, active_environment_code, unlocked_environments_json, placed_objects_json, balances_json, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6)`, [
+		userId,
+		initial.activeEnvironmentCode,
+		JSON.stringify(initial.unlockedEnvironments),
+		JSON.stringify(initial.placedObjects),
+		JSON.stringify(initial.balances),
+		now
+	]);
+	return initial;
+}
+/**
+* Pure, testable resource balance applicator preventing negative balances.
+*/
+function applyResourceDelta(current, delta, direction) {
+	const next = { ...current };
+	for (const [k, rawAmt] of Object.entries(delta)) {
+		const resKey = k;
+		const amt = Math.max(0, Math.floor(Number(rawAmt || 0)));
+		if (amt === 0) continue;
+		if (direction === "debit") {
+			if ((next[resKey] ?? 0) < amt) return {
+				ok: false,
+				next: current,
+				error: `Insufficient ${resKey}: need ${amt}, have ${next[resKey] ?? 0}. Complete learning missions to earn more!`
+			};
+			next[resKey] = (next[resKey] ?? 0) - amt;
+		} else next[resKey] = (next[resKey] ?? 0) + amt;
+	}
+	return {
+		ok: true,
+		next
+	};
+}
+async function recordLedgerEntries(userId, baseTxKey, direction, delta, balancesAfter, source) {
+	if (!isDbConfigured()) return;
+	const sql = getSql();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	for (const [k, rawAmt] of Object.entries(delta)) {
+		const amt = Math.max(0, Math.floor(Number(rawAmt || 0)));
+		if (amt <= 0) continue;
+		const txKey = `${baseTxKey}:${k}`;
+		await sql.unsafe(`INSERT INTO apw_resource_ledger (id, tx_key, user_id, direction, resource_type, amount, balance_after, source, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
+			`apwtx_${crypto.randomBytes(6).toString("hex")}`,
+			txKey,
+			userId,
+			direction,
+			k,
+			amt,
+			balancesAfter[k] ?? 0,
+			source,
+			now
+		]);
+	}
+}
+async function listAdventureCatalogues(cohort, includeInactive = false) {
+	if (!isDbConfigured()) return {
+		environments: SEED_ADVENTURE_ENVIRONMENTS,
+		objects: SEED_ADVENTURE_OBJECTS,
+		pets: SEED_PET_CATALOGUE,
+		accessories: SEED_PET_ACCESSORIES,
+		missions: SEED_ADVENTURE_MISSIONS
+	};
+	await ensureAdventurePetTables();
+	const sql = getSql();
+	const [eRows, oRows, pRows, aRows, mRows] = await Promise.all([
+		sql.unsafe(`SELECT * FROM apw_environments ORDER BY display_order ASC`),
+		sql.unsafe(`SELECT * FROM apw_objects ORDER BY name ASC`),
+		sql.unsafe(`SELECT * FROM apw_pet_catalogue ORDER BY unlock_cost_coins ASC`),
+		sql.unsafe(`SELECT * FROM apw_pet_accessories ORDER BY cost_coins ASC`),
+		sql.unsafe(`SELECT * FROM apw_missions ORDER BY required_activities ASC`)
+	]);
+	const filterList = (arr) => arr.filter((item) => (includeInactive || item.isActive) && (!cohort || item.ageCohorts.includes(cohort)));
+	return {
+		environments: filterList((eRows || []).map((r) => ({
+			id: r.id,
+			code: r.code,
+			name: r.name,
+			description: r.description,
+			themeGradient: r.theme_gradient,
+			groundColor: r.ground_color,
+			icon: r.icon,
+			ageCohorts: safeJson(r.age_cohorts_json, ["early", "junior"]),
+			unlockCostCoins: Number(r.unlock_cost_coins ?? 0),
+			requiredLearningCount: Number(r.required_learning_count ?? 0),
+			isActive: Boolean(r.is_active),
+			displayOrder: Number(r.display_order ?? 1)
+		}))),
+		objects: filterList((oRows || []).map((r) => ({
+			id: r.id,
+			code: r.code,
+			name: r.name,
+			description: r.description,
+			category: r.category,
+			icon: r.icon,
+			cost: safeJson(r.cost_json, {}),
+			ageCohorts: safeJson(r.age_cohorts_json, ["early", "junior"]),
+			requiredLearningCount: Number(r.required_learning_count ?? 0),
+			isActive: Boolean(r.is_active)
+		}))),
+		pets: filterList((pRows || []).map((r) => ({
+			id: r.id,
+			code: r.code,
+			name: r.name,
+			species: r.species,
+			icon: r.icon,
+			description: r.description,
+			ageCohorts: safeJson(r.age_cohorts_json, ["early", "junior"]),
+			unlockCostCoins: Number(r.unlock_cost_coins ?? 0),
+			requiredLearningCount: Number(r.required_learning_count ?? 0),
+			isActive: Boolean(r.is_active)
+		}))),
+		accessories: filterList((aRows || []).map((r) => ({
+			id: r.id,
+			code: r.code,
+			name: r.name,
+			category: r.category,
+			icon: r.icon,
+			costCoins: Number(r.cost_coins ?? 15),
+			ageCohorts: safeJson(r.age_cohorts_json, ["early", "junior"]),
+			requiredLearningCount: Number(r.required_learning_count ?? 0),
+			isActive: Boolean(r.is_active)
+		}))),
+		missions: filterList((mRows || []).map((r) => ({
+			id: r.id,
+			code: r.code,
+			title: r.title,
+			description: r.description,
+			missionType: r.mission_type,
+			subject: r.subject,
+			requiredActivities: Number(r.required_activities ?? 1),
+			rewardResources: safeJson(r.reward_resources_json, {}),
+			rewardXp: Number(r.reward_xp ?? 20),
+			ageCohorts: safeJson(r.age_cohorts_json, ["early", "junior"]),
+			isActive: Boolean(r.is_active)
+		})))
+	};
+}
+async function getStudentPets(userId) {
+	if (!isDbConfigured() || !userId) return [];
+	await ensureAdventurePetTables();
+	return (await getSql().unsafe(`SELECT * FROM apw_student_pets WHERE user_id = $1 ORDER BY created_at ASC`, [userId]) || []).map((r) => ({
+		id: r.id,
+		userId: r.user_id,
+		petCode: r.pet_code,
+		nickname: r.nickname,
+		level: Number(r.level ?? 1),
+		xp: Number(r.xp ?? 0),
+		happiness: Math.max(40, Math.min(100, Number(r.happiness ?? 85))),
+		energy: Math.max(30, Math.min(100, Number(r.energy ?? 85))),
+		cleanliness: Math.max(40, Math.min(100, Number(r.cleanliness ?? 90))),
+		equippedAccessories: safeJson(r.equipped_accessories_json, []),
+		habitatCode: r.habitat_code || "GARDEN_WORLD",
+		lastCaredAt: String(r.last_cared_at),
+		createdAt: String(r.created_at)
+	}));
+}
+async function getAdventurePetHubState(userId) {
+	const permission = await evaluateUserAdventurePermissions(userId);
+	if (!permission.sectionAllowed) return {
+		allowed: false,
+		permission
+	};
+	const cohortFilter = permission.role === "student" ? permission.cohort : void 0;
+	const [catalogues, world, pets, verifiedLearningCount, globalConfig] = await Promise.all([
+		listAdventureCatalogues(cohortFilter, false),
+		getOrCreateStudentWorld(userId),
+		getStudentPets(userId),
+		getVerifiedLearningCount(userId),
+		getAdventureGlobalConfig()
+	]);
+	let claimedMissionCodes = [];
+	let recentLedger = [];
+	if (isDbConfigured()) {
+		const sql = getSql();
+		const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+		claimedMissionCodes = (await sql.unsafe(`SELECT mission_code, period_key FROM apw_mission_claims WHERE user_id = $1`, [userId]) || []).filter((r) => r.period_key === today || r.period_key === "milestone" || r.period_key === today.slice(0, 7)).map((r) => String(r.mission_code));
+		recentLedger = (await sql.unsafe(`SELECT * FROM apw_resource_ledger WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`, [userId]) || []).map((r) => ({
+			id: r.id,
+			txKey: r.tx_key,
+			userId: r.user_id,
+			direction: r.direction,
+			resourceType: r.resource_type,
+			amount: Number(r.amount),
+			balanceAfter: Number(r.balance_after),
+			source: r.source,
+			createdAt: String(r.created_at)
+		}));
+	}
+	return {
+		allowed: true,
+		permission,
+		world,
+		studentPets: pets,
+		verifiedLearningCount,
+		claimedMissionCodes,
+		recentLedger,
+		aiCompanionEnabled: globalConfig.aiCompanionEnabled,
+		environments: catalogues.environments,
+		objects: catalogues.objects,
+		petCatalogue: catalogues.pets,
+		accessories: catalogues.accessories,
+		missions: catalogues.missions
+	};
+}
+async function unlockOrSelectEnvironment(userId, envCode) {
+	const perm = await evaluateUserAdventurePermissions(userId, "adventure_world");
+	if (!perm.adventureWorldAllowed) throw new Error(perm.reason);
+	const { environments } = await listAdventureCatalogues(perm.role === "student" ? perm.cohort : void 0);
+	const env = environments.find((e) => e.code === envCode);
+	if (!env) throw new Error("Environment is not available for your age group.");
+	const world = await getOrCreateStudentWorld(userId);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (world.unlockedEnvironments.includes(envCode)) world.activeEnvironmentCode = envCode;
+	else {
+		const learningCnt = await getVerifiedLearningCount(userId);
+		if (learningCnt < env.requiredLearningCount && perm.role === "student") throw new Error(`Complete ${env.requiredLearningCount} EduBridge learning activities to unlock ${env.name} (you have ${learningCnt}).`);
+		const res = applyResourceDelta(world.balances, { coins: env.unlockCostCoins }, "debit");
+		if (!res.ok) throw new Error(res.error);
+		world.balances = res.next;
+		world.unlockedEnvironments = [...world.unlockedEnvironments, envCode];
+		world.activeEnvironmentCode = envCode;
+		await recordLedgerEntries(userId, `env_${userId}_${envCode}_${Date.now()}`, "debit", { coins: env.unlockCostCoins }, world.balances, `Unlocked ${env.name}`);
+	}
+	world.updatedAt = now;
+	if (isDbConfigured()) await getSql().unsafe(`UPDATE apw_student_worlds SET active_environment_code=$1, unlocked_environments_json=$2, balances_json=$3, updated_at=$4 WHERE user_id=$5`, [
+		world.activeEnvironmentCode,
+		JSON.stringify(world.unlockedEnvironments),
+		JSON.stringify(world.balances),
+		now,
+		userId
+	]);
+	return world;
+}
+async function placeAdventureWorldObject(userId, objectCode, x, y) {
+	const perm = await evaluateUserAdventurePermissions(userId, "adventure_world");
+	if (!perm.adventureWorldAllowed) throw new Error(perm.reason);
+	const safeX = Math.max(0, Math.min(5, Math.floor(x)));
+	const safeY = Math.max(0, Math.min(3, Math.floor(y)));
+	const { objects } = await listAdventureCatalogues(perm.role === "student" ? perm.cohort : void 0);
+	const def = objects.find((o) => o.code === objectCode);
+	if (!def) throw new Error("Building/object is not available for your age group.");
+	const learningCnt = await getVerifiedLearningCount(userId);
+	if (learningCnt < def.requiredLearningCount && perm.role === "student") throw new Error(`Complete ${def.requiredLearningCount} learning activities to unlock ${def.name} (current: ${learningCnt}).`);
+	const world = await getOrCreateStudentWorld(userId);
+	const res = applyResourceDelta(world.balances, def.cost, "debit");
+	if (!res.ok) throw new Error(res.error);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const filtered = world.placedObjects.filter((p) => !(p.x === safeX && p.y === safeY));
+	filtered.push({
+		uid: `obj_${crypto.randomBytes(4).toString("hex")}`,
+		objectCode: def.code,
+		x: safeX,
+		y: safeY,
+		placedAt: now
+	});
+	world.balances = res.next;
+	world.placedObjects = filtered;
+	world.updatedAt = now;
+	await recordLedgerEntries(userId, `build_${userId}_${def.code}_${Date.now()}`, "debit", def.cost, world.balances, `Built ${def.name}`);
+	if (isDbConfigured()) await getSql().unsafe(`UPDATE apw_student_worlds SET placed_objects_json=$1, balances_json=$2, updated_at=$3 WHERE user_id=$4`, [
+		JSON.stringify(world.placedObjects),
+		JSON.stringify(world.balances),
+		now,
+		userId
+	]);
+	return world;
+}
+async function removeAdventureWorldObject(userId, uid) {
+	const perm = await evaluateUserAdventurePermissions(userId, "adventure_world");
+	if (!perm.adventureWorldAllowed) throw new Error(perm.reason);
+	const world = await getOrCreateStudentWorld(userId);
+	world.placedObjects = world.placedObjects.filter((p) => p.uid !== uid);
+	world.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+	if (isDbConfigured()) await getSql().unsafe(`UPDATE apw_student_worlds SET placed_objects_json=$1, updated_at=$2 WHERE user_id=$3`, [
+		JSON.stringify(world.placedObjects),
+		world.updatedAt,
+		userId
+	]);
+	return world;
+}
+async function adoptStudentPet(userId, petCode, nickname) {
+	const perm = await evaluateUserAdventurePermissions(userId, "pet_academy");
+	if (!perm.petAcademyAllowed) throw new Error(perm.reason);
+	const { pets } = await listAdventureCatalogues(perm.role === "student" ? perm.cohort : void 0);
+	const def = pets.find((p) => p.code === petCode);
+	if (!def) throw new Error("This pet is not available for your age group.");
+	const learningCnt = await getVerifiedLearningCount(userId);
+	if (learningCnt < def.requiredLearningCount && perm.role === "student") throw new Error(`Complete ${def.requiredLearningCount} EduBridge learning activities to adopt ${def.name} (you have ${learningCnt}).`);
+	const world = await getOrCreateStudentWorld(userId);
+	const res = applyResourceDelta(world.balances, { coins: def.unlockCostCoins }, "debit");
+	if (!res.ok) throw new Error(res.error);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	world.balances = res.next;
+	world.updatedAt = now;
+	const pet = {
+		id: `pet_${crypto.randomBytes(5).toString("hex")}`,
+		userId,
+		petCode: def.code,
+		nickname: (nickname || def.name).trim().slice(0, 40),
+		level: 1,
+		xp: 0,
+		happiness: 90,
+		energy: 90,
+		cleanliness: 95,
+		equippedAccessories: [],
+		habitatCode: world.activeEnvironmentCode,
+		lastCaredAt: now,
+		createdAt: now
+	};
+	if (def.unlockCostCoins > 0) await recordLedgerEntries(userId, `adopt_${userId}_${pet.id}`, "debit", { coins: def.unlockCostCoins }, world.balances, `Adopted ${pet.nickname}`);
+	if (isDbConfigured()) {
+		const sql = getSql();
+		await sql.unsafe(`UPDATE apw_student_worlds SET balances_json=$1, updated_at=$2 WHERE user_id=$3`, [
+			JSON.stringify(world.balances),
+			now,
+			userId
+		]);
+		await sql.unsafe(`INSERT INTO apw_student_pets (id, user_id, pet_code, nickname, level, xp, happiness, energy, cleanliness, equipped_accessories_json, habitat_code, last_cared_at, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [
+			pet.id,
+			userId,
+			pet.petCode,
+			pet.nickname,
+			pet.level,
+			pet.xp,
+			pet.happiness,
+			pet.energy,
+			pet.cleanliness,
+			JSON.stringify([]),
+			pet.habitatCode,
+			now,
+			now
+		]);
+	}
+	return {
+		pet,
+		world
+	};
+}
+async function performPetCareAction(userId, petId, action) {
+	const perm = await evaluateUserAdventurePermissions(userId, "pet_academy");
+	if (!perm.petAcademyAllowed) throw new Error(perm.reason);
+	const pet = (await getStudentPets(userId)).find((p) => p.id === petId);
+	if (!pet) throw new Error("Pet not found in your academy.");
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const deltas = {
+		feed: {
+			h: 8,
+			e: 12,
+			c: 0,
+			xp: 5,
+			note: `${pet.nickname} loved the healthy snack! Complete a quiz to unlock rare treats.`
+		},
+		play: {
+			h: 15,
+			e: -5,
+			c: -3,
+			xp: 8,
+			note: `${pet.nickname} had a joyful playtime! Ready for your next learning challenge?`
+		},
+		groom: {
+			h: 6,
+			e: 4,
+			c: 18,
+			xp: 5,
+			note: `${pet.nickname} is sparkling clean and proud!`
+		},
+		rest: {
+			h: 5,
+			e: 20,
+			c: 0,
+			xp: 4,
+			note: `${pet.nickname} took a cozy nap and feels refreshed!`
+		},
+		train: {
+			h: 10,
+			e: -6,
+			c: 0,
+			xp: 12,
+			note: `${pet.nickname} practiced new academy tricks with you!`
+		},
+		adventure: {
+			h: 12,
+			e: -8,
+			c: -4,
+			xp: 15,
+			note: `${pet.nickname} explored your Adventure World and discovered new inspiration!`
+		}
+	};
+	const d = deltas[action] || deltas.play;
+	pet.happiness = Math.max(40, Math.min(100, pet.happiness + d.h));
+	pet.energy = Math.max(30, Math.min(100, pet.energy + d.e));
+	pet.cleanliness = Math.max(40, Math.min(100, pet.cleanliness + d.c));
+	pet.xp += d.xp;
+	pet.level = Math.max(1, Math.floor(pet.xp / 50) + 1);
+	pet.lastCaredAt = now;
+	if (isDbConfigured()) await getSql().unsafe(`UPDATE apw_student_pets SET level=$1, xp=$2, happiness=$3, energy=$4, cleanliness=$5, last_cared_at=$6 WHERE id=$7 AND user_id=$8`, [
+		pet.level,
+		pet.xp,
+		pet.happiness,
+		pet.energy,
+		pet.cleanliness,
+		now,
+		pet.id,
+		userId
+	]);
+	return {
+		pet,
+		companionNote: d.note
+	};
+}
+async function equipPetAccessory(userId, petId, accessoryCode) {
+	const perm = await evaluateUserAdventurePermissions(userId, "pet_academy");
+	if (!perm.petAcademyAllowed) throw new Error(perm.reason);
+	const { accessories } = await listAdventureCatalogues(perm.role === "student" ? perm.cohort : void 0);
+	const acc = accessories.find((a) => a.code === accessoryCode);
+	if (!acc) throw new Error("Accessory not available for your age group.");
+	const pet = (await getStudentPets(userId)).find((p) => p.id === petId);
+	if (!pet) throw new Error("Pet not found.");
+	const world = await getOrCreateStudentWorld(userId);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (!pet.equippedAccessories.includes(accessoryCode)) {
+		if (await getVerifiedLearningCount(userId) < acc.requiredLearningCount && perm.role === "student") throw new Error(`Complete ${acc.requiredLearningCount} learning activities to unlock ${acc.name}.`);
+		const res = applyResourceDelta(world.balances, { coins: acc.costCoins }, "debit");
+		if (!res.ok) throw new Error(res.error);
+		world.balances = res.next;
+		pet.equippedAccessories = [...pet.equippedAccessories, accessoryCode];
+		await recordLedgerEntries(userId, `acc_${userId}_${pet.id}_${accessoryCode}_${Date.now()}`, "debit", { coins: acc.costCoins }, world.balances, `Unlocked ${acc.name}`);
+		if (isDbConfigured()) {
+			const sql = getSql();
+			await sql.unsafe(`UPDATE apw_student_worlds SET balances_json=$1, updated_at=$2 WHERE user_id=$3`, [
+				JSON.stringify(world.balances),
+				now,
+				userId
+			]);
+			await sql.unsafe(`UPDATE apw_student_pets SET equipped_accessories_json=$1 WHERE id=$2 AND user_id=$3`, [
+				JSON.stringify(pet.equippedAccessories),
+				pet.id,
+				userId
+			]);
+		}
+	}
+	return {
+		pet,
+		world
+	};
+}
+async function claimLearningMissionReward(userId, missionCode) {
+	const perm = await evaluateUserAdventurePermissions(userId);
+	if (!perm.sectionAllowed) throw new Error(perm.reason);
+	const { missions } = await listAdventureCatalogues(perm.role === "student" ? perm.cohort : void 0);
+	const mission = missions.find((m) => m.code === missionCode);
+	if (!mission) throw new Error("Mission not found or not eligible for your age group.");
+	const verifiedCount = await getVerifiedLearningCount(userId);
+	if (verifiedCount < mission.requiredActivities && perm.role === "student") throw new Error(`Complete at least ${mission.requiredActivities} verified EduBridge learning activities first (progress: ${verifiedCount}/${mission.requiredActivities}).`);
+	const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	const periodKey = mission.missionType === "daily" ? today : mission.missionType === "weekly" ? today.slice(0, 7) : "milestone";
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (isDbConfigured()) {
+		const sql = getSql();
+		const existing = await sql.unsafe(`SELECT id FROM apw_mission_claims WHERE user_id = $1 AND mission_code = $2 AND period_key = $3`, [
+			userId,
+			mission.code,
+			periodKey
+		]);
+		if (existing && existing.length > 0) throw new Error("You have already claimed this mission reward for the current period.");
+		await sql.unsafe(`INSERT INTO apw_mission_claims (id, user_id, mission_code, period_key, verified_learning_count, claimed_at)
+       VALUES ($1,$2,$3,$4,$5,$6)`, [
+			`apwmc_${crypto.randomBytes(6).toString("hex")}`,
+			userId,
+			mission.code,
+			periodKey,
+			verifiedCount,
+			now
+		]);
+	}
+	const world = await getOrCreateStudentWorld(userId);
+	world.balances = applyResourceDelta(world.balances, mission.rewardResources, "credit").next;
+	world.updatedAt = now;
+	await recordLedgerEntries(userId, `mission_${userId}_${mission.code}_${periodKey}`, "credit", mission.rewardResources, world.balances, `Mission: ${mission.title}`);
+	if (isDbConfigured()) {
+		const sql = getSql();
+		await sql.unsafe(`UPDATE apw_student_worlds SET balances_json=$1, updated_at=$2 WHERE user_id=$3`, [
+			JSON.stringify(world.balances),
+			now,
+			userId
+		]);
+		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [userId]);
+		if (uRows?.[0]) {
+			const stats = safeJson(uRows[0].profile_stats, {});
+			const nextXp = Number(stats.xp ?? 0) + mission.rewardXp;
+			await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify({
+				...stats,
+				xp: nextXp,
+				todayXp: Number(stats.todayXp ?? 0) + mission.rewardXp
+			}), userId]);
+		}
+	}
+	return {
+		world,
+		xpAwarded: mission.rewardXp,
+		message: `Mission "${mission.title}" claimed! Resources & +${mission.rewardXp} XP added.`
+	};
+}
+async function getAdventureAdminDashboard() {
+	const [globalConfig, rolePermissions, cohortPermissions, userOverrides, auditLogs, catalogues] = await Promise.all([
+		getAdventureGlobalConfig(),
+		listAdventureRolePermissions(),
+		listAdventureCohortPermissions(),
+		listAdventureUserOverrides(),
+		listAdventureAuditLogs(60),
+		listAdventureCatalogues(void 0, true)
+	]);
+	let worldsCount = 0;
+	let petsAdoptedCount = 0;
+	let missionClaimsCount = 0;
+	let ledgerTxCount = 0;
+	if (isDbConfigured()) {
+		await ensureAdventurePetTables();
+		const sql = getSql();
+		const [w, p, m, l] = await Promise.all([
+			sql.unsafe(`SELECT COUNT(*) AS cnt FROM apw_student_worlds`),
+			sql.unsafe(`SELECT COUNT(*) AS cnt FROM apw_student_pets`),
+			sql.unsafe(`SELECT COUNT(*) AS cnt FROM apw_mission_claims`),
+			sql.unsafe(`SELECT COUNT(*) AS cnt FROM apw_resource_ledger`)
+		]);
+		worldsCount = Number(w?.[0]?.cnt ?? 0);
+		petsAdoptedCount = Number(p?.[0]?.cnt ?? 0);
+		missionClaimsCount = Number(m?.[0]?.cnt ?? 0);
+		ledgerTxCount = Number(l?.[0]?.cnt ?? 0);
+	}
+	return {
+		globalConfig,
+		rolePermissions,
+		cohortPermissions,
+		userOverrides,
+		auditLogs,
+		catalogues,
+		metrics: {
+			worldsCount,
+			petsAdoptedCount,
+			missionClaimsCount,
+			ledgerTxCount
+		}
 	};
 }
 // server/app.ts
@@ -53651,6 +55994,307 @@ serverApp.post("/api/play-learn/teacher/challenges", authenticateToken, async (r
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to create teacher game challenge."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/permissions", authenticateToken, async (req, res) => {
+	try {
+		const decision = await evaluateUserAdventurePermissions(String(req.user?.id || ""));
+		res.json({
+			success: true,
+			permission: decision
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Permission evaluation failed."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/hub", authenticateToken, async (req, res) => {
+	try {
+		const state = await getAdventurePetHubState(String(req.user?.id || ""));
+		if (!state.allowed) {
+			res.status(403).json({
+				success: false,
+				error: state.permission.reason,
+				permission: state.permission
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			...state
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Adventure & Pet World."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/world/environment", authenticateToken, async (req, res) => {
+	try {
+		const world = await unlockOrSelectEnvironment(String(req.user?.id || ""), String(req.body?.envCode || ""));
+		res.json({
+			success: true,
+			world
+		});
+	} catch (err) {
+		res.status(403).json({
+			success: false,
+			error: err?.message || "Unable to unlock or select environment."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/world/place", authenticateToken, async (req, res) => {
+	try {
+		const world = await placeAdventureWorldObject(String(req.user?.id || ""), String(req.body?.objectCode || ""), Number(req.body?.x ?? 0), Number(req.body?.y ?? 0));
+		res.json({
+			success: true,
+			world
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Unable to build object."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/world/remove", authenticateToken, async (req, res) => {
+	try {
+		const world = await removeAdventureWorldObject(String(req.user?.id || ""), String(req.body?.uid || ""));
+		res.json({
+			success: true,
+			world
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Unable to remove object."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/pets/adopt", authenticateToken, async (req, res) => {
+	try {
+		const result = await adoptStudentPet(String(req.user?.id || ""), String(req.body?.petCode || ""), String(req.body?.nickname || ""));
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Unable to adopt pet."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/pets/care", authenticateToken, async (req, res) => {
+	try {
+		const result = await performPetCareAction(String(req.user?.id || ""), String(req.body?.petId || ""), req.body?.action || "play");
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Unable to perform pet care action."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/pets/accessory", authenticateToken, async (req, res) => {
+	try {
+		const result = await equipPetAccessory(String(req.user?.id || ""), String(req.body?.petId || ""), String(req.body?.accessoryCode || ""));
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Unable to equip accessory."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/missions/claim", authenticateToken, async (req, res) => {
+	try {
+		const result = await claimLearningMissionReward(String(req.user?.id || ""), String(req.body?.missionCode || ""));
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Mission claim rejected."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/oversight/:studentId", authenticateToken, async (req, res) => {
+	try {
+		const actorId = String(req.user?.id || "");
+		const studentId = String(req.params.studentId);
+		if (!await canActorManageChild(actorId, studentId)) {
+			res.status(403).json({
+				success: false,
+				error: "Not authorized to inspect this student’s Adventure & Pet World progress."
+			});
+			return;
+		}
+		const state = await getAdventurePetHubState(studentId);
+		if (!state.allowed) {
+			res.json({
+				success: true,
+				allowed: false,
+				permission: state.permission
+			});
+			return;
+		}
+		res.json({
+			success: true,
+			allowed: true,
+			verifiedLearningCount: state.verifiedLearningCount,
+			world: state.world,
+			pets: state.studentPets,
+			claimedMissionCodes: state.claimedMissionCodes
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Oversight query failed."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/admin/dashboard", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const data = await getAdventureAdminDashboard();
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Adventure & Pet Admin dashboard."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/config", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const config = await updateAdventureGlobalConfig(String(req.user.id), req.body || {}, req.body?.reason);
+		res.json({
+			success: true,
+			config
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update global config."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/permissions/role", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const rolePermissions = await updateAdventureRolePermission(String(req.user.id), req.body?.role, req.body || {}, req.body?.reason);
+		res.json({
+			success: true,
+			rolePermissions
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update role permission."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/permissions/cohort", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const cohortPermissions = await updateAdventureCohortPermission(String(req.user.id), req.body?.cohort, req.body || {}, req.body?.reason);
+		res.json({
+			success: true,
+			cohortPermissions
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update cohort permission."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/permissions/user", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const override = await upsertAdventureUserOverride(String(req.user.id), {
+			userId: String(req.body?.userId || ""),
+			mode: req.body?.mode || "default",
+			adventureWorldOverride: req.body?.adventureWorldOverride || "inherit",
+			petAcademyOverride: req.body?.petAcademyOverride || "inherit",
+			reason: req.body?.reason
+		});
+		res.json({
+			success: true,
+			override
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update user override."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/admin/preview-user/:userId", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const permission = await evaluateUserAdventurePermissions(String(req.params.userId));
+		res.json({
+			success: true,
+			permission
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Preview failed."
 		});
 	}
 });

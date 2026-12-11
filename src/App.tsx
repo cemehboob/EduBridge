@@ -47,6 +47,9 @@ import { CelebrationModal, CelebrationType } from './components/student/Celebrat
 import { AuthModal } from './components/auth/AuthModal';
 import { ELearningHub } from './components/elearning/ELearningHub';
 import { PlayLearnStudio } from './components/playLearn/PlayLearnStudio';
+const AdventurePetHub = React.lazy(() =>
+  import('./components/adventurePet/AdventurePetHub').then((m) => ({ default: m.AdventurePetHub }))
+);
 import { ProfileSetupModal } from './components/auth/ProfileSetupModal';
 import { FeedbackModal } from './components/feedback/FeedbackModal';
 import { BridgieAssistantWidget, AssistantNavTarget } from './components/assistant/BridgieAssistantWidget';
@@ -244,6 +247,8 @@ export default function App() {
   const [isELearningView, setIsELearningView] = useState<boolean>(false);
   const [isPlayAndLearnView, setIsPlayAndLearnView] = useState<boolean>(false);
   const [playAndLearnVisible, setPlayAndLearnVisible] = useState<boolean>(true);
+  const [isAdventurePetView, setIsAdventurePetView] = useState<boolean>(false);
+  const [adventurePetVisible, setAdventurePetVisible] = useState<boolean>(false);
   const [hasUnsavedCvChanges, setHasUnsavedCvChanges] = useState<boolean>(false);
 
   useEffect(() => {
@@ -262,6 +267,18 @@ export default function App() {
         if (d && d.success && d.access) {
           setPlayAndLearnVisible(Boolean(d.access.visibleInMenu && d.access.allowed));
           if (!d.access.allowed) setIsPlayAndLearnView(false);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/adventure-pet/permissions', { headers, cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d && d.success && d.permission) {
+          setAdventurePetVisible(Boolean(d.permission.menuVisible));
+          if (!d.permission.sectionAllowed && !d.permission.maintenanceMode) {
+            setIsAdventurePetView(false);
+          }
         }
       })
       .catch(() => {});
@@ -1474,6 +1491,7 @@ export default function App() {
           if (isUserAdmin || newRole === currentUser?.role || (isGuardian && newRole === 'student')) {
             setIsELearningView(false);
             setIsPlayAndLearnView(false);
+            setIsAdventurePetView(false);
             setActiveRole(newRole);
           }
         }}
@@ -1481,6 +1499,7 @@ export default function App() {
         onOpenELearning={() => {
           if (!isELearningView && !confirmLeaveUnsavedCv()) return;
           setIsPlayAndLearnView(false);
+          setIsAdventurePetView(false);
           setIsELearningView(true);
         }}
         isPlayAndLearnActive={isPlayAndLearnView}
@@ -1488,14 +1507,24 @@ export default function App() {
         onOpenPlayAndLearn={() => {
           if (!isPlayAndLearnView && !confirmLeaveUnsavedCv()) return;
           setIsELearningView(false);
+          setIsAdventurePetView(false);
           setIsPlayAndLearnView(true);
+        }}
+        isAdventurePetActive={isAdventurePetView}
+        adventurePetVisible={adventurePetVisible}
+        onOpenAdventurePet={() => {
+          if (!isAdventurePetView && !confirmLeaveUnsavedCv()) return;
+          setIsELearningView(false);
+          setIsPlayAndLearnView(false);
+          setIsAdventurePetView(true);
         }}
         studentPortalLocked={studentPortalLock.portalLocked}
         onOpenStudentPortal={() => {
           if (!studentPortalLock.portalLocked) {
-            if ((isELearningView || isPlayAndLearnView || activeRole !== 'student') && !confirmLeaveUnsavedCv()) return;
+            if ((isELearningView || isPlayAndLearnView || isAdventurePetView || activeRole !== 'student') && !confirmLeaveUnsavedCv()) return;
             setIsELearningView(false);
             setIsPlayAndLearnView(false);
+            setIsAdventurePetView(false);
             setActiveRole('student');
           }
         }}
@@ -1558,7 +1587,19 @@ export default function App() {
           />
         ) : (
           <div className="py-4 sm:py-6">
-            {isPlayAndLearnView ? (
+            {isAdventurePetView ? (
+              <main className="w-full px-3 sm:px-4 lg:px-6">
+                <React.Suspense
+                  fallback={
+                    <div className="p-10 bg-white rounded-3xl border border-slate-200 text-center font-bold text-slate-600">
+                      Loading Adventure &amp; Pet World...
+                    </div>
+                  }
+                >
+                  <AdventurePetHub userId={currentUser.id} userName={currentUser.name} />
+                </React.Suspense>
+              </main>
+            ) : isPlayAndLearnView ? (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <PlayLearnStudio
                   userId={currentUser.id}
@@ -1655,13 +1696,13 @@ export default function App() {
               />
             )}
 
-            {!isELearningView && !isPlayAndLearnView && effectiveRole === 'parent' && (
+            {!isELearningView && !isPlayAndLearnView && !isAdventurePetView && effectiveRole === 'parent' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <ParentPortal progress={childProgress} currentUser={currentUser} onOpenELearning={() => setIsELearningView(true)} />
               </main>
             )}
 
-            {!isELearningView && !isPlayAndLearnView && effectiveRole === 'teacher' && (
+            {!isELearningView && !isPlayAndLearnView && !isAdventurePetView && effectiveRole === 'teacher' && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <TeacherPortal
                   assignments={assignments}
@@ -1674,7 +1715,7 @@ export default function App() {
               </main>
             )}
 
-            {!isELearningView && !isPlayAndLearnView && effectiveRole === 'admin' && isUserAdmin && (
+            {!isELearningView && !isPlayAndLearnView && !isAdventurePetView && effectiveRole === 'admin' && isUserAdmin && (
               <main className="w-full px-3 sm:px-4 lg:px-6">
                 <AdminPortal
                   models={ollamaModels}

@@ -29,7 +29,8 @@ import {
   ChevronRight,
   ChevronLeft,
   Sparkles,
-  Gamepad2
+  Gamepad2,
+  Compass
 } from 'lucide-react';
 import { UserProfile, UserRole, UserAccount, FontScale } from '../types';
 import { sound } from '../utils/audio';
@@ -64,6 +65,9 @@ interface HeaderProps {
   isPlayAndLearnActive?: boolean;
   playAndLearnVisible?: boolean;
   onOpenPlayAndLearn?: () => void;
+  isAdventurePetActive?: boolean;
+  adventurePetVisible?: boolean;
+  onOpenAdventurePet?: () => void;
   studentPortalLocked?: boolean;
   onOpenStudentPortal?: () => void;
 }
@@ -98,6 +102,9 @@ export const Header: React.FC<HeaderProps> = ({
   isPlayAndLearnActive,
   playAndLearnVisible = true,
   onOpenPlayAndLearn,
+  isAdventurePetActive,
+  adventurePetVisible = false,
+  onOpenAdventurePet,
   studentPortalLocked = false,
   onOpenStudentPortal
 }) => {
@@ -181,7 +188,7 @@ export const Header: React.FC<HeaderProps> = ({
           label: r.label,
           shortLabel: r.label,
           icon: r.icon,
-          isActive: !isELearningActive && activeRole === r.role,
+          isActive: !isELearningActive && !isPlayAndLearnActive && !isAdventurePetActive && activeRole === r.role,
           tooltip: `Switch to ${r.label}`,
           onClick: () => {
             sound.playClick();
@@ -267,6 +274,21 @@ export const Header: React.FC<HeaderProps> = ({
         onClick: () => {
           sound.playClick();
           onOpenPlayAndLearn();
+        }
+      });
+    }
+
+    if (onOpenAdventurePet && adventurePetVisible) {
+      portalItems.push({
+        key: 'adventure_pet_world',
+        label: 'Adventure & Pet World',
+        shortLabel: 'Adventure & Pet World',
+        icon: <Compass className="w-4 h-4" />,
+        isActive: Boolean(isAdventurePetActive),
+        tooltip: 'Open Adventure World & AI Pet Academy',
+        onClick: () => {
+          sound.playClick();
+          onOpenAdventurePet();
         }
       });
     }
