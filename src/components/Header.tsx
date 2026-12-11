@@ -280,26 +280,24 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
       <div className="w-full px-3 sm:px-5 lg:px-7">
         <div className="flex items-center justify-between h-16 gap-3">
-          {/* Left: Dock Toggle + Logo & Tagline (Single Clean Line, Proper Spacing, Zero Clipping) */}
+          {/* Left: Dock Toggle + Logo & Tagline */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {currentUser && portalItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  updateDockMode(dockMode === 'hidden' ? 'pinned_icons' : 'hidden');
-                }}
-                className={`hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-all cursor-pointer ${
-                  dockMode !== 'hidden'
-                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-                title={dockMode === 'hidden' ? 'Show & Stick Left Interface Bar' : 'Hide Left Interface Bar'}
-                aria-label="Toggle Left Portal Navigation Bar"
-              >
-                <PanelLeft className="w-4 h-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                updateDockMode(dockMode === 'hidden' ? 'pinned_icons' : 'hidden');
+              }}
+              className={`hidden md:inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-all cursor-pointer ${
+                dockMode !== 'hidden'
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+              title={dockMode === 'hidden' ? 'Show & Stick Left Tools Bar' : 'Hide Left Tools Bar'}
+              aria-label="Toggle Left Tools Bar"
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
 
             {/* Logo & Tagline - Linked to Homepage (stops any ongoing test/practice/quiz) */}
             <button
@@ -341,123 +339,37 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* Gamification Stats, Tools & User Menu (Clean Single Line with Proper Spacing) */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Gamification metrics - shown primarily in student view when logged in */}
-            {currentUser && activeRole === 'student' && (
-              <>
-                {/* Streak */}
-                <button
-                  onClick={() => {
-                    sound.playClick();
-                    if (onCelebrateStreak) onCelebrateStreak();
-                  }}
-                  className="flex items-center gap-1.5 text-amber-600 font-bold text-sm bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-200/80 transition-all active:scale-95 cursor-pointer"
-                  title={`${profile.currentStreak} day streak! Click to celebrate with fireworks.`}
-                >
-                  <Flame className="w-4 h-4 fill-amber-500 text-amber-500 animate-pulse" />
-                  <span>{profile.currentStreak}</span>
-                </button>
-
-                {/* XP */}
-                <div
-                  className="flex items-center gap-1.5 text-indigo-600 font-bold text-sm bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200/60"
-                  title={`${profile.xp} total XP accumulated`}
-                >
-                  <Zap className="w-4 h-4 fill-indigo-500 text-indigo-500" />
-                  <span>{profile.xp}</span>
-                </div>
-
-                {/* Hearts */}
-                <div
-                  className="hidden xl:flex items-center gap-1 text-rose-600 font-bold text-sm bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/60"
-                  title={`${profile.hearts} of ${profile.maxHearts} hearts available`}
-                >
-                  <Heart className="w-4 h-4 fill-rose-500 text-rose-500" />
-                  <span>{profile.hearts}/{profile.maxHearts}</span>
-                </div>
-              </>
-            )}
-
-            {/* Sound Toggle */}
-            <button
-              onClick={onToggleSound}
-              className="p-1.5 text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors"
-              title={soundEnabled ? 'Sound FX Enabled' : 'Sound FX Muted'}
+          {/* Center: Top Bar Portal Navigation (Moved from Left Vertical Portal Bar) */}
+          {currentUser && portalItems.length > 0 && (
+            <nav
+              aria-label="Portal Navigation"
+              className="hidden md:flex items-center gap-1.5 overflow-x-auto py-1"
             >
-              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
+              {portalItems.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={item.locked}
+                  onClick={item.onClick}
+                  title={item.tooltip}
+                  aria-label={item.label}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                    item.locked
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200 cursor-not-allowed'
+                      : item.isActive
+                        ? 'bg-indigo-600 text-white shadow-sm cursor-pointer'
+                        : 'bg-slate-50 text-slate-700 border border-slate-200 hover:text-indigo-700 hover:bg-indigo-50 hover:border-indigo-200 cursor-pointer'
+                  }`}
+                >
+                  <span className="shrink-0">{item.icon}</span>
+                  <span>{item.shortLabel}</span>
+                </button>
+              ))}
+            </nav>
+          )}
 
-            {/* Dynamic Font Scaler (Accessibility First: A / A+ / A++) */}
-            <div className="flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200" title="Dynamic Font Scaler (Accessibility First)">
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  onFontScaleChange('standard');
-                }}
-                className={`px-2 py-1 rounded-lg text-[11px] font-black transition-all ${
-                  fontScale === 'standard' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="Standard Text Size (A)"
-              >
-                A
-              </button>
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  onFontScaleChange('large');
-                }}
-                className={`px-2 py-1 rounded-lg text-xs font-black transition-all ${
-                  fontScale === 'large' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="Large Text Size (A+)"
-              >
-                A+
-              </button>
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  onFontScaleChange('xlarge');
-                }}
-                className={`px-2 py-1 rounded-lg text-sm font-black transition-all ${
-                  fontScale === 'xlarge' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
-                }`}
-                title="Senior & Low-Vision Extra Large (A++)"
-              >
-                A++
-              </button>
-            </div>
-
-            {/* Curated Resource Vault Button (Only for Signed-In Users) */}
-            {currentUser && (
-              <button
-                onClick={() => {
-                  sound.playClick();
-                  onOpenResourceVault();
-                }}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-all cursor-pointer"
-                title="Open Universal Resource Vault (Printable Study Guides & Reference Sheets)"
-              >
-                <BookOpen className="w-4 h-4 text-emerald-600" />
-                <span className="hidden xl:inline">Resource Vault</span>
-              </button>
-            )}
-
-            {/* Offline Status Pill - Strictly Scoped to Administrator Level Only */}
-            {isAdmin && (
-              <button
-                onClick={onOpenSyncModal}
-                className={`hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                  isOnline
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                    : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
-                }`}
-                title="Admin Offline Storage, Backup & Multi-Machine Sync Console"
-              >
-                {isOnline ? <Wifi className="w-3.5 h-3.5 text-emerald-600" /> : <WifiOff className="w-3.5 h-3.5 text-amber-600" />}
-                <span className="hidden md:inline">{isOnline ? 'Offline-Ready' : 'Offline Mode'}</span>
-              </button>
-            )}
+          {/* Right: User Guide, Feedback, Full Mode & User Account Menu */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
 
             {/* User Guide Button (Windows Style) */}
             <button
@@ -729,112 +641,202 @@ export const Header: React.FC<HeaderProps> = ({
       )}
     </header>
 
-    {/* Desktop Left-Side Pinnable / Collapsible Icon-Backed Portal Rail with Tooltips */}
-    {currentUser && portalItems.length > 0 && (
-      <div
-        className="hidden md:block fixed left-0 top-20 z-30"
-        onMouseEnter={() => {
-          if (dockMode === 'hidden') setDockHoverOpen(true);
-        }}
-        onMouseLeave={() => {
-          if (dockMode === 'hidden') setDockHoverOpen(false);
-        }}
-      >
-        {/* Subtle Peek Handle when Hidden */}
-        {!isDockVisible && (
+    {/* Desktop Left-Side Pinnable / Collapsible Vertical Utility & Gamification Bar (Moved from Top Bar) */}
+    <div
+      className="hidden md:block fixed left-0 top-20 z-30"
+      onMouseEnter={() => {
+        if (dockMode === 'hidden') setDockHoverOpen(true);
+      }}
+      onMouseLeave={() => {
+        if (dockMode === 'hidden') setDockHoverOpen(false);
+      }}
+    >
+      {/* Subtle Peek Handle when Hidden */}
+      {!isDockVisible && (
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            updateDockMode('pinned_icons');
+          }}
+          title="Show & Stick Left Tools Bar"
+          aria-label="Show Left Tools Bar"
+          className="flex items-center justify-center w-6 h-12 rounded-r-xl bg-white/95 border border-l-0 border-indigo-200 shadow-md text-indigo-600 hover:bg-indigo-600 hover:text-white transition-all cursor-pointer"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      )}
+
+      {/* Active Left Vertical Tools & Stats Rail */}
+      {isDockVisible && (
+        <aside
+          aria-label="Tools and Status Bar"
+          className={`ml-2 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5 flex flex-col gap-1.5 transition-all duration-200 ${
+            isDockExpanded ? 'w-44' : 'w-14'
+          }`}
+        >
+          {/* Rail Header: Expand/Collapse + Stick/Hide Controls */}
+          <div className={`flex items-center ${isDockExpanded ? 'justify-between px-1.5' : 'flex-col gap-1'} pb-1.5 mb-0.5 border-b border-slate-100`}>
+            {isDockExpanded && (
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Tools</span>
+            )}
+            <div className={`flex items-center ${isDockExpanded ? 'gap-1' : 'flex-col gap-1'}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  updateDockMode(isDockExpanded ? 'pinned_icons' : 'pinned_expanded');
+                }}
+                title={isDockExpanded ? 'Compact to Icon Rail' : 'Expand Tool Labels'}
+                className="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+              >
+                {isDockExpanded ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  updateDockMode(dockMode === 'hidden' ? 'pinned_icons' : 'hidden');
+                  setDockHoverOpen(false);
+                }}
+                title={dockMode === 'hidden' ? 'Stick / Pin Left Bar' : 'Unpin & Hide Left Bar'}
+                className={`p-1 rounded-lg transition cursor-pointer ${
+                  dockMode !== 'hidden'
+                    ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100'
+                    : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                {dockMode !== 'hidden' ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Gamification metrics (Streak, XP, Hearts) */}
+          {currentUser && activeRole === 'student' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  if (onCelebrateStreak) onCelebrateStreak();
+                }}
+                className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5' : 'flex-col justify-center py-1'} text-amber-600 font-bold text-xs bg-amber-50 hover:bg-amber-100 rounded-xl border border-amber-200/80 transition-all cursor-pointer`}
+                title={`${profile.currentStreak} day streak! Click to celebrate with fireworks.`}
+              >
+                <Flame className="w-4 h-4 fill-amber-500 text-amber-500 animate-pulse shrink-0" />
+                <span>{isDockExpanded ? `${profile.currentStreak} Streak` : profile.currentStreak}</span>
+              </button>
+
+              <div
+                className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5 py-1.5' : 'flex-col justify-center py-1'} text-indigo-600 font-bold text-xs bg-indigo-50 rounded-xl border border-indigo-200/60`}
+                title={`${profile.xp} total XP accumulated`}
+              >
+                <Zap className="w-4 h-4 fill-indigo-500 text-indigo-500 shrink-0" />
+                <span className="truncate">{isDockExpanded ? `${profile.xp} XP` : profile.xp}</span>
+              </div>
+
+              <div
+                className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5 py-1.5' : 'flex-col justify-center py-1'} text-rose-600 font-bold text-xs bg-rose-50 rounded-xl border border-rose-200/60`}
+                title={`${profile.hearts} of ${profile.maxHearts} hearts available`}
+              >
+                <Heart className="w-4 h-4 fill-rose-500 text-rose-500 shrink-0" />
+                <span>{profile.hearts}/{profile.maxHearts}</span>
+              </div>
+            </>
+          )}
+
+          {/* Sound Toggle */}
           <button
             type="button"
-            onClick={() => {
-              sound.playClick();
-              updateDockMode('pinned_icons');
-            }}
-            title="Show & Stick Left Portal Bar"
-            aria-label="Show Left Portal Bar"
-            className="flex items-center justify-center w-6 h-12 rounded-r-xl bg-white/95 border border-l-0 border-indigo-200 shadow-md text-indigo-600 hover:bg-indigo-600 hover:text-white transition-all cursor-pointer"
+            onClick={onToggleSound}
+            className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5' : 'justify-center'} h-9 text-slate-600 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-xs font-bold`}
+            title={soundEnabled ? 'Sound FX Enabled' : 'Sound FX Muted'}
           >
-            <ChevronRight className="w-4 h-4" />
+            {soundEnabled ? <Volume2 className="w-4 h-4 shrink-0" /> : <VolumeX className="w-4 h-4 shrink-0" />}
+            {isDockExpanded && <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>}
           </button>
-        )}
 
-        {/* Active Left Portal Rail */}
-        {isDockVisible && (
-          <aside
-            aria-label="Portal Navigation"
-            className={`ml-2 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5 flex flex-col gap-1 transition-all duration-200 ${
-              isDockExpanded ? 'w-44' : 'w-12'
-            }`}
+          {/* Dynamic Font Scaler (A / A+ / A++) */}
+          <div
+            className={`w-full flex ${isDockExpanded ? 'flex-row justify-between' : 'flex-col'} items-center gap-0.5 rounded-xl bg-slate-100 p-0.5 border border-slate-200`}
+            title="Dynamic Font Scaler (Accessibility First)"
           >
-            {/* Rail Header: Expand/Collapse + Stick/Hide Controls */}
-            <div className={`flex items-center ${isDockExpanded ? 'justify-between px-1.5' : 'flex-col gap-1'} pb-1.5 mb-0.5 border-b border-slate-100`}>
-              {isDockExpanded && (
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Portals</span>
-              )}
-              <div className={`flex items-center ${isDockExpanded ? 'gap-1' : 'flex-col gap-1'}`}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    updateDockMode(isDockExpanded ? 'pinned_icons' : 'pinned_expanded');
-                  }}
-                  title={isDockExpanded ? 'Compact to Icon Rail' : 'Expand Portal Labels'}
-                  className="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
-                >
-                  {isDockExpanded ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    updateDockMode(dockMode === 'hidden' ? 'pinned_icons' : 'hidden');
-                    setDockHoverOpen(false);
-                  }}
-                  title={dockMode === 'hidden' ? 'Stick / Pin Left Bar' : 'Unpin & Hide Left Bar'}
-                  className={`p-1 rounded-lg transition cursor-pointer ${
-                    dockMode !== 'hidden'
-                      ? 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100'
-                      : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {dockMode !== 'hidden' ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onFontScaleChange('standard');
+              }}
+              className={`w-full px-1.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                fontScale === 'standard' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+              }`}
+              title="Standard Text Size (A)"
+            >
+              A
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onFontScaleChange('large');
+              }}
+              className={`w-full px-1.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                fontScale === 'large' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+              }`}
+              title="Large Text Size (A+)"
+            >
+              A+
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onFontScaleChange('xlarge');
+              }}
+              className={`w-full px-1.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                fontScale === 'xlarge' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500 hover:text-slate-900'
+              }`}
+              title="Senior & Low-Vision Extra Large (A++)"
+            >
+              A++
+            </button>
+          </div>
 
-            {/* Portal Icon Buttons with Floating Hover Tooltips */}
-            {portalItems.map((item) => (
-              <div key={item.key} className="relative group">
-                <button
-                  type="button"
-                  disabled={item.locked}
-                  onClick={item.onClick}
-                  title={item.tooltip}
-                  aria-label={item.label}
-                  className={`w-full flex items-center ${
-                    isDockExpanded ? 'justify-start gap-2.5 px-2.5' : 'justify-center px-0'
-                  } h-9 rounded-xl text-xs font-bold transition-all ${
-                    item.locked
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200 cursor-not-allowed'
-                      : item.isActive
-                        ? 'bg-indigo-600 text-white shadow-sm cursor-pointer'
-                        : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 cursor-pointer'
-                  }`}
-                >
-                  <span className="shrink-0">{item.icon}</span>
-                  {isDockExpanded && <span className="truncate">{item.label}</span>}
-                </button>
+          {/* Resource Vault */}
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onOpenResourceVault();
+              }}
+              className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5' : 'justify-center'} h-9 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-all cursor-pointer`}
+              title="Open Universal Resource Vault (Printable Study Guides & Reference Sheets)"
+            >
+              <BookOpen className="w-4 h-4 text-emerald-600 shrink-0" />
+              {isDockExpanded && <span className="truncate">Resource Vault</span>}
+            </button>
+          )}
 
-                {/* Crisp Hover Tooltip when in Compact Icon Mode */}
-                {!isDockExpanded && (
-                  <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-full top-1/2 -translate-y-1/2 ml-2.5 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold whitespace-nowrap shadow-lg z-50">
-                    {item.label}
-                  </div>
-                )}
-              </div>
-            ))}
-          </aside>
-        )}
-      </div>
-    )}
+          {/* Offline Status Pill (Admin) */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenSyncModal}
+              className={`w-full flex items-center ${isDockExpanded ? 'justify-start gap-2 px-2.5' : 'justify-center'} h-9 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                isOnline
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+              }`}
+              title="Admin Offline Storage, Backup & Multi-Machine Sync Console"
+            >
+              {isOnline ? <Wifi className="w-4 h-4 text-emerald-600 shrink-0" /> : <WifiOff className="w-4 h-4 text-amber-600 shrink-0" />}
+              {isDockExpanded && <span className="truncate">{isOnline ? 'Offline-Ready' : 'Offline Mode'}</span>}
+            </button>
+          )}
+        </aside>
+      )}
+    </div>
     </>
   );
 };
