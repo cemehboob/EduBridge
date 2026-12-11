@@ -142,6 +142,17 @@ import {
   getAdventureAdminDashboard
 } from './adventurePetService';
 import {
+  getStudentPreviewStatus,
+  markStudentPreviewComplete,
+  updateAdminPreviewConfig,
+  resetPreviewForUser,
+  listScenarioGuides,
+  upsertScenarioGuide,
+  recordGuideFeedback,
+  submitStudentChallengeEvaluation,
+  getAdminBenchmarksAndCoverage
+} from './adventureBenchmarksService';
+import {
   getParentCustomizationConfig,
   updateParentCustomizationConfig,
   listParentCustomizations,
@@ -6214,6 +6225,114 @@ serverApp.get('/api/adventure-pet/admin/preview-user/:userId', authenticateToken
     res.json({ success: true, permission });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Preview failed.' });
+  }
+});
+
+// Student-Safe Previews, Scenario-Specific How to Play Guides & Challenge Evaluation (ZERO benchmark leakage)
+serverApp.get('/api/adventure-pet/previews', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const status = await getStudentPreviewStatus(String(req.user?.id || ''));
+    res.json({ success: true, ...status });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load preview status.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/previews/complete', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const exp = req.body?.experienceId === 'pet_academy' ? 'pet_academy' : 'adventure_world';
+    await markStudentPreviewComplete(String(req.user?.id || ''), exp);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to record preview completion.' });
+  }
+});
+
+serverApp.get('/api/adventure-pet/guides', authenticateToken, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const guides = await listScenarioGuides(false);
+    res.json({ success: true, guides });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load scenario guides.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/guides/feedback', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await recordGuideFeedback(
+      String(req.user?.id || ''),
+      String(req.body?.guideId || ''),
+      String(req.body?.scenarioCode || ''),
+      Boolean(req.body?.helpful)
+    );
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save guide feedback.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/evaluate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const exp = req.body?.experienceId === 'pet_academy' ? 'pet_academy' : 'adventure_world';
+    const envOrAct = String(req.body?.environmentOrActivityCode || 'GARDEN_WORLD');
+    const result = await submitStudentChallengeEvaluation(String(req.user?.id || ''), exp, envOrAct);
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Challenge evaluation failed.' });
+  }
+});
+
+// STRICT ADMIN-ONLY Ideal Scenarios, Coverage Dashboard, Preview Config, Guide Management & Ideal-vs-Actual Comparisons
+serverApp.get('/api/adventure-pet/admin/benchmarks', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access strictly required to view ideal benchmarks and comparisons.' });
+      return;
+    }
+    const data = await getAdminBenchmarksAndCoverage();
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Admin benchmarks.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/previews/:experienceId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const exp = req.params.experienceId === 'pet_academy' ? 'pet_academy' : 'adventure_world';
+    const config = await updateAdminPreviewConfig(exp, req.body || {});
+    res.json({ success: true, config });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update preview config.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/previews/reset/:userId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    await resetPreviewForUser(String(req.params.userId));
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to reset user preview.' });
+  }
+});
+
+serverApp.post('/api/adventure-pet/admin/guides', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const guide = await upsertScenarioGuide(String(req.user!.id), req.body || {});
+    res.json({ success: true, guide });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save scenario guide.' });
   }
 });
 

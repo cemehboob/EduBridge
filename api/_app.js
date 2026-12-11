@@ -37179,7 +37179,7 @@ function nowIso$1() {
 function todayDateStr() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function safeJson$5(raw, fallback) {
+function safeJson$6(raw, fallback) {
 	if (raw && typeof raw === "object") return raw;
 	if (typeof raw === "string") try {
 		return JSON.parse(raw);
@@ -38526,7 +38526,7 @@ async function getExamTypes() {
 		description: r.description,
 		isEnabled: Boolean(r.is_enabled),
 		minRecommendedCohort: normalizeAgeCohort(r.min_recommended_cohort),
-		officialFormatsJson: safeJson$5(r.official_formats_json, []),
+		officialFormatsJson: safeJson$6(r.official_formats_json, []),
 		updatedAt: r.updated_at
 	}));
 }
@@ -38555,9 +38555,9 @@ async function getTopics() {
 		minProficiency: r.min_proficiency,
 		maxProficiency: r.max_proficiency,
 		defaultDifficulty: r.default_difficulty,
-		examIds: safeJson$5(r.exam_ids_json, []),
-		moduleCodes: safeJson$5(r.module_codes_json, []),
-		assessmentTypes: safeJson$5(r.assessment_types_json, []),
+		examIds: safeJson$6(r.exam_ids_json, []),
+		moduleCodes: safeJson$6(r.module_codes_json, []),
+		assessmentTypes: safeJson$6(r.assessment_types_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
@@ -38581,7 +38581,7 @@ async function getAgeGroupContent(topicId) {
 		readingComplexity: r.reading_complexity,
 		minDifficulty: r.min_difficulty,
 		maxDifficulty: r.max_difficulty,
-		allowedAssessmentTypes: safeJson$5(r.allowed_assessment_types_json, [])
+		allowedAssessmentTypes: safeJson$6(r.allowed_assessment_types_json, [])
 	}));
 }
 async function getDailySchedules() {
@@ -38594,11 +38594,11 @@ async function getDailySchedules() {
 		themeTitle: r.theme_title,
 		themeDescription: r.theme_description,
 		pathway: r.pathway,
-		categoryIds: safeJson$5(r.category_ids_json, []),
-		topicIds: safeJson$5(r.topic_ids_json, []),
-		ageCohorts: safeJson$5(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$5(r.exam_ids_json, []),
-		assessmentTypes: safeJson$5(r.assessment_types_json, ["practice", "quiz"]),
+		categoryIds: safeJson$6(r.category_ids_json, []),
+		topicIds: safeJson$6(r.topic_ids_json, []),
+		ageCohorts: safeJson$6(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$6(r.exam_ids_json, []),
+		assessmentTypes: safeJson$6(r.assessment_types_json, ["practice", "quiz"]),
 		difficulty: r.difficulty || "Adaptive",
 		isActive: Boolean(r.is_active),
 		updatedAt: r.updated_at
@@ -38612,10 +38612,10 @@ async function getScheduleOverrides() {
 		overrideDate: r.override_date,
 		campaignTitle: r.campaign_title,
 		pathway: r.pathway,
-		categoryIds: safeJson$5(r.category_ids_json, []),
-		topicIds: safeJson$5(r.topic_ids_json, []),
-		ageCohorts: safeJson$5(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$5(r.exam_ids_json, []),
+		categoryIds: safeJson$6(r.category_ids_json, []),
+		topicIds: safeJson$6(r.topic_ids_json, []),
+		ageCohorts: safeJson$6(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$6(r.exam_ids_json, []),
 		isActive: Boolean(r.is_active),
 		createdBy: r.created_by,
 		createdAt: r.created_at
@@ -38628,14 +38628,14 @@ async function getQuotaCategoryConfigs() {
 		id: r.id,
 		categoryName: r.category_name,
 		description: r.description,
-		dailyLimitByCohort: safeJson$5(r.daily_limit_by_cohort_json, {
+		dailyLimitByCohort: safeJson$6(r.daily_limit_by_cohort_json, {
 			early: 5,
 			junior: 5,
 			academy: 8,
 			pro: 8,
 			senior: 5
 		}),
-		weeklyLimitByCohort: safeJson$5(r.weekly_limit_by_cohort_json, {
+		weeklyLimitByCohort: safeJson$6(r.weekly_limit_by_cohort_json, {
 			early: 25,
 			junior: 25,
 			academy: 40,
@@ -41506,7 +41506,7 @@ var SEED_GAME_REGISTRY = [
 	}
 ];
 var tablesReady = false;
-function safeJson$4(raw, fallback) {
+function safeJson$5(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -42034,7 +42034,7 @@ async function getChildEarlyYearsSettings(userId, config) {
 		reducedMotion: Boolean(r.reduced_motion),
 		dailyUsageMinutesLimit: Number(r.daily_usage_minutes_limit ?? 20),
 		breakReminderMinutes: Number(r.break_reminder_minutes ?? cfg.defaultSessionMinutes),
-		teacherRecommendedCategories: safeJson$4(r.teacher_recommended_json, []),
+		teacherRecommendedCategories: safeJson$5(r.teacher_recommended_json, []),
 		updatedBy: r.updated_by || void 0,
 		updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
 	};
@@ -42112,7 +42112,7 @@ function mapActivityRow(r) {
 		maxAge: Number(r.max_age ?? 6),
 		difficulty: Number(r.difficulty ?? 1),
 		instructionsAudioText: r.instructions_audio_text,
-		rounds: safeJson$4(r.rounds_json, []),
+		rounds: safeJson$5(r.rounds_json, []),
 		rewardStars: Number(r.reward_stars ?? 2),
 		rewardXp: Number(r.reward_xp ?? 10),
 		isPublished: Boolean(r.is_published),
@@ -42485,7 +42485,7 @@ async function getEarlyYearsDashboard(userId) {
 				attempts: Number(r.attempts ?? 1),
 				correctSelections: Number(r.correct_selections ?? 0),
 				incorrectSelections: Number(r.incorrect_selections ?? 0),
-				skillsPracticed: safeJson$4(r.skills_practiced_json, []),
+				skillsPracticed: safeJson$5(r.skills_practiced_json, []),
 				starsEarned: Number(r.stars_earned ?? 0),
 				xpAwarded: xp,
 				clientEventId: r.client_event_id || void 0,
@@ -42607,7 +42607,7 @@ async function recordEarlyYearsCompletion(input) {
 	if (xpAwarded > 0) {
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson$4(uRows[0].profile_stats, {});
+			const stats = safeJson$5(uRows[0].profile_stats, {});
 			const prevXp = Number(stats.xp ?? 0);
 			const prevToday = Number(stats.todayXp ?? 0);
 			const nextXp = prevXp + xpAwarded;
@@ -44514,7 +44514,7 @@ var SEED_PLAY_LEARN_CONTENT_BANK = [
 	})
 ];
 // src/data/nineNewGamesData.ts
-var ALL_COHORTS$1 = [
+var ALL_COHORTS$2 = [
 	"early",
 	"junior",
 	"academy",
@@ -44529,7 +44529,7 @@ var NINE_NEW_GAMES = [
 		description: "Wordle-style vocabulary challenge! Deduce the hidden word using colour-coded letter clues tailored to your age group.",
 		category: "Word & Language",
 		engineType: "word_guess",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Build spelling accuracy, vocabulary recall, and deductive reasoning",
@@ -44564,7 +44564,7 @@ var NINE_NEW_GAMES = [
 		description: "Rearrange shuffled letters using definitions, emojis, and hints to uncover the correct term.",
 		category: "Word & Language",
 		engineType: "word_scramble",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Strengthen orthography, anagram solving, and subject-specific terminology",
@@ -44599,7 +44599,7 @@ var NINE_NEW_GAMES = [
 		description: "Solve compact, validated Across & Down crossword grids with age-matched clues and instant letter verification.",
 		category: "Word & Language",
 		engineType: "mini_crossword",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Reinforce vocabulary definitions, spelling intersections, and reading comprehension",
@@ -44634,7 +44634,7 @@ var NINE_NEW_GAMES = [
 		description: "Age-adaptive logic grids: friendly 4×4 Sudoku for younger learners and 6×6 deductive challenges for older learners.",
 		category: "Logic & Reasoning",
 		engineType: "mini_sudoku",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Develop deductive reasoning, constraint satisfaction, and spatial concentration",
@@ -44669,7 +44669,7 @@ var NINE_NEW_GAMES = [
 		description: "Combine the given numbers with +, −, ×, ÷ and brackets to hit the exact target number!",
 		category: "Mathematics",
 		engineType: "math_24",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Master mental arithmetic, order of operations, and algebraic flexibility",
@@ -44704,7 +44704,7 @@ var NINE_NEW_GAMES = [
 		description: "Discover the hidden rule behind arithmetic, geometric, square, and Fibonacci sequences to find the missing number.",
 		category: "Mathematics",
 		engineType: "number_pattern",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Identify numerical patterns, progressions, and mathematical rules",
@@ -44739,7 +44739,7 @@ var NINE_NEW_GAMES = [
 		description: "Flip cards to pair pictures with words, terms with definitions, or equations with answers.",
 		category: "Memory",
 		engineType: "memory_match",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Strengthen working memory, semantic recall, and subject-concept pairing",
@@ -44774,7 +44774,7 @@ var NINE_NEW_GAMES = [
 		description: "Find hidden relationships among 9–16 concepts and group them into their secret categories!",
 		category: "Logic & Reasoning",
 		engineType: "category_sorting",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Develop classification, conceptual association, and lateral thinking",
@@ -44809,7 +44809,7 @@ var NINE_NEW_GAMES = [
 		description: "Rapid-fire multiple-choice challenge with combo multipliers! Answer as many age-matched questions as you can in 60 seconds.",
 		category: "General Knowledge",
 		engineType: "trivia_sprint",
-		ageCohorts: ALL_COHORTS$1,
+		ageCohorts: ALL_COHORTS$2,
 		minAge: 3,
 		maxAge: 120,
 		learningObjectives: "Improve rapid recall, cross-subject fluency, and accuracy under time",
@@ -45505,7 +45505,7 @@ var DEFAULT_RECOMMENDATION_SETTINGS = {
 	refreshHours: 6,
 	excludedGameCodes: []
 };
-function safeJson$3(raw, fallback) {
+function safeJson$4(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -46064,8 +46064,8 @@ async function listTeacherGameChallenges(teacherId) {
 		lessonOrTaskTitle: r.lesson_or_task_title || void 0,
 		gameCode: r.game_code,
 		title: r.title,
-		ageCohorts: safeJson$3(r.age_cohorts_json, ["junior"]),
-		customItems: safeJson$3(r.custom_items_json, []),
+		ageCohorts: safeJson$4(r.age_cohorts_json, ["junior"]),
+		customItems: safeJson$4(r.custom_items_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: String(r.created_at),
 		updatedAt: String(r.updated_at)
@@ -46111,7 +46111,7 @@ async function getDiscoveryAnalytics() {
 * - Server-Side Session Scoring, Repeat Avoidance & Audit Logging
 */
 var plReady = false;
-function safeJson$2(raw, fallback) {
+function safeJson$3(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -46584,7 +46584,7 @@ async function getPlayLearnStudioConfig() {
 		recommendationsEnabled: r.recommendations_enabled === void 0 ? true : Boolean(r.recommendations_enabled),
 		recommendationSettings: {
 			...DEFAULT_RECOMMENDATION_SETTINGS,
-			...safeJson$2(r.recommendation_settings_json, {})
+			...safeJson$3(r.recommendation_settings_json, {})
 		},
 		updatedAt: String(r.updated_at || DEFAULT_STUDIO_CONFIG.updatedAt)
 	};
@@ -46833,7 +46833,7 @@ async function listVisibilityAuditLogs(limit = 50) {
 	}));
 }
 function mapGameRow(r) {
-	const cohorts = safeJson$2(r.age_cohorts_json, ["early"]);
+	const cohorts = safeJson$3(r.age_cohorts_json, ["early"]);
 	const minAge = cohorts.length > 0 ? Math.min(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.minAge ?? 3)) : 3;
 	const maxAge = cohorts.length > 0 ? Math.max(...cohorts.map((c) => COHORT_AGE_BOUNDS[c]?.maxAge ?? 120)) : 120;
 	return {
@@ -46847,7 +46847,7 @@ function mapGameRow(r) {
 		minAge,
 		maxAge,
 		learningObjectives: r.learning_objectives,
-		difficultyLevels: safeJson$2(r.difficulty_levels_json, ["Beginner"]),
+		difficultyLevels: safeJson$3(r.difficulty_levels_json, ["Beginner"]),
 		instructions: r.instructions,
 		icon: r.icon || "🎮",
 		questionsPerSession: Number(r.questions_per_session ?? 5),
@@ -47085,13 +47085,13 @@ function mapContentRow(r) {
 		category: r.category,
 		subject: r.subject,
 		topic: r.topic,
-		ageCohorts: safeJson$2(r.age_cohorts_json, ["early"]),
+		ageCohorts: safeJson$3(r.age_cohorts_json, ["early"]),
 		difficulty: r.difficulty,
 		language: r.language || "en",
 		learningObjective: r.learning_objective,
 		gameCode: r.game_code || void 0,
 		engineType: r.engine_type,
-		payload: safeJson$2(r.payload_json, { prompt: "" }),
+		payload: safeJson$3(r.payload_json, { prompt: "" }),
 		source: r.source,
 		approvalStatus: r.approval_status,
 		version: Number(r.version ?? 1),
@@ -47229,7 +47229,7 @@ async function getPlayLearnStudioHome(userId, portalContext) {
 			gameTitle: gameTitleMap.get(String(r.game_id)) || void 0,
 			ageCohortAtPlay: r.age_cohort_at_play,
 			gameVersion: Number(r.game_version ?? 1),
-			presentedItemIds: safeJson$2(r.presented_item_ids_json, []),
+			presentedItemIds: safeJson$3(r.presented_item_ids_json, []),
 			correctCount: Number(r.correct_count ?? 0),
 			incorrectCount: Number(r.incorrect_count ?? 0),
 			scorePct: Number(r.score_pct ?? 0),
@@ -47362,7 +47362,7 @@ async function completePlayLearnSession(input) {
 		]);
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson$2(uRows[0].profile_stats, {});
+			const stats = safeJson$3(uRows[0].profile_stats, {});
 			const nextXp = Number(stats.xp ?? 0) + xpAwarded;
 			await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify({
 				...stats,
@@ -48152,7 +48152,7 @@ async function upsertAdventureUserOverride(adminId, input) {
 	return next;
 }
 // src/data/adventurePetCatalogueData.ts
-var ALL_COHORTS = [
+var ALL_COHORTS$1 = [
 	"early",
 	"junior",
 	"academy",
@@ -48168,7 +48168,7 @@ var SEED_ADVENTURE_ENVIRONMENTS = [
 		themeGradient: "from-emerald-400 via-teal-300 to-sky-200",
 		groundColor: "#bbf7d0",
 		icon: "🌻",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 0,
 		requiredLearningCount: 0,
 		isActive: true,
@@ -48214,7 +48214,7 @@ var SEED_ADVENTURE_ENVIRONMENTS = [
 		themeGradient: "from-cyan-500 via-sky-300 to-blue-200",
 		groundColor: "#bae6fd",
 		icon: "🌊",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 60,
 		requiredLearningCount: 4,
 		isActive: true,
@@ -48319,7 +48319,7 @@ var SEED_ADVENTURE_ENVIRONMENTS = [
 		themeGradient: "from-teal-500 via-emerald-300 to-green-100",
 		groundColor: "#a7f3d0",
 		icon: "🌿",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 70,
 		requiredLearningCount: 4,
 		isActive: true,
@@ -48338,7 +48338,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			wood: 15,
 			stone: 10
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 0,
 		isActive: true
 	},
@@ -48353,7 +48353,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			seeds: 5,
 			water: 5
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 0,
 		isActive: true
 	},
@@ -48368,7 +48368,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			seeds: 8,
 			water: 4
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 0,
 		isActive: true
 	},
@@ -48383,7 +48383,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			wood: 20,
 			stone: 15
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 1,
 		isActive: true
 	},
@@ -48398,7 +48398,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			stone: 12,
 			water: 15
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 1,
 		isActive: true
 	},
@@ -48414,7 +48414,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			seeds: 15,
 			water: 10
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 2,
 		isActive: true
 	},
@@ -48430,7 +48430,7 @@ var SEED_ADVENTURE_OBJECTS = [
 			wood: 20,
 			coins: 20
 		},
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 3,
 		isActive: true
 	},
@@ -48506,7 +48506,7 @@ var SEED_PET_CATALOGUE = [
 		species: "Cat",
 		icon: "🐱",
 		description: "Curious feline companion who loves reading time.",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 0,
 		requiredLearningCount: 0,
 		isActive: true
@@ -48518,7 +48518,7 @@ var SEED_PET_CATALOGUE = [
 		species: "Dog",
 		icon: "🐶",
 		description: "Loyal friend who cheers you on during quizzes.",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 0,
 		requiredLearningCount: 0,
 		isActive: true
@@ -48546,7 +48546,7 @@ var SEED_PET_CATALOGUE = [
 		species: "Panda",
 		icon: "🐼",
 		description: "Calm scholar panda who thrives on daily streaks.",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 30,
 		requiredLearningCount: 2,
 		isActive: true
@@ -48587,7 +48587,7 @@ var SEED_PET_CATALOGUE = [
 		species: "Bird",
 		icon: "🦉",
 		description: "Wise feathered friend who guides vocabulary study.",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 35,
 		requiredLearningCount: 2,
 		isActive: true
@@ -48599,7 +48599,7 @@ var SEED_PET_CATALOGUE = [
 		species: "Turtle",
 		icon: "🐢",
 		description: "Steady companion celebrating consistent progress.",
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		unlockCostCoins: 25,
 		requiredLearningCount: 1,
 		isActive: true
@@ -48646,7 +48646,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "accessory",
 		icon: "👓",
 		costCoins: 15,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 0,
 		isActive: true
 	},
@@ -48657,7 +48657,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "accessory",
 		icon: "🎓",
 		costCoins: 30,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 2,
 		isActive: true
 	},
@@ -48668,7 +48668,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "accessory",
 		icon: "⭐",
 		costCoins: 20,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 1,
 		isActive: true
 	},
@@ -48679,7 +48679,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "toy",
 		icon: "⚽",
 		costCoins: 15,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 0,
 		isActive: true
 	},
@@ -48690,7 +48690,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "toy",
 		icon: "📚",
 		costCoins: 25,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 1,
 		isActive: true
 	},
@@ -48701,7 +48701,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "habitat",
 		icon: "🛏️",
 		costCoins: 25,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 1,
 		isActive: true
 	},
@@ -48727,7 +48727,7 @@ var SEED_PET_ACCESSORIES = [
 		category: "food",
 		icon: "🫐",
 		costCoins: 10,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		requiredLearningCount: 0,
 		isActive: true
 	}
@@ -48749,7 +48749,7 @@ var SEED_ADVENTURE_MISSIONS = [
 			coins: 25
 		},
 		rewardXp: 20,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		isActive: true
 	},
 	{
@@ -48766,7 +48766,7 @@ var SEED_ADVENTURE_MISSIONS = [
 			coins: 30
 		},
 		rewardXp: 30,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		isActive: true
 	},
 	{
@@ -48783,7 +48783,7 @@ var SEED_ADVENTURE_MISSIONS = [
 			coins: 35
 		},
 		rewardXp: 35,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		isActive: true
 	},
 	{
@@ -48825,7 +48825,7 @@ var SEED_ADVENTURE_MISSIONS = [
 			coins: 80
 		},
 		rewardXp: 75,
-		ageCohorts: ALL_COHORTS,
+		ageCohorts: ALL_COHORTS$1,
 		isActive: true
 	}
 ];
@@ -48849,7 +48849,7 @@ var STARTER_BALANCES = {
 	energy: 10,
 	coins: 50
 };
-function safeJson$1(raw, fallback) {
+function safeJson$2(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -49234,11 +49234,11 @@ async function getOrCreateStudentWorld(userId) {
 		return {
 			userId: r.user_id,
 			activeEnvironmentCode: r.active_environment_code || "GARDEN_WORLD",
-			unlockedEnvironments: safeJson$1(r.unlocked_environments_json, ["GARDEN_WORLD"]),
-			placedObjects: safeJson$1(r.placed_objects_json, []),
+			unlockedEnvironments: safeJson$2(r.unlocked_environments_json, ["GARDEN_WORLD"]),
+			placedObjects: safeJson$2(r.placed_objects_json, []),
 			balances: {
 				...STARTER_BALANCES,
-				...safeJson$1(r.balances_json, STARTER_BALANCES)
+				...safeJson$2(r.balances_json, STARTER_BALANCES)
 			},
 			updatedAt: String(r.updated_at)
 		};
@@ -49340,7 +49340,7 @@ async function listAdventureCatalogues(cohort, includeInactive = false) {
 			themeGradient: r.theme_gradient,
 			groundColor: r.ground_color,
 			icon: r.icon,
-			ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+			ageCohorts: safeJson$2(r.age_cohorts_json, ["early", "junior"]),
 			unlockCostCoins: Number(r.unlock_cost_coins ?? 0),
 			requiredLearningCount: Number(r.required_learning_count ?? 0),
 			isActive: Boolean(r.is_active),
@@ -49353,8 +49353,8 @@ async function listAdventureCatalogues(cohort, includeInactive = false) {
 			description: r.description,
 			category: r.category,
 			icon: r.icon,
-			cost: safeJson$1(r.cost_json, {}),
-			ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+			cost: safeJson$2(r.cost_json, {}),
+			ageCohorts: safeJson$2(r.age_cohorts_json, ["early", "junior"]),
 			requiredLearningCount: Number(r.required_learning_count ?? 0),
 			isActive: Boolean(r.is_active)
 		}))),
@@ -49365,7 +49365,7 @@ async function listAdventureCatalogues(cohort, includeInactive = false) {
 			species: r.species,
 			icon: r.icon,
 			description: r.description,
-			ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+			ageCohorts: safeJson$2(r.age_cohorts_json, ["early", "junior"]),
 			unlockCostCoins: Number(r.unlock_cost_coins ?? 0),
 			requiredLearningCount: Number(r.required_learning_count ?? 0),
 			isActive: Boolean(r.is_active)
@@ -49377,7 +49377,7 @@ async function listAdventureCatalogues(cohort, includeInactive = false) {
 			category: r.category,
 			icon: r.icon,
 			costCoins: Number(r.cost_coins ?? 15),
-			ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+			ageCohorts: safeJson$2(r.age_cohorts_json, ["early", "junior"]),
 			requiredLearningCount: Number(r.required_learning_count ?? 0),
 			isActive: Boolean(r.is_active)
 		}))),
@@ -49389,9 +49389,9 @@ async function listAdventureCatalogues(cohort, includeInactive = false) {
 			missionType: r.mission_type,
 			subject: r.subject,
 			requiredActivities: Number(r.required_activities ?? 1),
-			rewardResources: safeJson$1(r.reward_resources_json, {}),
+			rewardResources: safeJson$2(r.reward_resources_json, {}),
 			rewardXp: Number(r.reward_xp ?? 20),
-			ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+			ageCohorts: safeJson$2(r.age_cohorts_json, ["early", "junior"]),
 			isActive: Boolean(r.is_active)
 		})))
 	};
@@ -49409,7 +49409,7 @@ async function getStudentPets(userId) {
 		happiness: Math.max(40, Math.min(100, Number(r.happiness ?? 85))),
 		energy: Math.max(30, Math.min(100, Number(r.energy ?? 85))),
 		cleanliness: Math.max(40, Math.min(100, Number(r.cleanliness ?? 90))),
-		equippedAccessories: safeJson$1(r.equipped_accessories_json, []),
+		equippedAccessories: safeJson$2(r.equipped_accessories_json, []),
 		habitatCode: r.habitat_code || "GARDEN_WORLD",
 		lastCaredAt: String(r.last_cared_at),
 		createdAt: String(r.created_at)
@@ -49750,7 +49750,7 @@ async function claimLearningMissionReward(userId, missionCode) {
 		]);
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson$1(uRows[0].profile_stats, {});
+			const stats = safeJson$2(uRows[0].profile_stats, {});
 			const nextXp = Number(stats.xp ?? 0) + mission.rewardXp;
 			await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify({
 				...stats,
@@ -49805,6 +49805,1517 @@ async function getAdventureAdminDashboard() {
 			missionClaimsCount,
 			ledgerTxCount
 		}
+	};
+}
+// src/data/adventureBenchmarksSeed.ts
+var ALL_COHORTS = [
+	"early",
+	"junior",
+	"academy",
+	"pro",
+	"senior"
+];
+var NOW = "2026-12-11T00:00:00.000Z";
+var DEFAULT_PREVIEW_CONFIGS = {
+	adventure_world: {
+		experienceId: "adventure_world",
+		enabled: true,
+		durationSec: 4,
+		title: "Welcome to Adventure World!",
+		tagline: "Build islands, plant botanical gardens, unlock space labs, and earn rewards through learning.",
+		highlights: [
+			"🌻 Lush Gardens & Cottages",
+			"🌉 Bridges, Ponds & Solar Labs",
+			"🎥 Switch between 2D, 2.5D & 3D Views"
+		],
+		updatedAt: NOW
+	},
+	pet_academy: {
+		experienceId: "pet_academy",
+		enabled: true,
+		durationSec: 4,
+		title: "Welcome to AI Pet Academy!",
+		tagline: "Adopt a friendly companion, care for it, train new skills, and unlock accessories as you learn.",
+		highlights: [
+			"🐱 Adopt & Name Your Companion",
+			"🫐 Feed, Play, Groom, Rest & Train",
+			"🎓 Positive Growth — Pets Always Stay Safe"
+		],
+		updatedAt: NOW
+	}
+};
+var STANDARD_ADVENTURE_CRITERIA = [
+	{
+		key: "required_objects",
+		label: "Required Structures Placed",
+		weight: 30
+	},
+	{
+		key: "object_categories",
+		label: "Category Variety (Nature, Building, Decor)",
+		weight: 20
+	},
+	{
+		key: "environment_elements",
+		label: "Environment Readiness & Theme Fit",
+		weight: 20
+	},
+	{
+		key: "objectives_completed",
+		label: "Learning Objectives Met",
+		weight: 20
+	},
+	{
+		key: "creative_arrangement",
+		label: "Balanced Island Layout",
+		weight: 10
+	}
+];
+var STANDARD_PET_CRITERIA = [
+	{
+		key: "required_objects",
+		label: "Pet Adopted & Active",
+		weight: 25
+	},
+	{
+		key: "object_categories",
+		label: "Care Balance (Happiness, Energy, Cleanliness)",
+		weight: 30
+	},
+	{
+		key: "environment_elements",
+		label: "Accessories & Habitat Equipped",
+		weight: 20
+	},
+	{
+		key: "objectives_completed",
+		label: "Training Level & Pet XP",
+		weight: 15
+	},
+	{
+		key: "creative_arrangement",
+		label: "Consistent Positive Engagement",
+		weight: 10
+	}
+];
+var DEFAULT_TIER_REWARDS = {
+	bronze: {
+		resources: {
+			wood: 10,
+			stone: 10,
+			coins: 15
+		},
+		xp: 15
+	},
+	silver: {
+		resources: {
+			wood: 15,
+			stone: 15,
+			seeds: 10,
+			coins: 25
+		},
+		xp: 25
+	},
+	gold: {
+		resources: {
+			wood: 25,
+			stone: 20,
+			seeds: 15,
+			water: 15,
+			coins: 40
+		},
+		xp: 40
+	},
+	platinum: {
+		resources: {
+			wood: 35,
+			stone: 30,
+			seeds: 20,
+			water: 20,
+			energy: 15,
+			coins: 60
+		},
+		xp: 60
+	}
+};
+function makeEnvGuide(code, name, intro, objective, tips, cohorts) {
+	return {
+		id: `guide_${code.toLowerCase()}`,
+		scenarioCode: `SCEN_${code}`,
+		experienceId: "adventure_world",
+		environmentOrActivityCode: code,
+		title: `${name} — Playing Guide`,
+		introduction: intro,
+		objective,
+		playingRules: [
+			"Use resources earned from verified EduBridge learning activities and Learning Missions.",
+			"Select any unlocked building, tree, or decoration from the right-hand Building & Decoration Palette.",
+			"Each grid tile holds one structure; you can remove or rearrange structures freely without losing your world.",
+			"Submit your finished island using the \"Submit Challenge for Evaluation\" button to earn achievement rewards."
+		],
+		stepByStep: [
+			`Open ${name} from the World Environments selector below your island.`,
+			"Check your resource bar at the top (Wood, Stone, Seeds, Water, Energy, Coins).",
+			"Pick a structure or nature element from the Building & Decoration Palette on the right.",
+			"Click any open plot on the 6×4 island grid to place your selected item.",
+			"Switch between 2D, 2.5D, or 3D views (where enabled) to inspect your layout from every angle.",
+			"When your world feels balanced and welcoming, click \"Submit Challenge\" to evaluate your progress and claim rewards!"
+		],
+		playingTips: tips,
+		controls: [
+			"Click Palette Item: Choose which structure to build next.",
+			"Click Island Tile: Place the selected structure on that grid cell.",
+			"Hover + Trash Icon: Clear a tile to redesign your layout.",
+			"2D / 2.5D / 3D Switcher: Change visual perspective (3D includes Rotate, Tilt & Zoom buttons).",
+			"Submit Challenge Button: Evaluate your world and unlock Bronze, Silver, Gold, or Platinum rewards."
+		],
+		completionAndRewards: "Achieving 50% or higher on your creative evaluation qualifies for Bronze, Silver, Gold, or Platinum building resource packs and XP. Creative layouts are encouraged!",
+		commonMistakes: [
+			"Clicking a plot without enough Wood, Stone, Seeds, Water, Energy, or Coins — visit Learning Missions first to claim earned resources.",
+			"Placing only one type of object instead of mixing nature, buildings, and decorations.",
+			"Forgetting to click \"Submit Challenge\" after finishing your island design."
+		],
+		ageCohorts: cohorts,
+		version: 1,
+		status: "published",
+		updatedBy: "system",
+		updatedAt: NOW
+	};
+}
+var SEED_SCENARIO_GUIDES = [
+	makeEnvGuide("GARDEN_WORLD", "Garden World", "Garden World is your sunlit botanical meadow where you design a thriving garden with cozy spaces, shade trees, and vibrant flower beds.", "Create a balanced, welcoming garden combining trees, flowers, water features, and a cozy place to rest or read.", [
+		"Start with affordable Blooming Oak Trees and Rainbow Flower Beds using Seeds and Water.",
+		"Pair nature items with a Cozy Cottage or Tranquil Pond for a harmonious garden.",
+		"Leave open pathways so your garden feels spacious and inviting."
+	], ALL_COHORTS),
+	makeEnvGuide("FAIRY_TALE_ISLAND", "Fairy Tale Island", "Fairy Tale Island is a magical storybook land ready for enchanted bridges, cottages, and blooming paths.", "Build a charming storybook island with inviting bridges, cottages, and colourful flora.", ["Arch Bridges look great connecting cottages and flower gardens.", "Mix nature and buildings so the island feels alive with imagination."], ["early", "junior"]),
+	makeEnvGuide("ANIMAL_FOREST", "Animal Forest", "Animal Forest is a lush woodland sanctuary where trees, ponds, and shelters create a safe habitat.", "Design a shaded forest sanctuary with plenty of greenery, fresh water, and sheltered rest areas.", ["Plant multiple trees and a Tranquil Pond to give woodland friends shade and water.", "Add a Botanical Greenhouse to support forest biodiversity."], [
+		"early",
+		"junior",
+		"senior"
+	]),
+	makeEnvGuide("OCEAN_WORLD", "Ocean World", "Ocean World is a coastal reef sanctuary combining tranquil water features, bridges, and coastal research hubs.", "Build a thriving coastal island with bridges, water elements, and observation spaces.", ["Combine Tranquil Ponds, Arch Bridges, and a Solar Science Lab to study marine ecosystems."], ALL_COHORTS),
+	makeEnvGuide("SCIENCE_CITY", "Science City", "Science City is a clean-energy STEM campus built for discovery, experiments, and innovation.", "Construct a modern science campus powered by renewable energy and research laboratories.", ["Complete STEM Learning Missions to gather Energy for Solar Science Labs and Wind Turbines.", "Add a Grand Library Hall and greenery to keep your campus sustainable."], [
+		"junior",
+		"academy",
+		"pro"
+	]),
+	makeEnvGuide("SPACE_STATION", "Space Station", "Space Station is an orbital research hub among the stars powered by clean energy and observatories.", "Assemble an advanced orbital station featuring observatories, solar labs, and botanical life-support greenhouses.", ["Stock up on Energy and Stone before unlocking the Star Observatory Dome.", "Include a Botanical Greenhouse to represent oxygen production in space!"], [
+		"junior",
+		"academy",
+		"pro"
+	]),
+	makeEnvGuide("ENGINEERING_TOWN", "Engineering Town", "Engineering Town challenges you to design smart infrastructure with bridges, turbines, and civic buildings.", "Build a functional engineering town balancing clean infrastructure, housing, and public spaces.", ["Connect your town with Arch Bridges and power it using Wind Energy Turbines.", "Balance engineering structures with green parks."], [
+		"junior",
+		"academy",
+		"pro"
+	]),
+	makeEnvGuide("KNOWLEDGE_CITY", "Knowledge City", "Knowledge City is a peaceful academic citadel celebrating libraries, study halls, and inspiring gardens.", "Design an inspiring campus anchored by a Grand Library Hall, serene ponds, and study cottages.", ["Place your Grand Library Hall near a Tranquil Pond and Oak Trees for a serene campus feel."], [
+		"academy",
+		"pro",
+		"senior"
+	]),
+	makeEnvGuide("HISTORICAL_WORLD", "Historical World", "Historical World invites you to preserve classic architecture, stone bridges, and heritage gardens.", "Restore a timeless heritage site with classic stone halls, bridges, and landscaped gardens.", ["Combine Grand Library Halls, Arch Bridges, and Flower Beds for classic architectural harmony."], [
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	]),
+	makeEnvGuide("NATURE_RESERVE", "Nature Reserve", "Nature Reserve is a calm conservation park dedicated to trees, botanical greenhouses, and clean habitats.", "Create a flourishing conservation sanctuary prioritizing trees, flowers, water, and eco-greenhouses.", ["Focus on Seeds and Water to fill your reserve with Oak Trees, Flower Beds, and a Greenhouse."], ALL_COHORTS),
+	{
+		id: "guide_pet_adoption",
+		scenarioCode: "SCEN_PET_ADOPTION",
+		experienceId: "pet_academy",
+		environmentOrActivityCode: "PET_ADOPTION",
+		title: "AI Pet Academy — Adoption & Getting Started",
+		introduction: "Adopt a friendly virtual companion who celebrates your EduBridge learning journey.",
+		objective: "Choose an age-appropriate pet, give it a nickname, and welcome it to your sanctuary.",
+		playingRules: [
+			"Starter pets (Cat & Dog) are free to adopt right away.",
+			"Special companions unlock as you complete EduBridge learning activities and earn Coins.",
+			"Pets are always safe and happy — they never get harmed or disappear if you take a break."
+		],
+		stepByStep: [
+			"Switch to the \"🐾 AI Pet Academy\" tab at the top of Adventure & Pet World.",
+			"Type a friendly nickname in the Pet Adoption Centre on the right.",
+			"Click \"Adopt\" next to any unlocked pet to welcome it to your sanctuary."
+		],
+		playingTips: ["You can adopt multiple companions and switch between them anytime!", "Complete Learning Missions to earn Coins for rare companions like the Aurora Phoenix or Byte Robot."],
+		controls: [
+			"Nickname Input: Name your new companion.",
+			"Adopt Button: Add the pet to your personal academy.",
+			"Pet Switcher Pills: Switch between your adopted pets."
+		],
+		completionAndRewards: "Adopting and caring for your pet prepares you to submit Pet Academy challenges for Bronze through Platinum rewards.",
+		commonMistakes: ["Trying to adopt a milestone pet before completing the required number of learning activities."],
+		ageCohorts: ALL_COHORTS,
+		version: 1,
+		status: "published",
+		updatedBy: "system",
+		updatedAt: NOW
+	},
+	{
+		id: "guide_pet_feed",
+		scenarioCode: "SCEN_PET_CARE_FEED",
+		experienceId: "pet_academy",
+		environmentOrActivityCode: "PET_CARE_FEED",
+		title: "Pet Care — Feeding & Nutrition Guide",
+		introduction: "Keep your companion energized and smiling with healthy snacks.",
+		objective: "Maintain high Happiness and Energy levels by feeding your pet regularly.",
+		playingRules: ["Click \"🫐 Feed\" to boost your pet’s Energy (+12%) and Happiness (+8%) while earning Pet XP.", "Pair Feeding with Resting when Energy is low."],
+		stepByStep: [
+			"Select your adopted pet in AI Pet Academy.",
+			"Check the Energy and Happiness meters below the stage.",
+			"Click \"🫐 Feed\" to give your pet a nutritious snack and read Bridgie’s companion note."
+		],
+		playingTips: ["Feed your pet before starting a Training or Explore session so it has plenty of energy!"],
+		controls: ["🫐 Feed Button: Restores Energy & Happiness and adds +5 Pet XP."],
+		completionAndRewards: "Balanced care boosts your Pet Academy Challenge score toward 50%+ qualifying rewards.",
+		commonMistakes: ["Running back-to-back Training sessions without letting your pet eat or rest."],
+		ageCohorts: ALL_COHORTS,
+		version: 1,
+		status: "published",
+		updatedBy: "system",
+		updatedAt: NOW
+	},
+	{
+		id: "guide_pet_play",
+		scenarioCode: "SCEN_PET_CARE_PLAY",
+		experienceId: "pet_academy",
+		environmentOrActivityCode: "PET_CARE_PLAY",
+		title: "Pet Care — Playing, Grooming & Resting Guide",
+		introduction: "Keep your companion joyful, sparkling clean, and well-rested.",
+		objective: "Balance Play, Groom, and Rest actions to keep all three care meters strong.",
+		playingRules: [
+			"Play boosts Happiness (+15%) and Pet XP (+8).",
+			"Groom boosts Cleanliness (+18%) and Happiness (+6%).",
+			"Rest restores Energy (+20%) cleanly."
+		],
+		stepByStep: [
+			"Click \"⚽ Play\" for a fun activity session.",
+			"If Cleanliness dips, click \"✨ Groom\" to brush your pet.",
+			"If Energy dips, click \"😴 Rest\" for a cozy nap."
+		],
+		playingTips: ["Watch all three bars — a balanced pet earns higher evaluation scores!"],
+		controls: ["⚽ Play, ✨ Groom, and 😴 Rest care buttons below your pet’s sanctuary stage."],
+		completionAndRewards: "Balanced care qualifies your pet for Pet Academy achievement rewards.",
+		commonMistakes: ["Ignoring Cleanliness after multiple Play or Explore sessions."],
+		ageCohorts: ALL_COHORTS,
+		version: 1,
+		status: "published",
+		updatedBy: "system",
+		updatedAt: NOW
+	},
+	{
+		id: "guide_pet_train",
+		scenarioCode: "SCEN_PET_CARE_TRAIN",
+		experienceId: "pet_academy",
+		environmentOrActivityCode: "PET_CARE_TRAIN",
+		title: "Pet Academy — Training & Exploration Guide",
+		introduction: "Level up your pet by practicing academy skills and going on learning adventures.",
+		objective: "Train and explore with your pet to grow its Level and Pet XP.",
+		playingRules: ["Training grants +12 Pet XP; Exploring grants +15 Pet XP.", "Every 50 Pet XP raises your companion to the next Academy Level."],
+		stepByStep: [
+			"Make sure your pet has good Energy (feed or rest first if needed).",
+			"Click \"🎓 Train\" or \"🗺️ Explore\" to practice skills together.",
+			"Click \"Submit Pet Challenge\" when your pet is happy, trained, and accessorized!"
+		],
+		playingTips: ["Alternate Train/Explore with Feed/Rest to level up smoothly."],
+		controls: ["🎓 Train Button, 🗺️ Explore Button, and Submit Pet Challenge Button."],
+		completionAndRewards: "Reaching 50%+ on the Pet Academy Challenge unlocks Bronze, Silver, Gold, or Platinum rewards!",
+		commonMistakes: ["Forgetting to submit your Pet Challenge after leveling up your companion."],
+		ageCohorts: ALL_COHORTS,
+		version: 1,
+		status: "published",
+		updatedBy: "system",
+		updatedAt: NOW
+	},
+	{
+		id: "guide_pet_habitat",
+		scenarioCode: "SCEN_PET_HABITAT",
+		experienceId: "pet_academy",
+		environmentOrActivityCode: "PET_HABITAT",
+		title: "Pet Accessories & Sanctuary Customization Guide",
+		introduction: "Unlock scholar glasses, graduation caps, toys, and cozy habitats as you complete EduBridge lessons.",
+		objective: "Equip at least one accessory or habitat item to personalize your pet’s sanctuary.",
+		playingRules: ["Accessories unlock using Coins and verified learning milestones.", "Equipped items display right on your pet’s 2D / 2.5D / 3D stage."],
+		stepByStep: [
+			"Scroll to \"Pet Accessories, Toys & Habitats\" below the care buttons.",
+			"Click any unlocked item (such as Scholar Glasses or Puzzle Play Ball) to equip it.",
+			"Switch between 2D, 2.5D, and 3D views to admire your customized pet!"
+		],
+		playingTips: ["Start with Scholar Glasses (15 Coins) or Berry Bowl (10 Coins) to customize early."],
+		controls: ["Accessory Cards: Click to unlock & equip.", "2D / 2.5D / 3D Switcher: Inspect your pet in 3D spin view."],
+		completionAndRewards: "Equipping accessories boosts your Pet Academy Challenge evaluation score!",
+		commonMistakes: ["Spending all Coins on buildings before saving 15 Coins for your first pet accessory."],
+		ageCohorts: ALL_COHORTS,
+		version: 1,
+		status: "published",
+		updatedBy: "system",
+		updatedAt: NOW
+	}
+];
+function makeEnvBenchmark(code, name, studentInstructions, idealSummary, idealObjects, requiredCategories, minTotalStructures, cohorts, difficulty) {
+	return {
+		id: `bench_${code.toLowerCase()}`,
+		scenarioCode: `SCEN_${code}`,
+		experienceId: "adventure_world",
+		environmentOrActivityCode: code,
+		name: `${name} — Creative Builder Challenge`,
+		adminDescription: `Confidential Admin benchmark for ${name}. Accepts creative layouts satisfying object & category balance.`,
+		studentInstructions,
+		idealSceneSummary: idealSummary,
+		idealObjects,
+		requiredCategories,
+		minTotalStructures,
+		objectives: [
+			`Place at least ${minTotalStructures} structures in ${name}`,
+			`Include items from ${requiredCategories.join(" & ")} categories`,
+			"Arrange structures across distinct island plots"
+		],
+		scoringCriteria: STANDARD_ADVENTURE_CRITERIA,
+		qualifyingThresholdPct: 50,
+		tierRewards: DEFAULT_TIER_REWARDS,
+		ageCohorts: cohorts,
+		difficulty,
+		version: 1,
+		status: "published",
+		updatedAt: NOW
+	};
+}
+var SEED_ADMIN_IDEAL_SCENARIOS = [
+	makeEnvBenchmark("GARDEN_WORLD", "Garden World", "Create a beautiful garden with trees, flowers, and a comfortable place to relax.", "Cozy Cottage surrounded by two Blooming Oak Trees, Rainbow Flower Beds, and a Tranquil Pond.", [
+		{
+			objectCode: "COZY_COTTAGE",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "OAK_TREE",
+			minQty: 2,
+			suggestedX: 1,
+			suggestedY: 1
+		},
+		{
+			objectCode: "FLOWER_BED",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 2
+		},
+		{
+			objectCode: "KOI_POND",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 1
+		}
+	], ["nature", "building"], 3, ALL_COHORTS, "Beginner"),
+	makeEnvBenchmark("FAIRY_TALE_ISLAND", "Fairy Tale Island", "Build a magical storybook island with cozy homes, bridges, and colourful blooms.", "Storybook Cozy Cottage linked by an Arch Bridge to Rainbow Flower Beds and Oak Trees.", [
+		{
+			objectCode: "COZY_COTTAGE",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 1
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "FLOWER_BED",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 2
+		}
+	], [
+		"building",
+		"nature",
+		"infrastructure"
+	], 3, ["early", "junior"], "Beginner"),
+	makeEnvBenchmark("ANIMAL_FOREST", "Animal Forest", "Create a safe, shaded woodland sanctuary with greenery and fresh water.", "Woodland grove of Oak Trees, a Tranquil Pond, and a Botanical Greenhouse shelter.", [
+		{
+			objectCode: "OAK_TREE",
+			minQty: 2,
+			suggestedX: 1,
+			suggestedY: 1
+		},
+		{
+			objectCode: "KOI_POND",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 1
+		},
+		{
+			objectCode: "GREENHOUSE",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 2
+		}
+	], ["nature", "decoration"], 3, [
+		"early",
+		"junior",
+		"senior"
+	], "Beginner"),
+	makeEnvBenchmark("OCEAN_WORLD", "Ocean World", "Build a welcoming coastal reef sanctuary with bridges, ponds, and exploration spaces.", "Coastal Arch Bridge, Tranquil Pond, and Solar Science Lab.", [
+		{
+			objectCode: "KOI_POND",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 1
+		},
+		{
+			objectCode: "COZY_COTTAGE",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 2
+		}
+	], ["decoration", "infrastructure"], 3, ALL_COHORTS, "Intermediate"),
+	makeEnvBenchmark("SCIENCE_CITY", "Science City", "Build a clean-energy science campus where learners can explore and innovate.", "Solar Science Lab powered by a Wind Energy Turbine alongside a Grand Library Hall.", [
+		{
+			objectCode: "SOLAR_LAB",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "WIND_TURBINE",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 1
+		},
+		{
+			objectCode: "LIBRARY_HALL",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 2
+		}
+	], [
+		"science",
+		"infrastructure",
+		"building"
+	], 3, [
+		"junior",
+		"academy",
+		"pro"
+	], "Intermediate"),
+	makeEnvBenchmark("SPACE_STATION", "Space Station", "Assemble an orbital research station with observatories, solar labs, and life-support greenery.", "Star Observatory Dome, Solar Science Lab, and Botanical Greenhouse.", [
+		{
+			objectCode: "OBSERVATORY",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "SOLAR_LAB",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 1
+		},
+		{
+			objectCode: "GREENHOUSE",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 2
+		}
+	], ["science", "nature"], 3, [
+		"junior",
+		"academy",
+		"pro"
+	], "Advanced"),
+	makeEnvBenchmark("ENGINEERING_TOWN", "Engineering Town", "Design smart infrastructure connecting clean energy, bridges, and homes.", "Wind Energy Turbine, Arch Bridge, and Cozy Cottage.", [
+		{
+			objectCode: "WIND_TURBINE",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 1
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "COZY_COTTAGE",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 2
+		}
+	], ["infrastructure", "building"], 3, [
+		"junior",
+		"academy",
+		"pro"
+	], "Intermediate"),
+	makeEnvBenchmark("KNOWLEDGE_CITY", "Knowledge City", "Design an inspiring academic campus with libraries, serene gardens, and study spaces.", "Grand Library Hall flanked by Oak Trees and a Tranquil Pond.", [
+		{
+			objectCode: "LIBRARY_HALL",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "OAK_TREE",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 2
+		},
+		{
+			objectCode: "KOI_POND",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 1
+		}
+	], ["building", "nature"], 3, [
+		"academy",
+		"pro",
+		"senior"
+	], "Intermediate"),
+	makeEnvBenchmark("HISTORICAL_WORLD", "Historical World", "Restore a timeless heritage site with classic stone halls, bridges, and gardens.", "Grand Library Hall, Arch Bridge, and Rainbow Flower Bed.", [
+		{
+			objectCode: "LIBRARY_HALL",
+			minQty: 1,
+			suggestedX: 2,
+			suggestedY: 1
+		},
+		{
+			objectCode: "WOODEN_BRIDGE",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 2
+		},
+		{
+			objectCode: "FLOWER_BED",
+			minQty: 1,
+			suggestedX: 1,
+			suggestedY: 2
+		}
+	], [
+		"building",
+		"infrastructure",
+		"nature"
+	], 3, [
+		"junior",
+		"academy",
+		"pro",
+		"senior"
+	], "Intermediate"),
+	makeEnvBenchmark("NATURE_RESERVE", "Nature Reserve", "Create a flourishing conservation park with trees, flowers, water, and a greenhouse.", "Two Oak Trees, Botanical Greenhouse, Rainbow Flower Bed, and Tranquil Pond.", [
+		{
+			objectCode: "OAK_TREE",
+			minQty: 2,
+			suggestedX: 1,
+			suggestedY: 1
+		},
+		{
+			objectCode: "GREENHOUSE",
+			minQty: 1,
+			suggestedX: 3,
+			suggestedY: 1
+		},
+		{
+			objectCode: "KOI_POND",
+			minQty: 1,
+			suggestedX: 4,
+			suggestedY: 2
+		}
+	], ["nature", "decoration"], 3, ALL_COHORTS, "Beginner"),
+	{
+		id: "bench_pet_academy",
+		scenarioCode: "SCEN_PET_CARE_TRAIN",
+		experienceId: "pet_academy",
+		environmentOrActivityCode: "PET_CARE_TRAIN",
+		name: "AI Pet Academy — Care, Training & Growth Challenge",
+		adminDescription: "Confidential Admin benchmark evaluating pet adoption, care balance, training level, and accessories.",
+		studentInstructions: "Help your virtual pet stay happy, energetic, clean, trained, and accessorized!",
+		idealSceneSummary: "Adopted companion at Level 2+, 80%+ Happiness/Energy/Cleanliness, with 1+ equipped accessory.",
+		idealObjects: [],
+		requiredCategories: [
+			"care",
+			"training",
+			"accessories"
+		],
+		minTotalStructures: 1,
+		minPetLevel: 2,
+		minPetHappiness: 80,
+		minPetAccessories: 1,
+		objectives: [
+			"Adopt and name a virtual companion",
+			"Maintain balanced Happiness, Energy, and Cleanliness (80%+)",
+			"Train or Explore to reach Level 2+",
+			"Equip at least 1 unlocked pet accessory or habitat"
+		],
+		scoringCriteria: STANDARD_PET_CRITERIA,
+		qualifyingThresholdPct: 50,
+		tierRewards: DEFAULT_TIER_REWARDS,
+		ageCohorts: ALL_COHORTS,
+		difficulty: "Beginner",
+		version: 1,
+		status: "published",
+		updatedAt: NOW
+	}
+];
+// server/adventureBenchmarksService.ts
+/**
+* EduBridge Adventure & Pet World – Student Previews, Scenario-Specific How to Play Guides,
+* Admin-Only Ideal Scenarios/Benchmarks, Achievement Evaluation Engine (50% Threshold) & Comparisons
+*
+* Strict Security Invariants:
+* - Ideal scenarios, scoring weights, and Admin comparisons are NEVER returned by student endpoints.
+* - Publishing a scenario REQUIRES a complete, published How to Play guide + 100% scoring weights.
+* - Achievement score >= 50% (including exact 50%) qualifies for Bronze/Silver/Gold/Platinum rewards.
+* - Rewards are credited server-side via idempotent apw_resource_ledger + users.profile_stats.
+*/
+var benchReady = false;
+function safeJson$1(raw, fallback) {
+	if (raw == null) return fallback;
+	if (typeof raw === "object") return raw;
+	try {
+		return JSON.parse(String(raw));
+	} catch {
+		return fallback;
+	}
+}
+function classifyAchievementTier(scorePct, thresholdPct = 50) {
+	const s = Math.max(0, Math.min(100, Math.round(scorePct)));
+	if (s < thresholdPct) return {
+		tier: "none",
+		qualified: false
+	};
+	if (s >= 90) return {
+		tier: "platinum",
+		qualified: true
+	};
+	if (s >= 80) return {
+		tier: "gold",
+		qualified: true
+	};
+	if (s >= 65) return {
+		tier: "silver",
+		qualified: true
+	};
+	return {
+		tier: "bronze",
+		qualified: true
+	};
+}
+function validateGuideCompleteness(guide) {
+	if (!guide) return {
+		valid: false,
+		errors: ["Missing How to Play guide for this scenario."]
+	};
+	const errors = [];
+	if (!guide.introduction?.trim()) errors.push("Guide introduction is required.");
+	if (!guide.objective?.trim()) errors.push("Guide objective is required.");
+	if (!Array.isArray(guide.playingRules) || guide.playingRules.length === 0) errors.push("At least one playing rule is required.");
+	if (!Array.isArray(guide.stepByStep) || guide.stepByStep.length < 2) errors.push("At least two step-by-step instructions are required.");
+	if (!Array.isArray(guide.playingTips) || guide.playingTips.length === 0) errors.push("At least one playing tip is required.");
+	if (!Array.isArray(guide.controls) || guide.controls.length === 0) errors.push("Controls explanation is required.");
+	if (!guide.completionAndRewards?.trim()) errors.push("Completion and rewards explanation is required.");
+	return {
+		valid: errors.length === 0,
+		errors
+	};
+}
+function validateScenarioBeforePublish(scenario, guide) {
+	const errors = [];
+	const hasIdealScene = Boolean(scenario.idealSceneSummary?.trim()) && (scenario.experienceId === "pet_academy" || Array.isArray(scenario.idealObjects) && scenario.idealObjects.length > 0);
+	if (!hasIdealScene) errors.push("Structured ideal scene data and summary are required.");
+	const totalWeight = (scenario.scoringCriteria || []).reduce((sum, c) => sum + Number(c.weight || 0), 0);
+	const hasScoring100 = totalWeight === 100 && scenario.scoringCriteria.length > 0;
+	if (!hasScoring100) errors.push(`Scoring criteria weights must sum to 100% (currently ${totalWeight}%).`);
+	if (!scenario.objectives || scenario.objectives.length === 0) errors.push("At least one objective is required.");
+	if (!scenario.studentInstructions?.trim()) errors.push("Student-facing instructions are required.");
+	if (!scenario.ageCohorts || scenario.ageCohorts.length === 0) errors.push("At least one age cohort must be assigned.");
+	const guideCheck = validateGuideCompleteness(guide);
+	const hasCompleteGuide = guideCheck.valid && guide?.status === "published";
+	if (!hasCompleteGuide) errors.push(...guideCheck.valid ? ["How to Play guide must be published before publishing the scenario."] : guideCheck.errors);
+	return {
+		valid: errors.length === 0,
+		errors,
+		hasIdealScene,
+		hasScoring100,
+		hasCompleteGuide
+	};
+}
+/**
+* Pure, deterministic, creative Adventure World Evaluator.
+* Accepts creative layouts and scores against hidden benchmark criteria summing to 100%.
+*/
+function evaluateWorldAgainstBenchmark(placedObjects, activeEnvironmentCode, benchmark) {
+	const objDefMap = new Map(SEED_ADVENTURE_OBJECTS.map((o) => [o.code, o]));
+	const countsByCode = /* @__PURE__ */ new Map();
+	const placedCategories = /* @__PURE__ */ new Set();
+	for (const p of placedObjects) {
+		countsByCode.set(p.objectCode, (countsByCode.get(p.objectCode) || 0) + 1);
+		const def = objDefMap.get(p.objectCode);
+		if (def) placedCategories.add(def.category);
+	}
+	const criterionResults = benchmark.scoringCriteria.map((c) => {
+		let earnedPct = 0;
+		if (c.key === "required_objects") {
+			const reqs = benchmark.idealObjects || [];
+			if (reqs.length === 0) earnedPct = placedObjects.length >= benchmark.minTotalStructures ? 100 : Math.min(100, placedObjects.length / Math.max(1, benchmark.minTotalStructures) * 100);
+			else {
+				let metRatioSum = 0;
+				for (const r of reqs) {
+					const have = countsByCode.get(r.objectCode) || 0;
+					metRatioSum += Math.min(1, have / Math.max(1, r.minQty));
+				}
+				earnedPct = metRatioSum / reqs.length * 100;
+			}
+		} else if (c.key === "object_categories") {
+			const reqCats = benchmark.requiredCategories || [];
+			if (reqCats.length === 0) earnedPct = placedCategories.size > 0 ? 100 : 0;
+			else earnedPct = reqCats.filter((cat) => placedCategories.has(cat)).length / reqCats.length * 100;
+		} else if (c.key === "environment_elements") {
+			const envMatches = activeEnvironmentCode === benchmark.environmentOrActivityCode;
+			earnedPct = envMatches && placedObjects.length > 0 ? 100 : envMatches ? 50 : 0;
+		} else if (c.key === "objectives_completed") earnedPct = Math.min(100, placedObjects.length / Math.max(1, benchmark.minTotalStructures) * 100);
+		else if (c.key === "creative_arrangement") {
+			const distinctCols = new Set(placedObjects.map((p) => p.x)).size;
+			const distinctRows = new Set(placedObjects.map((p) => p.y)).size;
+			earnedPct = placedObjects.length === 0 ? 0 : Math.min(100, (distinctCols + distinctRows) / 4 * 100);
+		}
+		const earnedPoints = Number((earnedPct / 100 * c.weight).toFixed(2));
+		return {
+			key: c.key,
+			label: c.label,
+			weight: c.weight,
+			earnedPct: Math.round(earnedPct),
+			earnedPoints
+		};
+	});
+	const totalEarned = criterionResults.reduce((s, r) => s + r.earnedPoints, 0);
+	const totalAvailable = benchmark.scoringCriteria.reduce((s, c) => s + c.weight, 0) || 100;
+	const achievementScore = Math.round(totalEarned / totalAvailable * 100);
+	const { tier, qualified } = classifyAchievementTier(achievementScore, benchmark.qualifyingThresholdPct || 50);
+	return {
+		achievementScore,
+		tier,
+		qualified,
+		criterionResults,
+		studentFeedback: tier === "platinum" ? "Outstanding creativity! Your world shines with Platinum harmony and balance!" : tier === "gold" ? "Wonderful work! You built a rich, inspiring world and earned a Gold reward!" : tier === "silver" ? "Great job! Your island is growing beautifully — Silver reward unlocked!" : tier === "bronze" ? "Nice achievement! You completed this adventure and unlocked Bronze building resources!" : "Good start! Add a few more trees, buildings, or decorations from different categories and submit again!"
+	};
+}
+/**
+* Pure, deterministic AI Pet Academy Evaluator.
+*/
+function evaluatePetAgainstBenchmark(pets, benchmark) {
+	const bestPet = [...pets].sort((a, b) => b.xp - a.xp)[0] || null;
+	const criterionResults = benchmark.scoringCriteria.map((c) => {
+		let earnedPct = 0;
+		if (!bestPet) earnedPct = 0;
+		else if (c.key === "required_objects") earnedPct = 100;
+		else if (c.key === "object_categories") {
+			const avgCare = (bestPet.happiness + bestPet.energy + bestPet.cleanliness) / 3;
+			const targetCare = benchmark.minPetHappiness || 80;
+			earnedPct = Math.min(100, avgCare / targetCare * 100);
+		} else if (c.key === "environment_elements") {
+			const reqAcc = benchmark.minPetAccessories || 1;
+			earnedPct = Math.min(100, bestPet.equippedAccessories.length / reqAcc * 100);
+		} else if (c.key === "objectives_completed") {
+			const reqLvl = benchmark.minPetLevel || 2;
+			earnedPct = Math.min(100, bestPet.level / reqLvl * 100);
+		} else if (c.key === "creative_arrangement") earnedPct = bestPet.xp > 0 ? 100 : 40;
+		const earnedPoints = Number((earnedPct / 100 * c.weight).toFixed(2));
+		return {
+			key: c.key,
+			label: c.label,
+			weight: c.weight,
+			earnedPct: Math.round(earnedPct),
+			earnedPoints
+		};
+	});
+	const totalEarned = criterionResults.reduce((s, r) => s + r.earnedPoints, 0);
+	const totalAvailable = benchmark.scoringCriteria.reduce((s, c) => s + c.weight, 0) || 100;
+	const achievementScore = Math.round(totalEarned / totalAvailable * 100);
+	const { tier, qualified } = classifyAchievementTier(achievementScore, benchmark.qualifyingThresholdPct || 50);
+	return {
+		achievementScore,
+		tier,
+		qualified,
+		criterionResults,
+		studentFeedback: !bestPet ? "Adopt your first pet in the Adoption Centre to begin your Pet Academy adventure!" : qualified ? `Wonderful care! ${bestPet.nickname} is thriving and you earned a ${tier.toUpperCase()} reward!` : `Good try! Feed, play, train, or equip an accessory for ${bestPet.nickname} and try submitting again!`
+	};
+}
+async function ensureAdventureBenchmarkTables() {
+	if (benchReady || !isDbConfigured()) return;
+	await ensureAdventurePetTables();
+	const sql = getSql();
+	if (isMysql()) {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_preview_configs (
+        experience_id VARCHAR(32) PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        duration_sec INT NOT NULL DEFAULT 4,
+        title VARCHAR(160) NOT NULL,
+        tagline VARCHAR(255) NOT NULL,
+        highlights_json TEXT NOT NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_preview_completions (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        experience_id VARCHAR(32) NOT NULL,
+        completed_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uq_apw_prev_comp (user_id, experience_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_scenario_guides (
+        id VARCHAR(96) PRIMARY KEY,
+        scenario_code VARCHAR(64) NOT NULL UNIQUE,
+        experience_id VARCHAR(32) NOT NULL,
+        env_or_activity_code VARCHAR(64) NOT NULL,
+        title VARCHAR(191) NOT NULL,
+        introduction TEXT NOT NULL,
+        objective TEXT NOT NULL,
+        playing_rules_json TEXT NOT NULL,
+        step_by_step_json TEXT NOT NULL,
+        playing_tips_json TEXT NOT NULL,
+        controls_json TEXT NOT NULL,
+        completion_rewards TEXT NOT NULL,
+        common_mistakes_json TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        version INT NOT NULL DEFAULT 1,
+        status VARCHAR(24) NOT NULL DEFAULT 'published',
+        updated_by VARCHAR(96) NULL,
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_guide_feedback (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        guide_id VARCHAR(96) NOT NULL,
+        guide_version INT NOT NULL DEFAULT 1,
+        scenario_code VARCHAR(64) NOT NULL,
+        helpful TINYINT(1) NOT NULL,
+        created_at VARCHAR(40) NOT NULL,
+        INDEX idx_apw_gf_guide (guide_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_ideal_scenarios (
+        id VARCHAR(96) PRIMARY KEY,
+        scenario_code VARCHAR(64) NOT NULL UNIQUE,
+        experience_id VARCHAR(32) NOT NULL,
+        env_or_activity_code VARCHAR(64) NOT NULL,
+        name VARCHAR(191) NOT NULL,
+        admin_description TEXT NOT NULL,
+        student_instructions TEXT NOT NULL,
+        ideal_scene_summary TEXT NOT NULL,
+        ideal_objects_json TEXT NOT NULL,
+        required_categories_json TEXT NOT NULL,
+        min_total_structures INT NOT NULL DEFAULT 3,
+        min_pet_level INT NULL,
+        min_pet_happiness INT NULL,
+        min_pet_accessories INT NULL,
+        objectives_json TEXT NOT NULL,
+        scoring_criteria_json TEXT NOT NULL,
+        qualifying_threshold_pct INT NOT NULL DEFAULT 50,
+        tier_rewards_json TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        difficulty VARCHAR(24) NOT NULL DEFAULT 'Beginner',
+        version INT NOT NULL DEFAULT 1,
+        status VARCHAR(24) NOT NULL DEFAULT 'published',
+        updated_at VARCHAR(40) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_scenario_evaluations (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        scenario_code VARCHAR(64) NOT NULL,
+        scenario_version INT NOT NULL DEFAULT 1,
+        experience_id VARCHAR(32) NOT NULL,
+        env_or_activity_code VARCHAR(64) NOT NULL,
+        achievement_score INT NOT NULL,
+        tier VARCHAR(24) NOT NULL,
+        qualified TINYINT(1) NOT NULL DEFAULT 0,
+        criterion_results_json TEXT NOT NULL,
+        actual_snapshot_json LONGTEXT NOT NULL,
+        reward_resources_json TEXT NOT NULL,
+        reward_xp INT NOT NULL DEFAULT 0,
+        student_feedback VARCHAR(255) NOT NULL,
+        evaluated_at VARCHAR(40) NOT NULL,
+        INDEX idx_apw_eval_user (user_id, evaluated_at),
+        INDEX idx_apw_eval_scen (scenario_code, evaluated_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_preview_configs (
+        experience_id TEXT PRIMARY KEY,
+        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        duration_sec INT NOT NULL DEFAULT 4,
+        title TEXT NOT NULL,
+        tagline TEXT NOT NULL,
+        highlights_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_preview_completions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        experience_id TEXT NOT NULL,
+        completed_at TEXT NOT NULL,
+        UNIQUE (user_id, experience_id)
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_scenario_guides (
+        id TEXT PRIMARY KEY,
+        scenario_code TEXT NOT NULL UNIQUE,
+        experience_id TEXT NOT NULL,
+        env_or_activity_code TEXT NOT NULL,
+        title TEXT NOT NULL,
+        introduction TEXT NOT NULL,
+        objective TEXT NOT NULL,
+        playing_rules_json TEXT NOT NULL,
+        step_by_step_json TEXT NOT NULL,
+        playing_tips_json TEXT NOT NULL,
+        controls_json TEXT NOT NULL,
+        completion_rewards TEXT NOT NULL,
+        common_mistakes_json TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        version INT NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'published',
+        updated_by TEXT,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_guide_feedback (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        guide_id TEXT NOT NULL,
+        guide_version INT NOT NULL DEFAULT 1,
+        scenario_code TEXT NOT NULL,
+        helpful BOOLEAN NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_ideal_scenarios (
+        id TEXT PRIMARY KEY,
+        scenario_code TEXT NOT NULL UNIQUE,
+        experience_id TEXT NOT NULL,
+        env_or_activity_code TEXT NOT NULL,
+        name TEXT NOT NULL,
+        admin_description TEXT NOT NULL,
+        student_instructions TEXT NOT NULL,
+        ideal_scene_summary TEXT NOT NULL,
+        ideal_objects_json TEXT NOT NULL,
+        required_categories_json TEXT NOT NULL,
+        min_total_structures INT NOT NULL DEFAULT 3,
+        min_pet_level INT,
+        min_pet_happiness INT,
+        min_pet_accessories INT,
+        objectives_json TEXT NOT NULL,
+        scoring_criteria_json TEXT NOT NULL,
+        qualifying_threshold_pct INT NOT NULL DEFAULT 50,
+        tier_rewards_json TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        difficulty TEXT NOT NULL DEFAULT 'Beginner',
+        version INT NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'published',
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS apw_scenario_evaluations (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        scenario_code TEXT NOT NULL,
+        scenario_version INT NOT NULL DEFAULT 1,
+        experience_id TEXT NOT NULL,
+        env_or_activity_code TEXT NOT NULL,
+        achievement_score INT NOT NULL,
+        tier TEXT NOT NULL,
+        qualified BOOLEAN NOT NULL DEFAULT FALSE,
+        criterion_results_json TEXT NOT NULL,
+        actual_snapshot_json TEXT NOT NULL,
+        reward_resources_json TEXT NOT NULL,
+        reward_xp INT NOT NULL DEFAULT 0,
+        student_feedback TEXT NOT NULL,
+        evaluated_at TEXT NOT NULL
+      )
+    `);
+	}
+	for (const cfg of Object.values(DEFAULT_PREVIEW_CONFIGS)) {
+		const ex = await sql.unsafe(`SELECT experience_id FROM apw_preview_configs WHERE experience_id = $1`, [cfg.experienceId]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_preview_configs (experience_id, enabled, duration_sec, title, tagline, highlights_json, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
+			cfg.experienceId,
+			cfg.enabled,
+			cfg.durationSec,
+			cfg.title,
+			cfg.tagline,
+			JSON.stringify(cfg.highlights),
+			cfg.updatedAt
+		]);
+	}
+	for (const g of SEED_SCENARIO_GUIDES) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_scenario_guides WHERE scenario_code = $1`, [g.scenarioCode]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_scenario_guides (id, scenario_code, experience_id, env_or_activity_code, title, introduction, objective, playing_rules_json, step_by_step_json, playing_tips_json, controls_json, completion_rewards, common_mistakes_json, age_cohorts_json, version, status, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, [
+			g.id,
+			g.scenarioCode,
+			g.experienceId,
+			g.environmentOrActivityCode,
+			g.title,
+			g.introduction,
+			g.objective,
+			JSON.stringify(g.playingRules),
+			JSON.stringify(g.stepByStep),
+			JSON.stringify(g.playingTips),
+			JSON.stringify(g.controls),
+			g.completionAndRewards,
+			JSON.stringify(g.commonMistakes),
+			JSON.stringify(g.ageCohorts),
+			g.version,
+			g.status,
+			g.updatedBy || "system",
+			g.updatedAt
+		]);
+	}
+	for (const s of SEED_ADMIN_IDEAL_SCENARIOS) {
+		const ex = await sql.unsafe(`SELECT id FROM apw_ideal_scenarios WHERE scenario_code = $1`, [s.scenarioCode]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_ideal_scenarios (id, scenario_code, experience_id, env_or_activity_code, name, admin_description, student_instructions, ideal_scene_summary, ideal_objects_json, required_categories_json, min_total_structures, min_pet_level, min_pet_happiness, min_pet_accessories, objectives_json, scoring_criteria_json, qualifying_threshold_pct, tier_rewards_json, age_cohorts_json, difficulty, version, status, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`, [
+			s.id,
+			s.scenarioCode,
+			s.experienceId,
+			s.environmentOrActivityCode,
+			s.name,
+			s.adminDescription,
+			s.studentInstructions,
+			s.idealSceneSummary,
+			JSON.stringify(s.idealObjects),
+			JSON.stringify(s.requiredCategories),
+			s.minTotalStructures,
+			s.minPetLevel ?? null,
+			s.minPetHappiness ?? null,
+			s.minPetAccessories ?? null,
+			JSON.stringify(s.objectives),
+			JSON.stringify(s.scoringCriteria),
+			s.qualifyingThresholdPct,
+			JSON.stringify(s.tierRewards),
+			JSON.stringify(s.ageCohorts),
+			s.difficulty,
+			s.version,
+			s.status,
+			s.updatedAt
+		]);
+	}
+	benchReady = true;
+}
+async function getStudentPreviewStatus(userId) {
+	if (!isDbConfigured()) return {
+		adventureWorldCompleted: false,
+		petAcademyCompleted: false,
+		adventureConfig: DEFAULT_PREVIEW_CONFIGS.adventure_world,
+		petConfig: DEFAULT_PREVIEW_CONFIGS.pet_academy
+	};
+	await ensureAdventureBenchmarkTables();
+	const sql = getSql();
+	const [cfgRows, compRows] = await Promise.all([sql.unsafe(`SELECT * FROM apw_preview_configs`), sql.unsafe(`SELECT experience_id FROM apw_preview_completions WHERE user_id = $1`, [userId])]);
+	const mapCfg = (id) => {
+		const r = (cfgRows || []).find((x) => x.experience_id === id);
+		if (!r) return DEFAULT_PREVIEW_CONFIGS[id];
+		return {
+			experienceId: id,
+			enabled: Boolean(r.enabled),
+			durationSec: Math.max(3, Math.min(5, Number(r.duration_sec ?? 4))),
+			title: String(r.title),
+			tagline: String(r.tagline),
+			highlights: safeJson$1(r.highlights_json, []),
+			updatedAt: String(r.updated_at)
+		};
+	};
+	const doneSet = new Set((compRows || []).map((r) => String(r.experience_id)));
+	return {
+		adventureWorldCompleted: doneSet.has("adventure_world"),
+		petAcademyCompleted: doneSet.has("pet_academy"),
+		adventureConfig: mapCfg("adventure_world"),
+		petConfig: mapCfg("pet_academy")
+	};
+}
+async function markStudentPreviewComplete(userId, experienceId) {
+	if (!isDbConfigured() || !userId) return true;
+	await ensureAdventureBenchmarkTables();
+	const sql = getSql();
+	const ex = await sql.unsafe(`SELECT id FROM apw_preview_completions WHERE user_id = $1 AND experience_id = $2`, [userId, experienceId]);
+	if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO apw_preview_completions (id, user_id, experience_id, completed_at) VALUES ($1,$2,$3,$4)`, [
+		`apwpc_${crypto.randomBytes(6).toString("hex")}`,
+		userId,
+		experienceId,
+		(/* @__PURE__ */ new Date()).toISOString()
+	]);
+	return true;
+}
+async function updateAdminPreviewConfig(experienceId, patch) {
+	await ensureAdventureBenchmarkTables();
+	const cur = (await getStudentPreviewStatus("__admin__"))[experienceId === "adventure_world" ? "adventureConfig" : "petConfig"];
+	const next = {
+		...cur,
+		enabled: patch.enabled !== void 0 ? Boolean(patch.enabled) : cur.enabled,
+		durationSec: Math.max(3, Math.min(5, Number(patch.durationSec ?? cur.durationSec))),
+		title: patch.title !== void 0 ? String(patch.title) : cur.title,
+		tagline: patch.tagline !== void 0 ? String(patch.tagline) : cur.tagline,
+		highlights: Array.isArray(patch.highlights) ? patch.highlights : cur.highlights,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (isDbConfigured()) await getSql().unsafe(`UPDATE apw_preview_configs SET enabled=$1, duration_sec=$2, title=$3, tagline=$4, highlights_json=$5, updated_at=$6 WHERE experience_id=$7`, [
+		next.enabled,
+		next.durationSec,
+		next.title,
+		next.tagline,
+		JSON.stringify(next.highlights),
+		next.updatedAt,
+		experienceId
+	]);
+	return next;
+}
+async function resetPreviewForUser(userId) {
+	if (!isDbConfigured()) return true;
+	await ensureAdventureBenchmarkTables();
+	await getSql().unsafe(`DELETE FROM apw_preview_completions WHERE user_id = $1`, [userId]);
+	return true;
+}
+function mapGuideRow(r) {
+	return {
+		id: r.id,
+		scenarioCode: r.scenario_code,
+		experienceId: r.experience_id,
+		environmentOrActivityCode: r.env_or_activity_code,
+		title: r.title,
+		introduction: r.introduction,
+		objective: r.objective,
+		playingRules: safeJson$1(r.playing_rules_json, []),
+		stepByStep: safeJson$1(r.step_by_step_json, []),
+		playingTips: safeJson$1(r.playing_tips_json, []),
+		controls: safeJson$1(r.controls_json, []),
+		completionAndRewards: r.completion_rewards,
+		commonMistakes: safeJson$1(r.common_mistakes_json, []),
+		ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+		version: Number(r.version ?? 1),
+		status: r.status,
+		updatedBy: r.updated_by || void 0,
+		updatedAt: String(r.updated_at)
+	};
+}
+async function listScenarioGuides(includeDrafts = false) {
+	if (!isDbConfigured()) return includeDrafts ? SEED_SCENARIO_GUIDES : SEED_SCENARIO_GUIDES.filter((g) => g.status === "published");
+	await ensureAdventureBenchmarkTables();
+	const sql = getSql();
+	return ((includeDrafts ? await sql.unsafe(`SELECT * FROM apw_scenario_guides ORDER BY experience_id ASC, title ASC`) : await sql.unsafe(`SELECT * FROM apw_scenario_guides WHERE status = $1 ORDER BY experience_id ASC, title ASC`, ["published"])) || []).map(mapGuideRow);
+}
+async function upsertScenarioGuide(adminId, input) {
+	await ensureAdventureBenchmarkTables();
+	const code = String(input.scenarioCode || `SCEN_${Date.now()}`).toUpperCase();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const prev = (isDbConfigured() ? await getSql().unsafe(`SELECT * FROM apw_scenario_guides WHERE scenario_code = $1`, [code]) : [])?.[0];
+	const nextVersion = prev ? Number(prev.version ?? 1) + 1 : 1;
+	const guide = {
+		id: prev?.id || `guide_${crypto.randomBytes(5).toString("hex")}`,
+		scenarioCode: code,
+		experienceId: input.experienceId || prev?.experience_id || "adventure_world",
+		environmentOrActivityCode: input.environmentOrActivityCode || prev?.env_or_activity_code || code.replace(/^SCEN_/, ""),
+		title: String(input.title || prev?.title || "Scenario Guide").trim(),
+		introduction: String(input.introduction || prev?.introduction || "").trim(),
+		objective: String(input.objective || prev?.objective || "").trim(),
+		playingRules: Array.isArray(input.playingRules) ? input.playingRules : safeJson$1(prev?.playing_rules_json, []),
+		stepByStep: Array.isArray(input.stepByStep) ? input.stepByStep : safeJson$1(prev?.step_by_step_json, []),
+		playingTips: Array.isArray(input.playingTips) ? input.playingTips : safeJson$1(prev?.playing_tips_json, []),
+		controls: Array.isArray(input.controls) ? input.controls : safeJson$1(prev?.controls_json, []),
+		completionAndRewards: String(input.completionAndRewards || prev?.completion_rewards || "").trim(),
+		commonMistakes: Array.isArray(input.commonMistakes) ? input.commonMistakes : safeJson$1(prev?.common_mistakes_json, []),
+		ageCohorts: Array.isArray(input.ageCohorts) ? input.ageCohorts : safeJson$1(prev?.age_cohorts_json, [
+			"early",
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		]),
+		version: nextVersion,
+		status: input.status || "draft",
+		updatedBy: adminId,
+		updatedAt: now
+	};
+	if (guide.status === "published") {
+		const check = validateGuideCompleteness(guide);
+		if (!check.valid) throw new Error(`Cannot publish incomplete guide: ${check.errors.join(" ")}`);
+	}
+	if (isDbConfigured()) {
+		const sql = getSql();
+		if (prev) await sql.unsafe(`UPDATE apw_scenario_guides SET title=$1, introduction=$2, objective=$3, playing_rules_json=$4, step_by_step_json=$5, playing_tips_json=$6, controls_json=$7, completion_rewards=$8, common_mistakes_json=$9, age_cohorts_json=$10, version=$11, status=$12, updated_by=$13, updated_at=$14 WHERE scenario_code=$15`, [
+			guide.title,
+			guide.introduction,
+			guide.objective,
+			JSON.stringify(guide.playingRules),
+			JSON.stringify(guide.stepByStep),
+			JSON.stringify(guide.playingTips),
+			JSON.stringify(guide.controls),
+			guide.completionAndRewards,
+			JSON.stringify(guide.commonMistakes),
+			JSON.stringify(guide.ageCohorts),
+			guide.version,
+			guide.status,
+			adminId,
+			now,
+			code
+		]);
+		else await sql.unsafe(`INSERT INTO apw_scenario_guides (id, scenario_code, experience_id, env_or_activity_code, title, introduction, objective, playing_rules_json, step_by_step_json, playing_tips_json, controls_json, completion_rewards, common_mistakes_json, age_cohorts_json, version, status, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, [
+			guide.id,
+			guide.scenarioCode,
+			guide.experienceId,
+			guide.environmentOrActivityCode,
+			guide.title,
+			guide.introduction,
+			guide.objective,
+			JSON.stringify(guide.playingRules),
+			JSON.stringify(guide.stepByStep),
+			JSON.stringify(guide.playingTips),
+			JSON.stringify(guide.controls),
+			guide.completionAndRewards,
+			JSON.stringify(guide.commonMistakes),
+			JSON.stringify(guide.ageCohorts),
+			guide.version,
+			guide.status,
+			adminId,
+			now
+		]);
+	}
+	return guide;
+}
+async function recordGuideFeedback(userId, guideId, scenarioCode, helpful) {
+	if (!isDbConfigured()) return true;
+	await ensureAdventureBenchmarkTables();
+	await getSql().unsafe(`INSERT INTO apw_guide_feedback (id, user_id, guide_id, guide_version, scenario_code, helpful, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
+		`apwgf_${crypto.randomBytes(6).toString("hex")}`,
+		userId,
+		guideId,
+		1,
+		scenarioCode,
+		helpful,
+		(/* @__PURE__ */ new Date()).toISOString()
+	]);
+	return true;
+}
+function mapScenarioRow(r) {
+	return {
+		id: r.id,
+		scenarioCode: r.scenario_code,
+		experienceId: r.experience_id,
+		environmentOrActivityCode: r.env_or_activity_code,
+		name: r.name,
+		adminDescription: r.admin_description,
+		studentInstructions: r.student_instructions,
+		idealSceneSummary: r.ideal_scene_summary,
+		idealObjects: safeJson$1(r.ideal_objects_json, []),
+		requiredCategories: safeJson$1(r.required_categories_json, []),
+		minTotalStructures: Number(r.min_total_structures ?? 3),
+		minPetLevel: r.min_pet_level != null ? Number(r.min_pet_level) : void 0,
+		minPetHappiness: r.min_pet_happiness != null ? Number(r.min_pet_happiness) : void 0,
+		minPetAccessories: r.min_pet_accessories != null ? Number(r.min_pet_accessories) : void 0,
+		objectives: safeJson$1(r.objectives_json, []),
+		scoringCriteria: safeJson$1(r.scoring_criteria_json, []),
+		qualifyingThresholdPct: Number(r.qualifying_threshold_pct ?? 50),
+		tierRewards: safeJson$1(r.tier_rewards_json, SEED_ADMIN_IDEAL_SCENARIOS[0].tierRewards),
+		ageCohorts: safeJson$1(r.age_cohorts_json, ["early", "junior"]),
+		difficulty: r.difficulty || "Beginner",
+		version: Number(r.version ?? 1),
+		status: r.status || "published",
+		updatedAt: String(r.updated_at)
+	};
+}
+async function listAdminIdealScenarios() {
+	if (!isDbConfigured()) return SEED_ADMIN_IDEAL_SCENARIOS;
+	await ensureAdventureBenchmarkTables();
+	return (await getSql().unsafe(`SELECT * FROM apw_ideal_scenarios ORDER BY experience_id ASC, name ASC`) || []).map(mapScenarioRow);
+}
+async function submitStudentChallengeEvaluation(userId, experienceId, environmentOrActivityCode) {
+	const perm = await evaluateUserAdventurePermissions(userId, experienceId);
+	if (!perm.sectionAllowed) throw new Error(perm.reason);
+	const benchmark = (await listAdminIdealScenarios()).find((s) => s.status === "published" && s.experienceId === experienceId && (s.environmentOrActivityCode === environmentOrActivityCode || experienceId === "pet_academy"));
+	if (!benchmark) throw new Error("No active evaluation benchmark found for this scenario.");
+	let evalOut;
+	let actualSnapshot = {};
+	if (experienceId === "adventure_world") {
+		const world = await getOrCreateStudentWorld(userId);
+		evalOut = evaluateWorldAgainstBenchmark(world.placedObjects, world.activeEnvironmentCode, benchmark);
+		actualSnapshot = {
+			activeEnvironmentCode: world.activeEnvironmentCode,
+			placedObjects: world.placedObjects
+		};
+	} else {
+		const pets = await getStudentPets(userId);
+		evalOut = evaluatePetAgainstBenchmark(pets, benchmark);
+		actualSnapshot = { pets };
+	}
+	let rewardResources = {};
+	let rewardXp = 0;
+	let alreadyClaimedToday = false;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const today = now.slice(0, 10);
+	if (evalOut.qualified && evalOut.tier !== "none") {
+		const tierCfg = benchmark.tierRewards[evalOut.tier];
+		if (tierCfg) {
+			const txBase = `bench_rew_${userId}_${benchmark.scenarioCode}_${today}`;
+			if (isDbConfigured()) {
+				const sql = getSql();
+				const dup = await sql.unsafe(`SELECT id FROM apw_resource_ledger WHERE tx_key LIKE $1 LIMIT 1`, [`${txBase}%`]);
+				if (dup && dup.length > 0) alreadyClaimedToday = true;
+				else {
+					rewardResources = tierCfg.resources || {};
+					rewardXp = Number(tierCfg.xp ?? 0);
+					const res = applyResourceDelta((await getOrCreateStudentWorld(userId)).balances, rewardResources, "credit");
+					await sql.unsafe(`UPDATE apw_student_worlds SET balances_json=$1, updated_at=$2 WHERE user_id=$3`, [
+						JSON.stringify(res.next),
+						now,
+						userId
+					]);
+					for (const [k, amt] of Object.entries(rewardResources)) if (amt > 0) await sql.unsafe(`INSERT INTO apw_resource_ledger (id, tx_key, user_id, direction, resource_type, amount, balance_after, source, created_at)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
+						`apwtx_${crypto.randomBytes(6).toString("hex")}`,
+						`${txBase}:${k}`,
+						userId,
+						"credit",
+						k,
+						amt,
+						res.next[k] ?? 0,
+						`Challenge (${evalOut.tier}): ${benchmark.name}`,
+						now
+					]);
+					if (rewardXp > 0) {
+						const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [userId]);
+						if (uRows?.[0]) {
+							const st = safeJson$1(uRows[0].profile_stats, {});
+							const nextXp = Number(st.xp ?? 0) + rewardXp;
+							await sql.unsafe(`UPDATE users SET profile_stats = $1 WHERE id = $2`, [JSON.stringify({
+								...st,
+								xp: nextXp,
+								todayXp: Number(st.todayXp ?? 0) + rewardXp
+							}), userId]);
+						}
+					}
+				}
+			}
+		}
+	}
+	if (isDbConfigured()) await getSql().unsafe(`INSERT INTO apw_scenario_evaluations (id, user_id, scenario_code, scenario_version, experience_id, env_or_activity_code, achievement_score, tier, qualified, criterion_results_json, actual_snapshot_json, reward_resources_json, reward_xp, student_feedback, evaluated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, [
+		`apwev_${crypto.randomBytes(6).toString("hex")}`,
+		userId,
+		benchmark.scenarioCode,
+		benchmark.version,
+		experienceId,
+		benchmark.environmentOrActivityCode,
+		evalOut.achievementScore,
+		evalOut.tier,
+		evalOut.qualified,
+		JSON.stringify(evalOut.criterionResults),
+		JSON.stringify(actualSnapshot),
+		JSON.stringify(rewardResources),
+		rewardXp,
+		evalOut.studentFeedback,
+		now
+	]);
+	return {
+		qualified: evalOut.qualified,
+		tier: evalOut.tier,
+		studentFeedback: alreadyClaimedToday ? `${evalOut.studentFeedback} (Today's reward for this scenario was already claimed.)` : evalOut.studentFeedback,
+		rewardResources,
+		rewardXp,
+		alreadyClaimedToday
+	};
+}
+async function getAdminBenchmarksAndCoverage() {
+	const [scenarios, guides, previewStatus] = await Promise.all([
+		listAdminIdealScenarios(),
+		listScenarioGuides(true),
+		getStudentPreviewStatus("__admin__")
+	]);
+	const guideByScenario = new Map(guides.map((g) => [g.scenarioCode, g]));
+	const coverage = scenarios.map((s) => {
+		const val = validateScenarioBeforePublish(s, guideByScenario.get(s.scenarioCode));
+		return {
+			scenarioCode: s.scenarioCode,
+			name: s.name,
+			experienceId: s.experienceId,
+			environmentOrActivityCode: s.environmentOrActivityCode,
+			status: s.status,
+			version: s.version,
+			qualifyingThresholdPct: s.qualifyingThresholdPct,
+			hasIdealScene: val.hasIdealScene,
+			hasScoring100: val.hasScoring100,
+			hasCompleteGuide: val.hasCompleteGuide,
+			validationErrors: val.errors
+		};
+	});
+	let recentEvaluations = [];
+	let previewCompletionsCount = 0;
+	let guideHelpfulStats = {
+		helpful: 0,
+		notHelpful: 0
+	};
+	if (isDbConfigured()) {
+		const sql = getSql();
+		const [evRows, uRows, pcCnt, gfRows] = await Promise.all([
+			sql.unsafe(`SELECT * FROM apw_scenario_evaluations ORDER BY evaluated_at DESC LIMIT 40`),
+			sql.unsafe(`SELECT id, name FROM users`),
+			sql.unsafe(`SELECT COUNT(*) AS cnt FROM apw_preview_completions`),
+			sql.unsafe(`SELECT helpful, COUNT(*) AS cnt FROM apw_guide_feedback GROUP BY helpful`)
+		]);
+		const uMap = new Map((uRows || []).map((u) => [String(u.id), String(u.name)]));
+		recentEvaluations = (evRows || []).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			studentName: uMap.get(String(r.user_id)) || r.user_id,
+			scenarioCode: r.scenario_code,
+			scenarioVersion: Number(r.scenario_version ?? 1),
+			experienceId: r.experience_id,
+			environmentOrActivityCode: r.env_or_activity_code,
+			achievementScore: Number(r.achievement_score ?? 0),
+			tier: r.tier,
+			qualified: Boolean(r.qualified),
+			criterionResults: safeJson$1(r.criterion_results_json, []),
+			actualSnapshot: safeJson$1(r.actual_snapshot_json, {}),
+			rewardResources: safeJson$1(r.reward_resources_json, {}),
+			rewardXp: Number(r.reward_xp ?? 0),
+			studentFeedback: String(r.student_feedback || ""),
+			evaluatedAt: String(r.evaluated_at)
+		}));
+		previewCompletionsCount = Number(pcCnt?.[0]?.cnt ?? 0);
+		for (const row of gfRows || []) if (Boolean(row.helpful)) guideHelpfulStats.helpful += Number(row.cnt ?? 0);
+		else guideHelpfulStats.notHelpful += Number(row.cnt ?? 0);
+	}
+	return {
+		scenarios,
+		guides,
+		coverage,
+		previewConfigs: {
+			adventure_world: previewStatus.adventureConfig,
+			pet_academy: previewStatus.petConfig
+		},
+		previewCompletionsCount,
+		guideHelpfulStats,
+		recentEvaluations
 	};
 }
 // server/parentCustomizationService.ts
@@ -57738,6 +59249,154 @@ serverApp.get("/api/adventure-pet/admin/preview-user/:userId", authenticateToken
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Preview failed."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/previews", authenticateToken, async (req, res) => {
+	try {
+		const status = await getStudentPreviewStatus(String(req.user?.id || ""));
+		res.json({
+			success: true,
+			...status
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load preview status."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/previews/complete", authenticateToken, async (req, res) => {
+	try {
+		const exp = req.body?.experienceId === "pet_academy" ? "pet_academy" : "adventure_world";
+		await markStudentPreviewComplete(String(req.user?.id || ""), exp);
+		res.json({ success: true });
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to record preview completion."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/guides", authenticateToken, async (_req, res) => {
+	try {
+		const guides = await listScenarioGuides(false);
+		res.json({
+			success: true,
+			guides
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load scenario guides."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/guides/feedback", authenticateToken, async (req, res) => {
+	try {
+		await recordGuideFeedback(String(req.user?.id || ""), String(req.body?.guideId || ""), String(req.body?.scenarioCode || ""), Boolean(req.body?.helpful));
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save guide feedback."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/evaluate", authenticateToken, async (req, res) => {
+	try {
+		const exp = req.body?.experienceId === "pet_academy" ? "pet_academy" : "adventure_world";
+		const envOrAct = String(req.body?.environmentOrActivityCode || "GARDEN_WORLD");
+		const result = await submitStudentChallengeEvaluation(String(req.user?.id || ""), exp, envOrAct);
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Challenge evaluation failed."
+		});
+	}
+});
+serverApp.get("/api/adventure-pet/admin/benchmarks", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access strictly required to view ideal benchmarks and comparisons."
+			});
+			return;
+		}
+		const data = await getAdminBenchmarksAndCoverage();
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Admin benchmarks."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/previews/:experienceId", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const config = await updateAdminPreviewConfig(req.params.experienceId === "pet_academy" ? "pet_academy" : "adventure_world", req.body || {});
+		res.json({
+			success: true,
+			config
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update preview config."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/previews/reset/:userId", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		await resetPreviewForUser(String(req.params.userId));
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to reset user preview."
+		});
+	}
+});
+serverApp.post("/api/adventure-pet/admin/guides", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const guide = await upsertScenarioGuide(String(req.user.id), req.body || {});
+		res.json({
+			success: true,
+			guide
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save scenario guide."
 		});
 	}
 });

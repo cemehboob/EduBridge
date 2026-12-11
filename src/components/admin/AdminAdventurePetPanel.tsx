@@ -7,8 +7,16 @@ import {
   History,
   AlertTriangle,
   Search,
-  Eye
+  Eye,
+  Trophy
 } from 'lucide-react';
+import { SEED_ADVENTURE_OBJECTS } from '../../data/adventurePetCatalogueData';
+import type {
+  AdminIdealScenario,
+  PreviewExperienceConfig,
+  ScenarioEvaluationRecord,
+  ScenarioGuideSection
+} from '../../types/adventureBenchmarks';
 import type { AgeCohortId, UserAccount, UserRole } from '../../types';
 import { StorageService } from '../../services/storage';
 import type {
@@ -33,7 +41,17 @@ const COHORT_LABELS: Record<AgeCohortId, string> = {
 };
 
 export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ users = [] }) => {
-  const [tab, setTab] = useState<'global' | 'roles_cohorts' | 'users' | 'catalogues' | 'audit'>('global');
+  const [tab, setTab] = useState<'global' | 'roles_cohorts' | 'users' | 'catalogues' | 'benchmarks' | 'audit'>('global');
+  const [benchData, setBenchData] = useState<{
+    scenarios: AdminIdealScenario[];
+    guides: ScenarioGuideSection[];
+    coverage: Array<any>;
+    previewConfigs: Record<'adventure_world' | 'pet_academy', PreviewExperienceConfig>;
+    previewCompletionsCount: number;
+    guideHelpfulStats: { helpful: number; notHelpful: number };
+    recentEvaluations: ScenarioEvaluationRecord[];
+  } | null>(null);
+  const [selectedScenarioCode, setSelectedScenarioCode] = useState<string>('SCEN_GARDEN_WORLD');
   const [config, setConfig] = useState<AdventureGlobalConfig | null>(null);
   const [rolePerms, setRolePerms] = useState<AdventureRolePermission[]>([]);
   const [cohortPerms, setCohortPerms] = useState<AdventureCohortPermission[]>([]);
@@ -69,7 +87,24 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
         setMetrics(data.metrics || null);
         setCatalogues(data.catalogues || null);
       }
+      const bRes = await fetch('/api/adventure-pet/admin/benchmarks', { headers: authHeaders(), cache: 'no-store' });
+      const bData = await bRes.json().catch(() => ({}));
+      if (bRes.ok && bData.success) {
+        setBenchData(bData);
+      }
     } catch {}
+  };
+
+  const updatePreviewCfg = async (exp: 'adventure_world' | 'pet_academy', patch: Partial<PreviewExperienceConfig>) => {
+    const res = await fetch(`/api/adventure-pet/admin/previews/${exp}`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(patch)
+    });
+    if (res.ok) {
+      setNotice(`Updated ${exp} preview settings.`);
+      loadDashboard();
+    }
   };
 
   useEffect(() => {
@@ -200,6 +235,7 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
           { id: 'roles_cohorts', label: 'Roles & 5 Age Groups', icon: <Layers className="w-4 h-4" /> },
           { id: 'users', label: `Individual Users (${overrides.length})`, icon: <Users className="w-4 h-4" /> },
           { id: 'catalogues', label: 'Catalogues & Missions', icon: <Compass className="w-4 h-4" /> },
+          { id: 'benchmarks', label: `Ideal Benchmarks & Guides (${benchData?.scenarios?.length || 0})`, icon: <Trophy className="w-4 h-4" /> },
           { id: 'audit', label: `Audit Trail (${auditLogs.length})`, icon: <History className="w-4 h-4" /> }
         ].map((t) => (
           <button
@@ -542,6 +578,161 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
           </div>
         </div>
       )}
+
+      {/* 4B. ADMIN-ONLY Ideal Scenarios, Coverage Dashboard, Preview Controls & Comparisons */}
+      {tab === 'benchmarks' && benchData && (() => {
+        const selectedScenario =
+          benchData.scenarios.find((s) => s.scenarioCode === selectedScenarioCode) || benchData.scenarios[0] || null;
+        const objMap = new Map(SEED_ADVENTURE_OBJECTS.map((o) => [o.code, o]));
+
+        return (
+          <div className="space-y-5 text-xs">
+            {/* Preview Controls (3-5s One-Time Student Intro) */}
+            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-black text-indigo-950">🎬 Student One-Time Preview Settings (Strictly Separate from Benchmarks)</h4>
+                <span className="font-bold text-indigo-800">
+                  Completions: {benchData.previewCompletionsCount} • Guide Feedback: 👍 {benchData.guideHelpfulStats.helpful} / 👎 {benchData.guideHelpfulStats.notHelpful}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(['adventure_world', 'pet_academy'] as const).map((exp) => {
+                  const pcfg = benchData.previewConfigs[exp];
+                  return (
+                    <div key={exp} className="p-3 rounded-xl bg-white border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-black text-slate-900">{exp === 'adventure_world' ? '🗺️ Adventure World Preview' : '🐾 AI Pet Academy Preview'}</div>
+                        <div className="text-[11px] text-slate-500">Duration: {pcfg.durationSec}s (3–5s allowed)</div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {[3, 4, 5].map((sec) => (
+                          <button
+                            key={sec}
+                            onClick={() => updatePreviewCfg(exp, { durationSec: sec })}
+                            className={`px-2 py-1 rounded-lg font-black cursor-pointer ${pcfg.durationSec === sec ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
+                        <button
+                          onClick={() => updatePreviewCfg(exp, { enabled: !pcfg.enabled })}
+                          className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${pcfg.enabled ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}
+                        >
+                          {pcfg.enabled ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Benchmark & How to Play Coverage Matrix */}
+            <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+              <h4 className="font-black text-slate-900">📊 Benchmark &amp; Mandatory How to Play Coverage Dashboard</h4>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[10px] uppercase text-slate-500">
+                      <th className="py-2 pr-2">Scenario</th>
+                      <th className="py-2 px-2">Ideal Scene</th>
+                      <th className="py-2 px-2">Scoring 100%</th>
+                      <th className="py-2 px-2">Published Guide</th>
+                      <th className="py-2 px-2">Threshold</th>
+                      <th className="py-2 pl-2">Inspect</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {benchData.coverage.map((c: any) => (
+                      <tr key={c.scenarioCode} className="hover:bg-slate-50">
+                        <td className="py-2 pr-2 font-bold text-slate-900">{c.name}</td>
+                        <td className="py-2 px-2">{c.hasIdealScene ? <span className="text-emerald-700 font-black">✓ Complete</span> : <span className="text-rose-600 font-black">✕ Missing</span>}</td>
+                        <td className="py-2 px-2">{c.hasScoring100 ? <span className="text-emerald-700 font-black">✓ 100%</span> : <span className="text-rose-600 font-black">✕ Invalid</span>}</td>
+                        <td className="py-2 px-2">{c.hasCompleteGuide ? <span className="text-emerald-700 font-black">✓ Published</span> : <span className="text-amber-600 font-black">✕ Required</span>}</td>
+                        <td className="py-2 px-2 font-mono font-bold">{c.qualifyingThresholdPct}%</td>
+                        <td className="py-2 pl-2">
+                          <button
+                            onClick={() => setSelectedScenarioCode(c.scenarioCode)}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 font-black cursor-pointer hover:bg-indigo-100"
+                          >
+                            View Ideal
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Confidential Admin Ideal Scenario Viewer */}
+            {selectedScenario && (
+              <div className="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] font-black uppercase text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">Admin-Only Confidential Benchmark</span>
+                    <h4 className="text-sm font-black text-slate-900 mt-1">{selectedScenario.name} (v{selectedScenario.version})</h4>
+                  </div>
+                  <span className="font-bold text-amber-900">Qualifying Threshold: ≥ {selectedScenario.qualifyingThresholdPct}%</span>
+                </div>
+                <p className="text-slate-700"><strong>Ideal Scene Reference:</strong> {selectedScenario.idealSceneSummary}</p>
+
+                {selectedScenario.idealObjects.length > 0 && (
+                  <div className="grid grid-cols-6 gap-1.5 max-w-md bg-emerald-100 p-2.5 rounded-2xl border-2 border-emerald-300">
+                    {Array.from({ length: 4 }).map((_, row) =>
+                      Array.from({ length: 6 }).map((__, col) => {
+                        const match = selectedScenario.idealObjects.find((io) => io.suggestedX === col && io.suggestedY === row);
+                        const def = match ? objMap.get(match.objectCode) : null;
+                        return (
+                          <div key={`${col}_${row}`} className="aspect-square rounded-lg bg-white/75 flex items-center justify-center text-xl border border-emerald-200" title={def?.name || ''}>
+                            {def ? def.icon : ''}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {selectedScenario.scoringCriteria.map((sc) => (
+                    <span key={sc.key} className="px-2.5 py-1 rounded-lg bg-white border border-amber-200 font-bold text-slate-800">
+                      {sc.label}: <strong>{sc.weight}%</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Admin Ideal-vs-Actual Student Evaluation Reports */}
+            <div className="p-4 rounded-2xl border border-slate-200 space-y-2">
+              <h4 className="font-black text-slate-900">🔍 Admin Ideal-vs-Actual Student Evaluations ({benchData.recentEvaluations.length})</h4>
+              {benchData.recentEvaluations.length === 0 ? (
+                <p className="text-slate-500">No student challenge submissions evaluated yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {benchData.recentEvaluations.map((ev) => (
+                    <div key={ev.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-black text-slate-900">{ev.studentName}</span> •{' '}
+                        <span className="font-bold text-indigo-700">{ev.scenarioCode} (v{ev.scenarioVersion})</span>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          {ev.criterionResults.map((cr) => `${cr.label}: ${cr.earnedPoints}/${cr.weight}`).join(' | ')}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <span className={`px-2.5 py-1 rounded-full font-black uppercase ${ev.qualified ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                          {ev.achievementScore}% • {ev.tier}
+                        </span>
+                        <div className="text-[10px] text-slate-500 mt-0.5">{ev.evaluatedAt.slice(0, 19).replace('T', ' ')}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 5. Audit Trail */}
       {tab === 'audit' && (

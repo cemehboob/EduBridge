@@ -17,8 +17,18 @@ import {
   Box,
   Layers,
   Grid,
-  X
+  X,
+  ThumbsUp,
+  ThumbsDown,
+  Trophy,
+  Volume2
 } from 'lucide-react';
+import { earlyYearsAudio } from '../../services/earlyYearsAudio';
+import type {
+  PreviewExperienceConfig,
+  ScenarioGuideSection,
+  StudentPreviewStatus
+} from '../../types/adventureBenchmarks';
 import type {
   AdventureEnvironmentDef,
   AdventureMissionDef,
@@ -85,6 +95,16 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
   const [camZoom, setCamZoom] = useState(1);
   const [petYaw, setPetYaw] = useState(0);
   const [showGuideModal, setShowGuideModal] = useState(false);
+
+  // Separate One-Time 3-5s Student Previews, Scenario-Specific Guides & Challenge Evaluation
+  const [previewStatus, setPreviewStatus] = useState<StudentPreviewStatus | null>(null);
+  const [activePreview, setActivePreview] = useState<PreviewExperienceConfig | null>(null);
+  const [previewCountdown, setPreviewCountdown] = useState<number>(4);
+  const [scenarioGuides, setScenarioGuides] = useState<ScenarioGuideSection[]>([]);
+  const [selectedGuideCode, setSelectedGuideCode] = useState<string>('SCEN_GARDEN_WORLD');
+  const [guideFeedbackSent, setGuideFeedbackSent] = useState<Record<string, boolean>>({});
+  const [submittingEval, setSubmittingEval] = useState(false);
+  const [evalBanner, setEvalBanner] = useState<{ qualified: boolean; tier: string; feedback: string; xp: number } | null>(null);
 
   const pickAllowedMode = (desired: AdventureViewMode, policy: AdventureViewModePolicy): AdventureViewMode => {
     if (desired === '3d' && policy.enable3d) return '3d';
@@ -157,7 +177,113 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
 
   useEffect(() => {
     loadHub();
+    // Load separate student preview status & scenario-specific How to Play guides
+    fetch('/api/adventure-pet/previews', { headers: authHeaders(), cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.success) {
+          setPreviewStatus(d);
+          if (d.adventureConfig?.enabled && !d.adventureWorldCompleted) {
+            setActivePreview(d.adventureConfig);
+            setPreviewCountdown(d.adventureConfig.durationSec || 4);
+          }
+        }
+      })
+      .catch(() => {});
+    fetch('/api/adventure-pet/guides', { headers: authHeaders(), cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && Array.isArray(d.guides)) setScenarioGuides(d.guides);
+      })
+      .catch(() => {});
   }, [userId]);
+
+  // Trigger one-time Pet Academy preview when entering AI Pet Academy for the first time
+  useEffect(() => {
+    if (
+      activeExp === 'pets' &&
+      previewStatus &&
+      previewStatus.petConfig?.enabled &&
+      !previewStatus.petAcademyCompleted &&
+      !activePreview
+    ) {
+      setActivePreview(previewStatus.petConfig);
+      setPreviewCountdown(previewStatus.petConfig.durationSec || 4);
+    }
+  }, [activeExp, previewStatus]);
+
+  // 3-5 second preview auto-close timer + persistent DB completion
+  useEffect(() => {
+    if (!activePreview) return;
+    if (previewCountdown <= 0) {
+      const doneExp = activePreview.experienceId;
+      setActivePreview(null);
+      setPreviewStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              adventureWorldCompleted: doneExp === 'adventure_world' ? true : prev.adventureWorldCompleted,
+              petAcademyCompleted: doneExp === 'pet_academy' ? true : prev.petAcademyCompleted
+            }
+          : prev
+      );
+      fetch('/api/adventure-pet/previews/complete', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ experienceId: doneExp })
+      }).catch(() => {});
+      return;
+    }
+    const timer = setTimeout(() => setPreviewCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [activePreview, previewCountdown]);
+
+  const openContextualGuide = () => {
+    if (activeExp === 'pets') {
+      setSelectedGuideCode('SCEN_PET_ADOPTION');
+    } else {
+      const envCode = world?.activeEnvironmentCode || 'GARDEN_WORLD';
+      setSelectedGuideCode(`SCEN_${envCode}`);
+    }
+    setShowGuideModal(true);
+  };
+
+  const handleSubmitEvaluation = async (experienceId: 'adventure_world' | 'pet_academy') => {
+    setSubmittingEval(true);
+    try {
+      const envOrAct = experienceId === 'adventure_world' ? (world?.activeEnvironmentCode || 'GARDEN_WORLD') : 'PET_CARE_TRAIN';
+      const res = await fetch('/api/adventure-pet/evaluate', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ experienceId, environmentOrActivityCode: envOrAct })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setEvalBanner({
+          qualified: Boolean(data.qualified),
+          tier: String(data.tier || 'none'),
+          feedback: String(data.studentFeedback || ''),
+          xp: Number(data.rewardXp ?? 0)
+        });
+        if (data.rewardXp && onXpSynced) onXpSynced(data.rewardXp);
+        await loadHub();
+      } else {
+        showToast(data.error || 'Could not evaluate right now.');
+      }
+    } finally {
+      setSubmittingEval(false);
+    }
+  };
+
+  const sendGuideFeedback = async (guide: ScenarioGuideSection, helpful: boolean) => {
+    setGuideFeedbackSent((prev) => ({ ...prev, [guide.id]: true }));
+    await fetch('/api/adventure-pet/guides/feedback', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ guideId: guide.id, scenarioCode: guide.scenarioCode, helpful })
+    }).catch(() => {});
+    showToast('Thank you for your feedback on this guide!');
+  };
 
   const handleSelectOrUnlockEnv = async (envCode: string) => {
     const res = await fetch('/api/adventure-pet/world/environment', {
@@ -301,6 +427,55 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
         </div>
       )}
 
+      {/* One-Time 3–5 Second Student Introductory Preview Overlay (Strictly Separate from Admin Benchmarks) */}
+      {activePreview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-gradient-to-br from-indigo-600 via-violet-600 to-emerald-500 text-white rounded-3xl shadow-2xl max-w-lg w-full p-7 text-center space-y-4 border-4 border-white/30">
+            <div className="text-5xl animate-bounce">
+              {activePreview.experienceId === 'adventure_world' ? '🏝️🌻🏡' : '🐾🐱🎓'}
+            </div>
+            <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-[11px] font-black uppercase tracking-wider">
+              One-Time Quick Preview • {previewCountdown}s
+            </span>
+            <h3 className="text-2xl font-black">{activePreview.title}</h3>
+            <p className="text-sm text-indigo-50 font-semibold">{activePreview.tagline}</p>
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              {activePreview.highlights.map((h, i) => (
+                <span key={i} className="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-black">
+                  {h}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPreviewCountdown(0)}
+              className="mt-2 px-5 py-2 rounded-xl bg-white text-indigo-700 text-xs font-black cursor-pointer hover:bg-indigo-50"
+            >
+              Start Exploring Now →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Friendly Evaluation Result Banner (Student-Safe — Never Exposes Hidden Benchmark Data) */}
+      {evalBanner && (
+        <div className={`rounded-3xl p-4 border-2 flex flex-wrap items-center justify-between gap-3 ${evalBanner.qualified ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-amber-50 border-amber-300 text-amber-950'}`}>
+          <div className="flex items-center gap-3">
+            <Trophy className={`w-7 h-7 shrink-0 ${evalBanner.qualified ? 'text-amber-500' : 'text-amber-600'}`} />
+            <div>
+              <div className="text-sm font-black">
+                {evalBanner.qualified ? `🎉 ${evalBanner.tier.toUpperCase()} Achievement Unlocked!` : 'Keep Creating & Learning!'}
+                {evalBanner.xp > 0 ? ` (+${evalBanner.xp} XP)` : ''}
+              </div>
+              <p className="text-xs font-semibold">{evalBanner.feedback}</p>
+            </div>
+          </div>
+          <button onClick={() => setEvalBanner(null)} className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Top Banner + Resource Bar */}
       <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 text-white rounded-3xl p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -349,7 +524,7 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
               🎯 Learning Missions
             </button>
             <button
-              onClick={() => setShowGuideModal(true)}
+              onClick={openContextualGuide}
               className="px-4 py-2 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-900 flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <BookOpen className="w-4 h-4" /> How to Play
@@ -433,6 +608,14 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
                 <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
                   {world.placedObjects.length} Built
                 </span>
+                <button
+                  type="button"
+                  disabled={submittingEval}
+                  onClick={() => handleSubmitEvaluation('adventure_world')}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1 cursor-pointer shadow-xs"
+                >
+                  <Trophy className="w-3.5 h-3.5" /> {submittingEval ? 'Evaluating...' : 'Submit Challenge'}
+                </button>
               </div>
             </div>
 
@@ -669,7 +852,15 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
                       XP: {activePet.xp} • Positive Growth Sanctuary (Pets never get hurt or lost!)
                     </p>
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={submittingEval}
+                      onClick={() => handleSubmitEvaluation('pet_academy')}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trophy className="w-3.5 h-3.5" /> {submittingEval ? 'Evaluating...' : 'Submit Pet Challenge'}
+                    </button>
                     {studentPetsList.map((p) => (
                       <button
                         key={p.id}
@@ -936,48 +1127,156 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
           </div>
         </div>
       )}
-      {/* Built-in Interactive How-to-Play & Guide Modal */}
-      {showGuideModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-emerald-600" /> How to Play — Adventure &amp; Pet World Guide
-              </h3>
-              <button type="button" onClick={() => setShowGuideModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
-              <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">
-                <strong className="text-indigo-950 block">Step 1: Complete Learning Activities to Earn Resources</strong>
-                Play EduBridge quizzes, practice tests, or Play &amp; Learn games. Then open the <strong>🎯 Learning Missions</strong> tab and click <strong>Claim Reward</strong> to receive Wood, Stone, Seeds, Water, Energy, and Coins!
+      {/* Scenario-Specific Interactive How to Play & Help Centre Modal */}
+      {showGuideModal && (() => {
+        const advGuides = scenarioGuides.filter((g) => g.experienceId === 'adventure_world');
+        const petGuides = scenarioGuides.filter((g) => g.experienceId === 'pet_academy');
+        const currentGuide =
+          scenarioGuides.find((g) => g.scenarioCode === selectedGuideCode) || scenarioGuides[0] || null;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-emerald-600" /> How to Play — Scenario Help Centre
+                </h3>
+                <button type="button" onClick={() => setShowGuideModal(false)} className="p-1.5 rounded-lg hover:bg-slate-200 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
-                <strong className="text-emerald-950 block">Step 2: Choose 2D, 2.5D, or 3D View &amp; Build Your Island</strong>
-                Use the <strong>2D / 2.5D / 3D</strong> buttons above your island (controlled by Admin). In <strong>3D mode</strong>, rotate, tilt, and zoom the camera! Select any building from the palette on the right and click an island plot to build. Hover a structure and click the trash icon to rearrange.
+
+              <div className="grid grid-cols-1 md:grid-cols-3 flex-1 overflow-hidden">
+                {/* Left Navigation Tree: Adventure World (All Environments) + AI Pet Academy */}
+                <div className="border-r border-slate-100 p-4 overflow-y-auto space-y-4 bg-slate-50/50 text-xs">
+                  <div className="space-y-1">
+                    <div className="font-black uppercase tracking-wider text-emerald-700 text-[10px]">🗺️ Adventure World Guides</div>
+                    {advGuides.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setSelectedGuideCode(g.scenarioCode)}
+                        className={`w-full text-left px-3 py-2 rounded-xl font-bold transition cursor-pointer ${
+                          currentGuide?.id === g.id ? 'bg-emerald-600 text-white' : 'hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {g.title.replace(' — Playing Guide', '')}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-black uppercase tracking-wider text-indigo-700 text-[10px]">🐾 AI Pet Academy Guides</div>
+                    {petGuides.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setSelectedGuideCode(g.scenarioCode)}
+                        className={`w-full text-left px-3 py-2 rounded-xl font-bold transition cursor-pointer ${
+                          currentGuide?.id === g.id ? 'bg-indigo-600 text-white' : 'hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {g.title.replace('AI Pet Academy — ', '').replace('Pet Care — ', '')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right Scenario-Specific Guide Content (All 8 Required Sections) */}
+                <div className="md:col-span-2 p-5 overflow-y-auto space-y-4 text-xs text-slate-700">
+                  {currentGuide ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-lg font-black text-slate-900">{currentGuide.title}</h4>
+                        <button
+                          type="button"
+                          onClick={() => earlyYearsAudio.speak(`${currentGuide.title}. ${currentGuide.introduction} ${currentGuide.objective}`)}
+                          className="px-3 py-1.5 rounded-xl bg-violet-100 text-violet-800 font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" /> Read Aloud
+                        </button>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-1">
+                        <div className="font-black text-indigo-950">A. Introduction &amp; Objective</div>
+                        <p>{currentGuide.introduction}</p>
+                        <p className="font-bold text-indigo-900">🎯 Goal: {currentGuide.objective}</p>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                        <div className="font-black text-emerald-950">B. Step-by-Step Instructions</div>
+                        <ol className="list-decimal pl-5 space-y-1">
+                          {currentGuide.stepByStep.map((s, i) => <li key={i}>{s}</li>)}
+                        </ol>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                          <div className="font-black text-slate-900">C. Playing Rules</div>
+                          <ul className="list-disc pl-4 space-y-1">
+                            {currentGuide.playingRules.map((r, i) => <li key={i}>{r}</li>)}
+                          </ul>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+                          <div className="font-black text-amber-950">D. Playing Tips</div>
+                          <ul className="list-disc pl-4 space-y-1">
+                            {currentGuide.playingTips.map((t, i) => <li key={i}>{t}</li>)}
+                          </ul>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-1">
+                          <div className="font-black text-sky-950">E. Controls &amp; Interface</div>
+                          <ul className="list-disc pl-4 space-y-1">
+                            {currentGuide.controls.map((c, i) => <li key={i}>{c}</li>)}
+                          </ul>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
+                          <div className="font-black text-rose-950">F. Common Mistakes to Avoid</div>
+                          <ul className="list-disc pl-4 space-y-1">
+                            {currentGuide.commonMistakes.map((m, i) => <li key={i}>{m}</li>)}
+                          </ul>
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-2xl bg-violet-50 border border-violet-200">
+                        <strong className="text-violet-950">🏆 Completion &amp; Rewards:</strong> {currentGuide.completionAndRewards}
+                      </div>
+
+                      {/* Student Guide Feedback */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <span className="font-bold text-slate-600">Was this playing guide helpful?</span>
+                        {guideFeedbackSent[currentGuide.id] ? (
+                          <span className="font-black text-emerald-700">✓ Thank you for your feedback!</span>
+                        ) : (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => sendGuideFeedback(currentGuide, true)}
+                              className="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-black flex items-center gap-1 cursor-pointer"
+                            >
+                              <ThumbsUp className="w-3.5 h-3.5" /> Helpful
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => sendGuideFeedback(currentGuide, false)}
+                              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black flex items-center gap-1 cursor-pointer"
+                            >
+                              <ThumbsDown className="w-3.5 h-3.5" /> Needs More Detail
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-slate-500">Loading scenario guides...</p>
+                  )}
+                </div>
               </div>
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
-                <strong className="text-amber-950 block">Step 3: Unlock New Worlds</strong>
-                Scroll below your island to unlock themed worlds like <em>Fairy Tale Island</em>, <em>Ocean World</em>, <em>Science City</em>, and <em>Space Station</em> using your verified learning progress and Coins.
-              </div>
-              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
-                <strong className="text-rose-950 block">Step 4: Adopt, Care &amp; Train in AI Pet Academy</strong>
-                Switch to <strong>🐾 AI Pet Academy</strong>, give a pet a nickname, and click <strong>Adopt</strong>. Feed, Play, Groom, Rest, Train, and Explore with your pet — pets always stay happy and never get harmed!
-              </div>
-            </div>
-            <div className="flex justify-end pt-1">
-              <button
-                type="button"
-                onClick={() => setShowGuideModal(false)}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
-              >
-                Got It — Let&apos;s Play!
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };
