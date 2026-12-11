@@ -244,11 +244,11 @@ export const Header: React.FC<HeaderProps> = ({
     if (onOpenELearning) {
       portalItems.push({
         key: 'elearning',
-        label: 'eLearning Hub',
-        shortLabel: 'eLearning',
+        label: 'Classrooms',
+        shortLabel: 'Classrooms',
         icon: <Sparkles className="w-4 h-4" />,
         isActive: Boolean(isELearningActive) && !isPlayAndLearnActive,
-        tooltip: 'Open eLearning Hub & Classrooms',
+        tooltip: 'Open Classrooms & eLearning Hub',
         onClick: () => {
           sound.playClick();
           onOpenELearning();
