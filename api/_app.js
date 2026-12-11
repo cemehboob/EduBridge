@@ -47437,6 +47437,12 @@ async function getPlayLearnAdminAnalytics() {
 *   8. Experience-specific enablement & maintenance mode enforced independently
 */
 var permTablesReady = false;
+var DEFAULT_VIEW_MODE_POLICY = {
+	enable2d: true,
+	enable25d: true,
+	enable3d: true,
+	defaultMode: "2.5d"
+};
 var DEFAULT_ADVENTURE_GLOBAL_CONFIG = {
 	id: "default",
 	sectionEnabled: true,
@@ -47452,6 +47458,8 @@ var DEFAULT_ADVENTURE_GLOBAL_CONFIG = {
 	availableUntil: null,
 	aiCompanionEnabled: true,
 	dailyMissionClaimCap: 5,
+	adventureViewModes: { ...DEFAULT_VIEW_MODE_POLICY },
+	petViewModes: { ...DEFAULT_VIEW_MODE_POLICY },
 	updatedAt: "2026-12-11T00:00:00.000Z"
 };
 function cohortFromDateOfBirth(dob) {
@@ -47607,7 +47615,8 @@ function resolveAdventurePermissionDecision(input) {
 async function ensureAdventurePermissionTables() {
 	if (permTablesReady || !isDbConfigured()) return;
 	const sql = getSql();
-	if (isMysql()) {
+	const mysql = isMysql();
+	if (mysql) {
 		await sql.unsafe(`
       CREATE TABLE IF NOT EXISTS apw_global_config (
         id VARCHAR(64) PRIMARY KEY,
@@ -47736,6 +47745,12 @@ async function ensureAdventurePermissionTables() {
     `);
 	}
 	const now = (/* @__PURE__ */ new Date()).toISOString();
+	try {
+		await sql.unsafe(mysql ? `ALTER TABLE apw_global_config ADD COLUMN adventure_view_modes_json TEXT NULL` : `ALTER TABLE apw_global_config ADD COLUMN IF NOT EXISTS adventure_view_modes_json TEXT`);
+	} catch {}
+	try {
+		await sql.unsafe(mysql ? `ALTER TABLE apw_global_config ADD COLUMN pet_view_modes_json TEXT NULL` : `ALTER TABLE apw_global_config ADD COLUMN IF NOT EXISTS pet_view_modes_json TEXT`);
+	} catch {}
 	const cfgRows = await sql.unsafe(`SELECT id FROM apw_global_config WHERE id = $1`, ["default"]);
 	if (!cfgRows || cfgRows.length === 0) {
 		const d = DEFAULT_ADVENTURE_GLOBAL_CONFIG;
@@ -47800,6 +47815,18 @@ async function getAdventureGlobalConfig() {
 	await ensureAdventurePermissionTables();
 	const r = (await getSql().unsafe(`SELECT * FROM apw_global_config WHERE id = $1`, ["default"]))?.[0];
 	if (!r) return DEFAULT_ADVENTURE_GLOBAL_CONFIG;
+	const parseModes = (raw) => {
+		if (!raw) return { ...DEFAULT_VIEW_MODE_POLICY };
+		try {
+			const obj = typeof raw === "object" ? raw : JSON.parse(String(raw));
+			return {
+				...DEFAULT_VIEW_MODE_POLICY,
+				...obj
+			};
+		} catch {
+			return { ...DEFAULT_VIEW_MODE_POLICY };
+		}
+	};
 	return {
 		id: r.id,
 		sectionEnabled: Boolean(r.section_enabled),
@@ -47815,6 +47842,8 @@ async function getAdventureGlobalConfig() {
 		availableUntil: r.available_until || null,
 		aiCompanionEnabled: Boolean(r.ai_companion_enabled),
 		dailyMissionClaimCap: Number(r.daily_mission_claim_cap ?? 5),
+		adventureViewModes: parseModes(r.adventure_view_modes_json),
+		petViewModes: parseModes(r.pet_view_modes_json),
 		updatedAt: String(r.updated_at || "")
 	};
 }
@@ -47990,6 +48019,14 @@ async function updateAdventureGlobalConfig(adminId, patch, reason) {
 		availableUntil: patch.availableUntil !== void 0 ? patch.availableUntil : prev.availableUntil,
 		aiCompanionEnabled: patch.aiCompanionEnabled !== void 0 ? Boolean(patch.aiCompanionEnabled) : prev.aiCompanionEnabled,
 		dailyMissionClaimCap: Math.max(1, Math.min(20, Number(patch.dailyMissionClaimCap ?? prev.dailyMissionClaimCap))),
+		adventureViewModes: patch.adventureViewModes ? {
+			...prev.adventureViewModes,
+			...patch.adventureViewModes
+		} : prev.adventureViewModes,
+		petViewModes: patch.petViewModes ? {
+			...prev.petViewModes,
+			...patch.petViewModes
+		} : prev.petViewModes,
 		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
 	if (isDbConfigured()) {
@@ -47998,8 +48035,9 @@ async function updateAdventureGlobalConfig(adminId, patch, reason) {
        SET section_enabled=$1, menu_visible=$2, adventure_world_enabled=$3, pet_academy_enabled=$4,
            adventure_maintenance=$5, pet_maintenance=$6, maintenance_message=$7, disabled_behavior=$8,
            allow_individual_grant_override=$9, available_from=$10, available_until=$11,
-           ai_companion_enabled=$12, daily_mission_claim_cap=$13, updated_at=$14
-       WHERE id=$15`, [
+           ai_companion_enabled=$12, daily_mission_claim_cap=$13,
+           adventure_view_modes_json=$14, pet_view_modes_json=$15, updated_at=$16
+       WHERE id=$17`, [
 			next.sectionEnabled,
 			next.menuVisible,
 			next.adventureWorldEnabled,
@@ -48013,6 +48051,8 @@ async function updateAdventureGlobalConfig(adminId, patch, reason) {
 			next.availableUntil || null,
 			next.aiCompanionEnabled,
 			next.dailyMissionClaimCap,
+			JSON.stringify(next.adventureViewModes),
+			JSON.stringify(next.petViewModes),
 			next.updatedAt,
 			"default"
 		]);
@@ -49416,6 +49456,8 @@ async function getAdventurePetHubState(userId) {
 		claimedMissionCodes,
 		recentLedger,
 		aiCompanionEnabled: globalConfig.aiCompanionEnabled,
+		adventureViewModes: globalConfig.adventureViewModes,
+		petViewModes: globalConfig.petViewModes,
 		environments: catalogues.environments,
 		objects: catalogues.objects,
 		petCatalogue: catalogues.pets,

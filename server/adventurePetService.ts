@@ -666,6 +666,8 @@ export async function getAdventurePetHubState(userId: string) {
     claimedMissionCodes,
     recentLedger,
     aiCompanionEnabled: globalConfig.aiCompanionEnabled,
+    adventureViewModes: globalConfig.adventureViewModes,
+    petViewModes: globalConfig.petViewModes,
     environments: catalogues.environments,
     objects: catalogues.objects,
     petCatalogue: catalogues.pets,

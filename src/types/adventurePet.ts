@@ -3,6 +3,14 @@ import type { AgeCohortId, UserRole } from './index';
 export type AdventureExperienceId = 'adventure_world' | 'pet_academy';
 export type AdventureResourceType = 'wood' | 'stone' | 'seeds' | 'water' | 'energy' | 'coins';
 export type AdventureDisabledBehavior = 'hide' | 'maintenance';
+export type AdventureViewMode = '2d' | '2.5d' | '3d';
+
+export interface AdventureViewModePolicy {
+  enable2d: boolean;
+  enable25d: boolean;
+  enable3d: boolean;
+  defaultMode: AdventureViewMode;
+}
 
 export interface AdventureGlobalConfig {
   id: string;
@@ -19,6 +27,8 @@ export interface AdventureGlobalConfig {
   availableUntil?: string | null;
   aiCompanionEnabled: boolean;
   dailyMissionClaimCap: number;
+  adventureViewModes: AdventureViewModePolicy;
+  petViewModes: AdventureViewModePolicy;
   updatedAt: string;
 }
 

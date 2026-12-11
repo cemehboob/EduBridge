@@ -269,6 +269,36 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
                   Maintenance: {config.adventureMaintenance ? 'ON' : 'OFF'}
                 </button>
               </div>
+              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                <span className="text-[11px] font-black text-slate-600 block">Allowed Visual Models (User Switcher):</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['enable2d', '2D'],
+                      ['enable25d', '2.5D'],
+                      ['enable3d', '3D']
+                    ] as const
+                  ).map(([k, label]) => {
+                    const active = config.adventureViewModes?.[k] !== false;
+                    return (
+                      <button
+                        key={k}
+                        onClick={() =>
+                          updateGlobal(
+                            { adventureViewModes: { ...config.adventureViewModes, [k]: !active } },
+                            `Adventure World ${label} model ${!active ? 'enabled' : 'disabled'}`
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${
+                          active ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {active ? '✓ ' : '✕ '}{label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">
@@ -290,6 +320,36 @@ export const AdminAdventurePetPanel: React.FC<AdminAdventurePetPanelProps> = ({ 
                 >
                   Maintenance: {config.petMaintenance ? 'ON' : 'OFF'}
                 </button>
+              </div>
+              <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                <span className="text-[11px] font-black text-slate-600 block">Allowed Visual Models (User Switcher):</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['enable2d', '2D'],
+                      ['enable25d', '2.5D'],
+                      ['enable3d', '3D']
+                    ] as const
+                  ).map(([k, label]) => {
+                    const active = config.petViewModes?.[k] !== false;
+                    return (
+                      <button
+                        key={k}
+                        onClick={() =>
+                          updateGlobal(
+                            { petViewModes: { ...config.petViewModes, [k]: !active } },
+                            `AI Pet Academy ${label} model ${!active ? 'enabled' : 'disabled'}`
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${
+                          active ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {active ? '✓ ' : '✕ '}{label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

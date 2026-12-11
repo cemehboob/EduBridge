@@ -8,13 +8,24 @@ import {
   Hammer,
   CheckCircle2,
   Trash2,
-  RefreshCw
+  RefreshCw,
+  BookOpen,
+  RotateCcw,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
+  Box,
+  Layers,
+  Grid,
+  X
 } from 'lucide-react';
 import type {
   AdventureEnvironmentDef,
   AdventureMissionDef,
   AdventureObjectDef,
   AdventurePermissionDecision,
+  AdventureViewMode,
+  AdventureViewModePolicy,
   PetAccessoryDef,
   PetCatalogueDef,
   ResourceLedgerEntry,
@@ -63,6 +74,27 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
   );
   const [toast, setToast] = useState<string | null>(null);
 
+  // Admin-governed 2D / 2.5D / 3D View Modes & Interactive 3D Camera + Guide Modal
+  const defaultPolicy: AdventureViewModePolicy = { enable2d: true, enable25d: true, enable3d: true, defaultMode: '2.5d' };
+  const [advModePolicy, setAdvModePolicy] = useState<AdventureViewModePolicy>(defaultPolicy);
+  const [petModePolicy, setPetModePolicy] = useState<AdventureViewModePolicy>(defaultPolicy);
+  const [advViewMode, setAdvViewMode] = useState<AdventureViewMode>('2.5d');
+  const [petViewMode, setPetViewMode] = useState<AdventureViewMode>('2.5d');
+  const [camYaw, setCamYaw] = useState(-32);
+  const [camTilt, setCamTilt] = useState(54);
+  const [camZoom, setCamZoom] = useState(1);
+  const [petYaw, setPetYaw] = useState(0);
+  const [showGuideModal, setShowGuideModal] = useState(false);
+
+  const pickAllowedMode = (desired: AdventureViewMode, policy: AdventureViewModePolicy): AdventureViewMode => {
+    if (desired === '3d' && policy.enable3d) return '3d';
+    if (desired === '2.5d' && policy.enable25d) return '2.5d';
+    if (desired === '2d' && policy.enable2d) return '2d';
+    if (policy.enable25d) return '2.5d';
+    if (policy.enable3d) return '3d';
+    return '2d';
+  };
+
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
     const h: Record<string, string> = { 'Content-Type': 'application/json', 'X-User-Id': userId };
@@ -101,6 +133,14 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
       setClaimedMissions(data.claimedMissionCodes || []);
       setRecentLedger(data.recentLedger || []);
       setAiCompanionEnabled(data.aiCompanionEnabled !== false);
+      if (data.adventureViewModes) {
+        setAdvModePolicy(data.adventureViewModes);
+        setAdvViewMode((prev) => pickAllowedMode(prev || data.adventureViewModes.defaultMode, data.adventureViewModes));
+      }
+      if (data.petViewModes) {
+        setPetModePolicy(data.petViewModes);
+        setPetViewMode((prev) => pickAllowedMode(prev || data.petViewModes.defaultMode, data.petViewModes));
+      }
 
       if (data.permission && !data.permission.adventureWorldAllowed && data.permission.petAcademyAllowed) {
         setActiveExp('pets');
@@ -308,6 +348,12 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
             >
               🎯 Learning Missions
             </button>
+            <button
+              onClick={() => setShowGuideModal(true)}
+              className="px-4 py-2 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-900 flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <BookOpen className="w-4 h-4" /> How to Play
+            </button>
           </div>
         </div>
 
@@ -336,7 +382,7 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
       {/* ====================================================== */}
       {activeExp === 'adventure' && permission?.adventureWorldAllowed && world && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* 2.5D Interactive World Grid */}
+          {/* Interactive 2D / 2.5D / 3D World Stage */}
           <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -344,56 +390,188 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
                   {activeEnv?.icon} {activeEnv?.name || 'Garden World'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Select a building or decoration on the right, then click any grid plot to build your 2.5D world!
+                  Select a building on the right, pick 2D / 2.5D / 3D view, and click any island plot to build!
                 </p>
               </div>
-              <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-                {world.placedObjects.length} Structures Built
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Admin-Controlled 2D / 2.5D / 3D View Switcher */}
+                <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+                  {advModePolicy.enable2d && (
+                    <button
+                      type="button"
+                      onClick={() => setAdvViewMode('2d')}
+                      className={`px-2.5 py-1 rounded-lg font-black flex items-center gap-1 cursor-pointer ${
+                        advViewMode === '2d' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Grid className="w-3.5 h-3.5" /> 2D
+                    </button>
+                  )}
+                  {advModePolicy.enable25d && (
+                    <button
+                      type="button"
+                      onClick={() => setAdvViewMode('2.5d')}
+                      className={`px-2.5 py-1 rounded-lg font-black flex items-center gap-1 cursor-pointer ${
+                        advViewMode === '2.5d' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Layers className="w-3.5 h-3.5" /> 2.5D
+                    </button>
+                  )}
+                  {advModePolicy.enable3d && (
+                    <button
+                      type="button"
+                      onClick={() => setAdvViewMode('3d')}
+                      className={`px-2.5 py-1 rounded-lg font-black flex items-center gap-1 cursor-pointer ${
+                        advViewMode === '3d' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Box className="w-3.5 h-3.5" /> 3D
+                    </button>
+                  )}
+                </div>
+                <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                  {world.placedObjects.length} Built
+                </span>
+              </div>
             </div>
 
-            {/* Layered 2.5D Isometric-Style Stage */}
+            {/* 3D Camera Orbit Controls (shown in 3D mode) */}
+            {advViewMode === '3d' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-900 text-white text-xs">
+                <span className="font-bold text-indigo-300">🎥 3D Camera Controls</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={() => setCamYaw((y) => y - 15)} className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-black flex items-center gap-1 cursor-pointer">
+                    <RotateCcw className="w-3.5 h-3.5" /> Rotate L
+                  </button>
+                  <button type="button" onClick={() => setCamYaw((y) => y + 15)} className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-black flex items-center gap-1 cursor-pointer">
+                    <RotateCw className="w-3.5 h-3.5" /> Rotate R
+                  </button>
+                  <button type="button" onClick={() => setCamTilt((t) => Math.max(25, Math.min(72, t - 6)))} className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-black cursor-pointer">
+                    Tilt −
+                  </button>
+                  <button type="button" onClick={() => setCamTilt((t) => Math.max(25, Math.min(72, t + 6)))} className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-black cursor-pointer">
+                    Tilt +
+                  </button>
+                  <button type="button" onClick={() => setCamZoom((z) => Math.min(1.25, Number((z + 0.1).toFixed(2))))} className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer" title="Zoom In">
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" onClick={() => setCamZoom((z) => Math.max(0.75, Number((z - 0.1).toFixed(2))))} className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer" title="Zoom Out">
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <button type="button" onClick={() => { setCamYaw(-32); setCamTilt(54); setCamZoom(1); }} className="px-2.5 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 font-black cursor-pointer">
+                    Reset
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Scenic 2D / 2.5D Isometric / 3D Floating Island Stage */}
             <div
-              className={`relative rounded-3xl p-5 sm:p-7 bg-gradient-to-b ${activeEnv?.themeGradient || 'from-emerald-400 via-teal-300 to-sky-200'} border-4 border-white shadow-inner overflow-hidden`}
+              className={`relative rounded-3xl bg-gradient-to-b ${activeEnv?.themeGradient || 'from-emerald-400 via-teal-300 to-sky-200'} border-4 border-white shadow-xl overflow-hidden flex items-center justify-center ${
+                advViewMode === '2d' ? 'p-5 sm:p-7 min-h-[340px]' : 'p-6 sm:p-10 min-h-[430px]'
+              }`}
+              style={{ perspective: '1200px' }}
             >
+              {/* Atmospheric Sky Decor (Sun/Stars + Clouds) */}
+              <div className="pointer-events-none absolute top-3 left-5 text-3xl opacity-85 select-none">
+                {activeEnv?.code === 'SPACE_STATION' ? '🪐' : '☀️'}
+              </div>
+              <div className="pointer-events-none absolute top-4 right-8 text-2xl opacity-75 select-none">
+                {activeEnv?.code === 'SPACE_STATION' ? '✨' : '☁️'}
+              </div>
+              <div className="pointer-events-none absolute bottom-3 left-6 text-xl opacity-60 select-none">
+                {activeEnv?.code === 'OCEAN_WORLD' ? '🐠' : '🦋'}
+              </div>
+
+              {/* Island Slab */}
               <div
-                className="grid grid-cols-6 gap-2.5 p-3 rounded-2xl shadow-xl border-b-8 border-black/15"
-                style={{ backgroundColor: activeEnv?.groundColor || '#bbf7d0' }}
+                className="transition-transform duration-500 ease-out w-full max-w-[540px]"
+                style={
+                  advViewMode === '2d'
+                    ? {}
+                    : advViewMode === '2.5d'
+                      ? {
+                          transform: 'rotateX(48deg) rotateZ(-28deg) scale(0.92)',
+                          transformStyle: 'preserve-3d'
+                        }
+                      : {
+                          transform: `rotateX(${camTilt}deg) rotateZ(${camYaw}deg) scale(${camZoom * 0.9})`,
+                          transformStyle: 'preserve-3d'
+                        }
+                }
               >
-                {Array.from({ length: 4 }).map((_, row) =>
-                  Array.from({ length: 6 }).map((__, col) => {
-                    const placed = world.placedObjects.find((p) => p.x === col && p.y === row);
-                    const def = placed ? objects.find((o) => o.code === placed.objectCode) : null;
-                    return (
-                      <div
-                        key={`${col}_${row}`}
-                        onClick={() => handlePlaceObject(col, row)}
-                        role="button"
-                        tabIndex={0}
-                        className="group relative aspect-square rounded-2xl bg-white/45 hover:bg-white/80 border-2 border-dashed border-white/70 hover:border-indigo-500 flex flex-col items-center justify-center transition-all cursor-pointer shadow-xs"
-                        title={def ? `${def.name} (click to replace)` : 'Click to build here'}
-                      >
-                        {def ? (
-                          <>
-                            <span className="text-3xl sm:text-4xl drop-shadow-sm transition-transform group-hover:-translate-y-1">
-                              {def.icon}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => handleRemoveObject(e, placed!.uid)}
-                              title="Remove structure"
-                              className="opacity-0 group-hover:opacity-100 absolute top-1 right-1 p-1 rounded-lg bg-rose-600 text-white cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-xs font-black text-slate-500/50 group-hover:text-indigo-600">+</span>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
+                <div
+                  className={`grid grid-cols-6 gap-2 sm:gap-2.5 p-3 sm:p-4 rounded-3xl border-2 border-white/80 ${
+                    advViewMode === '2d'
+                      ? 'shadow-lg'
+                      : 'shadow-[0_26px_40px_rgba(15,23,42,0.38)] border-b-[14px] border-b-emerald-900/40'
+                  }`}
+                  style={{
+                    backgroundColor: activeEnv?.groundColor || '#bbf7d0',
+                    transformStyle: advViewMode === '2d' ? 'flat' : 'preserve-3d'
+                  }}
+                >
+                  {Array.from({ length: 4 }).map((_, row) =>
+                    Array.from({ length: 6 }).map((__, col) => {
+                      const placed = world.placedObjects.find((p) => p.x === col && p.y === row);
+                      const def = placed ? objects.find((o) => o.code === placed.objectCode) : null;
+                      const uprightStyle: React.CSSProperties =
+                        advViewMode === '2d'
+                          ? {}
+                          : advViewMode === '2.5d'
+                            ? { transform: 'rotateZ(28deg) rotateX(-48deg) translateY(-14px) scale(1.22)' }
+                            : { transform: `rotateZ(${-camYaw}deg) rotateX(${-camTilt}deg) translateY(-18px) scale(1.32)` };
+                      return (
+                        <div
+                          key={`${col}_${row}`}
+                          onClick={() => handlePlaceObject(col, row)}
+                          role="button"
+                          tabIndex={0}
+                          className={`group relative aspect-square rounded-2xl flex flex-col items-center justify-center transition-all cursor-pointer ${
+                            def
+                              ? 'bg-gradient-to-b from-white/75 to-white/35 border-2 border-white shadow-md hover:scale-105'
+                              : 'bg-white/35 hover:bg-white/75 border-2 border-dashed border-white/75 hover:border-indigo-500'
+                          }`}
+                          style={{ transformStyle: advViewMode === '2d' ? 'flat' : 'preserve-3d' }}
+                          title={def ? `${def.name} — Click to replace` : 'Click to build selected structure here'}
+                        >
+                          {def ? (
+                            <>
+                              {/* Ground shadow under 2.5D/3D structure */}
+                              {advViewMode !== '2d' && (
+                                <span className="pointer-events-none absolute bottom-1.5 w-8 h-2.5 rounded-full bg-slate-900/25 blur-[2px]" />
+                              )}
+                              <div
+                                style={uprightStyle}
+                                className="flex flex-col items-center justify-center pointer-events-none transition-transform duration-300"
+                              >
+                                <span className="text-3xl sm:text-4xl drop-shadow-[0_6px_6px_rgba(0,0,0,0.28)]">
+                                  {def.icon}
+                                </span>
+                                {advViewMode === '2d' && (
+                                  <span className="text-[9px] font-black text-slate-800 bg-white/85 px-1.5 rounded-md mt-0.5 truncate max-w-[64px]">
+                                    {def.name.split(' ')[0]}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => handleRemoveObject(e, placed!.uid)}
+                                title="Remove structure"
+                                className="opacity-0 group-hover:opacity-100 absolute top-0.5 right-0.5 p-1 rounded-lg bg-rose-600 text-white cursor-pointer z-20"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-xs font-black text-slate-600/45 group-hover:text-indigo-700">+</span>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             </div>
 
@@ -506,17 +684,54 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
                   </div>
                 </div>
 
-                {/* 2.5D Pet Stage */}
-                <div className="rounded-3xl p-8 bg-gradient-to-b from-sky-200 via-emerald-100 to-amber-100 border-4 border-white shadow-inner text-center space-y-3">
-                  <div className="text-7xl sm:text-8xl animate-bounce inline-block">
-                    {activePetDef?.icon || '🐾'}
+                {/* 2D / 2.5D / 3D Pet Sanctuary Switcher & Stage */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+                    {petModePolicy.enable2d && (
+                      <button type="button" onClick={() => setPetViewMode('2d')} className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${petViewMode === '2d' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>2D</button>
+                    )}
+                    {petModePolicy.enable25d && (
+                      <button type="button" onClick={() => setPetViewMode('2.5d')} className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${petViewMode === '2.5d' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>2.5D</button>
+                    )}
+                    {petModePolicy.enable3d && (
+                      <button type="button" onClick={() => setPetViewMode('3d')} className={`px-2.5 py-1 rounded-lg font-black cursor-pointer ${petViewMode === '3d' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>3D</button>
+                    )}
+                  </div>
+                  {petViewMode === '3d' && (
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <button type="button" onClick={() => setPetYaw((y) => y - 25)} className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-black cursor-pointer">⟲ Spin L</button>
+                      <button type="button" onClick={() => setPetYaw((y) => y + 25)} className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-black cursor-pointer">⟳ Spin R</button>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="relative rounded-3xl p-8 bg-gradient-to-b from-sky-300 via-emerald-100 to-amber-100 border-4 border-white shadow-xl text-center space-y-3 overflow-hidden"
+                  style={{ perspective: '900px' }}
+                >
+                  <div
+                    className="inline-flex flex-col items-center transition-transform duration-500"
+                    style={
+                      petViewMode === '3d'
+                        ? { transform: `rotateY(${petYaw}deg) scale(1.12)` }
+                        : petViewMode === '2.5d'
+                          ? { transform: 'rotateX(12deg) scale(1.06)' }
+                          : {}
+                    }
+                  >
+                    <div className="text-7xl sm:text-8xl drop-shadow-[0_12px_10px_rgba(0,0,0,0.22)] animate-bounce">
+                      {activePetDef?.icon || '🐾'}
+                    </div>
+                    {petViewMode !== '2d' && (
+                      <div className="w-36 h-6 rounded-full bg-emerald-600/25 border-2 border-white/60 shadow-inner -mt-2" />
+                    )}
                   </div>
                   {activePet.equippedAccessories.length > 0 && (
-                    <div className="flex justify-center gap-2">
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
                       {activePet.equippedAccessories.map((code) => {
                         const acc = accessories.find((a) => a.code === code);
                         return (
-                          <span key={code} className="px-2.5 py-1 rounded-full bg-white/80 text-xs font-black shadow-2xs">
+                          <span key={code} className="px-2.5 py-1 rounded-full bg-white/90 text-xs font-black shadow-2xs">
                             {acc?.icon} {acc?.name || code}
                           </span>
                         );
@@ -717,6 +932,48 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Built-in Interactive How-to-Play & Guide Modal */}
+      {showGuideModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-emerald-600" /> How to Play — Adventure &amp; Pet World Guide
+              </h3>
+              <button type="button" onClick={() => setShowGuideModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+              <div className="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">
+                <strong className="text-indigo-950 block">Step 1: Complete Learning Activities to Earn Resources</strong>
+                Play EduBridge quizzes, practice tests, or Play &amp; Learn games. Then open the <strong>🎯 Learning Missions</strong> tab and click <strong>Claim Reward</strong> to receive Wood, Stone, Seeds, Water, Energy, and Coins!
+              </div>
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <strong className="text-emerald-950 block">Step 2: Choose 2D, 2.5D, or 3D View &amp; Build Your Island</strong>
+                Use the <strong>2D / 2.5D / 3D</strong> buttons above your island (controlled by Admin). In <strong>3D mode</strong>, rotate, tilt, and zoom the camera! Select any building from the palette on the right and click an island plot to build. Hover a structure and click the trash icon to rearrange.
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                <strong className="text-amber-950 block">Step 3: Unlock New Worlds</strong>
+                Scroll below your island to unlock themed worlds like <em>Fairy Tale Island</em>, <em>Ocean World</em>, <em>Science City</em>, and <em>Space Station</em> using your verified learning progress and Coins.
+              </div>
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
+                <strong className="text-rose-950 block">Step 4: Adopt, Care &amp; Train in AI Pet Academy</strong>
+                Switch to <strong>🐾 AI Pet Academy</strong>, give a pet a nickname, and click <strong>Adopt</strong>. Feed, Play, Groom, Rest, Train, and Explore with your pet — pets always stay happy and never get harmed!
+              </div>
+            </div>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowGuideModal(false)}
+                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer"
+              >
+                Got It — Let&apos;s Play!
+              </button>
             </div>
           </div>
         </div>
