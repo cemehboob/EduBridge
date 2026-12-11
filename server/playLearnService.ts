@@ -14,7 +14,15 @@ import {
   SEED_PLAY_LEARN_CONTENT_BANK,
   SEED_PLAY_LEARN_GAMES
 } from '../src/data/playLearnCatalogueData';
+import { NINE_NEW_GAMES } from '../src/data/nineNewGamesData';
 import { generateAuthenticPlayLearnDrafts } from './playLearnAiGenerator';
+import {
+  buildUniversalCatalogue,
+  DEFAULT_RECOMMENDATION_SETTINGS,
+  ensurePlayLearnDiscoveryTables,
+  getDiscoveryAnalytics,
+  invalidateUserRecommendations
+} from './playLearnDiscoveryService';
 import type { AgeCohortId } from '../src/types';
 import type {
   PlayLearnAccessDecision,
@@ -80,6 +88,12 @@ const DEFAULT_STUDIO_CONFIG: PlayLearnStudioConfig = {
   defaultQuestionsPerSession: 5,
   defaultObjectsPerRound: 4,
   aiDailyQuotaPerAdmin: 50,
+  favouritesEnabled: true,
+  allowFavouriteReordering: true,
+  maxPinnedGames: 12,
+  newBadgeDurationDays: 14,
+  recommendationsEnabled: true,
+  recommendationSettings: { ...DEFAULT_RECOMMENDATION_SETTINGS },
   updatedAt: '2026-12-09T00:00:00.000Z'
 };
 
@@ -413,6 +427,28 @@ export async function ensurePlayLearnTables(): Promise<void> {
     }
   }
 
+  await ensurePlayLearnDiscoveryTables();
+
+  // Seed all 9 new universal age-adaptive games (if not already present) with authoritative published_at = now
+  const pubNow = new Date().toISOString();
+  for (const g of NINE_NEW_GAMES) {
+    const exists = await sql.unsafe(`SELECT id FROM pl_games WHERE game_code = $1`, [g.gameCode]);
+    if (!exists || exists.length === 0) {
+      await sql.unsafe(
+        `INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at, published_at, first_published_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`,
+        [
+          g.id, g.gameCode, g.title, g.description, g.category, g.engineType,
+          JSON.stringify(g.ageCohorts), g.learningObjectives, JSON.stringify(g.difficultyLevels),
+          g.instructions, g.icon, g.questionsPerSession, g.objectsPerRound, g.roundsCount,
+          g.attemptsAllowed, g.timeLimitSec, g.hintsEnabled, g.randomSelection,
+          g.repeatAvoidance, g.audioEnabled, g.rewardXp, g.rewardStars, g.isActive,
+          g.isFeatured, g.publicationStatus, g.displayOrder, g.version, pubNow, pubNow, pubNow
+        ]
+      );
+    }
+  }
+
   plReady = true;
 }
 
@@ -430,6 +466,15 @@ export async function getPlayLearnStudioConfig(): Promise<PlayLearnStudioConfig>
     defaultQuestionsPerSession: Number(r.default_questions_per_session ?? 5),
     defaultObjectsPerRound: Number(r.default_objects_per_round ?? 4),
     aiDailyQuotaPerAdmin: Number(r.ai_daily_quota_per_admin ?? 50),
+    favouritesEnabled: r.favourites_enabled === undefined ? true : Boolean(r.favourites_enabled),
+    allowFavouriteReordering: r.allow_favourite_reordering === undefined ? true : Boolean(r.allow_favourite_reordering),
+    maxPinnedGames: Number(r.max_pinned_games ?? 12),
+    newBadgeDurationDays: Number(r.new_badge_duration_days ?? 14),
+    recommendationsEnabled: r.recommendations_enabled === undefined ? true : Boolean(r.recommendations_enabled),
+    recommendationSettings: {
+      ...DEFAULT_RECOMMENDATION_SETTINGS,
+      ...safeJson(r.recommendation_settings_json, {})
+    },
     updatedAt: String(r.updated_at || DEFAULT_STUDIO_CONFIG.updatedAt)
   };
 }
@@ -594,14 +639,42 @@ export async function updateStudioGlobalConfig(
     defaultQuestionsPerSession: Math.max(1, Math.min(30, Number(patch.defaultQuestionsPerSession ?? current.defaultQuestionsPerSession))),
     defaultObjectsPerRound: Math.max(2, Math.min(12, Number(patch.defaultObjectsPerRound ?? current.defaultObjectsPerRound))),
     aiDailyQuotaPerAdmin: Math.max(5, Math.min(500, Number(patch.aiDailyQuotaPerAdmin ?? current.aiDailyQuotaPerAdmin))),
+    favouritesEnabled: patch.favouritesEnabled !== undefined ? Boolean(patch.favouritesEnabled) : current.favouritesEnabled,
+    allowFavouriteReordering: patch.allowFavouriteReordering !== undefined ? Boolean(patch.allowFavouriteReordering) : current.allowFavouriteReordering,
+    maxPinnedGames: Math.max(1, Math.min(50, Number(patch.maxPinnedGames ?? current.maxPinnedGames))),
+    newBadgeDurationDays: Math.max(0, Math.min(90, Number(patch.newBadgeDurationDays ?? current.newBadgeDurationDays))),
+    recommendationsEnabled: patch.recommendationsEnabled !== undefined ? Boolean(patch.recommendationsEnabled) : current.recommendationsEnabled,
+    recommendationSettings: patch.recommendationSettings
+      ? { ...current.recommendationSettings, ...patch.recommendationSettings }
+      : current.recommendationSettings,
     updatedAt: new Date().toISOString()
   };
   if (isDbConfigured()) {
     await ensurePlayLearnTables();
     const sql = getSql();
     await sql.unsafe(
-      `UPDATE pl_studio_config SET global_enabled=$1, allow_offline_cache=$2, default_questions_per_session=$3, default_objects_per_round=$4, ai_daily_quota_per_admin=$5, updated_at=$6 WHERE id=$7`,
-      [next.globalEnabled, next.allowOfflineCache, next.defaultQuestionsPerSession, next.defaultObjectsPerRound, next.aiDailyQuotaPerAdmin, next.updatedAt, 'default']
+      `UPDATE pl_studio_config
+       SET global_enabled=$1, allow_offline_cache=$2, default_questions_per_session=$3,
+           default_objects_per_round=$4, ai_daily_quota_per_admin=$5,
+           favourites_enabled=$6, allow_favourite_reordering=$7, max_pinned_games=$8,
+           new_badge_duration_days=$9, recommendations_enabled=$10,
+           recommendation_settings_json=$11, updated_at=$12
+       WHERE id=$13`,
+      [
+        next.globalEnabled,
+        next.allowOfflineCache,
+        next.defaultQuestionsPerSession,
+        next.defaultObjectsPerRound,
+        next.aiDailyQuotaPerAdmin,
+        next.favouritesEnabled,
+        next.allowFavouriteReordering,
+        next.maxPinnedGames,
+        next.newBadgeDurationDays,
+        next.recommendationsEnabled,
+        JSON.stringify(next.recommendationSettings),
+        next.updatedAt,
+        'default'
+      ]
     );
     if (patch.globalEnabled !== undefined && patch.globalEnabled !== current.globalEnabled) {
       await logVisibilityAudit(adminId, 'global', 'studio', String(current.globalEnabled), String(next.globalEnabled), 'Global Studio Toggle');
@@ -739,6 +812,10 @@ function mapGameRow(r: any): PlayLearnGame {
     isActive: Boolean(r.is_active),
     isFeatured: Boolean(r.is_featured),
     publicationStatus: (r.publication_status as PlayLearnGame['publicationStatus']) || 'published',
+    publishedAt: r.published_at ? String(r.published_at) : undefined,
+    firstPublishedAt: r.first_published_at ? String(r.first_published_at) : undefined,
+    republishedAt: r.republished_at ? String(r.republished_at) : null,
+    newDurationDaysOverride: r.new_duration_days_override != null ? Number(r.new_duration_days_override) : null,
     displayOrder: Number(r.display_order ?? 1),
     version: Number(r.version ?? 1),
     updatedAt: r.updated_at ? String(r.updated_at) : undefined
@@ -747,9 +824,14 @@ function mapGameRow(r: any): PlayLearnGame {
 
 export async function listPlayLearnGames(includeInactive = false): Promise<PlayLearnGame[]> {
   if (!isDbConfigured()) {
+    const nowIso = new Date().toISOString();
+    const combined = [
+      ...NINE_NEW_GAMES.map((g) => ({ ...g, publishedAt: nowIso, firstPublishedAt: nowIso })),
+      ...SEED_PLAY_LEARN_GAMES
+    ];
     return includeInactive
-      ? SEED_PLAY_LEARN_GAMES
-      : SEED_PLAY_LEARN_GAMES.filter((g) => g.isActive && g.publicationStatus === 'published');
+      ? combined
+      : combined.filter((g) => g.isActive && g.publicationStatus === 'published');
   }
   await ensurePlayLearnTables();
   const sql = getSql();
@@ -797,11 +879,16 @@ export async function upsertAdminPlayLearnGame(input: Partial<PlayLearnGame>): P
   if (isDbConfigured()) {
     await ensurePlayLearnTables();
     const sql = getSql();
-    const ex = await sql.unsafe(`SELECT id, version FROM pl_games WHERE id = $1`, [id]);
+    const ex = await sql.unsafe(`SELECT id, version, published_at, first_published_at FROM pl_games WHERE id = $1`, [id]);
     if (ex && ex.length > 0) {
       game.version = Number(ex[0].version ?? 1) + 1;
+      // Routine edit NEVER resets published_at / first_published_at (NEW window is preserved)
+      const preservedPublishedAt = ex[0].published_at || (game.publicationStatus === 'published' ? now : null);
+      const preservedFirstPublishedAt = ex[0].first_published_at || preservedPublishedAt;
+      game.publishedAt = preservedPublishedAt || undefined;
+      game.firstPublishedAt = preservedFirstPublishedAt || undefined;
       await sql.unsafe(
-        `UPDATE pl_games SET game_code=$1, title=$2, description=$3, category=$4, engine_type=$5, age_cohorts_json=$6, learning_objectives=$7, difficulty_levels_json=$8, instructions=$9, icon=$10, questions_per_session=$11, objects_per_round=$12, rounds_count=$13, attempts_allowed=$14, time_limit_sec=$15, hints_enabled=$16, random_selection=$17, repeat_avoidance=$18, audio_enabled=$19, reward_xp=$20, reward_stars=$21, is_active=$22, is_featured=$23, publication_status=$24, display_order=$25, version=$26, updated_at=$27 WHERE id=$28`,
+        `UPDATE pl_games SET game_code=$1, title=$2, description=$3, category=$4, engine_type=$5, age_cohorts_json=$6, learning_objectives=$7, difficulty_levels_json=$8, instructions=$9, icon=$10, questions_per_session=$11, objects_per_round=$12, rounds_count=$13, attempts_allowed=$14, time_limit_sec=$15, hints_enabled=$16, random_selection=$17, repeat_avoidance=$18, audio_enabled=$19, reward_xp=$20, reward_stars=$21, is_active=$22, is_featured=$23, publication_status=$24, display_order=$25, version=$26, updated_at=$27, published_at=$28, first_published_at=$29, new_duration_days_override=$30 WHERE id=$31`,
         [
           game.gameCode, game.title, game.description, game.category, game.engineType,
           JSON.stringify(game.ageCohorts), game.learningObjectives, JSON.stringify(game.difficultyLevels),
@@ -809,13 +896,17 @@ export async function upsertAdminPlayLearnGame(input: Partial<PlayLearnGame>): P
           game.roundsCount, game.attemptsAllowed, game.timeLimitSec, game.hintsEnabled,
           game.randomSelection, game.repeatAvoidance, game.audioEnabled, game.rewardXp,
           game.rewardStars, game.isActive, game.isFeatured, game.publicationStatus,
-          game.displayOrder, game.version, now, id
+          game.displayOrder, game.version, now, preservedPublishedAt, preservedFirstPublishedAt,
+          input.newDurationDaysOverride ?? null, id
         ]
       );
     } else {
+      const pubNow = game.publicationStatus === 'published' ? now : null;
+      game.publishedAt = pubNow || undefined;
+      game.firstPublishedAt = pubNow || undefined;
       await sql.unsafe(
-        `INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
+        `INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at, published_at, first_published_at, new_duration_days_override)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)`,
         [
           game.id, game.gameCode, game.title, game.description, game.category, game.engineType,
           JSON.stringify(game.ageCohorts), game.learningObjectives, JSON.stringify(game.difficultyLevels),
@@ -823,7 +914,7 @@ export async function upsertAdminPlayLearnGame(input: Partial<PlayLearnGame>): P
           game.roundsCount, game.attemptsAllowed, game.timeLimitSec, game.hintsEnabled,
           game.randomSelection, game.repeatAvoidance, game.audioEnabled, game.rewardXp,
           game.rewardStars, game.isActive, game.isFeatured, game.publicationStatus,
-          game.displayOrder, game.version, now
+          game.displayOrder, game.version, now, pubNow, pubNow, input.newDurationDaysOverride ?? null
         ]
       );
     }
@@ -833,6 +924,20 @@ export async function upsertAdminPlayLearnGame(input: Partial<PlayLearnGame>): P
 }
 
 async function ensureGameContentPool(game: PlayLearnGame): Promise<PlayLearnContentItem[]> {
+  const NINE_NEW_ENGINES = new Set<PlayLearnEngineType>([
+    'word_guess',
+    'word_scramble',
+    'mini_crossword',
+    'mini_sudoku',
+    'math_24',
+    'number_pattern',
+    'memory_match',
+    'category_sorting',
+    'trivia_sprint'
+  ]);
+  if (NINE_NEW_ENGINES.has(game.engineType)) {
+    return [];
+  }
   const approved = await listContentBank('approved');
   const cleanTitleTopic = game.title.replace(/\s*\([^)]*\)\s*/g, '').trim() || game.category;
   const matched = approved.filter(
@@ -1109,13 +1214,24 @@ export async function getPlayLearnStudioHome(userId: string, portalContext: Play
 
   const totalStars = recentSessions.reduce((s, r) => s + r.starsEarned, 0);
   const totalXp = recentSessions.reduce((s, r) => s + r.xpAwarded, 0);
+  const studioConfig = await getPlayLearnStudioConfig();
+  const catalogue = await buildUniversalCatalogue({
+    userId,
+    cohort,
+    eligibleGames: games,
+    recentSessions,
+    studioConfig,
+    page: 1,
+    pageSize: 120
+  });
 
   return {
     allowed: true as const,
     access,
     cohort,
     actualAge,
-    games,
+    games: catalogue.allGames,
+    catalogue,
     recentSessions,
     totalStars,
     totalXp
@@ -1285,6 +1401,8 @@ export async function completePlayLearnSession(input: {
         input.userId
       ]);
     }
+    // Invalidate cached recommendations so next studio load reflects latest performance
+    await invalidateUserRecommendations(input.userId);
   }
 
   return { success: true, starsEarned, xpAwarded, scorePct };
@@ -1317,6 +1435,8 @@ export async function getPlayLearnAdminAnalytics() {
     }
   }
 
+  const discoveryAnalytics = await getDiscoveryAnalytics();
+
   return {
     config,
     totalGames: games.length,
@@ -1326,6 +1446,7 @@ export async function getPlayLearnAdminAnalytics() {
     rejectedBankCount: bank.filter((b) => b.approvalStatus === 'rejected').length,
     totalSessions,
     aiLogsCount,
+    discoveryAnalytics,
     portals,
     overrides,
     auditLogs

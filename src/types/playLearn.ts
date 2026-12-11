@@ -18,7 +18,34 @@ export type PlayLearnEngineType =
   | 'listening'
   | 'object_recognition'
   | 'spatial'
-  | 'timed_challenge';
+  | 'timed_challenge'
+  | 'word_guess'
+  | 'word_scramble'
+  | 'mini_crossword'
+  | 'mini_sudoku'
+  | 'math_24'
+  | 'number_pattern'
+  | 'memory_match'
+  | 'category_sorting'
+  | 'trivia_sprint';
+
+export type PlayLearnRecommendationCategory =
+  | 'recommended_for_you'
+  | 'improve_skills'
+  | 'continue_progress'
+  | 'explore_new'
+  | 'daily_challenge';
+
+export interface PlayLearnRecommendationSettings {
+  recommendedForYou: boolean;
+  improveSkills: boolean;
+  continueProgress: boolean;
+  exploreNew: boolean;
+  dailyChallenge: boolean;
+  minSessionsForPersonalization: number;
+  refreshHours: number;
+  excludedGameCodes: string[];
+}
 
 export type PlayLearnContentType = 'question' | 'object' | 'image_prompt' | 'audio_cue';
 export type PlayLearnContentSource = 'manual' | 'imported' | 'ai_generated';
@@ -31,6 +58,12 @@ export interface PlayLearnStudioConfig {
   defaultQuestionsPerSession: number;
   defaultObjectsPerRound: number;
   aiDailyQuotaPerAdmin: number;
+  favouritesEnabled: boolean;
+  allowFavouriteReordering: boolean;
+  maxPinnedGames: number;
+  newBadgeDurationDays: number;
+  recommendationsEnabled: boolean;
+  recommendationSettings: PlayLearnRecommendationSettings;
   updatedAt: string;
 }
 
@@ -90,9 +123,21 @@ export interface PlayLearnGame {
   isActive: boolean;
   isFeatured: boolean;
   publicationStatus: 'published' | 'draft' | 'archived';
+  publishedAt?: string;
+  firstPublishedAt?: string;
+  republishedAt?: string | null;
+  newDurationDaysOverride?: number | null;
   displayOrder: number;
   version: number;
   updatedAt?: string;
+  // Computed per-user discovery metadata (never stored directly on pl_games)
+  isPinned?: boolean;
+  pinnedAt?: string | null;
+  pinOrder?: number | null;
+  isNew?: boolean;
+  recommendationReason?: string | null;
+  recommendationCategory?: PlayLearnRecommendationCategory | null;
+  recommendationScore?: number;
 }
 
 export interface PlayLearnContentItem {
@@ -117,6 +162,8 @@ export interface PlayLearnContentItem {
     visualCount?: number;
     hint?: string;
     explanation?: string;
+    // Extended structured payloads for the 9 new puzzle & game engines
+    puzzleData?: Record<string, any>;
   };
   source: PlayLearnContentSource;
   approvalStatus: PlayLearnApprovalStatus;
@@ -149,10 +196,60 @@ export interface PlayLearnSessionRecord {
 export interface PlayLearnVisibilityAuditLog {
   id: string;
   adminId: string;
-  targetType: 'global' | 'portal' | 'user';
+  targetType: 'global' | 'portal' | 'user' | 'publication' | 'recommendations';
   targetId: string;
   previousValue: string;
   newValue: string;
   reason?: string;
   createdAt: string;
+}
+
+export interface PlayLearnUserFavourite {
+  id: string;
+  userId: string;
+  gameId: string;
+  pinnedAt: string;
+  pinOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlayLearnRecommendationItem {
+  gameId: string;
+  category: PlayLearnRecommendationCategory;
+  reason: string;
+  score: number;
+  generatedAt: string;
+  expiresAt: string;
+  dismissed: boolean;
+}
+
+export interface PlayLearnTeacherChallenge {
+  id: string;
+  teacherId: string;
+  teacherName?: string;
+  classId?: string;
+  lessonOrTaskId?: string;
+  lessonOrTaskTitle?: string;
+  gameCode: string;
+  title: string;
+  ageCohorts: AgeCohortId[];
+  customItems: Array<Record<string, any>>;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlayLearnUniversalCatalogue {
+  pinnedGames: PlayLearnGame[];
+  newGames: PlayLearnGame[];
+  recommendedGames: PlayLearnGame[];
+  featuredGames: PlayLearnGame[];
+  allGames: PlayLearnGame[];
+  totalEligibleGames: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  favouritesCount: number;
+  studioConfig: PlayLearnStudioConfig;
 }

@@ -40,8 +40,15 @@ const COHORT_ADVICE: Record<AgeCohortId, string> = {
 };
 
 export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users = [] }) => {
-  const [subTab, setSubTab] = useState<'analytics' | 'visibility' | 'catalogue' | 'ai_queue' | 'audit'>('visibility');
+  const [subTab, setSubTab] = useState<'analytics' | 'visibility' | 'catalogue' | 'discovery' | 'ai_queue' | 'audit'>('visibility');
   const [config, setConfig] = useState<PlayLearnStudioConfig | null>(null);
+  const [discoveryStats, setDiscoveryStats] = useState<{
+    totalFavourites: number;
+    topFavouritedGames: Array<{ gameId: string; pinCount: number }>;
+    totalRecommendationsServed: number;
+    dismissedRecommendations: number;
+    teacherChallengesCount: number;
+  } | null>(null);
   const [portals, setPortals] = useState<PlayLearnPortalVisibility[]>([]);
   const [overrides, setOverrides] = useState<PlayLearnUserOverride[]>([]);
   const [auditLogs, setAuditLogs] = useState<PlayLearnVisibilityAuditLog[]>([]);
@@ -108,6 +115,7 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
           totalSessions: data.totalSessions ?? 0,
           aiLogsCount: data.aiLogsCount ?? 0
         });
+        setDiscoveryStats(data.discoveryAnalytics || null);
       } else {
         setNotice(data.error || `Unable to load Play & Learn Studio data (HTTP ${res.status}).`);
       }
@@ -119,6 +127,34 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
   useEffect(() => {
     loadAll();
   }, []);
+
+  const saveConfigPatch = async (patch: Partial<PlayLearnStudioConfig>, successMsg: string) => {
+    const res = await fetch('/api/play-learn/admin/config', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(patch)
+    });
+    if (res.ok) {
+      setNotice(successMsg);
+      loadAll();
+    } else {
+      setNotice('Failed to save configuration.');
+    }
+  };
+
+  const republishGameAsNew = async (game: PlayLearnGame) => {
+    const res = await fetch(`/api/play-learn/admin/games/${encodeURIComponent(game.id)}/republish`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({})
+    });
+    if (res.ok) {
+      setNotice(`Republished "${game.title}" — NEW label window reset.`);
+      loadAll();
+    } else {
+      setNotice('Failed to republish game.');
+    }
+  };
 
   const toggleGlobal = async () => {
     if (!config) return;
@@ -303,6 +339,7 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'visibility', label: 'Portal Visibility & Access', icon: <Eye className="w-4 h-4" /> },
+          { id: 'discovery', label: 'Favourites, NEW & Recommendations', icon: <Sparkles className="w-4 h-4" /> },
           { id: 'analytics', label: 'Analytics Dashboard', icon: <BarChart3 className="w-4 h-4" /> },
           { id: 'catalogue', label: `Game Catalogue (${games.length})`, icon: <Gamepad2 className="w-4 h-4" /> },
           { id: 'ai_queue', label: `AI & Approval Queue (${pendingItems.length})`, icon: <Sparkles className="w-4 h-4" /> },
@@ -577,7 +614,22 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
                     {g.description} <strong className="text-indigo-700">(Recommended for {ageAdvice})</strong> • {g.engineType} • {g.category} • {g.questionsPerSession} Qs/session
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    onClick={() => updateGameQuick(g, { isFeatured: !g.isFeatured })}
+                    className={`px-2 py-1 rounded-lg font-bold cursor-pointer ${
+                      g.isFeatured ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {g.isFeatured ? '★ Featured' : '☆ Feature'}
+                  </button>
+                  <button
+                    onClick={() => republishGameAsNew(g)}
+                    title="Explicitly republish game to reset its NEW badge period (routine edits never reset NEW)"
+                    className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold cursor-pointer hover:bg-emerald-100"
+                  >
+                    Republish NEW
+                  </button>
                   <button
                     onClick={() => updateGameQuick(g, { questionsPerSession: g.questionsPerSession === 5 ? 10 : 5 })}
                     className="px-2.5 py-1 rounded-lg bg-slate-100 font-bold cursor-pointer"
@@ -596,6 +648,142 @@ export const AdminPlayLearnPanel: React.FC<AdminPlayLearnPanelProps> = ({ users 
               </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* 2B. Universal Favourites, NEW Badge Duration & Recommendation Settings */}
+      {subTab === 'discovery' && config && (
+        <div className="space-y-4">
+          {discoveryStats && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                <div className="text-[11px] font-bold text-amber-800">Total Pinned Favourites</div>
+                <div className="text-2xl font-black text-amber-950">{discoveryStats.totalFavourites}</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+                <div className="text-[11px] font-bold text-indigo-800">Recommendations Cached</div>
+                <div className="text-2xl font-black text-indigo-950">{discoveryStats.totalRecommendationsServed}</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+                <div className="text-[11px] font-bold text-rose-800">Dismissed by Students</div>
+                <div className="text-2xl font-black text-rose-950">{discoveryStats.dismissedRecommendations}</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div className="text-[11px] font-bold text-emerald-800">Teacher Lesson Challenges</div>
+                <div className="text-2xl font-black text-emerald-950">{discoveryStats.teacherChallengesCount}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Universal Favourites Policy */}
+          <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <h4 className="text-sm font-black text-slate-900">Universal Favourites &amp; Pinning Policy</h4>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <button
+                onClick={() => saveConfigPatch({ favouritesEnabled: !config.favouritesEnabled }, `Favourites ${!config.favouritesEnabled ? 'enabled' : 'disabled'}.`)}
+                className={`px-3.5 py-2 rounded-xl font-black cursor-pointer ${
+                  config.favouritesEnabled ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                }`}
+              >
+                Favourites: {config.favouritesEnabled ? 'ENABLED' : 'DISABLED'}
+              </button>
+              <button
+                onClick={() => saveConfigPatch({ allowFavouriteReordering: !config.allowFavouriteReordering }, 'Favourite reordering policy updated.')}
+                className={`px-3.5 py-2 rounded-xl font-black cursor-pointer ${
+                  config.allowFavouriteReordering ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                User Reordering: {config.allowFavouriteReordering ? 'ALLOWED' : 'LOCKED'}
+              </button>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-slate-700">Max Pinned Games:</span>
+                {[6, 12, 20].map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => saveConfigPatch({ maxPinnedGames: m }, `Max pinned games set to ${m}.`)}
+                    className={`px-2.5 py-1.5 rounded-lg font-black cursor-pointer ${
+                      config.maxPinnedGames === m ? 'bg-amber-500 text-white' : 'bg-white border border-slate-300 text-slate-700'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Universal NEW Label Duration */}
+          <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <h4 className="text-sm font-black text-slate-900">Universal NEW-Game Label Duration</h4>
+            <p className="text-xs text-slate-600">
+              Every newly published game automatically receives top placement and a NEW badge for this duration. Routine edits never reset the NEW timer.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {[7, 14, 30, 60].map((days) => (
+                <button
+                  key={days}
+                  onClick={() => saveConfigPatch({ newBadgeDurationDays: days }, `NEW badge duration set to ${days} days.`)}
+                  className={`px-3.5 py-2 rounded-xl font-black cursor-pointer ${
+                    config.newBadgeDurationDays === days ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-300 text-slate-700'
+                  }`}
+                >
+                  {days} Days
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Personalized Recommendation Settings */}
+          <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-black text-slate-900">Personalized Recommendation Engine</h4>
+              <button
+                onClick={() => saveConfigPatch({ recommendationsEnabled: !config.recommendationsEnabled }, `Recommendations ${!config.recommendationsEnabled ? 'enabled' : 'disabled'}.`)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-black cursor-pointer ${
+                  config.recommendationsEnabled ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                }`}
+              >
+                {config.recommendationsEnabled ? 'ACTIVE' : 'DISABLED'}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              {(
+                [
+                  ['recommendedForYou', 'Recommended for You'],
+                  ['improveSkills', 'Improve Your Skills'],
+                  ['continueProgress', 'Continue Your Progress'],
+                  ['exploreNew', 'Explore Something New'],
+                  ['dailyChallenge', 'Daily Challenge']
+                ] as const
+              ).map(([key, label]) => {
+                const enabled = config.recommendationSettings?.[key] !== false;
+                return (
+                  <button
+                    key={key}
+                    onClick={() =>
+                      saveConfigPatch(
+                        {
+                          recommendationSettings: {
+                            ...config.recommendationSettings,
+                            [key]: !enabled
+                          }
+                        },
+                        `Section "${label}" ${!enabled ? 'enabled' : 'disabled'}.`
+                      )
+                    }
+                    className={`px-3 py-1.5 rounded-xl font-bold border cursor-pointer ${
+                      enabled
+                        ? 'bg-indigo-600 text-white border-indigo-700'
+                        : 'bg-white text-slate-500 border-slate-300'
+                    }`}
+                  >
+                    {enabled ? '✓ ' : '✕ '}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

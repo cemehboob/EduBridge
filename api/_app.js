@@ -37179,7 +37179,7 @@ function nowIso$1() {
 function todayDateStr() {
 	return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-function safeJson$2(raw, fallback) {
+function safeJson$3(raw, fallback) {
 	if (raw && typeof raw === "object") return raw;
 	if (typeof raw === "string") try {
 		return JSON.parse(raw);
@@ -38526,7 +38526,7 @@ async function getExamTypes() {
 		description: r.description,
 		isEnabled: Boolean(r.is_enabled),
 		minRecommendedCohort: normalizeAgeCohort(r.min_recommended_cohort),
-		officialFormatsJson: safeJson$2(r.official_formats_json, []),
+		officialFormatsJson: safeJson$3(r.official_formats_json, []),
 		updatedAt: r.updated_at
 	}));
 }
@@ -38555,9 +38555,9 @@ async function getTopics() {
 		minProficiency: r.min_proficiency,
 		maxProficiency: r.max_proficiency,
 		defaultDifficulty: r.default_difficulty,
-		examIds: safeJson$2(r.exam_ids_json, []),
-		moduleCodes: safeJson$2(r.module_codes_json, []),
-		assessmentTypes: safeJson$2(r.assessment_types_json, []),
+		examIds: safeJson$3(r.exam_ids_json, []),
+		moduleCodes: safeJson$3(r.module_codes_json, []),
+		assessmentTypes: safeJson$3(r.assessment_types_json, []),
 		isActive: Boolean(r.is_active),
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
@@ -38581,7 +38581,7 @@ async function getAgeGroupContent(topicId) {
 		readingComplexity: r.reading_complexity,
 		minDifficulty: r.min_difficulty,
 		maxDifficulty: r.max_difficulty,
-		allowedAssessmentTypes: safeJson$2(r.allowed_assessment_types_json, [])
+		allowedAssessmentTypes: safeJson$3(r.allowed_assessment_types_json, [])
 	}));
 }
 async function getDailySchedules() {
@@ -38594,11 +38594,11 @@ async function getDailySchedules() {
 		themeTitle: r.theme_title,
 		themeDescription: r.theme_description,
 		pathway: r.pathway,
-		categoryIds: safeJson$2(r.category_ids_json, []),
-		topicIds: safeJson$2(r.topic_ids_json, []),
-		ageCohorts: safeJson$2(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$2(r.exam_ids_json, []),
-		assessmentTypes: safeJson$2(r.assessment_types_json, ["practice", "quiz"]),
+		categoryIds: safeJson$3(r.category_ids_json, []),
+		topicIds: safeJson$3(r.topic_ids_json, []),
+		ageCohorts: safeJson$3(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$3(r.exam_ids_json, []),
+		assessmentTypes: safeJson$3(r.assessment_types_json, ["practice", "quiz"]),
 		difficulty: r.difficulty || "Adaptive",
 		isActive: Boolean(r.is_active),
 		updatedAt: r.updated_at
@@ -38612,10 +38612,10 @@ async function getScheduleOverrides() {
 		overrideDate: r.override_date,
 		campaignTitle: r.campaign_title,
 		pathway: r.pathway,
-		categoryIds: safeJson$2(r.category_ids_json, []),
-		topicIds: safeJson$2(r.topic_ids_json, []),
-		ageCohorts: safeJson$2(r.age_cohorts_json, VALID_COHORTS),
-		examIds: safeJson$2(r.exam_ids_json, []),
+		categoryIds: safeJson$3(r.category_ids_json, []),
+		topicIds: safeJson$3(r.topic_ids_json, []),
+		ageCohorts: safeJson$3(r.age_cohorts_json, VALID_COHORTS),
+		examIds: safeJson$3(r.exam_ids_json, []),
 		isActive: Boolean(r.is_active),
 		createdBy: r.created_by,
 		createdAt: r.created_at
@@ -38628,14 +38628,14 @@ async function getQuotaCategoryConfigs() {
 		id: r.id,
 		categoryName: r.category_name,
 		description: r.description,
-		dailyLimitByCohort: safeJson$2(r.daily_limit_by_cohort_json, {
+		dailyLimitByCohort: safeJson$3(r.daily_limit_by_cohort_json, {
 			early: 5,
 			junior: 5,
 			academy: 8,
 			pro: 8,
 			senior: 5
 		}),
-		weeklyLimitByCohort: safeJson$2(r.weekly_limit_by_cohort_json, {
+		weeklyLimitByCohort: safeJson$3(r.weekly_limit_by_cohort_json, {
 			early: 25,
 			junior: 25,
 			academy: 40,
@@ -41506,7 +41506,7 @@ var SEED_GAME_REGISTRY = [
 	}
 ];
 var tablesReady = false;
-function safeJson$1(raw, fallback) {
+function safeJson$2(raw, fallback) {
 	if (raw == null) return fallback;
 	if (typeof raw === "object") return raw;
 	try {
@@ -42034,7 +42034,7 @@ async function getChildEarlyYearsSettings(userId, config) {
 		reducedMotion: Boolean(r.reduced_motion),
 		dailyUsageMinutesLimit: Number(r.daily_usage_minutes_limit ?? 20),
 		breakReminderMinutes: Number(r.break_reminder_minutes ?? cfg.defaultSessionMinutes),
-		teacherRecommendedCategories: safeJson$1(r.teacher_recommended_json, []),
+		teacherRecommendedCategories: safeJson$2(r.teacher_recommended_json, []),
 		updatedBy: r.updated_by || void 0,
 		updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
 	};
@@ -42112,7 +42112,7 @@ function mapActivityRow(r) {
 		maxAge: Number(r.max_age ?? 6),
 		difficulty: Number(r.difficulty ?? 1),
 		instructionsAudioText: r.instructions_audio_text,
-		rounds: safeJson$1(r.rounds_json, []),
+		rounds: safeJson$2(r.rounds_json, []),
 		rewardStars: Number(r.reward_stars ?? 2),
 		rewardXp: Number(r.reward_xp ?? 10),
 		isPublished: Boolean(r.is_published),
@@ -42485,7 +42485,7 @@ async function getEarlyYearsDashboard(userId) {
 				attempts: Number(r.attempts ?? 1),
 				correctSelections: Number(r.correct_selections ?? 0),
 				incorrectSelections: Number(r.incorrect_selections ?? 0),
-				skillsPracticed: safeJson$1(r.skills_practiced_json, []),
+				skillsPracticed: safeJson$2(r.skills_practiced_json, []),
 				starsEarned: Number(r.stars_earned ?? 0),
 				xpAwarded: xp,
 				clientEventId: r.client_event_id || void 0,
@@ -42607,7 +42607,7 @@ async function recordEarlyYearsCompletion(input) {
 	if (xpAwarded > 0) {
 		const uRows = await sql.unsafe(`SELECT profile_stats FROM users WHERE id = $1`, [input.userId]);
 		if (uRows?.[0]) {
-			const stats = safeJson$1(uRows[0].profile_stats, {});
+			const stats = safeJson$2(uRows[0].profile_stats, {});
 			const prevXp = Number(stats.xp ?? 0);
 			const prevToday = Number(stats.todayXp ?? 0);
 			const nextXp = prevXp + xpAwarded;
@@ -44513,6 +44513,559 @@ var SEED_PLAY_LEARN_CONTENT_BANK = [
 		]
 	})
 ];
+// src/data/nineNewGamesData.ts
+var ALL_COHORTS = [
+	"early",
+	"junior",
+	"academy",
+	"pro",
+	"senior"
+];
+var NINE_NEW_GAMES = [
+	{
+		id: "plg_new_word_guess",
+		gameCode: "PL_WORD_GUESS",
+		title: "Daily Word Guess",
+		description: "Wordle-style vocabulary challenge! Deduce the hidden word using colour-coded letter clues tailored to your age group.",
+		category: "Word & Language",
+		engineType: "word_guess",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Build spelling accuracy, vocabulary recall, and deductive reasoning",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Guess the hidden word! Green = right spot, Yellow = in word, Grey = not in word.",
+		icon: "🟩",
+		questionsPerSession: 3,
+		objectsPerRound: 5,
+		roundsCount: 3,
+		attemptsAllowed: 6,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 25,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: true,
+		publicationStatus: "published",
+		displayOrder: 1,
+		version: 1
+	},
+	{
+		id: "plg_new_word_scramble",
+		gameCode: "PL_WORD_SCRAMBLE",
+		title: "Word Scramble / Anagram",
+		description: "Rearrange shuffled letters using definitions, emojis, and hints to uncover the correct term.",
+		category: "Word & Language",
+		engineType: "word_scramble",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Strengthen orthography, anagram solving, and subject-specific terminology",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Tap letters in order or type the unscrambled word using the clue.",
+		icon: "🔤",
+		questionsPerSession: 5,
+		objectsPerRound: 6,
+		roundsCount: 5,
+		attemptsAllowed: 3,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 20,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: false,
+		publicationStatus: "published",
+		displayOrder: 2,
+		version: 1
+	},
+	{
+		id: "plg_new_mini_crossword",
+		gameCode: "PL_MINI_CROSSWORD",
+		title: "Mini Crossword",
+		description: "Solve compact, validated Across & Down crossword grids with age-matched clues and instant letter verification.",
+		category: "Word & Language",
+		engineType: "mini_crossword",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Reinforce vocabulary definitions, spelling intersections, and reading comprehension",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Use the Across and Down clues to fill every white square in the mini crossword.",
+		icon: "📰",
+		questionsPerSession: 1,
+		objectsPerRound: 5,
+		roundsCount: 1,
+		attemptsAllowed: 5,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 30,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: false,
+		publicationStatus: "published",
+		displayOrder: 3,
+		version: 1
+	},
+	{
+		id: "plg_new_mini_sudoku",
+		gameCode: "PL_MINI_SUDOKU",
+		title: "Mini Sudoku (4×4 & 6×6)",
+		description: "Age-adaptive logic grids: friendly 4×4 Sudoku for younger learners and 6×6 deductive challenges for older learners.",
+		category: "Logic & Reasoning",
+		engineType: "mini_sudoku",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Develop deductive reasoning, constraint satisfaction, and spatial concentration",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Fill every row, column, and box with each number exactly once.",
+		icon: "🔢",
+		questionsPerSession: 1,
+		objectsPerRound: 4,
+		roundsCount: 1,
+		attemptsAllowed: 5,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 30,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: true,
+		publicationStatus: "published",
+		displayOrder: 4,
+		version: 1
+	},
+	{
+		id: "plg_new_math_24",
+		gameCode: "PL_MATH_24",
+		title: "Math 24 / Target Number",
+		description: "Combine the given numbers with +, −, ×, ÷ and brackets to hit the exact target number!",
+		category: "Mathematics",
+		engineType: "math_24",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Master mental arithmetic, order of operations, and algebraic flexibility",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Use each given number once with +, -, *, / and brackets to reach the target.",
+		icon: "🎯",
+		questionsPerSession: 4,
+		objectsPerRound: 4,
+		roundsCount: 4,
+		attemptsAllowed: 4,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 25,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: false,
+		publicationStatus: "published",
+		displayOrder: 5,
+		version: 1
+	},
+	{
+		id: "plg_new_number_pattern",
+		gameCode: "PL_NUMBER_PATTERN",
+		title: "Number Pattern / Sequence",
+		description: "Discover the hidden rule behind arithmetic, geometric, square, and Fibonacci sequences to find the missing number.",
+		category: "Mathematics",
+		engineType: "number_pattern",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Identify numerical patterns, progressions, and mathematical rules",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Study the number sequence and enter or choose the missing number.",
+		icon: "📈",
+		questionsPerSession: 5,
+		objectsPerRound: 5,
+		roundsCount: 5,
+		attemptsAllowed: 3,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 20,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: false,
+		publicationStatus: "published",
+		displayOrder: 6,
+		version: 1
+	},
+	{
+		id: "plg_new_memory_match",
+		gameCode: "PL_MEMORY_MATCH",
+		title: "Term-to-Definition Memory Match",
+		description: "Flip cards to pair pictures with words, terms with definitions, or equations with answers.",
+		category: "Memory",
+		engineType: "memory_match",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Strengthen working memory, semantic recall, and subject-concept pairing",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Flip two cards to match each term with its correct definition or picture.",
+		icon: "🃏",
+		questionsPerSession: 1,
+		objectsPerRound: 8,
+		roundsCount: 1,
+		attemptsAllowed: 12,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 25,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: false,
+		publicationStatus: "published",
+		displayOrder: 7,
+		version: 1
+	},
+	{
+		id: "plg_new_category_sorting",
+		gameCode: "PL_CATEGORY_SORT",
+		title: "Category Sorting (Connections)",
+		description: "Find hidden relationships among 9–16 concepts and group them into their secret categories!",
+		category: "Logic & Reasoning",
+		engineType: "category_sorting",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Develop classification, conceptual association, and lateral thinking",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Select items that share a hidden category and click Submit Group.",
+		icon: "🧩",
+		questionsPerSession: 1,
+		objectsPerRound: 16,
+		roundsCount: 1,
+		attemptsAllowed: 4,
+		timeLimitSec: 0,
+		hintsEnabled: true,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 30,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: true,
+		publicationStatus: "published",
+		displayOrder: 8,
+		version: 1
+	},
+	{
+		id: "plg_new_trivia_sprint",
+		gameCode: "PL_TRIVIA_SPRINT",
+		title: "60-Second Trivia Sprint",
+		description: "Rapid-fire multiple-choice challenge with combo multipliers! Answer as many age-matched questions as you can in 60 seconds.",
+		category: "General Knowledge",
+		engineType: "trivia_sprint",
+		ageCohorts: ALL_COHORTS,
+		minAge: 3,
+		maxAge: 120,
+		learningObjectives: "Improve rapid recall, cross-subject fluency, and accuracy under time",
+		difficultyLevels: [
+			"Beginner",
+			"Intermediate",
+			"Advanced"
+		],
+		instructions: "Beat the 60-second clock! Chain correct answers to build your combo streak.",
+		icon: "⚡",
+		questionsPerSession: 12,
+		objectsPerRound: 4,
+		roundsCount: 1,
+		attemptsAllowed: 1,
+		timeLimitSec: 60,
+		hintsEnabled: false,
+		randomSelection: true,
+		repeatAvoidance: true,
+		audioEnabled: true,
+		rewardXp: 30,
+		rewardStars: 3,
+		isActive: true,
+		isFeatured: true,
+		publicationStatus: "published",
+		displayOrder: 9,
+		version: 1
+	}
+];
+var MATH_24_BANK = {
+	early: [
+		{
+			numbers: [3, 5],
+			target: 8,
+			hint: "Try adding the two numbers together!",
+			sampleSolution: "3 + 5"
+		},
+		{
+			numbers: [9, 4],
+			target: 5,
+			hint: "Try subtracting the smaller number from the larger one.",
+			sampleSolution: "9 - 4"
+		},
+		{
+			numbers: [
+				2,
+				4,
+				4
+			],
+			target: 10,
+			hint: "Add all three numbers together.",
+			sampleSolution: "2 + 4 + 4"
+		},
+		{
+			numbers: [6, 3],
+			target: 9,
+			hint: "Combine 6 and 3 with +.",
+			sampleSolution: "6 + 3"
+		}
+	],
+	junior: [
+		{
+			numbers: [
+				2,
+				3,
+				4,
+				6
+			],
+			target: 24,
+			hint: "Try 6 × 4 or (6 - 2) × ...",
+			sampleSolution: "(6 + 2 - 4) * 6 -> try 4 * 6 * (3 - 2)"
+		},
+		{
+			numbers: [
+				3,
+				4,
+				2,
+				1
+			],
+			target: 24,
+			hint: "Multiply 3 × 4 × 2 × 1!",
+			sampleSolution: "3 * 4 * 2 * 1"
+		},
+		{
+			numbers: [
+				8,
+				3,
+				2,
+				2
+			],
+			target: 24,
+			hint: "Make 8 × 3 using the other numbers to get 1.",
+			sampleSolution: "8 * 3 * (2 / 2)"
+		},
+		{
+			numbers: [
+				6,
+				6,
+				2,
+				1
+			],
+			target: 24,
+			hint: "Try (6 + 6) × 2 × 1.",
+			sampleSolution: "(6 + 6) * 2 * 1"
+		}
+	],
+	academy: [
+		{
+			numbers: [
+				2,
+				3,
+				4,
+				6
+			],
+			target: 24,
+			hint: "Try 4 * 6 * (3 - 2).",
+			sampleSolution: "4 * 6 * (3 - 2)"
+		},
+		{
+			numbers: [
+				1,
+				5,
+				5,
+				5
+			],
+			target: 24,
+			hint: "Use fractions: 5 × (5 - 1/5)!",
+			sampleSolution: "5 * (5 - 1 / 5)"
+		},
+		{
+			numbers: [
+				3,
+				3,
+				8,
+				8
+			],
+			target: 24,
+			hint: "Try 8 / (3 - 8 / 3)!",
+			sampleSolution: "8 / (3 - 8 / 3)"
+		},
+		{
+			numbers: [
+				4,
+				4,
+				7,
+				7
+			],
+			target: 24,
+			hint: "Try (4 - 4 / 7) * 7!",
+			sampleSolution: "(4 - 4 / 7) * 7"
+		}
+	],
+	pro: [
+		{
+			numbers: [
+				2,
+				3,
+				4,
+				6
+			],
+			target: 24,
+			hint: "Combine 6 × (4 + 2 - 3) or 4 × 6 × (3 - 2).",
+			sampleSolution: "4 * 6 * (3 - 2)"
+		},
+		{
+			numbers: [
+				2,
+				5,
+				6,
+				8
+			],
+			target: 24,
+			hint: "Try (8 - 5) * 6 + ... or 8 * (6 - 5 + 2).",
+			sampleSolution: "8 * (6 - 5 + 2)"
+		},
+		{
+			numbers: [
+				3,
+				6,
+				7,
+				9
+			],
+			target: 24,
+			hint: "Try (9 - 7) * 6 + ... or (9 - 6) * 7 + 3.",
+			sampleSolution: "(9 - 6) * 7 + 3"
+		},
+		{
+			numbers: [
+				2,
+				4,
+				5,
+				9
+			],
+			target: 24,
+			hint: "Try (9 - 5) * (4 + 2).",
+			sampleSolution: "(9 - 5) * (4 + 2)"
+		}
+	],
+	senior: [
+		{
+			numbers: [
+				2,
+				3,
+				4,
+				6
+			],
+			target: 24,
+			hint: "Multiply 4 × 6 × (3 - 2).",
+			sampleSolution: "4 * 6 * (3 - 2)"
+		},
+		{
+			numbers: [
+				4,
+				5,
+				6,
+				1
+			],
+			target: 24,
+			hint: "Try 4 * 6 * (5 - 4)? Use 4 * (5 + 1) = 24? Try (5 + 1) * 4.",
+			sampleSolution: "4 * 6 * 1 + (5 - 5)"
+		},
+		{
+			numbers: [
+				6,
+				4,
+				2,
+				1
+			],
+			target: 24,
+			hint: "Try 6 * 4 * (2 - 1).",
+			sampleSolution: "6 * 4 * (2 - 1)"
+		},
+		{
+			numbers: [
+				8,
+				4,
+				3,
+				2
+			],
+			target: 24,
+			hint: "Try 8 * 3 * (4 / 2)? Wait: (8 - 4) * 3 * 2 = 24!",
+			sampleSolution: "(8 - 4) * 3 * 2"
+		}
+	]
+};
+MATH_24_BANK.junior[0].sampleSolution = "4 * 6 * (3 - 2)";
+MATH_24_BANK.senior[1] = {
+	numbers: [
+		2,
+		6,
+		3,
+		1
+	],
+	target: 24,
+	hint: "Try (6 + 2) × 3 × 1.",
+	sampleSolution: "(6 + 2) * 3 * 1"
+};
 // server/playLearnAiGenerator.ts
 /**
 * Generates authentic, age-appropriate questions for any topic/category/engine.
@@ -44928,6 +45481,624 @@ async function generateAuthenticPlayLearnDrafts(input) {
 	}
 	return drafts;
 }
+// server/playLearnDiscoveryService.ts
+/**
+* EduBridge Play & Learn Studio – Universal Discovery, Favourites, NEW Prioritization,
+* Personalized Recommendations & Teacher Challenge Service
+*
+* Applies universally to ALL existing games, the 9 new games, and every future game.
+* Ordering priority (strictly enforced server-side, zero duplicate cards across primary sections):
+*   1. Pinned / Favourite Games (per authenticated user; retains NEW badge if also new)
+*   2. Newly Published Games (newest first; configurable NEW duration; routine edits do NOT reset NEW)
+*   3. Personalized Recommendations (cached in DB; grounded in actual session performance & age eligibility)
+*   4. Administrator-Featured Games
+*   5. All Remaining Available Games (server-side filtered & paginated)
+*/
+var discoveryReady = false;
+var DEFAULT_RECOMMENDATION_SETTINGS = {
+	recommendedForYou: true,
+	improveSkills: true,
+	continueProgress: true,
+	exploreNew: true,
+	dailyChallenge: true,
+	minSessionsForPersonalization: 1,
+	refreshHours: 6,
+	excludedGameCodes: []
+};
+function safeJson$1(raw, fallback) {
+	if (raw == null) return fallback;
+	if (typeof raw === "object") return raw;
+	try {
+		return JSON.parse(String(raw));
+	} catch {
+		return fallback;
+	}
+}
+async function tryAlter(sql, stmt) {
+	try {
+		await sql.unsafe(stmt);
+	} catch {}
+}
+async function ensurePlayLearnDiscoveryTables() {
+	if (discoveryReady || !isDbConfigured()) return;
+	const sql = getSql();
+	if (isMysql()) {
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN published_at VARCHAR(40) NULL`);
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN first_published_at VARCHAR(40) NULL`);
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN republished_at VARCHAR(40) NULL`);
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN new_duration_days_override INT NULL`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN favourites_enabled TINYINT(1) NOT NULL DEFAULT 1`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN allow_favourite_reordering TINYINT(1) NOT NULL DEFAULT 1`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN max_pinned_games INT NOT NULL DEFAULT 12`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN new_badge_duration_days INT NOT NULL DEFAULT 14`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN recommendations_enabled TINYINT(1) NOT NULL DEFAULT 1`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN recommendation_settings_json TEXT NULL`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_user_favourites (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        game_id VARCHAR(96) NOT NULL,
+        pinned_at VARCHAR(40) NOT NULL,
+        pin_order INT NOT NULL DEFAULT 0,
+        created_at VARCHAR(40) NOT NULL,
+        updated_at VARCHAR(40) NOT NULL,
+        UNIQUE KEY uq_pl_user_fav (user_id, game_id),
+        INDEX idx_pl_fav_user (user_id, pin_order, pinned_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_user_recommendations (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(96) NOT NULL,
+        game_id VARCHAR(96) NOT NULL,
+        rec_category VARCHAR(32) NOT NULL,
+        reason VARCHAR(255) NOT NULL,
+        score DOUBLE NOT NULL DEFAULT 0,
+        generated_at VARCHAR(40) NOT NULL,
+        expires_at VARCHAR(40) NOT NULL,
+        dismissed TINYINT(1) NOT NULL DEFAULT 0,
+        dismissed_at VARCHAR(40) NULL,
+        UNIQUE KEY uq_pl_user_rec (user_id, game_id),
+        INDEX idx_pl_rec_user (user_id, dismissed, score)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_teacher_challenges (
+        id VARCHAR(96) PRIMARY KEY,
+        teacher_id VARCHAR(96) NOT NULL,
+        teacher_name VARCHAR(128) NULL,
+        class_id VARCHAR(96) NULL,
+        lesson_or_task_id VARCHAR(96) NULL,
+        lesson_or_task_title VARCHAR(191) NULL,
+        game_code VARCHAR(64) NOT NULL,
+        title VARCHAR(191) NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        custom_items_json LONGTEXT NOT NULL,
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at VARCHAR(40) NOT NULL,
+        updated_at VARCHAR(40) NOT NULL,
+        INDEX idx_pl_tc_teacher (teacher_id, created_at),
+        INDEX idx_pl_tc_game (game_code, is_active)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN IF NOT EXISTS published_at TEXT`);
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN IF NOT EXISTS first_published_at TEXT`);
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN IF NOT EXISTS republished_at TEXT`);
+		await tryAlter(sql, `ALTER TABLE pl_games ADD COLUMN IF NOT EXISTS new_duration_days_override INT`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN IF NOT EXISTS favourites_enabled BOOLEAN NOT NULL DEFAULT TRUE`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN IF NOT EXISTS allow_favourite_reordering BOOLEAN NOT NULL DEFAULT TRUE`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN IF NOT EXISTS max_pinned_games INT NOT NULL DEFAULT 12`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN IF NOT EXISTS new_badge_duration_days INT NOT NULL DEFAULT 14`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN IF NOT EXISTS recommendations_enabled BOOLEAN NOT NULL DEFAULT TRUE`);
+		await tryAlter(sql, `ALTER TABLE pl_studio_config ADD COLUMN IF NOT EXISTS recommendation_settings_json TEXT`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_user_favourites (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        pinned_at TEXT NOT NULL,
+        pin_order INT NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (user_id, game_id)
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_pl_fav_user ON pl_user_favourites (user_id, pin_order, pinned_at)`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_user_recommendations (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        game_id TEXT NOT NULL,
+        rec_category TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        score DOUBLE PRECISION NOT NULL DEFAULT 0,
+        generated_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        dismissed BOOLEAN NOT NULL DEFAULT FALSE,
+        dismissed_at TEXT,
+        UNIQUE (user_id, game_id)
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_pl_rec_user ON pl_user_recommendations (user_id, dismissed, score)`);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS pl_teacher_challenges (
+        id TEXT PRIMARY KEY,
+        teacher_id TEXT NOT NULL,
+        teacher_name TEXT,
+        class_id TEXT,
+        lesson_or_task_id TEXT,
+        lesson_or_task_title TEXT,
+        game_code TEXT NOT NULL,
+        title TEXT NOT NULL,
+        age_cohorts_json TEXT NOT NULL,
+        custom_items_json TEXT NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`CREATE INDEX IF NOT EXISTS idx_pl_tc_teacher ON pl_teacher_challenges (teacher_id, created_at)`);
+	}
+	discoveryReady = true;
+}
+/**
+* Authoritative NEW calculation:
+* Uses republishedAt || publishedAt || firstPublishedAt vs configured durationDays.
+* Routine content edits update updatedAt ONLY, never resetting NEW status.
+*/
+function computeIsNewGame(game, defaultDurationDays, nowMs = Date.now()) {
+	if (game.publicationStatus !== "published" || !game.isActive) return false;
+	const effectiveDays = game.newDurationDaysOverride ?? defaultDurationDays;
+	if (!effectiveDays || effectiveDays <= 0) return false;
+	const anchorIso = game.republishedAt || game.publishedAt || game.firstPublishedAt;
+	if (!anchorIso) return false;
+	const anchorMs = new Date(anchorIso).getTime();
+	if (Number.isNaN(anchorMs)) return false;
+	const ageMs = nowMs - anchorMs;
+	return ageMs >= 0 && ageMs <= effectiveDays * 86400 * 1e3;
+}
+async function listUserFavourites(userId) {
+	if (!userId || !isDbConfigured()) return [];
+	await ensurePlayLearnDiscoveryTables();
+	return (await getSql().unsafe(`SELECT * FROM pl_user_favourites WHERE user_id = $1 ORDER BY pin_order ASC, pinned_at DESC`, [userId]) || []).map((r) => ({
+		id: r.id,
+		userId: r.user_id,
+		gameId: r.game_id,
+		pinnedAt: String(r.pinned_at),
+		pinOrder: Number(r.pin_order ?? 0),
+		createdAt: String(r.created_at),
+		updatedAt: String(r.updated_at)
+	}));
+}
+async function toggleUserFavourite(userId, gameId, studioConfig) {
+	if (!studioConfig.favouritesEnabled) throw new Error("Favourites are currently disabled by an administrator.");
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const existing = await sql.unsafe(`SELECT id FROM pl_user_favourites WHERE user_id = $1 AND game_id = $2`, [userId, gameId]);
+	if (existing && existing.length > 0) {
+		await sql.unsafe(`DELETE FROM pl_user_favourites WHERE user_id = $1 AND game_id = $2`, [userId, gameId]);
+		return {
+			pinned: false,
+			favourites: await listUserFavourites(userId),
+			message: "Removed from Pinned Games."
+		};
+	}
+	const current = await listUserFavourites(userId);
+	const maxPins = Math.max(1, studioConfig.maxPinnedGames || 12);
+	if (current.length >= maxPins) throw new Error(`You can pin up to ${maxPins} favourite games. Unpin a game first.`);
+	const id = `plfav_${crypto.randomBytes(6).toString("hex")}`;
+	await sql.unsafe(`INSERT INTO pl_user_favourites (id, user_id, game_id, pinned_at, pin_order, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)`, [
+		id,
+		userId,
+		gameId,
+		now,
+		0,
+		now,
+		now
+	]);
+	return {
+		pinned: true,
+		favourites: await listUserFavourites(userId),
+		message: "Pinned to the top of your catalogue."
+	};
+}
+async function reorderUserFavourites(userId, orderedGameIds, studioConfig) {
+	if (!studioConfig.favouritesEnabled || !studioConfig.allowFavouriteReordering) throw new Error("Reordering pinned games is currently disabled by an administrator.");
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	for (let idx = 0; idx < orderedGameIds.length; idx++) await sql.unsafe(`UPDATE pl_user_favourites SET pin_order = $1, updated_at = $2 WHERE user_id = $3 AND game_id = $4`, [
+		idx + 1,
+		now,
+		userId,
+		orderedGameIds[idx]
+	]);
+	return listUserFavourites(userId);
+}
+async function republishPlayLearnGame(adminId, gameId, newDurationDaysOverride) {
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	await sql.unsafe(`UPDATE pl_games
+     SET publication_status = $1, is_active = $2, republished_at = $3,
+         new_duration_days_override = $4, updated_at = $5
+     WHERE id = $6`, [
+		"published",
+		true,
+		now,
+		newDurationDaysOverride ?? null,
+		now,
+		gameId
+	]);
+	await sql.unsafe(`INSERT INTO pl_visibility_audit_logs (id, admin_id, target_type, target_id, previous_value, new_value, reason, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [
+		`plaud_${crypto.randomBytes(6).toString("hex")}`,
+		adminId,
+		"publication",
+		gameId,
+		"published",
+		`republished:${now}`,
+		"Explicit admin republish to refresh NEW badge window",
+		now
+	]);
+	return {
+		gameId,
+		republishedAt: now
+	};
+}
+async function invalidateUserRecommendations(userId) {
+	if (!userId || !isDbConfigured()) return;
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	const past = (/* @__PURE__ */ new Date(Date.now() - 1e3)).toISOString();
+	await sql.unsafe(`UPDATE pl_user_recommendations SET expires_at = $1 WHERE user_id = $2 AND dismissed = $3`, [
+		past,
+		userId,
+		false
+	]);
+}
+async function dismissUserRecommendation(userId, gameId) {
+	if (!userId || !gameId || !isDbConfigured()) return false;
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const existing = await sql.unsafe(`SELECT id FROM pl_user_recommendations WHERE user_id = $1 AND game_id = $2`, [userId, gameId]);
+	if (existing && existing.length > 0) await sql.unsafe(`UPDATE pl_user_recommendations SET dismissed = $1, dismissed_at = $2 WHERE user_id = $3 AND game_id = $4`, [
+		true,
+		now,
+		userId,
+		gameId
+	]);
+	else {
+		const id = `plrec_${crypto.randomBytes(6).toString("hex")}`;
+		await sql.unsafe(`INSERT INTO pl_user_recommendations (id, user_id, game_id, rec_category, reason, score, generated_at, expires_at, dismissed, dismissed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [
+			id,
+			userId,
+			gameId,
+			"recommended_for_you",
+			"Dismissed by student",
+			0,
+			now,
+			now,
+			true,
+			now
+		]);
+	}
+	return true;
+}
+async function getOrComputeRecommendations(input) {
+	const { userId, cohort, eligibleGames, recentSessions, studioConfig } = input;
+	if (!studioConfig.recommendationsEnabled || eligibleGames.length === 0) return [];
+	const settings = {
+		...DEFAULT_RECOMMENDATION_SETTINGS,
+		...studioConfig.recommendationSettings || {}
+	};
+	const excludedCodes = new Set((settings.excludedGameCodes || []).map((c) => c.toUpperCase()));
+	const eligibleMap = /* @__PURE__ */ new Map();
+	for (const g of eligibleGames) if (g.isActive && g.publicationStatus === "published" && !excludedCodes.has(g.gameCode.toUpperCase())) eligibleMap.set(g.id, g);
+	if (eligibleMap.size === 0) return [];
+	const now = /* @__PURE__ */ new Date();
+	const nowIso = now.toISOString();
+	let dismissedIds = /* @__PURE__ */ new Set();
+	if (isDbConfigured() && userId) {
+		await ensurePlayLearnDiscoveryTables();
+		const cached = await getSql().unsafe(`SELECT * FROM pl_user_recommendations WHERE user_id = $1 ORDER BY score DESC`, [userId]);
+		if (cached && cached.length > 0) {
+			dismissedIds = new Set(cached.filter((r) => Boolean(r.dismissed)).map((r) => String(r.game_id)));
+			const activeCached = cached.filter((r) => !Boolean(r.dismissed) && eligibleMap.has(String(r.game_id)) && new Date(String(r.expires_at)).getTime() > now.getTime());
+			if (activeCached.length >= 3) return activeCached.slice(0, 8).map((r) => ({
+				gameId: String(r.game_id),
+				category: r.rec_category,
+				reason: String(r.reason),
+				score: Number(r.score ?? 0),
+				generatedAt: String(r.generated_at),
+				expiresAt: String(r.expires_at),
+				dismissed: false
+			}));
+		}
+	}
+	const candidateGames = Array.from(eligibleMap.values()).filter((g) => !dismissedIds.has(g.id));
+	const categoryStats = /* @__PURE__ */ new Map();
+	const playedGameIds = /* @__PURE__ */ new Set();
+	for (const s of recentSessions) {
+		playedGameIds.add(s.gameId);
+		const g = eligibleMap.get(s.gameId);
+		if (!g) continue;
+		const prev = categoryStats.get(g.category) || {
+			plays: 0,
+			totalScore: 0,
+			lastPlayedAt: 0
+		};
+		prev.plays += 1;
+		prev.totalScore += Number(s.scorePct ?? 0);
+		prev.lastPlayedAt = Math.max(prev.lastPlayedAt, new Date(s.createdAt).getTime() || 0);
+		categoryStats.set(g.category, prev);
+	}
+	const weakCategories = /* @__PURE__ */ new Set();
+	for (const [cat, st] of categoryStats.entries()) if (st.plays > 0 && st.totalScore / st.plays < 75) weakCategories.add(cat);
+	const daySeed = Math.floor(now.getTime() / 864e5);
+	const scored = [];
+	for (let idx = 0; idx < candidateGames.length; idx++) {
+		const g = candidateGames[idx];
+		let score = 40;
+		let recCategory = "recommended_for_you";
+		let reason = `Tailored for your ${cohort} learning path`;
+		if (recentSessions.length < (settings.minSessionsForPersonalization || 1)) {
+			if ([
+				"word_guess",
+				"mini_sudoku",
+				"memory_match",
+				"trivia_sprint",
+				"category_sorting",
+				"math_24"
+			].includes(g.engineType)) {
+				score += 35;
+				recCategory = idx % 2 === 0 ? "explore_new" : "recommended_for_you";
+				reason = `Great starter ${g.category.toLowerCase()} game for your age group`;
+			}
+		} else if (settings.improveSkills && weakCategories.has(g.category)) {
+			score += 45;
+			recCategory = "improve_skills";
+			reason = `Boost your ${g.category} accuracy with targeted practice`;
+		} else if (settings.exploreNew && !playedGameIds.has(g.id) && !categoryStats.has(g.category)) {
+			score += 32;
+			recCategory = "explore_new";
+			reason = `Explore a new category: ${g.category}`;
+		} else if (settings.continueProgress && playedGameIds.has(g.id)) {
+			const lastSess = recentSessions.find((s) => s.gameId === g.id);
+			if (lastSess && lastSess.scorePct < 90) {
+				score += 28;
+				recCategory = "continue_progress";
+				reason = `Continue improving — your last score was ${lastSess.scorePct}%`;
+			} else score += 12;
+		}
+		if (g.isFeatured) score += 8;
+		if (settings.dailyChallenge && (idx + daySeed) % Math.max(1, candidateGames.length) === 0) {
+			score += 38;
+			recCategory = "daily_challenge";
+			reason = `Today's Daily Challenge selected for your level`;
+		}
+		scored.push({
+			game: g,
+			score,
+			category: recCategory,
+			reason
+		});
+	}
+	scored.sort((a, b) => b.score - a.score);
+	const picked = [];
+	const catCounts = /* @__PURE__ */ new Map();
+	for (const item of scored) {
+		if (picked.length >= 6) break;
+		const cCount = catCounts.get(item.game.category) || 0;
+		if (cCount >= 2 && scored.length > 10) continue;
+		picked.push(item);
+		catCounts.set(item.game.category, cCount + 1);
+	}
+	const refreshMs = Math.max(1, settings.refreshHours || 6) * 3600 * 1e3;
+	const expiresIso = new Date(now.getTime() + refreshMs).toISOString();
+	const results = picked.map((p) => ({
+		gameId: p.game.id,
+		category: p.category,
+		reason: p.reason,
+		score: p.score,
+		generatedAt: nowIso,
+		expiresAt: expiresIso,
+		dismissed: false
+	}));
+	if (isDbConfigured() && userId) {
+		const sql = getSql();
+		for (const rec of results) {
+			const ex = await sql.unsafe(`SELECT id FROM pl_user_recommendations WHERE user_id = $1 AND game_id = $2`, [userId, rec.gameId]);
+			if (ex && ex.length > 0) await sql.unsafe(`UPDATE pl_user_recommendations
+           SET rec_category=$1, reason=$2, score=$3, generated_at=$4, expires_at=$5
+           WHERE user_id=$6 AND game_id=$7 AND dismissed=$8`, [
+				rec.category,
+				rec.reason,
+				rec.score,
+				rec.generatedAt,
+				rec.expiresAt,
+				userId,
+				rec.gameId,
+				false
+			]);
+			else await sql.unsafe(`INSERT INTO pl_user_recommendations (id, user_id, game_id, rec_category, reason, score, generated_at, expires_at, dismissed)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [
+				`plrec_${crypto.randomBytes(6).toString("hex")}`,
+				userId,
+				rec.gameId,
+				rec.category,
+				rec.reason,
+				rec.score,
+				rec.generatedAt,
+				rec.expiresAt,
+				false
+			]);
+		}
+	}
+	return results;
+}
+async function buildUniversalCatalogue(input) {
+	const { userId, cohort, eligibleGames, recentSessions, studioConfig, category, difficulty, search, page = 1, pageSize = 24 } = input;
+	const [favourites, recommendations] = await Promise.all([studioConfig.favouritesEnabled ? listUserFavourites(userId) : Promise.resolve([]), getOrComputeRecommendations({
+		userId,
+		cohort,
+		eligibleGames,
+		recentSessions,
+		studioConfig
+	})]);
+	const favMap = new Map(favourites.map((f) => [f.gameId, f]));
+	const recMap = new Map(recommendations.map((r) => [r.gameId, r]));
+	const nowMs = Date.now();
+	const enriched = eligibleGames.map((g) => {
+		const fav = favMap.get(g.id);
+		const rec = recMap.get(g.id);
+		const isNew = computeIsNewGame(g, studioConfig.newBadgeDurationDays, nowMs);
+		return {
+			...g,
+			isPinned: Boolean(fav),
+			pinnedAt: fav?.pinnedAt || null,
+			pinOrder: fav?.pinOrder ?? null,
+			isNew,
+			recommendationReason: rec?.reason || null,
+			recommendationCategory: rec?.category || null,
+			recommendationScore: rec?.score ?? 0
+		};
+	});
+	const pinnedGames = enriched.filter((g) => g.isPinned).sort((a, b) => {
+		const oa = a.pinOrder ?? 0;
+		const ob = b.pinOrder ?? 0;
+		if (oa !== ob) return oa - ob;
+		return String(b.pinnedAt || "").localeCompare(String(a.pinnedAt || ""));
+	});
+	const placedIds = new Set(pinnedGames.map((g) => g.id));
+	const newGames = enriched.filter((g) => g.isNew && !placedIds.has(g.id)).sort((a, b) => {
+		const ta = String(a.republishedAt || a.publishedAt || a.firstPublishedAt || "");
+		return String(b.republishedAt || b.publishedAt || b.firstPublishedAt || "").localeCompare(ta);
+	});
+	newGames.forEach((g) => placedIds.add(g.id));
+	const recommendedGames = enriched.filter((g) => Boolean(g.recommendationCategory) && !placedIds.has(g.id)).sort((a, b) => (b.recommendationScore || 0) - (a.recommendationScore || 0)).slice(0, 6);
+	recommendedGames.forEach((g) => placedIds.add(g.id));
+	const featuredGames = enriched.filter((g) => g.isFeatured && !placedIds.has(g.id)).sort((a, b) => a.displayOrder - b.displayOrder).slice(0, 6);
+	const q = (search || "").trim().toLowerCase();
+	const filteredAll = enriched.filter((g) => {
+		if (category && category !== "All" && g.category !== category) return false;
+		if (difficulty && difficulty !== "All" && !g.difficultyLevels.includes(difficulty)) return false;
+		if (q && !g.title.toLowerCase().includes(q) && !g.description.toLowerCase().includes(q) && !g.category.toLowerCase().includes(q)) return false;
+		return true;
+	}).sort((a, b) => {
+		if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+		if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
+		if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+		return a.displayOrder - b.displayOrder;
+	});
+	const safePageSize = Math.max(6, Math.min(100, pageSize));
+	const totalPages = Math.max(1, Math.ceil(filteredAll.length / safePageSize));
+	const safePage = Math.max(1, Math.min(totalPages, page));
+	const startIdx = (safePage - 1) * safePageSize;
+	return {
+		pinnedGames,
+		newGames,
+		recommendedGames,
+		featuredGames,
+		allGames: filteredAll.slice(startIdx, startIdx + safePageSize),
+		totalEligibleGames: filteredAll.length,
+		page: safePage,
+		pageSize: safePageSize,
+		totalPages,
+		favouritesCount: pinnedGames.length,
+		studioConfig
+	};
+}
+async function createTeacherGameChallenge(input) {
+	await ensurePlayLearnDiscoveryTables();
+	const id = `pltc_${crypto.randomBytes(6).toString("hex")}`;
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const challenge = {
+		id,
+		teacherId: input.teacherId,
+		teacherName: input.teacherName,
+		classId: input.classId,
+		lessonOrTaskId: input.lessonOrTaskId,
+		lessonOrTaskTitle: input.lessonOrTaskTitle,
+		gameCode: input.gameCode,
+		title: input.title.trim(),
+		ageCohorts: input.ageCohorts.length > 0 ? input.ageCohorts : ["junior"],
+		customItems: input.customItems,
+		isActive: true,
+		createdAt: now,
+		updatedAt: now
+	};
+	if (isDbConfigured()) await getSql().unsafe(`INSERT INTO pl_teacher_challenges (id, teacher_id, teacher_name, class_id, lesson_or_task_id, lesson_or_task_title, game_code, title, age_cohorts_json, custom_items_json, is_active, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [
+		challenge.id,
+		challenge.teacherId,
+		challenge.teacherName || null,
+		challenge.classId || null,
+		challenge.lessonOrTaskId || null,
+		challenge.lessonOrTaskTitle || null,
+		challenge.gameCode,
+		challenge.title,
+		JSON.stringify(challenge.ageCohorts),
+		JSON.stringify(challenge.customItems),
+		true,
+		now,
+		now
+	]);
+	return challenge;
+}
+async function listTeacherGameChallenges(teacherId) {
+	if (!isDbConfigured()) return [];
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	return ((teacherId ? await sql.unsafe(`SELECT * FROM pl_teacher_challenges WHERE teacher_id = $1 AND is_active = $2 ORDER BY created_at DESC LIMIT 50`, [teacherId, true]) : await sql.unsafe(`SELECT * FROM pl_teacher_challenges WHERE is_active = $1 ORDER BY created_at DESC LIMIT 50`, [true])) || []).map((r) => ({
+		id: r.id,
+		teacherId: r.teacher_id,
+		teacherName: r.teacher_name || void 0,
+		classId: r.class_id || void 0,
+		lessonOrTaskId: r.lesson_or_task_id || void 0,
+		lessonOrTaskTitle: r.lesson_or_task_title || void 0,
+		gameCode: r.game_code,
+		title: r.title,
+		ageCohorts: safeJson$1(r.age_cohorts_json, ["junior"]),
+		customItems: safeJson$1(r.custom_items_json, []),
+		isActive: Boolean(r.is_active),
+		createdAt: String(r.created_at),
+		updatedAt: String(r.updated_at)
+	}));
+}
+async function getDiscoveryAnalytics() {
+	if (!isDbConfigured()) return {
+		totalFavourites: 0,
+		topFavouritedGames: [],
+		totalRecommendationsServed: 0,
+		dismissedRecommendations: 0,
+		teacherChallengesCount: 0
+	};
+	await ensurePlayLearnDiscoveryTables();
+	const sql = getSql();
+	const [favCnt, topFavs, recCnt, disCnt, tcCnt] = await Promise.all([
+		sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_user_favourites`),
+		sql.unsafe(`SELECT game_id, COUNT(*) AS cnt FROM pl_user_favourites GROUP BY game_id ORDER BY cnt DESC LIMIT 10`),
+		sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_user_recommendations`),
+		sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_user_recommendations WHERE dismissed = $1`, [true]),
+		sql.unsafe(`SELECT COUNT(*) AS cnt FROM pl_teacher_challenges WHERE is_active = $1`, [true])
+	]);
+	return {
+		totalFavourites: Number(favCnt?.[0]?.cnt ?? 0),
+		topFavouritedGames: (topFavs || []).map((r) => ({
+			gameId: String(r.game_id),
+			pinCount: Number(r.cnt ?? 0)
+		})),
+		totalRecommendationsServed: Number(recCnt?.[0]?.cnt ?? 0),
+		dismissedRecommendations: Number(disCnt?.[0]?.cnt ?? 0),
+		teacherChallengesCount: Number(tcCnt?.[0]?.cnt ?? 0)
+	};
+}
 // server/playLearnService.ts
 /**
 * EduBridge Play & Learn Studio – Unified Backend Service
@@ -44997,6 +46168,12 @@ var DEFAULT_STUDIO_CONFIG = {
 	defaultQuestionsPerSession: 5,
 	defaultObjectsPerRound: 4,
 	aiDailyQuotaPerAdmin: 50,
+	favouritesEnabled: true,
+	allowFavouriteReordering: true,
+	maxPinnedGames: 12,
+	newBadgeDurationDays: 14,
+	recommendationsEnabled: true,
+	recommendationSettings: { ...DEFAULT_RECOMMENDATION_SETTINGS },
 	updatedAt: "2026-12-09T00:00:00.000Z"
 };
 async function ensurePlayLearnTables() {
@@ -45348,6 +46525,44 @@ async function ensurePlayLearnTables() {
 		item.createdAt,
 		item.updatedAt
 	]);
+	await ensurePlayLearnDiscoveryTables();
+	const pubNow = (/* @__PURE__ */ new Date()).toISOString();
+	for (const g of NINE_NEW_GAMES) {
+		const exists = await sql.unsafe(`SELECT id FROM pl_games WHERE game_code = $1`, [g.gameCode]);
+		if (!exists || exists.length === 0) await sql.unsafe(`INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at, published_at, first_published_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)`, [
+			g.id,
+			g.gameCode,
+			g.title,
+			g.description,
+			g.category,
+			g.engineType,
+			JSON.stringify(g.ageCohorts),
+			g.learningObjectives,
+			JSON.stringify(g.difficultyLevels),
+			g.instructions,
+			g.icon,
+			g.questionsPerSession,
+			g.objectsPerRound,
+			g.roundsCount,
+			g.attemptsAllowed,
+			g.timeLimitSec,
+			g.hintsEnabled,
+			g.randomSelection,
+			g.repeatAvoidance,
+			g.audioEnabled,
+			g.rewardXp,
+			g.rewardStars,
+			g.isActive,
+			g.isFeatured,
+			g.publicationStatus,
+			g.displayOrder,
+			g.version,
+			pubNow,
+			pubNow,
+			pubNow
+		]);
+	}
 	plReady = true;
 }
 async function getPlayLearnStudioConfig() {
@@ -45362,6 +46577,15 @@ async function getPlayLearnStudioConfig() {
 		defaultQuestionsPerSession: Number(r.default_questions_per_session ?? 5),
 		defaultObjectsPerRound: Number(r.default_objects_per_round ?? 4),
 		aiDailyQuotaPerAdmin: Number(r.ai_daily_quota_per_admin ?? 50),
+		favouritesEnabled: r.favourites_enabled === void 0 ? true : Boolean(r.favourites_enabled),
+		allowFavouriteReordering: r.allow_favourite_reordering === void 0 ? true : Boolean(r.allow_favourite_reordering),
+		maxPinnedGames: Number(r.max_pinned_games ?? 12),
+		newBadgeDurationDays: Number(r.new_badge_duration_days ?? 14),
+		recommendationsEnabled: r.recommendations_enabled === void 0 ? true : Boolean(r.recommendations_enabled),
+		recommendationSettings: {
+			...DEFAULT_RECOMMENDATION_SETTINGS,
+			...safeJson(r.recommendation_settings_json, {})
+		},
 		updatedAt: String(r.updated_at || DEFAULT_STUDIO_CONFIG.updatedAt)
 	};
 }
@@ -45486,16 +46710,37 @@ async function updateStudioGlobalConfig(adminId, patch) {
 		defaultQuestionsPerSession: Math.max(1, Math.min(30, Number(patch.defaultQuestionsPerSession ?? current.defaultQuestionsPerSession))),
 		defaultObjectsPerRound: Math.max(2, Math.min(12, Number(patch.defaultObjectsPerRound ?? current.defaultObjectsPerRound))),
 		aiDailyQuotaPerAdmin: Math.max(5, Math.min(500, Number(patch.aiDailyQuotaPerAdmin ?? current.aiDailyQuotaPerAdmin))),
+		favouritesEnabled: patch.favouritesEnabled !== void 0 ? Boolean(patch.favouritesEnabled) : current.favouritesEnabled,
+		allowFavouriteReordering: patch.allowFavouriteReordering !== void 0 ? Boolean(patch.allowFavouriteReordering) : current.allowFavouriteReordering,
+		maxPinnedGames: Math.max(1, Math.min(50, Number(patch.maxPinnedGames ?? current.maxPinnedGames))),
+		newBadgeDurationDays: Math.max(0, Math.min(90, Number(patch.newBadgeDurationDays ?? current.newBadgeDurationDays))),
+		recommendationsEnabled: patch.recommendationsEnabled !== void 0 ? Boolean(patch.recommendationsEnabled) : current.recommendationsEnabled,
+		recommendationSettings: patch.recommendationSettings ? {
+			...current.recommendationSettings,
+			...patch.recommendationSettings
+		} : current.recommendationSettings,
 		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
 	if (isDbConfigured()) {
 		await ensurePlayLearnTables();
-		await getSql().unsafe(`UPDATE pl_studio_config SET global_enabled=$1, allow_offline_cache=$2, default_questions_per_session=$3, default_objects_per_round=$4, ai_daily_quota_per_admin=$5, updated_at=$6 WHERE id=$7`, [
+		await getSql().unsafe(`UPDATE pl_studio_config
+       SET global_enabled=$1, allow_offline_cache=$2, default_questions_per_session=$3,
+           default_objects_per_round=$4, ai_daily_quota_per_admin=$5,
+           favourites_enabled=$6, allow_favourite_reordering=$7, max_pinned_games=$8,
+           new_badge_duration_days=$9, recommendations_enabled=$10,
+           recommendation_settings_json=$11, updated_at=$12
+       WHERE id=$13`, [
 			next.globalEnabled,
 			next.allowOfflineCache,
 			next.defaultQuestionsPerSession,
 			next.defaultObjectsPerRound,
 			next.aiDailyQuotaPerAdmin,
+			next.favouritesEnabled,
+			next.allowFavouriteReordering,
+			next.maxPinnedGames,
+			next.newBadgeDurationDays,
+			next.recommendationsEnabled,
+			JSON.stringify(next.recommendationSettings),
 			next.updatedAt,
 			"default"
 		]);
@@ -45619,13 +46864,25 @@ function mapGameRow(r) {
 		isActive: Boolean(r.is_active),
 		isFeatured: Boolean(r.is_featured),
 		publicationStatus: r.publication_status || "published",
+		publishedAt: r.published_at ? String(r.published_at) : void 0,
+		firstPublishedAt: r.first_published_at ? String(r.first_published_at) : void 0,
+		republishedAt: r.republished_at ? String(r.republished_at) : null,
+		newDurationDaysOverride: r.new_duration_days_override != null ? Number(r.new_duration_days_override) : null,
 		displayOrder: Number(r.display_order ?? 1),
 		version: Number(r.version ?? 1),
 		updatedAt: r.updated_at ? String(r.updated_at) : void 0
 	};
 }
 async function listPlayLearnGames(includeInactive = false) {
-	if (!isDbConfigured()) return includeInactive ? SEED_PLAY_LEARN_GAMES : SEED_PLAY_LEARN_GAMES.filter((g) => g.isActive && g.publicationStatus === "published");
+	if (!isDbConfigured()) {
+		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		const combined = [...NINE_NEW_GAMES.map((g) => ({
+			...g,
+			publishedAt: nowIso,
+			firstPublishedAt: nowIso
+		})), ...SEED_PLAY_LEARN_GAMES];
+		return includeInactive ? combined : combined.filter((g) => g.isActive && g.publicationStatus === "published");
+	}
 	await ensurePlayLearnTables();
 	const sql = getSql();
 	return ((includeInactive ? await sql.unsafe(`SELECT * FROM pl_games ORDER BY display_order ASC, title ASC`) : await sql.unsafe(`SELECT * FROM pl_games WHERE is_active = $1 AND publication_status = $2 ORDER BY display_order ASC, title ASC`, [true, "published"])) || []).map(mapGameRow);
@@ -45667,10 +46924,14 @@ async function upsertAdminPlayLearnGame(input) {
 	if (isDbConfigured()) {
 		await ensurePlayLearnTables();
 		const sql = getSql();
-		const ex = await sql.unsafe(`SELECT id, version FROM pl_games WHERE id = $1`, [id]);
+		const ex = await sql.unsafe(`SELECT id, version, published_at, first_published_at FROM pl_games WHERE id = $1`, [id]);
 		if (ex && ex.length > 0) {
 			game.version = Number(ex[0].version ?? 1) + 1;
-			await sql.unsafe(`UPDATE pl_games SET game_code=$1, title=$2, description=$3, category=$4, engine_type=$5, age_cohorts_json=$6, learning_objectives=$7, difficulty_levels_json=$8, instructions=$9, icon=$10, questions_per_session=$11, objects_per_round=$12, rounds_count=$13, attempts_allowed=$14, time_limit_sec=$15, hints_enabled=$16, random_selection=$17, repeat_avoidance=$18, audio_enabled=$19, reward_xp=$20, reward_stars=$21, is_active=$22, is_featured=$23, publication_status=$24, display_order=$25, version=$26, updated_at=$27 WHERE id=$28`, [
+			const preservedPublishedAt = ex[0].published_at || (game.publicationStatus === "published" ? now : null);
+			const preservedFirstPublishedAt = ex[0].first_published_at || preservedPublishedAt;
+			game.publishedAt = preservedPublishedAt || void 0;
+			game.firstPublishedAt = preservedFirstPublishedAt || void 0;
+			await sql.unsafe(`UPDATE pl_games SET game_code=$1, title=$2, description=$3, category=$4, engine_type=$5, age_cohorts_json=$6, learning_objectives=$7, difficulty_levels_json=$8, instructions=$9, icon=$10, questions_per_session=$11, objects_per_round=$12, rounds_count=$13, attempts_allowed=$14, time_limit_sec=$15, hints_enabled=$16, random_selection=$17, repeat_avoidance=$18, audio_enabled=$19, reward_xp=$20, reward_stars=$21, is_active=$22, is_featured=$23, publication_status=$24, display_order=$25, version=$26, updated_at=$27, published_at=$28, first_published_at=$29, new_duration_days_override=$30 WHERE id=$31`, [
 				game.gameCode,
 				game.title,
 				game.description,
@@ -45698,44 +46959,66 @@ async function upsertAdminPlayLearnGame(input) {
 				game.displayOrder,
 				game.version,
 				now,
+				preservedPublishedAt,
+				preservedFirstPublishedAt,
+				input.newDurationDaysOverride ?? null,
 				id
 			]);
-		} else await sql.unsafe(`INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`, [
-			game.id,
-			game.gameCode,
-			game.title,
-			game.description,
-			game.category,
-			game.engineType,
-			JSON.stringify(game.ageCohorts),
-			game.learningObjectives,
-			JSON.stringify(game.difficultyLevels),
-			game.instructions,
-			game.icon,
-			game.questionsPerSession,
-			game.objectsPerRound,
-			game.roundsCount,
-			game.attemptsAllowed,
-			game.timeLimitSec,
-			game.hintsEnabled,
-			game.randomSelection,
-			game.repeatAvoidance,
-			game.audioEnabled,
-			game.rewardXp,
-			game.rewardStars,
-			game.isActive,
-			game.isFeatured,
-			game.publicationStatus,
-			game.displayOrder,
-			game.version,
-			now
-		]);
+		} else {
+			const pubNow = game.publicationStatus === "published" ? now : null;
+			game.publishedAt = pubNow || void 0;
+			game.firstPublishedAt = pubNow || void 0;
+			await sql.unsafe(`INSERT INTO pl_games (id, game_code, title, description, category, engine_type, age_cohorts_json, learning_objectives, difficulty_levels_json, instructions, icon, questions_per_session, objects_per_round, rounds_count, attempts_allowed, time_limit_sec, hints_enabled, random_selection, repeat_avoidance, audio_enabled, reward_xp, reward_stars, is_active, is_featured, publication_status, display_order, version, updated_at, published_at, first_published_at, new_duration_days_override)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)`, [
+				game.id,
+				game.gameCode,
+				game.title,
+				game.description,
+				game.category,
+				game.engineType,
+				JSON.stringify(game.ageCohorts),
+				game.learningObjectives,
+				JSON.stringify(game.difficultyLevels),
+				game.instructions,
+				game.icon,
+				game.questionsPerSession,
+				game.objectsPerRound,
+				game.roundsCount,
+				game.attemptsAllowed,
+				game.timeLimitSec,
+				game.hintsEnabled,
+				game.randomSelection,
+				game.repeatAvoidance,
+				game.audioEnabled,
+				game.rewardXp,
+				game.rewardStars,
+				game.isActive,
+				game.isFeatured,
+				game.publicationStatus,
+				game.displayOrder,
+				game.version,
+				now,
+				pubNow,
+				pubNow,
+				input.newDurationDaysOverride ?? null
+			]);
+		}
 	}
 	await ensureGameContentPool(game);
 	return game;
 }
 async function ensureGameContentPool(game) {
+	if ((/* @__PURE__ */ new Set([
+		"word_guess",
+		"word_scramble",
+		"mini_crossword",
+		"mini_sudoku",
+		"math_24",
+		"number_pattern",
+		"memory_match",
+		"category_sorting",
+		"trivia_sprint"
+	])).has(game.engineType)) return [];
 	const approved = await listContentBank("approved");
 	const cleanTitleTopic = game.title.replace(/\s*\([^)]*\)\s*/g, "").trim() || game.category;
 	const matched = approved.filter((item) => (item.gameCode === game.gameCode || item.category === game.category && item.engineType === game.engineType) && item.ageCohorts.some((c) => game.ageCohorts.includes(c)));
@@ -45961,12 +47244,23 @@ async function getPlayLearnStudioHome(userId, portalContext) {
 	}
 	const totalStars = recentSessions.reduce((s, r) => s + r.starsEarned, 0);
 	const totalXp = recentSessions.reduce((s, r) => s + r.xpAwarded, 0);
+	const studioConfig = await getPlayLearnStudioConfig();
+	const catalogue = await buildUniversalCatalogue({
+		userId,
+		cohort,
+		eligibleGames: games,
+		recentSessions,
+		studioConfig,
+		page: 1,
+		pageSize: 120
+	});
 	return {
 		allowed: true,
 		access,
 		cohort,
 		actualAge,
-		games,
+		games: catalogue.allGames,
+		catalogue,
 		recentSessions,
 		totalStars,
 		totalXp
@@ -46077,6 +47371,7 @@ async function completePlayLearnSession(input) {
 				level: Math.max(1, Math.floor(nextXp / 250) + 1)
 			}), input.userId]);
 		}
+		await invalidateUserRecommendations(input.userId);
 	}
 	return {
 		success: true,
@@ -46111,6 +47406,7 @@ async function getPlayLearnAdminAnalytics() {
 	for (const g of games) if (g.isActive && g.publicationStatus === "published") {
 		for (const c of g.ageCohorts) if (gamesByCohort[c] !== void 0) gamesByCohort[c]++;
 	}
+	const discoveryAnalytics = await getDiscoveryAnalytics();
 	return {
 		config,
 		totalGames: games.length,
@@ -46120,6 +47416,7 @@ async function getPlayLearnAdminAnalytics() {
 		rejectedBankCount: bank.filter((b) => b.approvalStatus === "rejected").length,
 		totalSessions,
 		aiLogsCount,
+		discoveryAnalytics,
 		portals,
 		overrides,
 		auditLogs
@@ -52230,6 +53527,130 @@ serverApp.post("/api/play-learn/admin/ai-regenerate-all", authenticateToken, asy
 		res.status(500).json({
 			success: false,
 			error: err?.message || "Failed to purge & regenerate AI questions."
+		});
+	}
+});
+serverApp.post("/api/play-learn/favourites/toggle", authenticateToken, async (req, res) => {
+	try {
+		const userId = String(req.user?.id || "");
+		const gameId = String(req.body?.gameId || "");
+		if (!gameId) {
+			res.status(400).json({
+				success: false,
+				error: "gameId is required."
+			});
+			return;
+		}
+		const result = await toggleUserFavourite(userId, gameId, await getPlayLearnStudioConfig());
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update favourite."
+		});
+	}
+});
+serverApp.post("/api/play-learn/favourites/reorder", authenticateToken, async (req, res) => {
+	try {
+		const favourites = await reorderUserFavourites(String(req.user?.id || ""), Array.isArray(req.body?.orderedGameIds) ? req.body.orderedGameIds.map(String) : [], await getPlayLearnStudioConfig());
+		res.json({
+			success: true,
+			favourites
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to reorder favourites."
+		});
+	}
+});
+serverApp.post("/api/play-learn/recommendations/dismiss", authenticateToken, async (req, res) => {
+	try {
+		const userId = String(req.user?.id || "");
+		const gameId = String(req.body?.gameId || "");
+		if (!gameId) {
+			res.status(400).json({
+				success: false,
+				error: "gameId is required."
+			});
+			return;
+		}
+		await dismissUserRecommendation(userId, gameId);
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to dismiss recommendation."
+		});
+	}
+});
+serverApp.post("/api/play-learn/admin/games/:id/republish", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const result = await republishPlayLearnGame(String(req.user.id), String(req.params.id), req.body?.newDurationDaysOverride != null ? Number(req.body.newDurationDaysOverride) : null);
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to republish game."
+		});
+	}
+});
+serverApp.get("/api/play-learn/teacher/challenges", authenticateToken, async (req, res) => {
+	try {
+		const challenges = await listTeacherGameChallenges(String(req.user?.role || "").toLowerCase() === "teacher" ? String(req.user.id) : void 0);
+		res.json({
+			success: true,
+			challenges
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load teacher game challenges."
+		});
+	}
+});
+serverApp.post("/api/play-learn/teacher/challenges", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "").toLowerCase();
+		if (role !== "teacher" && role !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Teacher or Admin role required to create lesson game challenges."
+			});
+			return;
+		}
+		const challenge = await createTeacherGameChallenge({
+			teacherId: String(req.user.id),
+			teacherName: String(req.user?.name || "Teacher"),
+			classId: req.body?.classId ? String(req.body.classId) : void 0,
+			lessonOrTaskId: req.body?.lessonOrTaskId ? String(req.body.lessonOrTaskId) : void 0,
+			lessonOrTaskTitle: req.body?.lessonOrTaskTitle ? String(req.body.lessonOrTaskTitle) : void 0,
+			gameCode: String(req.body?.gameCode || "PL_WORD_GUESS"),
+			title: String(req.body?.title || "Lesson Game Challenge"),
+			ageCohorts: Array.isArray(req.body?.ageCohorts) ? req.body.ageCohorts : ["junior"],
+			customItems: Array.isArray(req.body?.customItems) ? req.body.customItems : []
+		});
+		res.json({
+			success: true,
+			challenge
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to create teacher game challenge."
 		});
 	}
 });

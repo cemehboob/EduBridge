@@ -112,8 +112,17 @@ import {
   listContentBank,
   reviewContentItem,
   generateAiPlayLearnContent,
-  purgeAndRegenerateAllAiQuestions
+  purgeAndRegenerateAllAiQuestions,
+  getPlayLearnStudioConfig
 } from './playLearnService';
+import {
+  toggleUserFavourite,
+  reorderUserFavourites,
+  republishPlayLearnGame,
+  dismissUserRecommendation,
+  createTeacherGameChallenge,
+  listTeacherGameChallenges
+} from './playLearnDiscoveryService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -5845,6 +5854,105 @@ serverApp.post('/api/play-learn/admin/ai-regenerate-all', authenticateToken, asy
     res.json({ success: true, ...result });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to purge & regenerate AI questions.' });
+  }
+});
+
+// Universal Favourites (Pin / Unpin & Reorder) — strictly scoped to authenticated user
+serverApp.post('/api/play-learn/favourites/toggle', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const gameId = String(req.body?.gameId || '');
+    if (!gameId) {
+      res.status(400).json({ success: false, error: 'gameId is required.' });
+      return;
+    }
+    const cfg = await getPlayLearnStudioConfig();
+    const result = await toggleUserFavourite(userId, gameId, cfg);
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update favourite.' });
+  }
+});
+
+serverApp.post('/api/play-learn/favourites/reorder', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const orderedGameIds = Array.isArray(req.body?.orderedGameIds) ? req.body.orderedGameIds.map(String) : [];
+    const cfg = await getPlayLearnStudioConfig();
+    const favourites = await reorderUserFavourites(userId, orderedGameIds, cfg);
+    res.json({ success: true, favourites });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to reorder favourites.' });
+  }
+});
+
+// Personalized Recommendation Dismissal (scoped to authenticated user only)
+serverApp.post('/api/play-learn/recommendations/dismiss', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user?.id || '');
+    const gameId = String(req.body?.gameId || '');
+    if (!gameId) {
+      res.status(400).json({ success: false, error: 'gameId is required.' });
+      return;
+    }
+    await dismissUserRecommendation(userId, gameId);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to dismiss recommendation.' });
+  }
+});
+
+// Admin Explicit Republish (resets NEW badge window without affecting routine edits)
+serverApp.post('/api/play-learn/admin/games/:id/republish', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const result = await republishPlayLearnGame(
+      String(req.user!.id),
+      String(req.params.id),
+      req.body?.newDurationDaysOverride != null ? Number(req.body.newDurationDaysOverride) : null
+    );
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to republish game.' });
+  }
+});
+
+// Teacher Lesson / Task Game Challenges (authorized teachers & admins)
+serverApp.get('/api/play-learn/teacher/challenges', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    const teacherFilter = role === 'teacher' ? String(req.user!.id) : undefined;
+    const challenges = await listTeacherGameChallenges(teacherFilter);
+    res.json({ success: true, challenges });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load teacher game challenges.' });
+  }
+});
+
+serverApp.post('/api/play-learn/teacher/challenges', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (role !== 'teacher' && role !== 'admin') {
+      res.status(403).json({ success: false, error: 'Teacher or Admin role required to create lesson game challenges.' });
+      return;
+    }
+    const challenge = await createTeacherGameChallenge({
+      teacherId: String(req.user!.id),
+      teacherName: String(req.user?.name || 'Teacher'),
+      classId: req.body?.classId ? String(req.body.classId) : undefined,
+      lessonOrTaskId: req.body?.lessonOrTaskId ? String(req.body.lessonOrTaskId) : undefined,
+      lessonOrTaskTitle: req.body?.lessonOrTaskTitle ? String(req.body.lessonOrTaskTitle) : undefined,
+      gameCode: String(req.body?.gameCode || 'PL_WORD_GUESS'),
+      title: String(req.body?.title || 'Lesson Game Challenge'),
+      ageCohorts: Array.isArray(req.body?.ageCohorts) ? req.body.ageCohorts : ['junior'],
+      customItems: Array.isArray(req.body?.customItems) ? req.body.customItems : []
+    });
+    res.json({ success: true, challenge });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to create teacher game challenge.' });
   }
 });
 

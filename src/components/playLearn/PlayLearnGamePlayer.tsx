@@ -4,6 +4,7 @@ import type { AgeCohortId } from '../../types';
 import type { PlayLearnContentItem, PlayLearnGame } from '../../types/playLearn';
 import { earlyYearsAudio } from '../../services/earlyYearsAudio';
 import { EarlyYearsMascot } from '../earlyYears/EarlyYearsMascot';
+import { NineNewGamesEngine, NINE_NEW_ENGINE_TYPES } from './NineNewGamesEngine';
 
 interface PlayLearnGamePlayerProps {
   game: PlayLearnGame;
@@ -178,6 +179,21 @@ export const PlayLearnGamePlayer: React.FC<PlayLearnGamePlayerProps> = ({
           </button>
         </div>
       </div>
+    );
+  }
+
+  if (NINE_NEW_ENGINE_TYPES.has(game.engineType)) {
+    return (
+      <NineNewGamesEngine
+        game={game}
+        cohort={cohort}
+        onExit={onExit}
+        onFinish={async (payload) => {
+          earlyYearsAudio.playGentleSuccess();
+          const res = await onComplete(payload);
+          setResult(res);
+        }}
+      />
     );
   }
 
