@@ -1159,6 +1159,13 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        Object.keys(sessionStorage).forEach((k) => {
+          if (k.startsWith('apw_preview_shown_')) sessionStorage.removeItem(k);
+        });
+      }
+    } catch {}
     const departingUser = currentUser;
     if (departingUser) {
       StorageService.recordUserActivity({

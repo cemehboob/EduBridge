@@ -175,15 +175,31 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
     }
   };
 
+  const hasShownInLogin = (exp: 'adventure_world' | 'pet_academy') => {
+    try {
+      return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(`apw_preview_shown_${userId}_${exp}`) === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  const markShownInLogin = (exp: 'adventure_world' | 'pet_academy') => {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(`apw_preview_shown_${userId}_${exp}`, '1');
+      }
+    } catch {}
+  };
+
   useEffect(() => {
     loadHub();
-    // Load separate student preview status & scenario-specific How to Play guides
+    // Load separate student preview config (shows sample picture once per login for 3-5 seconds)
     fetch('/api/adventure-pet/previews', { headers: authHeaders(), cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => {
         if (d?.success) {
           setPreviewStatus(d);
-          if (d.adventureConfig?.enabled && !d.adventureWorldCompleted) {
+          if (d.adventureConfig?.enabled && !hasShownInLogin('adventure_world')) {
             setActivePreview(d.adventureConfig);
             setPreviewCountdown(d.adventureConfig.durationSec || 4);
           }
@@ -198,13 +214,13 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
       .catch(() => {});
   }, [userId]);
 
-  // Trigger one-time Pet Academy preview when entering AI Pet Academy for the first time
+  // Trigger once-per-login Pet Academy sample picture when switching to AI Pet Academy
   useEffect(() => {
     if (
       activeExp === 'pets' &&
       previewStatus &&
       previewStatus.petConfig?.enabled &&
-      !previewStatus.petAcademyCompleted &&
+      !hasShownInLogin('pet_academy') &&
       !activePreview
     ) {
       setActivePreview(previewStatus.petConfig);
@@ -212,11 +228,12 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
     }
   }, [activeExp, previewStatus]);
 
-  // 3-5 second preview auto-close timer + persistent DB completion
+  // 3-5 second preview auto-close timer + once-per-login tracking + DB log
   useEffect(() => {
     if (!activePreview) return;
     if (previewCountdown <= 0) {
       const doneExp = activePreview.experienceId;
+      markShownInLogin(doneExp);
       setActivePreview(null);
       setPreviewStatus((prev) =>
         prev
@@ -427,32 +444,114 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
         </div>
       )}
 
-      {/* One-Time 3–5 Second Student Introductory Preview Overlay (Strictly Separate from Admin Benchmarks) */}
+      {/* Once-Per-Login 3–5 Second Student Sample Picture Preview (Strictly Separate from Admin Benchmarks) */}
       {activePreview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-gradient-to-br from-indigo-600 via-violet-600 to-emerald-500 text-white rounded-3xl shadow-2xl max-w-lg w-full p-7 text-center space-y-4 border-4 border-white/30">
-            <div className="text-5xl animate-bounce">
-              {activePreview.experienceId === 'adventure_world' ? '🏝️🌻🏡' : '🐾🐱🎓'}
+        <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden border-4 border-white">
+            {/* Illustrated Sample Picture */}
+            <div className="relative bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-200 p-4">
+              <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-slate-900/70 text-white text-[10px] font-black uppercase tracking-wider">
+                Sample Preview • Hides in {previewCountdown}s
+              </span>
+              {activePreview.experienceId === 'adventure_world' ? (
+                <svg viewBox="0 0 520 230" className="w-full h-48 sm:h-56 rounded-2xl shadow-inner" role="img" aria-label="Adventure World Sample Island Picture">
+                  <defs>
+                    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="100%" stopColor="#e0f2fe" />
+                    </linearGradient>
+                    <linearGradient id="grassGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#4ade80" />
+                      <stop offset="100%" stopColor="#16a34a" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="520" height="230" rx="16" fill="url(#skyGrad)" />
+                  {/* Sun & Clouds */}
+                  <circle cx="455" cy="45" r="24" fill="#fde047" />
+                  <g fill="#ffffff" opacity="0.9">
+                    <ellipse cx="95" cy="44" rx="28" ry="12" />
+                    <ellipse cx="115" cy="40" rx="20" ry="11" />
+                    <ellipse cx="290" cy="36" rx="30" ry="11" />
+                  </g>
+                  {/* Floating 2.5D Island Base */}
+                  <ellipse cx="260" cy="186" rx="205" ry="30" fill="#0369a1" opacity="0.22" />
+                  <path d="M70 148 Q260 112 450 148 L430 176 Q260 206 90 176 Z" fill="#92400e" />
+                  <ellipse cx="260" cy="146" rx="192" ry="40" fill="url(#grassGrad)" stroke="#dcfce7" strokeWidth="3" />
+                  {/* River & Arch Bridge */}
+                  <path d="M210 116 Q245 148 228 184" stroke="#38bdf8" strokeWidth="18" fill="none" strokeLinecap="round" />
+                  <path d="M196 146 Q226 126 256 146" stroke="#b45309" strokeWidth="8" fill="none" strokeLinecap="round" />
+                  {/* Cozy Cottage */}
+                  <rect x="122" y="108" width="54" height="36" rx="4" fill="#fef3c7" stroke="#92400e" strokeWidth="2.5" />
+                  <polygon points="114,110 149,82 184,110" fill="#ef4444" stroke="#991b1b" strokeWidth="2" />
+                  <rect x="142" y="124" width="14" height="20" rx="2" fill="#92400e" />
+                  {/* Trees & Flowers */}
+                  <rect x="86" y="122" width="8" height="20" fill="#78350f" />
+                  <circle cx="90" cy="112" r="18" fill="#15803d" />
+                  <rect x="308" y="114" width="8" height="22" fill="#78350f" />
+                  <circle cx="312" cy="102" r="20" fill="#166534" />
+                  {/* Solar Lab & Wind Turbine */}
+                  <rect x="348" y="108" width="56" height="34" rx="6" fill="#e0e7ff" stroke="#4338ca" strokeWidth="2.5" />
+                  <rect x="358" y="116" width="16" height="12" rx="2" fill="#38bdf8" />
+                  <rect x="380" y="116" width="16" height="12" rx="2" fill="#38bdf8" />
+                  <line x1="426" y1="88" x2="426" y2="142" stroke="#475569" strokeWidth="4" />
+                  <circle cx="426" cy="88" r="5" fill="#1e293b" />
+                  <line x1="426" y1="88" x2="412" y2="74" stroke="#f8fafc" strokeWidth="3.5" />
+                  <line x1="426" y1="88" x2="444" y2="84" stroke="#f8fafc" strokeWidth="3.5" />
+                  <line x1="426" y1="88" x2="424" y2="106" stroke="#f8fafc" strokeWidth="3.5" />
+                  {/* Flower dots */}
+                  <circle cx="272" cy="154" r="5" fill="#f43f5e" />
+                  <circle cx="286" cy="160" r="5" fill="#facc15" />
+                  <circle cx="298" cy="152" r="5" fill="#a855f7" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 520 230" className="w-full h-48 sm:h-56 rounded-2xl shadow-inner" role="img" aria-label="AI Pet Academy Sample Sanctuary Picture">
+                  <defs>
+                    <linearGradient id="petSky" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#a78bfa" />
+                      <stop offset="100%" stopColor="#fef3c7" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="520" height="230" rx="16" fill="url(#petSky)" />
+                  <ellipse cx="260" cy="182" rx="190" ry="38" fill="#86efac" stroke="#ffffff" strokeWidth="4" />
+                  {/* Pet Pedestal & Happy Companion */}
+                  <ellipse cx="260" cy="164" rx="72" ry="18" fill="#fef08a" stroke="#f59e0b" strokeWidth="2.5" />
+                  <circle cx="260" cy="112" r="40" fill="#fb923c" stroke="#9a3412" strokeWidth="3" />
+                  <polygon points="228,86 238,56 256,78" fill="#fb923c" stroke="#9a3412" strokeWidth="2.5" />
+                  <polygon points="292,86 282,56 264,78" fill="#fb923c" stroke="#9a3412" strokeWidth="2.5" />
+                  {/* Scholar Glasses */}
+                  <circle cx="245" cy="108" r="11" fill="#ffffff" stroke="#1e293b" strokeWidth="3" />
+                  <circle cx="275" cy="108" r="11" fill="#ffffff" stroke="#1e293b" strokeWidth="3" />
+                  <line x1="256" y1="108" x2="264" y2="108" stroke="#1e293b" strokeWidth="3" />
+                  <circle cx="245" cy="108" r="4" fill="#0f172a" />
+                  <circle cx="275" cy="108" r="4" fill="#0f172a" />
+                  <path d="M250 126 Q260 135 270 126" stroke="#7c2d12" strokeWidth="3" fill="none" strokeLinecap="round" />
+                  {/* Cozy Bed & Toy Ball */}
+                  <ellipse cx="140" cy="165" rx="34" ry="14" fill="#f472b6" stroke="#be185d" strokeWidth="2.5" />
+                  <circle cx="385" cy="160" r="16" fill="#38bdf8" stroke="#0369a1" strokeWidth="2.5" />
+                  <text x="115" y="65" fontSize="24">✨</text>
+                  <text x="380" y="65" fontSize="24">🎓</text>
+                </svg>
+              )}
             </div>
-            <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-[11px] font-black uppercase tracking-wider">
-              One-Time Quick Preview • {previewCountdown}s
-            </span>
-            <h3 className="text-2xl font-black">{activePreview.title}</h3>
-            <p className="text-sm text-indigo-50 font-semibold">{activePreview.tagline}</p>
-            <div className="flex flex-wrap justify-center gap-2 pt-1">
-              {activePreview.highlights.map((h, i) => (
-                <span key={i} className="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-black">
-                  {h}
-                </span>
-              ))}
+
+            <div className="p-5 text-center space-y-3">
+              <h3 className="text-xl font-black text-slate-900">{activePreview.title}</h3>
+              <p className="text-xs text-slate-600 font-semibold">{activePreview.tagline}</p>
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {activePreview.highlights.map((h, i) => (
+                  <span key={i} className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-800 text-[11px] font-black">
+                    {h}
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCountdown(0)}
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer"
+              >
+                Start Exploring Now →
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setPreviewCountdown(0)}
-              className="mt-2 px-5 py-2 rounded-xl bg-white text-indigo-700 text-xs font-black cursor-pointer hover:bg-indigo-50"
-            >
-              Start Exploring Now →
-            </button>
           </div>
         </div>
       )}
@@ -798,12 +897,12 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
             </div>
           </div>
 
-          {/* Right Panel: Building & Decoration Palette */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+          {/* Right Panel: Building & Decoration Palette (Expands naturally to consume full column height) */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-col gap-3">
             <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-              <Hammer className="w-4 h-4 text-indigo-600" /> Building &amp; Decoration Palette
+              <Hammer className="w-4 h-4 text-indigo-600" /> Building &amp; Decoration Palette ({objects.length})
             </h3>
-            <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+            <div className="space-y-2 flex-1">
               {objects.map((obj) => {
                 const isSel = selectedBuildCode === obj.code;
                 const costText = Object.entries(obj.cost)
@@ -1019,7 +1118,7 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
               placeholder="Give your new pet a nickname..."
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
             />
-            <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1">
+            <div className="space-y-2 flex-1">
               {petCatalogue.map((pet) => (
                 <div key={pet.id} className="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2.5">
