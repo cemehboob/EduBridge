@@ -53,6 +53,16 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
   runningJobLocks.add(jobId);
 
   try {
+  // Read existing itemsGeneratedCount so we accumulate totals instead of overwriting
+  let existingItemsCount = 0;
+  try {
+    const allJobs = await DbStorage.getScheduledJobs();
+    const currentJob = allJobs.find((j) => j.id === jobId);
+    if (currentJob && typeof currentJob.itemsGeneratedCount === 'number') {
+      existingItemsCount = currentJob.itemsGeneratedCount;
+    }
+  } catch {}
+
   // Set job status to running in the database
   await DbStorage.updateScheduledJob(jobId, { status: 'running' });
 
@@ -161,15 +171,15 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
       if (schedCfg?.scheduledTime) scheduledTime = String(schedCfg.scheduledTime);
     } catch {}
 
-    // 4. Update scheduled_jobs table in database
+    // 4. Update scheduled_jobs table in database (accumulate total items generated)
     await DbStorage.updateScheduledJob(jobId, {
       lastRunTimestamp: `Last run: ${timestamp}`,
       nextRunTimestamp: `Tomorrow ${scheduledTime} UTC`,
       status: 'idle',
-      itemsGeneratedCount: itemsGenerated
+      itemsGeneratedCount: existingItemsCount + itemsGenerated
     });
 
-  } else if (jobId === 'job_vocab_expansion_00') {
+  } else if (jobId === 'job_vocab_expansion_00' || jobId === 'job_vocab_midnight_01') {
     jobName = 'Daily Vocabulary Vault Expansion & Lexicon Quizzes';
     const batchIndex = Math.floor(Date.now() / 86400000);
     const newWords = generateOneHundredWordsBatch(batchIndex, timestamp);
@@ -235,15 +245,15 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
     itemsGenerated = newWords.length;
     details = `Curated ${newWords.length} CEFR-graded words and stored ${quizzesCount} unique interactive quizzes (${duplicatesRejected} duplicate candidates skipped).`;
 
-    // Update scheduled_jobs table in database
+    // Update scheduled_jobs table in database (accumulate total items generated)
     await DbStorage.updateScheduledJob(jobId, {
       lastRunTimestamp: `Last run: ${timestamp}`,
       nextRunTimestamp: 'Tomorrow 00:00 UTC',
       status: 'idle',
-      itemsGeneratedCount: itemsGenerated
+      itemsGeneratedCount: existingItemsCount + itemsGenerated
     });
 
-  } else if (jobId === 'job_quiz_generation_00') {
+  } else if (jobId === 'job_quiz_generation_00' || jobId === 'job_quiz_midnight_02') {
     jobName = 'Daily Cohort Quiz & Diagnostic Assessment Generator';
     const cohorts: ('early' | 'junior' | 'academy' | 'pro' | 'senior')[] = ['early', 'junior', 'academy', 'pro', 'senior'];
     
@@ -283,12 +293,12 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
     itemsGenerated = quizzesCount;
     details = `Generated and stored ${quizzesCount} unique cohort curriculum quizzes (${duplicatesRejected} duplicate candidates skipped).`;
 
-    // Update scheduled_jobs table in database
+    // Update scheduled_jobs table in database (accumulate total items generated)
     await DbStorage.updateScheduledJob(jobId, {
       lastRunTimestamp: `Last run: ${timestamp}`,
       nextRunTimestamp: 'Tomorrow 00:00 UTC',
       status: 'idle',
-      itemsGeneratedCount: itemsGenerated
+      itemsGeneratedCount: existingItemsCount + itemsGenerated
     });
   } else {
     // Generic fallback for any other registered job ID

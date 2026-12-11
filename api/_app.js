@@ -20781,6 +20781,11 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 	};
 	runningJobLocks.add(jobId);
 	try {
+		let existingItemsCount = 0;
+		try {
+			const currentJob = (await DbStorage.getScheduledJobs()).find((j) => j.id === jobId);
+			if (currentJob && typeof currentJob.itemsGeneratedCount === "number") existingItemsCount = currentJob.itemsGeneratedCount;
+		} catch {}
 		await DbStorage.updateScheduledJob(jobId, { status: "running" });
 		let itemsGenerated = 0;
 		let mockTestsCount = 0;
@@ -20892,9 +20897,9 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 				lastRunTimestamp: `Last run: ${timestamp}`,
 				nextRunTimestamp: `Tomorrow ${scheduledTime} UTC`,
 				status: "idle",
-				itemsGeneratedCount: itemsGenerated
+				itemsGeneratedCount: existingItemsCount + itemsGenerated
 			});
-		} else if (jobId === "job_vocab_expansion_00") {
+		} else if (jobId === "job_vocab_expansion_00" || jobId === "job_vocab_midnight_01") {
 			jobName = "Daily Vocabulary Vault Expansion & Lexicon Quizzes";
 			const newWords = generateOneHundredWordsBatch(Math.floor(Date.now() / 864e5), timestamp);
 			const existingQuizzes = await DbStorage.getQuizzes({ limit: 200 });
@@ -20947,9 +20952,9 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 				lastRunTimestamp: `Last run: ${timestamp}`,
 				nextRunTimestamp: "Tomorrow 00:00 UTC",
 				status: "idle",
-				itemsGeneratedCount: itemsGenerated
+				itemsGeneratedCount: existingItemsCount + itemsGenerated
 			});
-		} else if (jobId === "job_quiz_generation_00") {
+		} else if (jobId === "job_quiz_generation_00" || jobId === "job_quiz_midnight_02") {
 			jobName = "Daily Cohort Quiz & Diagnostic Assessment Generator";
 			const cohorts = [
 				"early",
@@ -20993,7 +20998,7 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 				lastRunTimestamp: `Last run: ${timestamp}`,
 				nextRunTimestamp: "Tomorrow 00:00 UTC",
 				status: "idle",
-				itemsGeneratedCount: itemsGenerated
+				itemsGeneratedCount: existingItemsCount + itemsGenerated
 			});
 		} else {
 			await DbStorage.updateScheduledJob(jobId, {

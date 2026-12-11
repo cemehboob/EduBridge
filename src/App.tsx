@@ -717,19 +717,41 @@ export default function App() {
   };
 
   // Scheduled Jobs handlers
+  const syncScheduledJobsFromDatabase = async () => {
+    try {
+      const dbJobs = await apiService.jobs.getAll();
+      if (Array.isArray(dbJobs) && dbJobs.length > 0) {
+        const normalized = dbJobs.map((j: any) => ({
+          ...j,
+          enabled: j.enabled !== false,
+          itemsGeneratedCount: typeof j.itemsGeneratedCount === 'number' ? j.itemsGeneratedCount : Number(j.itemsGeneratedCount || 0),
+          status: j.status || 'idle'
+        }));
+        setScheduledJobs(normalized);
+        StorageService.saveScheduledJobs(normalized);
+        return normalized;
+      }
+    } catch {
+      // Offline/fallback mode
+    }
+    return StorageService.getScheduledJobs();
+  };
+
   const handleToggleJob = (jobId: string) => {
+    const targetJob = scheduledJobs.find((j) => j.id === jobId);
+    const nextEnabled = targetJob ? !targetJob.enabled : true;
     const updated = scheduledJobs.map((j) =>
-      j.id === jobId ? { ...j, enabled: !j.enabled } : j
+      j.id === jobId ? { ...j, enabled: nextEnabled } : j
     );
     setScheduledJobs(updated);
     StorageService.saveScheduledJobs(updated);
+    apiService.jobs.update(jobId, { enabled: nextEnabled }).catch(() => {});
 
-    const targetJob = scheduledJobs.find((j) => j.id === jobId);
     const newLog: AuditLog = {
       id: `log_${Date.now()}`,
       timestamp: new Date().toISOString().replace('T', ' ').slice(0, 19),
       user: 'admin@edubridge.org',
-      action: `ADMIN_CRON_TOGGLE: ${targetJob?.name} set to ${!targetJob?.enabled ? 'ACTIVE' : 'PAUSED'}`,
+      action: `ADMIN_CRON_TOGGLE: ${targetJob?.name} set to ${nextEnabled ? 'ACTIVE' : 'PAUSED'}`,
       category: 'DATABASE_SYNC',
       status: 'INFO'
     };
@@ -858,7 +880,7 @@ export default function App() {
       const updatedLogs = [newLog, ...auditLogs];
       setAuditLogs(updatedLogs);
       StorageService.saveAuditLogs(updatedLogs);
-    } else if (jobId === 'job_vocab_expansion_00') {
+    } else if (jobId === 'job_vocab_expansion_00' || jobId === 'job_vocab_midnight_01') {
       // Generate at least 100 rich vocabulary words with phonetics and CEFR levels
       const newWords = generateOneHundredWordsBatch(Math.floor(vocabularyWords.length / 100) + 1, timestamp);
       const updatedWords = [...vocabularyWords, ...newWords];
@@ -946,7 +968,7 @@ export default function App() {
       const updatedLogs = [newLog, ...auditLogs];
       setAuditLogs(updatedLogs);
       StorageService.saveAuditLogs(updatedLogs);
-    } else if (jobId === 'job_quiz_generation_00') {
+    } else if (jobId === 'job_quiz_generation_00' || jobId === 'job_quiz_midnight_02') {
       const cohorts: AgeCohortId[] = ['early', 'junior', 'academy', 'pro', 'senior'];
       const newQuizzes: any[] = [];
       for (const c of cohorts) {
@@ -980,14 +1002,17 @@ export default function App() {
       setScheduledJobs(updatedJobs);
       StorageService.saveScheduledJobs(updatedJobs);
     }
+
+    // Refresh from authoritative database scheduled_jobs table after run
+    await syncScheduledJobsFromDatabase();
   };
 
-  // Automated background scheduler runner: automatically executes daily midnight jobs on app startup & midnight rollover
+  // Automated background scheduler runner: syncs DB job status first, then auto-runs only if still due
   useEffect(() => {
     let timerId: any = null;
     const checkAndAutoRunScheduledJobs = async () => {
       const todayDate = new Date().toISOString().slice(0, 10);
-      const jobs = StorageService.getScheduledJobs();
+      const jobs = await syncScheduledJobsFromDatabase();
 
       for (const job of jobs) {
         if (!job.enabled) continue;
