@@ -11,6 +11,7 @@ import {
   generateAgeAdaptivePracticeTests
 } from '../src/data/ageAdaptiveBank';
 import { computeQuestionFingerprint } from '../src/utils/questionDeduplicator';
+import { runDailyStandardizedExamGeneration } from './standardizedExamsService';
 
 const runningJobLocks = new Set<string>();
 
@@ -162,8 +163,20 @@ export async function executeJobOnDatabase(jobId: string, customTimestamp?: stri
       practiceTestsCount++;
     }
 
-    itemsGenerated = mockTestsCount + practiceTestsCount;
-    details = `Generated and stored ${mockTestsCount} standardized mock tests and ${practiceTestsCount} age-banded practice tests across all 5 age cohorts and 6 exam types in standard_tests table.`;
+    // 3b. Run Advanced Standardized Examination Daily Generation (≥ 5 Complete 4-Module Sets per enabled exam)
+    let sepCompleteCount = 0;
+    try {
+      const sepResult = await runDailyStandardizedExamGeneration({ generationDate: todayStr });
+      sepCompleteCount = sepResult.totalCompleteSetsGenerated;
+      practiceTestsCount += sepResult.totalPracticeGenerated;
+      quizzesCount += sepResult.totalQuizzesGenerated;
+      mockTestsCount += sepCompleteCount;
+    } catch (sepErr: any) {
+      console.warn('[EduBridge Scheduler] Standardized Exam 5-set daily generation warning:', sepErr?.message || sepErr);
+    }
+
+    itemsGenerated = mockTestsCount + practiceTestsCount + quizzesCount;
+    details = `Generated ${mockTestsCount} standardized mock/complete sets (${sepCompleteCount} complete 4-module exam sets across all enabled standardized exams), ${practiceTestsCount} practice sets, and ${quizzesCount} daily quizzes.`;
 
     let scheduledTime = '00:00';
     try {

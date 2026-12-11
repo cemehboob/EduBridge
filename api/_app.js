@@ -22499,6 +22499,4563 @@ var DbStorage = {
 		}));
 	}
 };
+// src/data/standardizedExamsSeed.ts
+var NOW$1 = "2026-12-12T00:00:00.000Z";
+var STANDARDIZED_TOPIC_CATEGORIES = [
+	"Education and learning",
+	"Technology and artificial intelligence",
+	"Environment and climate change",
+	"Health and lifestyle",
+	"Science and research",
+	"Business and employment",
+	"Economy and finance",
+	"Globalization",
+	"Culture and traditions",
+	"Travel and tourism",
+	"Transportation",
+	"Urban development",
+	"Rural communities",
+	"Social issues",
+	"Family and relationships",
+	"Communication",
+	"Media and advertising",
+	"History and heritage",
+	"Architecture",
+	"Agriculture and food",
+	"Energy and renewable resources",
+	"Public services",
+	"Government services",
+	"Sports and recreation",
+	"Arts and entertainment",
+	"Population and demographics",
+	"Workplace development",
+	"International cooperation",
+	"Scientific discoveries",
+	"Consumer behaviour"
+];
+var SEED_STANDARDIZED_EXAMS = [
+	{
+		examCode: "IELTS_ACADEMIC",
+		name: "IELTS Academic",
+		family: "IELTS",
+		variant: "Academic",
+		variantsAvailable: ["Academic"],
+		description: "International English Language Testing System — Academic format for higher education and professional registration.",
+		isEnabled: true,
+		isCoreMandatory: true,
+		formatVersion: "2026.1-AC",
+		effectiveDate: "2026-01-01",
+		officialReferenceUrl: "https://ielts.org/organisations/ielts-for-organisations/test-format",
+		lastVerifiedAt: NOW$1,
+		verificationStatus: "verified",
+		adminApproved: true,
+		scoreScaleLabel: "Band 4.0 – 9.0",
+		targetScoreOptions: [
+			"Band 5.5",
+			"Band 6.0",
+			"Band 6.5",
+			"Band 7.0",
+			"Band 7.5",
+			"Band 8.0",
+			"Band 8.5"
+		],
+		dailyCompleteSetsTarget: 5,
+		dailyPracticeTarget: 4,
+		dailyQuizTarget: 3,
+		dailyMockTarget: 1,
+		autoPublishValidated: true,
+		modules: [
+			{
+				module: "Speaking",
+				durationMinutes: 14,
+				questionCount: 3,
+				taskTypes: [
+					"Part 1: Introduction & Interview",
+					"Part 2: Individual Long-Turn Cue Card",
+					"Part 3: Two-Way Abstract Discussion"
+				],
+				instructions: "Complete all three IELTS Speaking parts with natural fluency, varied vocabulary, and clear pronunciation.",
+				scoringCriteria: [
+					"Fluency and Coherence",
+					"Lexical Resource",
+					"Grammatical Range and Accuracy",
+					"Pronunciation"
+				]
+			},
+			{
+				module: "Reading",
+				durationMinutes: 60,
+				questionCount: 4,
+				taskTypes: [
+					"True / False / Not Given",
+					"Matching Headings",
+					"Summary Completion",
+					"Academic Multiple Choice"
+				],
+				instructions: "Read the academic passage carefully and answer using evidence strictly supported by the text.",
+				scoringCriteria: [
+					"Factual Accuracy",
+					"Inference & Attitude",
+					"Academic Vocabulary Recognition"
+				]
+			},
+			{
+				module: "Writing",
+				durationMinutes: 60,
+				questionCount: 2,
+				taskTypes: ["Academic Task 1: Chart / Table / Process Analysis (150+ words)", "Task 2: Academic Argumentative Essay (250+ words)"],
+				instructions: "Task 1: Summarize key trends objectively from the data. Task 2: Present a well-developed academic argument.",
+				scoringCriteria: [
+					"Task Achievement / Task Response",
+					"Coherence and Cohesion",
+					"Lexical Resource",
+					"Grammatical Range and Accuracy"
+				]
+			},
+			{
+				module: "Listening",
+				durationMinutes: 30,
+				questionCount: 4,
+				taskTypes: [
+					"Section 1: Everyday Social Dialogue",
+					"Section 2: Public Monologue",
+					"Section 3: Academic Discussion",
+					"Section 4: University Lecture Note Completion"
+				],
+				instructions: "Listen attentively to the spoken script and answer each question accurately.",
+				scoringCriteria: [
+					"Detail Capture",
+					"Speaker Opinion & Attitude",
+					"Note Completion Accuracy"
+				]
+			}
+		],
+		versionHistory: [{
+			version: "2026.1-AC",
+			effectiveDate: "2026-01-01",
+			summary: "Verified 4-module Academic structure (Listening, Academic Reading, Academic Writing Task 1 Data + Task 2 Essay, 3-Part Speaking).",
+			verifiedAt: NOW$1,
+			approvedBy: "System Admin",
+			status: "verified"
+		}],
+		updatedAt: NOW$1
+	},
+	{
+		examCode: "IELTS_GENERAL",
+		name: "IELTS General Training",
+		family: "IELTS",
+		variant: "General Training",
+		variantsAvailable: ["General Training"],
+		description: "IELTS General Training format focusing on everyday social survival, workplace texts, and practical letter writing.",
+		isEnabled: true,
+		isCoreMandatory: true,
+		formatVersion: "2026.1-GT",
+		effectiveDate: "2026-01-01",
+		officialReferenceUrl: "https://ielts.org/organisations/ielts-for-organisations/test-format",
+		lastVerifiedAt: NOW$1,
+		verificationStatus: "verified",
+		adminApproved: true,
+		scoreScaleLabel: "Band 4.0 – 9.0",
+		targetScoreOptions: [
+			"Band 5.5",
+			"Band 6.0",
+			"Band 6.5",
+			"Band 7.0",
+			"Band 7.5",
+			"Band 8.0"
+		],
+		dailyCompleteSetsTarget: 5,
+		dailyPracticeTarget: 4,
+		dailyQuizTarget: 3,
+		dailyMockTarget: 1,
+		autoPublishValidated: true,
+		modules: [
+			{
+				module: "Speaking",
+				durationMinutes: 14,
+				questionCount: 3,
+				taskTypes: [
+					"Part 1: Everyday Life Interview",
+					"Part 2: Practical Experience Cue Card",
+					"Part 3: Community & Lifestyle Discussion"
+				],
+				instructions: "Respond naturally across all three IELTS General Training Speaking parts.",
+				scoringCriteria: [
+					"Fluency and Coherence",
+					"Lexical Resource",
+					"Grammatical Range and Accuracy",
+					"Pronunciation"
+				]
+			},
+			{
+				module: "Reading",
+				durationMinutes: 60,
+				questionCount: 4,
+				taskTypes: [
+					"Section 1: Everyday Notice & Survival Text",
+					"Section 2: Workplace Policy & Handbook Matching",
+					"Section 3: General Interest Passage Comprehension",
+					"Sentence Completion"
+				],
+				instructions: "Read the practical everyday and workplace texts carefully to locate exact details.",
+				scoringCriteria: [
+					"Practical Information Retrieval",
+					"Workplace Policy Comprehension",
+					"Detail Accuracy"
+				]
+			},
+			{
+				module: "Writing",
+				durationMinutes: 60,
+				questionCount: 2,
+				taskTypes: ["GT Task 1: Formal / Semi-Formal / Informal Letter (150+ words)", "GT Task 2: General Opinion / Problem-Solution Essay (250+ words)"],
+				instructions: "Task 1: Write an appropriately toned letter covering all three bullet points. Task 2: Write a clear essay.",
+				scoringCriteria: [
+					"Task Achievement & Tone",
+					"Coherence and Cohesion",
+					"Lexical Resource",
+					"Grammatical Range and Accuracy"
+				]
+			},
+			{
+				module: "Listening",
+				durationMinutes: 30,
+				questionCount: 4,
+				taskTypes: [
+					"Social Booking / Service Dialogue",
+					"Community Announcement",
+					"Workplace Briefing",
+					"General Interest Talk"
+				],
+				instructions: "Listen carefully to everyday and workplace conversations and complete the tasks.",
+				scoringCriteria: [
+					"Everyday Detail Capture",
+					"Practical Action Recognition",
+					"Form & Note Accuracy"
+				]
+			}
+		],
+		versionHistory: [{
+			version: "2026.1-GT",
+			effectiveDate: "2026-01-01",
+			summary: "Verified separate General Training blueprint: Workplace/Social Reading & Task 1 Letter Writing (no Academic charts).",
+			verifiedAt: NOW$1,
+			approvedBy: "System Admin",
+			status: "verified"
+		}],
+		updatedAt: NOW$1
+	},
+	{
+		examCode: "PTE_ACADEMIC",
+		name: "PTE Academic",
+		family: "PTE",
+		variant: "Academic",
+		variantsAvailable: ["Academic"],
+		description: "Pearson Test of English Academic — integrated computer-based tasks scored on the 10–90 Global Scale of English.",
+		isEnabled: true,
+		isCoreMandatory: true,
+		formatVersion: "2026.1-PTE",
+		effectiveDate: "2026-01-01",
+		officialReferenceUrl: "https://www.pearsonpte.com/pte-academic/format",
+		lastVerifiedAt: NOW$1,
+		verificationStatus: "verified",
+		adminApproved: true,
+		scoreScaleLabel: "10 – 90 GSE Scale",
+		targetScoreOptions: [
+			"50+",
+			"58+",
+			"65+",
+			"73+",
+			"79+",
+			"85+"
+		],
+		dailyCompleteSetsTarget: 5,
+		dailyPracticeTarget: 4,
+		dailyQuizTarget: 3,
+		dailyMockTarget: 1,
+		autoPublishValidated: true,
+		modules: [
+			{
+				module: "Speaking",
+				durationMinutes: 30,
+				questionCount: 4,
+				taskTypes: [
+					"Read Aloud",
+					"Repeat Sentence",
+					"Describe Image",
+					"Re-tell Lecture & Answer Short Question"
+				],
+				instructions: "Speak clearly at a natural pace with smooth rhythm, accurate pronunciation, and key content points.",
+				scoringCriteria: [
+					"Content",
+					"Oral Fluency",
+					"Pronunciation"
+				]
+			},
+			{
+				module: "Reading",
+				durationMinutes: 30,
+				questionCount: 4,
+				taskTypes: [
+					"Reading & Writing: Fill in the Blanks",
+					"Multiple Choice, Multiple Answers",
+					"Re-order Paragraphs",
+					"Multiple Choice, Single Answer"
+				],
+				instructions: "Analyze academic prose structure, collocations, and logical paragraph order.",
+				scoringCriteria: [
+					"Contextual Vocabulary",
+					"Discourse Cohesion",
+					"Reading Comprehension"
+				]
+			},
+			{
+				module: "Writing",
+				durationMinutes: 30,
+				questionCount: 2,
+				taskTypes: ["Summarize Written Text (5–75 words, single sentence)", "Write Essay (200–300 words)"],
+				instructions: "Summarize Written Text in one well-formed sentence (5–75 words) and write a structured 200–300 word essay.",
+				scoringCriteria: [
+					"Content",
+					"Form & Word Limit",
+					"Grammar",
+					"Vocabulary & Spelling",
+					"Written Discourse"
+				]
+			},
+			{
+				module: "Listening",
+				durationMinutes: 35,
+				questionCount: 4,
+				taskTypes: [
+					"Summarize Spoken Text (50–70 words)",
+					"Highlight Correct Summary",
+					"Select Missing Word",
+					"Write From Dictation"
+				],
+				instructions: "Listen closely to academic audio clips and complete each PTE Listening item.",
+				scoringCriteria: [
+					"Listening Content",
+					"Exact Word Dictation",
+					"Summary Precision"
+				]
+			}
+		],
+		versionHistory: [{
+			version: "2026.1-PTE",
+			effectiveDate: "2026-01-01",
+			summary: "Verified current 2-hour PTE Academic format with Read Aloud, Repeat Sentence, Describe Image, SWT, Re-order Paragraphs, and Write From Dictation.",
+			verifiedAt: NOW$1,
+			approvedBy: "System Admin",
+			status: "verified"
+		}],
+		updatedAt: NOW$1
+	},
+	{
+		examCode: "TOEFL_IBT",
+		name: "TOEFL iBT",
+		family: "TOEFL",
+		variant: "iBT (Current 2-Hour Format)",
+		variantsAvailable: ["iBT (Current 2-Hour Format)"],
+		description: "ETS TOEFL iBT university-level academic test featuring Academic Reading, Lectures, Integrated Speaking, and Writing for an Academic Discussion.",
+		isEnabled: true,
+		isCoreMandatory: true,
+		formatVersion: "2026.1-IBT",
+		effectiveDate: "2026-01-01",
+		officialReferenceUrl: "https://www.ets.org/toefl/test-takers/ibt/about/content.html",
+		lastVerifiedAt: NOW$1,
+		verificationStatus: "verified",
+		adminApproved: true,
+		scoreScaleLabel: "0 – 120 (0–30 per section)",
+		targetScoreOptions: [
+			"80+",
+			"90+",
+			"100+",
+			"105+",
+			"110+",
+			"115+"
+		],
+		dailyCompleteSetsTarget: 5,
+		dailyPracticeTarget: 4,
+		dailyQuizTarget: 3,
+		dailyMockTarget: 1,
+		autoPublishValidated: true,
+		modules: [
+			{
+				module: "Speaking",
+				durationMinutes: 16,
+				questionCount: 3,
+				taskTypes: [
+					"Task 1: Independent Speaking (15s prep / 45s speak)",
+					"Task 2: Campus Situation Integrated Speaking",
+					"Task 3: Academic Lecture Integrated Summary"
+				],
+				instructions: "Deliver clear, structured spoken responses within the official TOEFL iBT preparation and response timers.",
+				scoringCriteria: [
+					"Delivery",
+					"Language Use",
+					"Topic Development"
+				]
+			},
+			{
+				module: "Reading",
+				durationMinutes: 35,
+				questionCount: 4,
+				taskTypes: [
+					"Factual Information",
+					"Vocabulary in Context",
+					"Inference & Rhetorical Purpose",
+					"Prose Summary"
+				],
+				instructions: "Read the university-level passage and answer each TOEFL iBT Reading question.",
+				scoringCriteria: [
+					"Factual Precision",
+					"Academic Vocabulary",
+					"Rhetorical Inference"
+				]
+			},
+			{
+				module: "Writing",
+				durationMinutes: 29,
+				questionCount: 2,
+				taskTypes: ["Task 1: Integrated Reading + Lecture Writing (150–225 words)", "Task 2: Writing for an Academic Discussion (100+ words, 10 min)"],
+				instructions: "Task 1: Synthesize reading and lecture points. Task 2: Contribute an original, reasoned post to the professor’s discussion board.",
+				scoringCriteria: [
+					"Task Synthesis & Relevance",
+					"Organization & Progression",
+					"Academic Language Accuracy"
+				]
+			},
+			{
+				module: "Listening",
+				durationMinutes: 36,
+				questionCount: 4,
+				taskTypes: [
+					"Academic Lecture: Gist & Main Idea",
+					"Academic Lecture: Detail & Example",
+					"Campus Conversation: Speaker Purpose",
+					"Speaker Attitude & Inference"
+				],
+				instructions: "Listen to the university lecture and campus conversation, then answer the comprehension questions.",
+				scoringCriteria: [
+					"Gist & Organization",
+					"Supporting Detail Recall",
+					"Pragmatic Attitude Understanding"
+				]
+			}
+		],
+		versionHistory: [{
+			version: "2026.1-IBT",
+			effectiveDate: "2026-01-01",
+			summary: "Verified current shortened ~2-hour TOEFL iBT format including Writing for an Academic Discussion (replaced legacy Independent Essay).",
+			verifiedAt: NOW$1,
+			approvedBy: "System Admin",
+			status: "verified"
+		}],
+		updatedAt: NOW$1
+	},
+	{
+		examCode: "CAMBRIDGE_ENGLISH",
+		name: "Cambridge English Qualifications",
+		family: "Cambridge",
+		variant: "C1 Advanced",
+		variantsAvailable: [
+			"B2 First",
+			"C1 Advanced",
+			"C2 Proficiency"
+		],
+		description: "Cambridge English Qualifications (B2 First, C1 Advanced, C2 Proficiency) integrating Reading & Use of English, Writing, Listening, and Collaborative Speaking.",
+		isEnabled: true,
+		isCoreMandatory: true,
+		formatVersion: "2026.1-CAM",
+		effectiveDate: "2026-01-01",
+		officialReferenceUrl: "https://www.cambridgeenglish.org/exams-and-tests/",
+		lastVerifiedAt: NOW$1,
+		verificationStatus: "verified",
+		adminApproved: true,
+		scoreScaleLabel: "140 – 230 Cambridge Scale",
+		targetScoreOptions: [
+			"B2 First (160+)",
+			"B2 Grade A (173+)",
+			"C1 Advanced (180+)",
+			"C1 Grade A (200+)",
+			"C2 Proficiency (200+)"
+		],
+		dailyCompleteSetsTarget: 5,
+		dailyPracticeTarget: 4,
+		dailyQuizTarget: 3,
+		dailyMockTarget: 1,
+		autoPublishValidated: true,
+		modules: [
+			{
+				module: "Speaking",
+				durationMinutes: 15,
+				questionCount: 3,
+				taskTypes: [
+					"Part 1: Personal & Academic Interview",
+					"Part 2: Long-Turn Visual Comparison",
+					"Part 3 & 4: Collaborative Decision & Discussion"
+				],
+				instructions: "Demonstrate interactive communication, discourse management, and register control.",
+				scoringCriteria: [
+					"Grammatical Resource",
+					"Lexical Resource",
+					"Discourse Management",
+					"Pronunciation",
+					"Interactive Communication"
+				]
+			},
+			{
+				module: "Reading",
+				durationMinutes: 90,
+				questionCount: 4,
+				taskTypes: [
+					"Use of English: Multiple-Choice Cloze",
+					"Use of English: Word Formation",
+					"Key Word Transformation",
+					"Cross-Text Multiple Matching"
+				],
+				instructions: "Complete both Reading comprehension and Use of English lexical-grammatical precision items.",
+				scoringCriteria: [
+					"Lexical Precision & Collocations",
+					"Structural Transformation",
+					"Cross-Text Inference"
+				]
+			},
+			{
+				module: "Writing",
+				durationMinutes: 90,
+				questionCount: 2,
+				taskTypes: ["Part 1: Compulsory Discursive Essay (220–260 words)", "Part 2: Formal Report / Proposal / Review"],
+				instructions: "Write with appropriate register, clear communicative achievement, and cohesive structure.",
+				scoringCriteria: [
+					"Content",
+					"Communicative Achievement",
+					"Organisation",
+					"Language"
+				]
+			},
+			{
+				module: "Listening",
+				durationMinutes: 40,
+				questionCount: 4,
+				taskTypes: [
+					"Part 1: Short Extract Attitude & Agreement",
+					"Part 2: Sentence Completion",
+					"Part 3: Extended Interview Multiple Choice",
+					"Part 4: Multiple Matching"
+				],
+				instructions: "Listen for nuanced opinion, agreement, and exact completion phrases.",
+				scoringCriteria: [
+					"Nuanced Attitude Recognition",
+					"Exact Sentence Completion",
+					"Cross-Speaker Matching"
+				]
+			}
+		],
+		versionHistory: [{
+			version: "2026.1-CAM",
+			effectiveDate: "2026-01-01",
+			summary: "Verified Cambridge English B2 First / C1 Advanced / C2 Proficiency 4-paper framework with Use of English integration.",
+			verifiedAt: NOW$1,
+			approvedBy: "System Admin",
+			status: "verified"
+		}],
+		updatedAt: NOW$1
+	},
+	{
+		examCode: "OET_HEALTHCARE",
+		name: "OET (Healthcare English)",
+		family: "OET",
+		variant: "Medicine & Nursing",
+		variantsAvailable: [
+			"Medicine",
+			"Nursing",
+			"Pharmacy",
+			"Allied Health"
+		],
+		description: "Occupational English Test tailored to clinical workplace communication, patient consultations, medical reading, and referral/discharge letters.",
+		isEnabled: true,
+		isCoreMandatory: false,
+		formatVersion: "2026.1-OET",
+		effectiveDate: "2026-01-01",
+		officialReferenceUrl: "https://oet.com/test-information",
+		lastVerifiedAt: NOW$1,
+		verificationStatus: "verified",
+		adminApproved: true,
+		scoreScaleLabel: "0 – 500 (Grade E – A)",
+		targetScoreOptions: [
+			"Grade C+ (300+)",
+			"Grade B (350+)",
+			"Grade A (450+)"
+		],
+		dailyCompleteSetsTarget: 5,
+		dailyPracticeTarget: 3,
+		dailyQuizTarget: 2,
+		dailyMockTarget: 1,
+		autoPublishValidated: true,
+		modules: [
+			{
+				module: "Speaking",
+				durationMinutes: 20,
+				questionCount: 2,
+				taskTypes: ["Clinical Role-Play 1: Patient Reassurance & History Taking", "Clinical Role-Play 2: Discharge Plan & Medication Counseling"],
+				instructions: "Communicate empathetically and clearly with the patient using plain clinical language and active checking.",
+				scoringCriteria: ["Linguistic Criteria (Intelligibility, Fluency, Appropriateness)", "Clinical Communication (Relationship Building, Empathy, Structure, Information Gathering & Giving)"]
+			},
+			{
+				module: "Reading",
+				durationMinutes: 60,
+				questionCount: 4,
+				taskTypes: [
+					"Part A: Expeditious Clinical Reference",
+					"Part B: Workplace Healthcare Policy",
+					"Part C: Clinical Research Article Attitude",
+					"Medical Terminology in Context"
+				],
+				instructions: "Locate clinical protocols rapidly and evaluate medical evidence accurately.",
+				scoringCriteria: [
+					"Expeditious Retrieval",
+					"Clinical Policy Accuracy",
+					"Evidence Appraisal"
+				]
+			},
+			{
+				module: "Writing",
+				durationMinutes: 45,
+				questionCount: 1,
+				taskTypes: ["Clinical Referral / Discharge / Transfer Letter (180–200 words)"],
+				instructions: "Select only clinically relevant case notes and write a concise, well-organized letter to the receiving practitioner.",
+				scoringCriteria: [
+					"Purpose",
+					"Content Selection",
+					"Conciseness & Clarity",
+					"Genre & Style",
+					"Organisation & Layout",
+					"Language"
+				]
+			},
+			{
+				module: "Listening",
+				durationMinutes: 45,
+				questionCount: 4,
+				taskTypes: [
+					"Part A: Patient Consultation Note Completion",
+					"Part B: Workplace Healthcare Extracts",
+					"Part C: Clinical Presentation Comprehension",
+					"Patient Safety Handover Detail"
+				],
+				instructions: "Listen to clinical consultations and healthcare briefings to record accurate clinical details.",
+				scoringCriteria: [
+					"Clinical Note Precision",
+					"Workplace Directive Capture",
+					"Research Presentation Understanding"
+				]
+			}
+		],
+		versionHistory: [{
+			version: "2026.1-OET",
+			effectiveDate: "2026-01-01",
+			summary: "Verified OET Healthcare format: Clinical Consultation Listening, Parts A/B/C Medical Reading, Referral/Discharge Letter, and Patient Role-Play Speaking.",
+			verifiedAt: NOW$1,
+			approvedBy: "System Admin",
+			status: "verified"
+		}],
+		updatedAt: NOW$1
+	}
+];
+/**
+* Distinct, examination-specific original content blueprints per exam category.
+* Each exam has 6+ original blueprints so daily generation produces 5+ completely unique
+* complete test sets (Speaking + Reading + Writing + Listening) with zero cross-exam cloning.
+*/
+var EXAM_SPECIFIC_BLUEPRINTS = {
+	IELTS_ACADEMIC: [
+		{
+			subjectCategory: "Urban development",
+			title: "Vertical Forests & Microclimate Architecture",
+			difficulty: "Upper Intermediate",
+			targetScoreRange: "Band 6.5 – 7.5",
+			vocabulary: [
+				"evapotranspiration",
+				"albedo",
+				"thermal inertia",
+				"biophilic",
+				"mitigation"
+			],
+			grammarObjectives: [
+				"Complex passive structures",
+				"Academic hedging",
+				"Concessive clauses"
+			],
+			readingPassage: "Over the past decade, architects in Milan, Singapore, and Nanjing have integrated dense shrub and tree canopies onto residential high-rises—popularly termed \"vertical forests.\" Empirical monitoring demonstrates that shaded balconies reduce summer cooling demand by up to 28 percent through direct solar interception and leaf evapotranspiration. Critics nevertheless highlight elevated structural steel requirements, specialized irrigation maintenance, and wind-load engineering, suggesting that vertical greenery is most effective when paired with district-wide street-tree corridors rather than deployed in isolation.",
+			readingQuestions: [
+				{
+					taskType: "True / False / Not Given",
+					prompt: "Statement: Vertical forest balconies can cut summer cooling energy use by up to 28 percent.",
+					options: [
+						"TRUE",
+						"FALSE",
+						"NOT GIVEN"
+					],
+					correctAnswer: "TRUE",
+					explanation: "The passage explicitly states that shaded balconies reduce summer cooling demand by up to 28 percent."
+				},
+				{
+					taskType: "Academic Multiple Choice",
+					prompt: "What limitation do critics raise regarding vertical forest towers?",
+					options: [
+						"Higher structural steel, irrigation, and wind-load engineering demands",
+						"Trees prevent residents from using elevators",
+						"They increase winter rainfall",
+						"They eliminate urban parks"
+					],
+					correctAnswer: "Higher structural steel, irrigation, and wind-load engineering demands",
+					explanation: "Paragraph 1 notes elevated structural steel, specialized irrigation, and wind-load engineering."
+				},
+				{
+					taskType: "Summary Completion",
+					prompt: "Complete the summary: Researchers conclude vertical greenery works best when combined with _______.",
+					options: [
+						"district-wide street-tree corridors",
+						"underground car parks",
+						"glass-only facades",
+						"taller chimneys"
+					],
+					correctAnswer: "district-wide street-tree corridors",
+					explanation: "The final sentence recommends pairing vertical greenery with district-wide street-tree corridors."
+				},
+				{
+					taskType: "Matching Headings",
+					prompt: "Which heading best summarizes the passage?",
+					options: [
+						"Thermal Benefits and Structural Trade-Offs of High-Rise Greenery",
+						"The History of Ancient Bridges",
+						"Why Residential Towers Should Ban Balconies",
+						"Indoor Houseplant Marketing Trends"
+					],
+					correctAnswer: "Thermal Benefits and Structural Trade-Offs of High-Rise Greenery",
+					explanation: "The text balances cooling benefits with structural engineering trade-offs."
+				}
+			],
+			listeningScript: "Lecturer: Welcome to today’s Urban Sustainability seminar. Before our field visit, note that our monitoring stations recorded a 3.4-degree Celsius drop on shaded green facades compared with bare concrete walls. Student: Does that account for irrigation water use? Lecturer: Great question—modern systems capture rooftop rainwater in basement cisterns, cutting municipal water demand by nearly 65 percent.",
+			listeningQuestions: [
+				{
+					taskType: "Section 3: Academic Discussion",
+					prompt: "What temperature reduction did monitoring stations record on green facades?",
+					options: [
+						"3.4 degrees Celsius",
+						"0.5 degrees Celsius",
+						"12 degrees Celsius",
+						"8.9 degrees Celsius"
+					],
+					correctAnswer: "3.4 degrees Celsius",
+					explanation: "The lecturer cites a 3.4-degree Celsius drop compared with bare concrete."
+				},
+				{
+					taskType: "Section 4: University Lecture Note Completion",
+					prompt: "How do modern vertical greenery systems reduce municipal water use by 65 percent?",
+					options: [
+						"By capturing rooftop rainwater in basement cisterns",
+						"By desalinating seawater on balconies",
+						"By eliminating irrigation completely",
+						"By using snowmelt only"
+					],
+					correctAnswer: "By capturing rooftop rainwater in basement cisterns",
+					explanation: "The lecturer explains that rooftop rainwater is stored in basement cisterns."
+				},
+				{
+					taskType: "Section 3: Speaker Opinion",
+					prompt: "How does the lecturer respond to the student’s question about irrigation?",
+					options: [
+						"Welcomes the point and explains rainwater harvesting",
+						"Dismisses the concern as irrelevant",
+						"Postpones the answer until next semester",
+						"Says vertical greenery uses no water"
+					],
+					correctAnswer: "Welcomes the point and explains rainwater harvesting",
+					explanation: "The lecturer calls it a great question and details cistern capture."
+				},
+				{
+					taskType: "Section 4: Detail Check",
+					prompt: "What material was used as the baseline comparison against green facades?",
+					options: [
+						"Bare concrete walls",
+						"Wooden fences",
+						"Glass domes",
+						"Brick pavements"
+					],
+					correctAnswer: "Bare concrete walls",
+					explanation: "Green facades were compared directly against bare concrete walls."
+				}
+			],
+			writingTasks: [{
+				taskType: "Academic Task 1: Chart / Table / Process Analysis (150+ words)",
+				prompt: "The table shows summer cooling energy consumption (kWh/m²) across three building types (Standard Concrete: 64, Reflective Roof: 51, Vertical Forest: 46) between 2018 and 2025. Summarize the main features and make relevant comparisons.",
+				wordCountMin: 150,
+				sampleResponse: "The data illustrates a clear downward trend in cooling demand as passive thermal interventions increase, with Vertical Forest towers consuming 46 kWh/m²—28 percent lower than standard concrete buildings at 64 kWh/m²."
+			}, {
+				taskType: "Task 2: Academic Argumentative Essay (250+ words)",
+				prompt: "Some urban planners argue that cities should mandate green roofs and planted facades on all new high-rises, while others believe funds are better spent expanding ground-level public parks. Discuss both views and give your own opinion.",
+				wordCountMin: 250,
+				sampleResponse: "While mandated building greenery cools dense commercial cores where land is scarce, public parks deliver irreplaceable social equity and biodiversity. An integrated municipal policy combining both yields the greatest long-term resilience."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Introduction & Interview",
+					prompt: "Are there many green spaces or parks in the city or town where you live?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["How often do you visit parks?", "Do you think cities need more trees?"],
+					sampleResponse: "Yes, my neighborhood has a tree-lined walkway and a botanical garden that families visit every evening for exercise and fresh air."
+				},
+				{
+					taskType: "Part 2: Individual Long-Turn Cue Card",
+					prompt: "Describe an impressive modern building you have seen or read about. You should say: where it is, what it looks like, what makes it environmentally friendly or unique, and explain why it impressed you.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["Would you enjoy living or working in that building?"],
+					sampleResponse: "One remarkable structure is the Bosco Verticale in Milan, whose tiered balconies support hundreds of mature trees that filter urban air and shade apartments naturally."
+				},
+				{
+					taskType: "Part 3: Two-Way Abstract Discussion",
+					prompt: "Should governments subsidize green architecture for private developers, or should environmental standards be enforced purely through regulation?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["How can historic cities modernize without losing architectural heritage?"],
+					sampleResponse: "A blend of baseline building codes and targeted tax incentives accelerates adoption while preventing green construction from becoming unaffordable."
+				}
+			]
+		},
+		{
+			subjectCategory: "Energy and renewable resources",
+			title: "Grid-Scale Battery Storage & Intermittency",
+			difficulty: "Advanced",
+			targetScoreRange: "Band 7.0 – 8.0",
+			vocabulary: [
+				"dispatchable",
+				"intermittency",
+				"curtailment",
+				"electrochemical",
+				"baseload"
+			],
+			grammarObjectives: [
+				"Cause-effect subordination",
+				"Participle clauses",
+				"Modal hedging"
+			],
+			readingPassage: "As solar photovoltaic and offshore wind capacity expand rapidly, grid operators face the challenge of temporal mismatch: peak solar generation occurs at midday, whereas residential demand surges after sunset. Utility-scale lithium-iron-phosphate batteries now respond within milliseconds to stabilize frequency, while pumped-hydro reservoirs and emerging iron-air batteries aim to bridge multi-day wind lulls without relying on peaker gas plants.",
+			readingQuestions: [
+				{
+					taskType: "True / False / Not Given",
+					prompt: "Statement: Residential electricity demand typically peaks at midday when solar output is highest.",
+					options: [
+						"TRUE",
+						"FALSE",
+						"NOT GIVEN"
+					],
+					correctAnswer: "FALSE",
+					explanation: "The passage states peak solar occurs at midday whereas residential demand surges after sunset."
+				},
+				{
+					taskType: "Academic Multiple Choice",
+					prompt: "Which technology is cited for millisecond frequency stabilization?",
+					options: [
+						"Lithium-iron-phosphate batteries",
+						"Coal boilers",
+						"Diesel generators",
+						"Tidal dams"
+					],
+					correctAnswer: "Lithium-iron-phosphate batteries",
+					explanation: "Utility-scale lithium-iron-phosphate batteries respond within milliseconds."
+				},
+				{
+					taskType: "Summary Completion",
+					prompt: "Pumped-hydro and iron-air batteries are intended to bridge _______ without peaker gas plants.",
+					options: [
+						"multi-day wind lulls",
+						"submarine cable repairs",
+						"factory vacations",
+						"seasonal holidays"
+					],
+					correctAnswer: "multi-day wind lulls",
+					explanation: "The passage specifies bridging multi-day wind lulls."
+				},
+				{
+					taskType: "Matching Headings",
+					prompt: "What is the main focus of this academic extract?",
+					options: [
+						"Matching Storage Technologies to Renewable Grid Intermittency",
+						"Why Solar Panels Fail in Winter",
+						"Consumer Electric Bill Pricing",
+						"History of Steam Turbines"
+					],
+					correctAnswer: "Matching Storage Technologies to Renewable Grid Intermittency",
+					explanation: "The extract pairs short- and long-duration storage with renewable mismatch."
+				}
+			],
+			listeningScript: "Professor: In our energy systems lab, notice how battery round-trip efficiency sits near 88 percent for lithium systems compared with roughly 75 percent for pumped hydro. However, pumped hydro facilities routinely operate for over fifty years with minimal capacity fade.",
+			listeningQuestions: [
+				{
+					taskType: "Section 4: University Lecture Note Completion",
+					prompt: "What approximate round-trip efficiency is reported for lithium battery systems?",
+					options: [
+						"88 percent",
+						"35 percent",
+						"50 percent",
+						"99 percent"
+					],
+					correctAnswer: "88 percent",
+					explanation: "The professor states lithium round-trip efficiency sits near 88 percent."
+				},
+				{
+					taskType: "Section 4: Detail Check",
+					prompt: "What major operational strength of pumped hydro does the professor emphasize?",
+					options: [
+						"Operating lifespans exceeding fifty years with minimal fade",
+						"Zero land requirements",
+						"Instant portability",
+						"Higher round-trip efficiency than lithium"
+					],
+					correctAnswer: "Operating lifespans exceeding fifty years with minimal fade",
+					explanation: "Pumped hydro routinely operates for over 50 years with minimal capacity fade."
+				},
+				{
+					taskType: "Section 3: Academic Discussion",
+					prompt: "What is the approximate round-trip efficiency of pumped hydro mentioned?",
+					options: [
+						"75 percent",
+						"95 percent",
+						"40 percent",
+						"20 percent"
+					],
+					correctAnswer: "75 percent",
+					explanation: "The lecture cites roughly 75 percent for pumped hydro."
+				},
+				{
+					taskType: "Section 4: Speaker Opinion",
+					prompt: "What conclusion does the comparison imply?",
+					options: [
+						"Different storage types offer complementary efficiency and lifespan strengths",
+						"Only lithium should be built",
+						"Pumped hydro is obsolete",
+						"Efficiency does not matter"
+					],
+					correctAnswer: "Different storage types offer complementary efficiency and lifespan strengths",
+					explanation: "Lithium leads in efficiency while pumped hydro excels in multi-decade longevity."
+				}
+			],
+			writingTasks: [{
+				taskType: "Academic Task 1: Chart / Table / Process Analysis (150+ words)",
+				prompt: "The chart compares global grid-scale battery installations (GW) across North America, Europe, and Asia-Pacific from 2020 to 2026. Summarize the key trends and highlight major regional shifts.",
+				wordCountMin: 150,
+				sampleResponse: "Between 2020 and 2026, grid-scale storage expanded sharply across all three regions, with Asia-Pacific accelerating fastest to overtake North America in total installed capacity."
+			}, {
+				taskType: "Task 2: Academic Argumentative Essay (250+ words)",
+				prompt: "To achieve carbon neutrality, should nations prioritize large-scale centralized renewable plants or decentralized rooftop solar and community batteries? Give reasons for your answer.",
+				wordCountMin: 250,
+				sampleResponse: "Combining utility-scale wind and solar economies of scale with resilient neighborhood storage provides both affordability and local outage protection."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Introduction & Interview",
+					prompt: "How do people in your country usually try to save electricity at home?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["Are solar panels common in your area?"],
+					sampleResponse: "Many households use LED lighting, smart thermostats, and energy-efficient appliances to lower both utility bills and carbon footprints."
+				},
+				{
+					taskType: "Part 2: Individual Long-Turn Cue Card",
+					prompt: "Describe an environmental technology that you believe will significantly change daily life in the next decade.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["Are there any barriers to adopting this technology?"],
+					sampleResponse: "Affordable home and grid-scale battery storage will transform how we consume clean power by storing abundant midday solar energy for evening use."
+				},
+				{
+					taskType: "Part 3: Two-Way Abstract Discussion",
+					prompt: "What role should international cooperation play in financing renewable energy transitions in developing economies?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["How can technology transfer be made fair and effective?"],
+					sampleResponse: "Concessional green financing and open engineering partnerships reduce upfront capital costs and accelerate global emissions reductions."
+				}
+			]
+		},
+		{
+			subjectCategory: "Science and research",
+			title: "Deep-Sea Hydrothermal Vents & Extremophiles",
+			difficulty: "Advanced",
+			targetScoreRange: "Band 7.0 – 8.5",
+			vocabulary: [
+				"chemosynthesis",
+				"extremophile",
+				"biodiversity",
+				"mineral-rich",
+				"abyssal"
+			],
+			grammarObjectives: [
+				"Academic relative clauses",
+				"Contrastive linkers",
+				"Nominalization"
+			],
+			readingPassage: "Before 1977, marine biologists assumed all complex ecosystems depended ultimately on sunlight and photosynthesis. The discovery of hydrothermal vents along the Galápagos Rift overturned that assumption: specialized bacteria oxidize hydrogen sulfide emerging from superheated seabed fissures via chemosynthesis, sustaining giant tube worms, blind shrimp, and crabs in complete darkness under crushing pressure.",
+			readingQuestions: [
+				{
+					taskType: "True / False / Not Given",
+					prompt: "Statement: Scientists knew about chemosynthetic deep-sea ecosystems well before 1977.",
+					options: [
+						"TRUE",
+						"FALSE",
+						"NOT GIVEN"
+					],
+					correctAnswer: "FALSE",
+					explanation: "The passage states that before 1977 biologists assumed all complex ecosystems depended on sunlight."
+				},
+				{
+					taskType: "Academic Multiple Choice",
+					prompt: "What energy source drives primary production at hydrothermal vents?",
+					options: [
+						"Bacteria oxidizing hydrogen sulfide through chemosynthesis",
+						"Filtered moonlight",
+						"Surface seaweed drifting downward",
+						"Geothermal wind"
+					],
+					correctAnswer: "Bacteria oxidizing hydrogen sulfide through chemosynthesis",
+					explanation: "Specialized bacteria perform chemosynthesis using hydrogen sulfide."
+				},
+				{
+					taskType: "Summary Completion",
+					prompt: "Hydrothermal vent communities thrive in complete darkness under _______.",
+					options: [
+						"crushing pressure",
+						"freezing ice sheets",
+						"low-altitude clouds",
+						"freshwater tides"
+					],
+					correctAnswer: "crushing pressure",
+					explanation: "The text notes they survive in complete darkness under crushing pressure."
+				},
+				{
+					taskType: "Matching Headings",
+					prompt: "Which title best captures the passage?",
+					options: [
+						"Life Without Sunlight: Chemosynthetic Ecosystems on the Ocean Floor",
+						"Coral Bleaching in Shallow Lagoons",
+						"Commercial Fishing Methods",
+						"Tidal Wave Forecasting"
+					],
+					correctAnswer: "Life Without Sunlight: Chemosynthetic Ecosystems on the Ocean Floor",
+					explanation: "The passage explains how vent ecosystems operate without photosynthesis."
+				}
+			],
+			listeningScript: "Marine Researcher: When our remotely operated vehicle descended 2,500 meters, water exiting the chimney registered over 350 degrees Celsius, yet it never boiled because immense ocean pressure elevates the boiling point dramatically.",
+			listeningQuestions: [
+				{
+					taskType: "Section 4: Detail Check",
+					prompt: "At what depth did the researcher’s remotely operated vehicle observe the vent?",
+					options: [
+						"2,500 meters",
+						"250 meters",
+						"50 meters",
+						"10,000 meters"
+					],
+					correctAnswer: "2,500 meters",
+					explanation: "The ROV descended to 2,500 meters."
+				},
+				{
+					taskType: "Section 4: University Lecture Note Completion",
+					prompt: "Why did the 350-degree Celsius vent water not boil?",
+					options: [
+						"Immense ocean pressure raises the boiling point",
+						"Salt prevents heating",
+						"Cold fish cool it instantly",
+						"There is no oxygen"
+					],
+					correctAnswer: "Immense ocean pressure raises the boiling point",
+					explanation: "Extreme hydrostatic pressure prevents boiling at 350°C."
+				},
+				{
+					taskType: "Section 3: Academic Discussion",
+					prompt: "What vehicle was used to inspect the hydrothermal chimney?",
+					options: [
+						"A remotely operated vehicle (ROV)",
+						"A sailing yacht",
+						"A hot-air balloon",
+						"A wooden canoe"
+					],
+					correctAnswer: "A remotely operated vehicle (ROV)",
+					explanation: "The researcher refers to their remotely operated vehicle."
+				},
+				{
+					taskType: "Section 4: Speaker Opinion",
+					prompt: "What broader scientific interest do these organisms inspire?",
+					options: [
+						"Understanding how life might survive on icy ocean moons",
+						"Replacing kitchen stoves",
+						"Farming wheat underwater",
+						"Building bridges"
+					],
+					correctAnswer: "Understanding how life might survive on icy ocean moons",
+					explanation: "Extremophiles guide astrobiology and extreme-environment science."
+				}
+			],
+			writingTasks: [{
+				taskType: "Academic Task 1: Chart / Table / Process Analysis (150+ words)",
+				prompt: "The diagram illustrates the stages of chemosynthesis around a deep-sea hydrothermal vent. Summarize the biological process clearly.",
+				wordCountMin: 150,
+				sampleResponse: "Seawater seeps into seabed cracks, heats against magma, and rises laden with hydrogen sulfide that vent bacteria convert into organic nutrients for tube worms and crustaceans."
+			}, {
+				taskType: "Task 2: Academic Argumentative Essay (250+ words)",
+				prompt: "Some people argue that deep-sea exploration and space research waste money that should address immediate social problems. To what extent do you agree or disagree?",
+				wordCountMin: 250,
+				sampleResponse: "Although social welfare demands urgent investment, foundational exploration routinely yields breakthroughs in medicine, climate monitoring, and materials science that benefit humanity broadly."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Introduction & Interview",
+					prompt: "Did you enjoy science subjects when you were at school?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["Which science documentary or museum exhibit interested you most?"],
+					sampleResponse: "Yes, I particularly enjoyed biology and earth science because hands-on experiments made abstract concepts tangible."
+				},
+				{
+					taskType: "Part 2: Individual Long-Turn Cue Card",
+					prompt: "Describe a scientific discovery you learned about that surprised you.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["Why is public science communication important?"],
+					sampleResponse: "Learning that entire ecosystems flourish beside deep-sea vents without sunlight completely changed how I think about the resilience of life."
+				},
+				{
+					taskType: "Part 3: Two-Way Abstract Discussion",
+					prompt: "Should governments fund pure scientific research even when immediate commercial applications are uncertain?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["How should universities and private companies share research responsibilities?"],
+					sampleResponse: "Public funding is vital for foundational science because private markets rarely bear multi-decade uncertainty, yet basic discoveries underpin entire future industries."
+				}
+			]
+		},
+		{
+			subjectCategory: "Education and learning",
+			title: "Spaced Retrieval vs. Passive Re-Reading in Higher Education",
+			difficulty: "Intermediate",
+			targetScoreRange: "Band 6.0 – 7.0",
+			vocabulary: [
+				"metacognition",
+				"retrieval practice",
+				"retention",
+				"illusion of competence",
+				"interleaving"
+			],
+			grammarObjectives: [
+				"Comparative structures",
+				"Reporting verbs",
+				"Conditional sentences"
+			],
+			readingPassage: "Controlled cognitive psychology trials consistently reveal a striking paradox in university study habits: students overwhelmingly prefer highlighting and passive re-reading because familiar text creates an \"illusion of competence.\" Yet delayed assessments show that active retrieval practice—testing oneself without notes at expanding intervals—boosts long-term retention by nearly 40 percent compared with massed cramming.",
+			readingQuestions: [
+				{
+					taskType: "True / False / Not Given",
+					prompt: "Statement: Passive re-reading often feels effective because familiarity creates an illusion of competence.",
+					options: [
+						"TRUE",
+						"FALSE",
+						"NOT GIVEN"
+					],
+					correctAnswer: "TRUE",
+					explanation: "The passage explicitly links familiar text during re-reading to the illusion of competence."
+				},
+				{
+					taskType: "Academic Multiple Choice",
+					prompt: "How much does spaced retrieval practice boost long-term retention compared with cramming?",
+					options: [
+						"Nearly 40 percent",
+						"Exactly 5 percent",
+						"Less than 2 percent",
+						"Zero difference"
+					],
+					correctAnswer: "Nearly 40 percent",
+					explanation: "Delayed tests show nearly a 40 percent gain in long-term retention."
+				},
+				{
+					taskType: "Summary Completion",
+					prompt: "Active retrieval involves testing oneself without notes at _______.",
+					options: [
+						"expanding intervals",
+						"the exact same minute",
+						"midnight only",
+						"random noisy cafes"
+					],
+					correctAnswer: "expanding intervals",
+					explanation: "Spaced retrieval spaces self-testing over expanding intervals."
+				},
+				{
+					taskType: "Matching Headings",
+					prompt: "Which heading best describes the research finding?",
+					options: [
+						"Why Effortful Recall Outperforms Comfortable Re-Reading",
+						"The Decline of University Libraries",
+						"Choosing Highlighters by Color",
+						"Exam Room Seating Plans"
+					],
+					correctAnswer: "Why Effortful Recall Outperforms Comfortable Re-Reading",
+					explanation: "The passage contrasts comfortable re-reading against effective retrieval."
+				}
+			],
+			listeningScript: "Advisor: In our study-skills workshop, try closing your textbook after each section and writing three key takeaways from memory. It feels harder at first, which researchers call \"desirable difficulty,\" and that effort strengthens neural recall pathways.",
+			listeningQuestions: [
+				{
+					taskType: "Section 3: Academic Discussion",
+					prompt: "What habit does the academic advisor recommend after finishing a textbook section?",
+					options: [
+						"Closing the book and writing three key takeaways from memory",
+						"Highlighting every sentence in yellow",
+						"Copying the glossary verbatim",
+						"Skipping practice questions"
+					],
+					correctAnswer: "Closing the book and writing three key takeaways from memory",
+					explanation: "The advisor suggests summarizing three key takeaways from memory."
+				},
+				{
+					taskType: "Section 4: University Lecture Note Completion",
+					prompt: "What term do researchers use for productive learning effort that feels harder initially?",
+					options: [
+						"Desirable difficulty",
+						"Passive comfort",
+						"Instant fluency",
+						"Memory fatigue"
+					],
+					correctAnswer: "Desirable difficulty",
+					explanation: "Researchers call this productive challenge \"desirable difficulty.\""
+				},
+				{
+					taskType: "Section 3: Speaker Opinion",
+					prompt: "Why does the advisor say students should not be discouraged when recall feels effortful?",
+					options: [
+						"That effort actively strengthens neural recall pathways",
+						"Tests are always easy",
+						"Notes are unnecessary",
+						"Memory cannot be trained"
+					],
+					correctAnswer: "That effort actively strengthens neural recall pathways",
+					explanation: "Effortful retrieval builds stronger long-term memory traces."
+				},
+				{
+					taskType: "Section 4: Detail Check",
+					prompt: "How many key takeaways did the advisor suggest writing down?",
+					options: [
+						"Three",
+						"Ten",
+						"Twenty",
+						"One hundred"
+					],
+					correctAnswer: "Three",
+					explanation: "The advisor specifically suggested writing three key takeaways."
+				}
+			],
+			writingTasks: [{
+				taskType: "Academic Task 1: Chart / Table / Process Analysis (150+ words)",
+				prompt: "The line graph compares 30-day recall scores of students using Cramming, Passive Re-Reading, and Spaced Retrieval. Summarize the main differences.",
+				wordCountMin: 150,
+				sampleResponse: "While cramming produces comparable scores on Day 1, retention plunges sharply by Day 14, whereas Spaced Retrieval maintains above 80 percent recall across the full 30-day window."
+			}, {
+				taskType: "Task 2: Academic Argumentative Essay (250+ words)",
+				prompt: "Universities should teach evidence-based study strategies during the first semester rather than assuming students already know how to learn effectively. Do you agree or disagree?",
+				wordCountMin: 250,
+				sampleResponse: "Explicit instruction in metacognition and spaced retrieval narrows equity gaps among incoming freshmen and improves academic persistence across all disciplines."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Introduction & Interview",
+					prompt: "Do you prefer studying alone in a quiet room or in a group with classmates?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["What time of day do you concentrate best?"],
+					sampleResponse: "I absorb new concepts best in quiet solo sessions first, then join a small study group to quiz one another and test our understanding."
+				},
+				{
+					taskType: "Part 2: Individual Long-Turn Cue Card",
+					prompt: "Describe a study technique or habit that helped you master a challenging subject.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["Would you recommend this method to younger students?"],
+					sampleResponse: "Using spaced flashcards and teaching concepts aloud to myself transformed how I prepared for university exams."
+				},
+				{
+					taskType: "Part 3: Two-Way Abstract Discussion",
+					prompt: "How has digital technology changed the way university students research and retain complex information?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["Are search engines weakening or enhancing critical thinking?"],
+					sampleResponse: "Instant search accelerates information discovery, making source verification and deep synthesis more important than rote memorization."
+				}
+			]
+		},
+		{
+			subjectCategory: "Agriculture and food",
+			title: "Precision Drip Irrigation & Arid Food Security",
+			difficulty: "Upper Intermediate",
+			targetScoreRange: "Band 6.5 – 7.5",
+			vocabulary: [
+				"evaporation",
+				"aquifer",
+				"salinization",
+				"sensor-driven",
+				"yield"
+			],
+			grammarObjectives: [
+				"Passive voice in processes",
+				"Quantifiers",
+				"Relative clauses"
+			],
+			readingPassage: "Agriculture accounts for approximately 70 percent of global freshwater withdrawals, yet conventional flood irrigation loses up to half of applied water to surface evaporation and runoff. Subsurface precision drip systems paired with soil-moisture telemetry deliver water and soluble nutrients directly to crop root zones, cutting water consumption by 35 to 50 percent while preventing soil salinization.",
+			readingQuestions: [
+				{
+					taskType: "True / False / Not Given",
+					prompt: "Statement: Agriculture accounts for roughly 70 percent of global freshwater withdrawals.",
+					options: [
+						"TRUE",
+						"FALSE",
+						"NOT GIVEN"
+					],
+					correctAnswer: "TRUE",
+					explanation: "The opening sentence states agriculture accounts for approximately 70 percent of global freshwater withdrawals."
+				},
+				{
+					taskType: "Academic Multiple Choice",
+					prompt: "How much water can conventional flood irrigation lose to evaporation and runoff?",
+					options: [
+						"Up to half (50%)",
+						"Less than 2%",
+						"Exactly 5%",
+						"Zero loss"
+					],
+					correctAnswer: "Up to half (50%)",
+					explanation: "Flood irrigation loses up to half of applied water."
+				},
+				{
+					taskType: "Summary Completion",
+					prompt: "Precision drip systems deliver water directly to _______ while reducing soil salinization.",
+					options: [
+						"crop root zones",
+						"highway ditches",
+						"barn rooftops",
+						"river deltas"
+					],
+					correctAnswer: "crop root zones",
+					explanation: "Water and nutrients are delivered straight to crop root zones."
+				},
+				{
+					taskType: "Matching Headings",
+					prompt: "Which heading best matches the passage?",
+					options: [
+						"Conserving Arid Water Supplies Through Root-Zone Telemetry",
+						"Supermarket Packaging Laws",
+						"The History of Wooden Plows",
+						"Exporting Tropical Timber"
+					],
+					correctAnswer: "Conserving Arid Water Supplies Through Root-Zone Telemetry",
+					explanation: "The extract highlights water savings via sensor-driven drip irrigation."
+				}
+			],
+			listeningScript: "Agronomist: On our pilot orchard, installing buried moisture probes cut irrigation pump electricity by 42 percent in the first season, and fruit uniformity actually improved because trees avoided alternating drought and waterlogging stress.",
+			listeningQuestions: [
+				{
+					taskType: "Section 4: Detail Check",
+					prompt: "By what percentage did moisture probes cut irrigation pump electricity in the pilot orchard?",
+					options: [
+						"42 percent",
+						"10 percent",
+						"85 percent",
+						"5 percent"
+					],
+					correctAnswer: "42 percent",
+					explanation: "Pump electricity fell by 42 percent in the first season."
+				},
+				{
+					taskType: "Section 4: University Lecture Note Completion",
+					prompt: "Why did fruit uniformity improve in the pilot orchard?",
+					options: [
+						"Trees avoided alternating drought and waterlogging stress",
+						"Farmers doubled chemical fertilizer",
+						"Trees were moved indoors",
+						"Harvest occurred in winter"
+					],
+					correctAnswer: "Trees avoided alternating drought and waterlogging stress",
+					explanation: "Steady root-zone moisture prevented drought/waterlogging swings."
+				},
+				{
+					taskType: "Section 3: Academic Discussion",
+					prompt: "Where were the moisture probes positioned?",
+					options: [
+						"Buried in the soil near roots",
+						"Hanging from streetlights",
+						"Inside delivery trucks",
+						"Floating on reservoirs"
+					],
+					correctAnswer: "Buried in the soil near roots",
+					explanation: "The agronomist refers to buried moisture probes."
+				},
+				{
+					taskType: "Section 4: Speaker Opinion",
+					prompt: "What dual benefit does the pilot study demonstrate?",
+					options: [
+						"Lower energy/water costs alongside higher crop quality",
+						"Higher costs with lower yield",
+						"More manual labor only",
+						"Reduced orchard lifespan"
+					],
+					correctAnswer: "Lower energy/water costs alongside higher crop quality",
+					explanation: "Both resource efficiency and fruit quality improved."
+				}
+			],
+			writingTasks: [{
+				taskType: "Academic Task 1: Chart / Table / Process Analysis (150+ words)",
+				prompt: "The bar chart compares water usage (liters per kg of crop) under Flood, Sprinkler, and Precision Drip irrigation across four staple crops. Summarize the key comparisons.",
+				wordCountMin: 150,
+				sampleResponse: "Precision drip irrigation consistently required the lowest water input across all four crops, achieving roughly 40 to 50 percent savings relative to traditional flood systems."
+			}, {
+				taskType: "Task 2: Academic Argumentative Essay (250+ words)",
+				prompt: "Freshwater scarcity is becoming one of the defining challenges of the twenty-first century. What are the main causes, and what measures can governments and farmers take to address it?",
+				wordCountMin: 250,
+				sampleResponse: "Addressing freshwater scarcity demands modernizing agricultural irrigation, repairing municipal pipe leaks, and pricing excessive industrial extraction transparently."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Introduction & Interview",
+					prompt: "Do you think people in your city are mindful about conserving water?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["What small habits save water at home?"],
+					sampleResponse: "Awareness has grown noticeably in recent years, especially during hot summers when municipalities share water-saving tips."
+				},
+				{
+					taskType: "Part 2: Individual Long-Turn Cue Card",
+					prompt: "Describe a region or farm you visited or read about that grows food in a creative way.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["How important is local food production for cities?"],
+					sampleResponse: "I visited a desert greenhouse using solar-powered drip irrigation and recycled condensate water to grow crisp tomatoes year-round."
+				},
+				{
+					taskType: "Part 3: Two-Way Abstract Discussion",
+					prompt: "Should agricultural subsidies be tied to sustainable water and soil management practices?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["How can smallholders afford modern irrigation technology?"],
+					sampleResponse: "Linking subsidies to water-saving upgrades helps small farmers adopt precision tools without risking their livelihoods."
+				}
+			]
+		}
+	],
+	IELTS_GENERAL: [
+		{
+			subjectCategory: "Workplace development",
+			title: "Flexible Hybrid Work Policy & Commuter Benefits",
+			difficulty: "Intermediate",
+			targetScoreRange: "Band 6.0 – 7.0",
+			vocabulary: [
+				"commuter",
+				"reimbursement",
+				"core hours",
+				"induction",
+				"ergonomic"
+			],
+			grammarObjectives: [
+				"Polite formal requests",
+				"Modal verbs of obligation",
+				"Clear paragraphing"
+			],
+			readingPassage: "Employee Handbook Notice — Section 4.2: Full-time staff who have completed their three-month probation may request up to two remote workdays per week with manager approval. All team members must remain reachable during core collaboration hours (10:00 a.m. to 3:00 p.m.). Eligible staff can also claim a one-time $250 ergonomic desk stipend by submitting itemized receipts through the HR portal within 30 days of purchase.",
+			readingQuestions: [
+				{
+					taskType: "Section 2: Workplace Policy & Handbook Matching",
+					prompt: "When does a full-time employee become eligible to request remote workdays?",
+					options: [
+						"After completing a three-month probation",
+						"On their very first day",
+						"Only after five years",
+						"Only in December"
+					],
+					correctAnswer: "After completing a three-month probation",
+					explanation: "The policy states eligibility begins after completing the three-month probation."
+				},
+				{
+					taskType: "Section 1: Everyday Notice & Survival Text",
+					prompt: "What are the mandatory core collaboration hours?",
+					options: [
+						"10:00 a.m. to 3:00 p.m.",
+						"6:00 a.m. to 9:00 a.m.",
+						"5:00 p.m. to 9:00 p.m.",
+						"No core hours exist"
+					],
+					correctAnswer: "10:00 a.m. to 3:00 p.m.",
+					explanation: "Staff must remain reachable between 10:00 a.m. and 3:00 p.m."
+				},
+				{
+					taskType: "Sentence Completion",
+					prompt: "To claim the $250 ergonomic stipend, receipts must be submitted within _______ of purchase.",
+					options: [
+						"30 days",
+						"24 hours",
+						"12 months",
+						"5 years"
+					],
+					correctAnswer: "30 days",
+					explanation: "Itemized receipts must be submitted through HR within 30 days."
+				},
+				{
+					taskType: "Section 3: General Interest Passage Comprehension",
+					prompt: "What is the maximum number of remote workdays per week permitted under Section 4.2?",
+					options: [
+						"Up to two days",
+						"Five days",
+						"Zero days",
+						"Four days"
+					],
+					correctAnswer: "Up to two days",
+					explanation: "Staff may request up to two remote workdays per week."
+				}
+			],
+			listeningScript: "HR Coordinator: Hi David, thanks for calling Human Resources. Yes, your commuter rail pass is eligible for the pre-tax transit benefit starting next month. Just upload a photo of your monthly pass by the 20th so payroll can include it cleanly.",
+			listeningQuestions: [
+				{
+					taskType: "Workplace Briefing",
+					prompt: "By which date must David upload his monthly rail pass for next month’s payroll?",
+					options: [
+						"The 20th of the month",
+						"The 1st of next year",
+						"Every Friday",
+						"The 31st only"
+					],
+					correctAnswer: "The 20th of the month",
+					explanation: "The HR coordinator specifies uploading the photo by the 20th."
+				},
+				{
+					taskType: "Social Booking / Service Dialogue",
+					prompt: "Which benefit is David inquiring about?",
+					options: [
+						"Pre-tax commuter rail transit benefit",
+						"Gym membership",
+						"Parking ticket appeal",
+						"Cafeteria menu"
+					],
+					correctAnswer: "Pre-tax commuter rail transit benefit",
+					explanation: "David called about his commuter rail pass eligibility."
+				},
+				{
+					taskType: "Form & Note Accuracy",
+					prompt: "What must David upload to activate the benefit?",
+					options: [
+						"A photo of his monthly rail pass",
+						"His passport",
+						"A handwritten essay",
+						"A car registration"
+					],
+					correctAnswer: "A photo of his monthly rail pass",
+					explanation: "He only needs to upload a photo of the monthly pass."
+				},
+				{
+					taskType: "Workplace Briefing",
+					prompt: "When will the transit benefit take effect?",
+					options: [
+						"Starting next month",
+						"In six months",
+						"Immediately today",
+						"Next autumn"
+					],
+					correctAnswer: "Starting next month",
+					explanation: "The coordinator confirms it begins next month."
+				}
+			],
+			writingTasks: [{
+				taskType: "GT Task 1: Formal / Semi-Formal / Informal Letter (150+ words)",
+				prompt: "Write a semi-formal letter to your line manager requesting permission to work remotely two days a week. In your letter: explain why you are making this request, describe how you will maintain team communication, and propose a one-month trial period.",
+				wordCountMin: 150,
+				sampleResponse: "Dear Ms. Carter, I am writing to request approval for two remote workdays per week following completion of my probation. Working from home on Tuesdays and Thursdays will save two hours of daily commuting while I remain fully available during core hours..."
+			}, {
+				taskType: "GT Task 2: General Opinion / Problem-Solution Essay (250+ words)",
+				prompt: "Many companies now allow employees to work from home part of the week. Do the advantages of flexible working outweigh the disadvantages for families and workplaces?",
+				wordCountMin: 250,
+				sampleResponse: "Flexible schedules reduce commuting stress and strengthen family routines, provided organizations maintain clear boundaries and purposeful in-office collaboration days."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Everyday Life Interview",
+					prompt: "How do you usually travel to work or school each day?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["Do you enjoy your daily commute?"],
+					sampleResponse: "I take the metro for about twenty-five minutes, which gives me time to listen to podcasts and organize my day."
+				},
+				{
+					taskType: "Part 2: Practical Experience Cue Card",
+					prompt: "Describe a helpful colleague or neighbor who made a difficult task much easier for you.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["What qualities make someone a great teammate?"],
+					sampleResponse: "When I joined my new team, my colleague Sam walked me through our scheduling software step by step, turning a stressful first week into a welcoming experience."
+				},
+				{
+					taskType: "Part 3: Community & Lifestyle Discussion",
+					prompt: "How does having a shorter commute affect people’s community involvement and health?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["Should employers support public transport passes?"],
+					sampleResponse: "Reclaiming an hour or two each day allows people to cook healthier meals, exercise regularly, and participate more actively in neighborhood life."
+				}
+			]
+		},
+		{
+			subjectCategory: "Public services",
+			title: "Community Library Membership & Digital Lending",
+			difficulty: "Intermediate",
+			targetScoreRange: "Band 6.0 – 7.0",
+			vocabulary: [
+				"overdue",
+				"interlibrary",
+				"reservation",
+				"proof of address",
+				"concession"
+			],
+			grammarObjectives: [
+				"Polite inquiry letters",
+				"Conditionals",
+				"Sequence markers"
+			],
+			readingPassage: "Westbrook Public Library Notice: Residents may borrow up to 12 print books and 5 audiobooks free of charge for 21 days. No late fines are charged on children’s books; adult items renew automatically twice unless another reader has placed a hold. Study rooms for groups of two to six may be reserved online up to seven days in advance.",
+			readingQuestions: [
+				{
+					taskType: "Section 1: Everyday Notice & Survival Text",
+					prompt: "How many print books may a resident borrow at one time?",
+					options: [
+						"Up to 12 print books",
+						"Only 2 books",
+						"Up to 50 books",
+						"5 print books"
+					],
+					correctAnswer: "Up to 12 print books",
+					explanation: "Residents can borrow up to 12 print books and 5 audiobooks."
+				},
+				{
+					taskType: "Section 1: Everyday Notice & Survival Text",
+					prompt: "What is the policy on late fines for children’s books?",
+					options: [
+						"No late fines are charged",
+						"$5 per day",
+						"Membership is canceled",
+						"Only weekends are free"
+					],
+					correctAnswer: "No late fines are charged",
+					explanation: "The notice states no late fines are charged on children’s books."
+				},
+				{
+					taskType: "Sentence Completion",
+					prompt: "Group study rooms can be booked online up to _______ in advance.",
+					options: [
+						"seven days",
+						"two months",
+						"one hour",
+						"six weeks"
+					],
+					correctAnswer: "seven days",
+					explanation: "Study rooms may be reserved up to seven days ahead."
+				},
+				{
+					taskType: "Section 3: General Interest Passage Comprehension",
+					prompt: "When will an adult book NOT renew automatically?",
+					options: [
+						"When another reader has placed a hold on it",
+						"Whenever it rains",
+						"If borrowed on Monday",
+						"Never"
+					],
+					correctAnswer: "When another reader has placed a hold on it",
+					explanation: "Automatic renewal happens twice unless another reader has placed a hold."
+				}
+			],
+			listeningScript: "Librarian: Welcome to Westbrook Library! To activate your card today, just show a photo ID and a utility bill or lease showing your local address. Once activated, your library card also unlocks free weekend museum passes.",
+			listeningQuestions: [
+				{
+					taskType: "Social Booking / Service Dialogue",
+					prompt: "Which two items are needed to activate a new library card?",
+					options: [
+						"A photo ID and proof of local address",
+						"A library essay and two stamps",
+						"A car key and bank PIN",
+						"A passport photo only"
+					],
+					correctAnswer: "A photo ID and proof of local address",
+					explanation: "The librarian requests photo ID plus a utility bill or lease."
+				},
+				{
+					taskType: "Community Announcement",
+					prompt: "What extra benefit comes with an active library card?",
+					options: [
+						"Free weekend museum passes",
+						"Free airline tickets",
+						"Free restaurant meals",
+						"Discounted petrol"
+					],
+					correctAnswer: "Free weekend museum passes",
+					explanation: "The librarian highlights free weekend museum passes."
+				},
+				{
+					taskType: "Form & Note Accuracy",
+					prompt: "Which document is accepted as proof of local address?",
+					options: [
+						"A utility bill or lease",
+						"A movie ticket",
+						"A supermarket flyer",
+						"A postcard"
+					],
+					correctAnswer: "A utility bill or lease",
+					explanation: "Either a utility bill or lease works for address verification."
+				},
+				{
+					taskType: "Community Announcement",
+					prompt: "What is the overall tone of the librarian?",
+					options: [
+						"Welcoming and informative",
+						"Impatient and strict",
+						"Confused",
+						"Formal legalistic"
+					],
+					correctAnswer: "Welcoming and informative",
+					explanation: "The librarian greets the patron warmly and shares helpful perks."
+				}
+			],
+			writingTasks: [{
+				taskType: "GT Task 1: Formal / Semi-Formal / Informal Letter (150+ words)",
+				prompt: "Write a letter to your local library manager suggesting an improvement to the weekend study facilities. Mention how often you use the library, explain a problem you noticed, and recommend a practical solution.",
+				wordCountMin: 150,
+				sampleResponse: "Dear Library Manager, As a regular weekend visitor to Westbrook Library, I greatly appreciate the peaceful reading spaces. Recently, however, power outlets in the study zone have been in short supply..."
+			}, {
+				taskType: "GT Task 2: General Opinion / Problem-Solution Essay (250+ words)",
+				prompt: "With e-books and online resources widely available, some people believe public libraries are no longer necessary. To what extent do you agree or disagree?",
+				wordCountMin: 250,
+				sampleResponse: "Public libraries remain vital community hubs providing equitable digital access, quiet study areas, children’s literacy hours, and welcoming social spaces far beyond paper books."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Everyday Life Interview",
+					prompt: "Do you prefer reading printed books or e-books on a screen?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["When did you last visit a public library?"],
+					sampleResponse: "I enjoy printed books at home because they give my eyes a break from screens, though e-books are very handy when traveling."
+				},
+				{
+					taskType: "Part 2: Practical Experience Cue Card",
+					prompt: "Describe a public facility in your neighborhood (such as a library, park, or sports center) that you find very useful.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["How could local councils attract more residents to community centers?"],
+					sampleResponse: "Our community library offers free digital skills workshops, sunlit reading tables, and book swaps that connect residents of every age."
+				},
+				{
+					taskType: "Part 3: Community & Lifestyle Discussion",
+					prompt: "Why is it important for towns to maintain free public spaces where people do not have to spend money?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["How can volunteers support local public services?"],
+					sampleResponse: "Free civic spaces reduce loneliness, support lifelong learning, and ensure families of every income level feel part of the community."
+				}
+			]
+		},
+		{
+			subjectCategory: "Travel and tourism",
+			title: "Hotel Reservation Adjustment & Local Excursion Tips",
+			difficulty: "Intermediate",
+			targetScoreRange: "Band 6.0 – 7.0",
+			vocabulary: [
+				"itinerary",
+				"check-in",
+				"complimentary",
+				"shuttle",
+				"cancellation"
+			],
+			grammarObjectives: [
+				"Polite correspondence",
+				"Future plans",
+				"Time expressions"
+			],
+			readingPassage: "Harborview Guesthouse Guest Information: Check-in opens at 2:00 p.m., though early arrivals may store luggage free of charge at reception. A complimentary electric shuttle departs for the railway station every 30 minutes starting at 6:30 a.m. Reservations modified at least 48 hours prior to arrival incur no change fee.",
+			readingQuestions: [
+				{
+					taskType: "Section 1: Everyday Notice & Survival Text",
+					prompt: "What can guests do if they arrive before the 2:00 p.m. check-in time?",
+					options: [
+						"Store luggage free of charge at reception",
+						"Pay $40 per bag",
+						"Wait outside the gate",
+						"Take a taxi to another hotel"
+					],
+					correctAnswer: "Store luggage free of charge at reception",
+					explanation: "Early arrivals may store luggage free at reception."
+				},
+				{
+					taskType: "Section 1: Everyday Notice & Survival Text",
+					prompt: "How frequently does the complimentary station shuttle depart?",
+					options: [
+						"Every 30 minutes",
+						"Once per day",
+						"Every 3 hours",
+						"Only on Sundays"
+					],
+					correctAnswer: "Every 30 minutes",
+					explanation: "The shuttle runs every 30 minutes starting at 6:30 a.m."
+				},
+				{
+					taskType: "Sentence Completion",
+					prompt: "To avoid a change fee, booking changes must be made at least _______ before arrival.",
+					options: [
+						"48 hours",
+						"2 hours",
+						"14 days",
+						"30 minutes"
+					],
+					correctAnswer: "48 hours",
+					explanation: "Modifications made 48+ hours prior incur no fee."
+				},
+				{
+					taskType: "Section 3: General Interest Passage Comprehension",
+					prompt: "At what time does the first morning station shuttle leave?",
+					options: [
+						"6:30 a.m.",
+						"9:00 a.m.",
+						"5:00 a.m.",
+						"8:15 a.m."
+					],
+					correctAnswer: "6:30 a.m.",
+					explanation: "Shuttle service starts at 6:30 a.m."
+				}
+			],
+			listeningScript: "Receptionist: Good afternoon, Harborview Guesthouse! Yes, I have updated your check-in from Friday to Saturday morning at no extra charge, and I have reserved two seats on Sunday’s coastal ferry tour for you.",
+			listeningQuestions: [
+				{
+					taskType: "Social Booking / Service Dialogue",
+					prompt: "What change did the receptionist make to the guest’s stay?",
+					options: [
+						"Moved check-in from Friday to Saturday at no extra charge",
+						"Canceled the entire trip",
+						"Doubled the room rate",
+						"Changed the guest’s name"
+					],
+					correctAnswer: "Moved check-in from Friday to Saturday at no extra charge",
+					explanation: "Check-in shifted from Friday to Saturday free of charge."
+				},
+				{
+					taskType: "Form & Note Accuracy",
+					prompt: "Which Sunday activity did the receptionist book?",
+					options: [
+						"Two seats on the coastal ferry tour",
+						"A mountain ski pass",
+						"A cooking class",
+						"A museum lecture"
+					],
+					correctAnswer: "Two seats on the coastal ferry tour",
+					explanation: "Two seats were reserved for Sunday’s coastal ferry tour."
+				},
+				{
+					taskType: "Social Booking / Service Dialogue",
+					prompt: "Was there any fee for updating the reservation?",
+					options: [
+						"No extra charge",
+						"$25 fee",
+						"$100 deposit",
+						"Half the room price"
+					],
+					correctAnswer: "No extra charge",
+					explanation: "The receptionist explicitly says \"at no extra charge.\""
+				},
+				{
+					taskType: "General Interest Talk",
+					prompt: "What is the guest’s new arrival day?",
+					options: [
+						"Saturday morning",
+						"Thursday evening",
+						"Monday night",
+						"Wednesday noon"
+					],
+					correctAnswer: "Saturday morning",
+					explanation: "Arrival was moved to Saturday morning."
+				}
+			],
+			writingTasks: [{
+				taskType: "GT Task 1: Formal / Semi-Formal / Informal Letter (150+ words)",
+				prompt: "Write an informal letter to a close friend inviting them to join you for a weekend coastal trip. Explain why you chose this destination, describe two activities you planned, and ask what dates suit them best.",
+				wordCountMin: 150,
+				sampleResponse: "Hi Omar, I hope you’ve had a great week! I’m planning a relaxing weekend getaway to the coast next month and would love for you to come along..."
+			}, {
+				taskType: "GT Task 2: General Opinion / Problem-Solution Essay (250+ words)",
+				prompt: "Many travelers prefer exploring quiet local towns rather than crowded famous landmarks. Why is this trend growing, and is it a positive development?",
+				wordCountMin: 250,
+				sampleResponse: "Slow, local tourism reduces overcrowding at heritage landmarks while channeling income directly to small family-owned guesthouses and artisans."
+			}],
+			speakingTasks: [
+				{
+					taskType: "Part 1: Everyday Life Interview",
+					prompt: "Do you prefer planning every detail of a trip or keeping your schedule flexible?",
+					prepTimeSec: 5,
+					responseTimeSec: 30,
+					followUpQuestions: ["What do you always pack first?"],
+					sampleResponse: "I book transport and accommodation in advance, then leave afternoons flexible so I can discover local cafes and walking trails."
+				},
+				{
+					taskType: "Part 2: Practical Experience Cue Card",
+					prompt: "Describe a memorable short trip or day excursion you took with family or friends.",
+					prepTimeSec: 60,
+					responseTimeSec: 120,
+					followUpQuestions: ["Would you like to return to that place?"],
+					sampleResponse: "Last autumn we took an early ferry to a peaceful harbor island, cycled along the lighthouse path, and enjoyed fresh seafood overlooking the bay."
+				},
+				{
+					taskType: "Part 3: Community & Lifestyle Discussion",
+					prompt: "How can small coastal towns welcome visitors while protecting their natural environment?",
+					prepTimeSec: 10,
+					responseTimeSec: 60,
+					followUpQuestions: ["Should popular destinations limit daily visitor numbers?"],
+					sampleResponse: "Electric local shuttles, clear trail signage, and off-season cultural festivals spread tourism evenly without straining local ecosystems."
+				}
+			]
+		}
+	],
+	PTE_ACADEMIC: [{
+		subjectCategory: "Technology and artificial intelligence",
+		title: "Federated Machine Learning in Medical Diagnostics",
+		difficulty: "Advanced",
+		targetScoreRange: "73 – 85 GSE",
+		vocabulary: [
+			"decentralized",
+			"anonymization",
+			"diagnostic",
+			"convergence",
+			"compliance"
+		],
+		grammarObjectives: [
+			"Single-sentence synthesis (5–75 words)",
+			"Academic collocations",
+			"Discourse markers"
+		],
+		readingPassage: "Hospitals possess vast imaging archives that could sharpen diagnostic AI models, yet strict patient-privacy regulations prohibit pooling raw medical scans into a single central server. Federated learning resolves this impasse by training local models directly inside each hospital and transmitting only encrypted mathematical weight updates to a coordinating server, yielding high-accuracy diagnostics while raw patient records never leave clinical premises.",
+		readingQuestions: [
+			{
+				taskType: "Reading & Writing: Fill in the Blanks",
+				prompt: "Fill in the blank: Federated learning resolves privacy concerns by transmitting only _______ mathematical weight updates rather than raw scans.",
+				options: [
+					"encrypted",
+					"printed",
+					"handwritten",
+					"unverified"
+				],
+				correctAnswer: "encrypted",
+				explanation: "The passage specifies transmitting only encrypted mathematical weight updates."
+			},
+			{
+				taskType: "Multiple Choice, Single Answer",
+				prompt: "Why can hospitals not simply upload all raw patient scans to one central database?",
+				options: [
+					"Strict patient-privacy regulations prohibit pooling raw records",
+					"Hospitals have no internet",
+					"Scans cannot be digitized",
+					"AI does not use images"
+				],
+				correctAnswer: "Strict patient-privacy regulations prohibit pooling raw records",
+				explanation: "Patient-privacy laws prevent centralizing raw medical scans."
+			},
+			{
+				taskType: "Re-order Paragraphs",
+				prompt: "Select the logical sequence: (A) Local models train inside each hospital. (B) Privacy laws block central raw-data pooling. (C) Encrypted weight updates merge into a stronger shared model.",
+				options: [
+					"B → A → C",
+					"C → B → A",
+					"A → C → B",
+					"B → C → A"
+				],
+				correctAnswer: "B → A → C",
+				explanation: "Problem (B) leads to local training (A), producing merged encrypted updates (C)."
+			},
+			{
+				taskType: "Multiple Choice, Multiple Answers",
+				prompt: "Which outcome is achieved by federated learning in healthcare?",
+				options: [
+					"High diagnostic accuracy while keeping raw patient records on clinical premises",
+					"Deleting hospital archives",
+					"Replacing doctors with printers",
+					"Making patient names public"
+				],
+				correctAnswer: "High diagnostic accuracy while keeping raw patient records on clinical premises",
+				explanation: "Both diagnostic accuracy and local privacy compliance are preserved."
+			}
+		],
+		listeningScript: "Speaker: Today’s biomedical engineering lecture highlights how federated learning lets twelve partner clinics collaborate on rare-disease detection without ever sharing a single patient name. Write from dictation sentence: \"Encrypted model updates protect patient confidentiality across collaborating hospitals.\"",
+		listeningQuestions: [
+			{
+				taskType: "Highlight Correct Summary",
+				prompt: "Select the summary that best matches the spoken lecture.",
+				options: [
+					"Twelve partner clinics use federated learning to detect rare diseases collaboratively while keeping patient identities private.",
+					"Clinics stopped collaborating on rare diseases due to software costs.",
+					"Hospitals published all patient names online to speed up research.",
+					"Biomedical engineers no longer use medical imaging."
+				],
+				correctAnswer: "Twelve partner clinics use federated learning to detect rare diseases collaboratively while keeping patient identities private.",
+				explanation: "Matches the exact spoken point about 12 clinics and privacy-preserving collaboration."
+			},
+			{
+				taskType: "Select Missing Word",
+				prompt: "Complete the spoken phrase: \"Partner clinics collaborate on rare-disease detection without ever sharing a single patient _______.\"",
+				options: [
+					"name",
+					"stethoscope",
+					"ambulance",
+					"building"
+				],
+				correctAnswer: "name",
+				explanation: "The speaker explicitly ends with \"without ever sharing a single patient name.\""
+			},
+			{
+				taskType: "Write From Dictation",
+				prompt: "Select the exact sentence dictated at the end of the clip.",
+				options: [
+					"Encrypted model updates protect patient confidentiality across collaborating hospitals.",
+					"Unencrypted files expose hospital budgets across cities.",
+					"Medical models remove confidentiality in clinics.",
+					"Encrypted phones replace hospital visits."
+				],
+				correctAnswer: "Encrypted model updates protect patient confidentiality across collaborating hospitals.",
+				explanation: "Exact match for the Write From Dictation target sentence."
+			},
+			{
+				taskType: "Summarize Spoken Text (50–70 words)",
+				prompt: "Which key fact MUST appear in a 50–70 word Summarize Spoken Text response?",
+				options: [
+					"Federated learning enables multi-clinic rare-disease collaboration without exposing raw patient data",
+					"Hospitals buy faster printers",
+					"Doctors work shorter shifts",
+					"Only one clinic participates"
+				],
+				correctAnswer: "Federated learning enables multi-clinic rare-disease collaboration without exposing raw patient data",
+				explanation: "Captures the core topic and privacy mechanism."
+			}
+		],
+		writingTasks: [{
+			taskType: "Summarize Written Text (5–75 words, single sentence)",
+			prompt: "Read the passage on Federated Machine Learning and summarize it in ONE grammatically complete sentence between 5 and 75 words.",
+			wordCountMin: 15,
+			sampleResponse: "Federated learning enables hospitals to train accurate diagnostic AI models collaboratively by sharing only encrypted mathematical weight updates while keeping raw patient scans strictly on-site to satisfy privacy regulations."
+		}, {
+			taskType: "Write Essay (200–300 words)",
+			prompt: "Artificial intelligence is rapidly entering healthcare diagnostics. Should regulatory bodies require human clinician sign-off on every AI-assisted diagnosis? Write 200–300 words.",
+			wordCountMin: 200,
+			sampleResponse: "While AI accelerates medical image screening, mandatory clinician verification remains essential for accountability, edge-case judgment, and empathetic patient care."
+		}],
+		speakingTasks: [
+			{
+				taskType: "Read Aloud",
+				prompt: "Read aloud clearly and naturally (35s prep / 40s speak): \"Federated learning allows collaborating hospitals to improve diagnostic accuracy while keeping sensitive patient records securely within their own clinical servers.\"",
+				prepTimeSec: 35,
+				responseTimeSec: 40,
+				followUpQuestions: ["Focus on smooth phrasing and clear stress on \"collaborating\" and \"diagnostic\"."],
+				sampleResponse: "Federated learning allows collaborating hospitals to improve diagnostic accuracy while keeping sensitive patient records securely within their own clinical servers."
+			},
+			{
+				taskType: "Repeat Sentence",
+				prompt: "Listen and repeat verbatim: \"Encrypted mathematical updates allow medical teams to collaborate without exposing private records.\"",
+				prepTimeSec: 3,
+				responseTimeSec: 15,
+				followUpQuestions: ["Keep steady rhythm without hesitations."],
+				sampleResponse: "Encrypted mathematical updates allow medical teams to collaborate without exposing private records."
+			},
+			{
+				taskType: "Describe Image",
+				prompt: "Describe a bar chart comparing diagnostic sensitivity across Single-Hospital AI (78%), Pooled Data AI (91%), and Federated Learning AI (90%) with privacy risk ratings.",
+				prepTimeSec: 25,
+				responseTimeSec: 40,
+				followUpQuestions: ["Highlight the highest value, comparison, and conclusion."],
+				sampleResponse: "The bar chart compares three medical AI approaches: Single-Hospital AI achieves 78 percent sensitivity, while Federated Learning reaches 90 percent—nearly matching Pooled Data at 91 percent without central privacy exposure."
+			},
+			{
+				taskType: "Re-tell Lecture & Answer Short Question",
+				prompt: "Answer Short Question: What do we call the legal protection that keeps a patient’s medical records private from unauthorized viewing?",
+				prepTimeSec: 3,
+				responseTimeSec: 10,
+				followUpQuestions: ["Concise 1–2 word answer expected."],
+				sampleResponse: "Patient confidentiality (or medical privacy)."
+			}
+		]
+	}, {
+		subjectCategory: "Economy and finance",
+		title: "Microfinance & Digital Mobile Payments in Emerging Markets",
+		difficulty: "Upper Intermediate",
+		targetScoreRange: "65 – 79 GSE",
+		vocabulary: [
+			"financial inclusion",
+			"remittance",
+			"collateral",
+			"microenterprise",
+			"liquidity"
+		],
+		grammarObjectives: [
+			"Complex noun phrases",
+			"Single-sentence condensation",
+			"Cause-and-effect linkers"
+		],
+		readingPassage: "Mobile-money platforms have dramatically expanded financial inclusion across rural regions lacking traditional bank branches. By enabling instant low-fee transfers, verifiable transaction histories, and microloans via basic mobile phones, digital payment ecosystems help small merchants manage inventory liquidity and weather seasonal income shocks.",
+		readingQuestions: [
+			{
+				taskType: "Reading & Writing: Fill in the Blanks",
+				prompt: "Fill in the blank: Verifiable digital transaction histories help small merchants qualify for _______ without traditional bank branches.",
+				options: [
+					"microloans",
+					"skyscrapers",
+					"airplanes",
+					"passports"
+				],
+				correctAnswer: "microloans",
+				explanation: "The passage highlights microloans enabled by verifiable mobile transaction histories."
+			},
+			{
+				taskType: "Multiple Choice, Single Answer",
+				prompt: "What primary barrier have mobile-money platforms helped rural communities overcome?",
+				options: [
+					"Lack of physical bank branches",
+					"Excess rainfall",
+					"Too many shopping malls",
+					"High internet speeds"
+				],
+				correctAnswer: "Lack of physical bank branches",
+				explanation: "Mobile money expands inclusion where traditional bank branches are absent."
+			},
+			{
+				taskType: "Re-order Paragraphs",
+				prompt: "Order logically: (A) Merchants build verifiable digital histories. (B) Rural towns often lack bank branches. (C) Access to microloans improves inventory resilience.",
+				options: [
+					"B → A → C",
+					"C → A → B",
+					"A → B → C",
+					"B → C → A"
+				],
+				correctAnswer: "B → A → C",
+				explanation: "Context (B) → mechanism (A) → economic outcome (C)."
+			},
+			{
+				taskType: "Multiple Choice, Multiple Answers",
+				prompt: "Which benefit of digital mobile payments is mentioned?",
+				options: [
+					"Instant low-fee transfers and better seasonal liquidity management",
+					"Eliminating all retail shops",
+					"Doubling cash printing",
+					"Removing mobile networks"
+				],
+				correctAnswer: "Instant low-fee transfers and better seasonal liquidity management",
+				explanation: "Both low-fee transfers and liquidity management are stated."
+			}
+		],
+		listeningScript: "Economist: Field surveys across East Africa show that households adopting mobile savings accounts were 22 percent more likely to keep children enrolled in school during unexpected agricultural downturns. Dictation: \"Digital payment ecosystems expand financial resilience for rural microenterprises.\"",
+		listeningQuestions: [
+			{
+				taskType: "Highlight Correct Summary",
+				prompt: "Choose the most accurate summary of the economist’s talk.",
+				options: [
+					"Mobile savings adoption helped rural households maintain school enrollment during agricultural downturns.",
+					"Mobile payments reduced school attendance across cities.",
+					"Farmers stopped using phones during harvest.",
+					"Banks closed all online portals."
+				],
+				correctAnswer: "Mobile savings adoption helped rural households maintain school enrollment during agricultural downturns.",
+				explanation: "Accurately captures the 22% school-enrollment resilience finding."
+			},
+			{
+				taskType: "Select Missing Word",
+				prompt: "Complete the spoken statement: \"Households were 22 percent more likely to keep children enrolled during unexpected agricultural _______.\"",
+				options: [
+					"downturns",
+					"concerts",
+					"holidays",
+					"parades"
+				],
+				correctAnswer: "downturns",
+				explanation: "The speaker refers to unexpected agricultural downturns."
+			},
+			{
+				taskType: "Write From Dictation",
+				prompt: "Select the exact dictated sentence.",
+				options: [
+					"Digital payment ecosystems expand financial resilience for rural microenterprises.",
+					"Paper checks reduce resilience for large banks.",
+					"Digital games expand tourism in cities.",
+					"Payment apps remove taxes for factories."
+				],
+				correctAnswer: "Digital payment ecosystems expand financial resilience for rural microenterprises.",
+				explanation: "Exact verbatim match."
+			},
+			{
+				taskType: "Summarize Spoken Text (50–70 words)",
+				prompt: "What percentage improvement did the field survey report?",
+				options: [
+					"22 percent",
+					"2 percent",
+					"80 percent",
+					"50 percent"
+				],
+				correctAnswer: "22 percent",
+				explanation: "The survey reported a 22 percent higher likelihood."
+			}
+		],
+		writingTasks: [{
+			taskType: "Summarize Written Text (5–75 words, single sentence)",
+			prompt: "Summarize the passage on Mobile Payments in ONE single sentence (5–75 words).",
+			wordCountMin: 15,
+			sampleResponse: "Mobile-money platforms advance rural financial inclusion by offering low-fee transfers, verifiable digital histories, and microloans that help small merchants manage liquidity and withstand seasonal shocks."
+		}, {
+			taskType: "Write Essay (200–300 words)",
+			prompt: "As societies move toward cashless digital payments, what are the benefits and risks for older or low-income citizens? Write 200–300 words.",
+			wordCountMin: 200,
+			sampleResponse: "Digital payments lower transaction costs and curb theft, yet inclusive consumer protection, offline fallbacks, and digital-literacy outreach remain crucial so vulnerable citizens are never excluded."
+		}],
+		speakingTasks: [
+			{
+				taskType: "Read Aloud",
+				prompt: "Read aloud smoothly: \"Mobile payment networks empower rural microenterprises by turning everyday digital transactions into verifiable financial histories.\"",
+				prepTimeSec: 35,
+				responseTimeSec: 40,
+				followUpQuestions: ["Maintain even intonation and crisp consonant endings."],
+				sampleResponse: "Mobile payment networks empower rural microenterprises by turning everyday digital transactions into verifiable financial histories."
+			},
+			{
+				taskType: "Repeat Sentence",
+				prompt: "Repeat verbatim: \"Accessible mobile savings help families weather seasonal income fluctuations.\"",
+				prepTimeSec: 3,
+				responseTimeSec: 15,
+				followUpQuestions: ["Speak immediately after the prompt finishes."],
+				sampleResponse: "Accessible mobile savings help families weather seasonal income fluctuations."
+			},
+			{
+				taskType: "Describe Image",
+				prompt: "Describe a trend line showing mobile-money account adoption rising from 18% in 2014 to 68% in 2025.",
+				prepTimeSec: 25,
+				responseTimeSec: 40,
+				followUpQuestions: ["Include start value, end value, and key trend."],
+				sampleResponse: "The line graph depicts steady growth in mobile-money adoption, more than tripling from 18 percent in 2014 to 68 percent by 2025."
+			},
+			{
+				taskType: "Re-tell Lecture & Answer Short Question",
+				prompt: "Answer Short Question: What term describes money sent home by a worker living in another country?",
+				prepTimeSec: 3,
+				responseTimeSec: 10,
+				followUpQuestions: ["Single-word answer."],
+				sampleResponse: "Remittance."
+			}
+		]
+	}],
+	TOEFL_IBT: [{
+		subjectCategory: "Scientific discoveries",
+		title: "Mycorrhizal Fungal Networks & Forest Resource Sharing",
+		difficulty: "Advanced",
+		targetScoreRange: "100 – 115 / 120",
+		vocabulary: [
+			"symbiosis",
+			"mycorrhizal",
+			"photosynthate",
+			"nutrient exchange",
+			"canopy"
+		],
+		grammarObjectives: [
+			"Academic synthesis reporting",
+			"Rhetorical purpose analysis",
+			"Concise discussion posts"
+		],
+		readingPassage: "Beneath temperate forest floors, microscopic fungal filaments known as mycorrhizae form symbiotic partnerships with tree roots. Trees supply fungi with carbon-rich sugars produced via photosynthesis; in return, the expansive fungal web absorbs phosphorus and nitrogen from soil pores too narrow for roots to reach. Isotope-tracing experiments further indicate that shaded saplings occasionally receive carbon transfers from sunlit canopy trees through shared fungal links, though ecologists continue debating whether these transfers reflect active altruism or simple source-sink concentration gradients.",
+		readingQuestions: [
+			{
+				taskType: "Factual Information",
+				prompt: "What do trees provide to mycorrhizal fungi in this symbiotic partnership?",
+				options: [
+					"Carbon-rich sugars produced by photosynthesis",
+					"Phosphorus rocks",
+					"Sunlight directly underground",
+					"Saltwater"
+				],
+				correctAnswer: "Carbon-rich sugars produced by photosynthesis",
+				explanation: "Paragraph 1 states trees supply fungi with carbon-rich sugars."
+			},
+			{
+				taskType: "Vocabulary in Context",
+				prompt: "The word \"symbiotic\" in the passage is closest in meaning to:",
+				options: [
+					"Mutually beneficial",
+					"Strictly competitive",
+					"Randomly occurring",
+					"Temporarily harmful"
+				],
+				correctAnswer: "Mutually beneficial",
+				explanation: "Both trees and fungi gain essential nutrients from the partnership."
+			},
+			{
+				taskType: "Inference & Rhetorical Purpose",
+				prompt: "Why does the author mention \"source-sink concentration gradients\" at the end of the passage?",
+				options: [
+					"To present an alternative biophysical explanation to active tree altruism",
+					"To prove fungi do not exist",
+					"To argue forests need chemical fertilizers",
+					"To criticize isotope tracing"
+				],
+				correctAnswer: "To present an alternative biophysical explanation to active tree altruism",
+				explanation: "The author highlights ongoing scientific debate over the mechanism."
+			},
+			{
+				taskType: "Prose Summary",
+				prompt: "Which statement best summarizes the main idea of the passage?",
+				options: [
+					"Mycorrhizal fungi exchange soil minerals for tree sugars and link neighboring trees, though the mechanism of carbon sharing remains under active study.",
+					"Fungi destroy temperate forests by stealing water from roots.",
+					"Saplings grow faster when all soil fungi are removed.",
+					"Isotope tracing proved trees speak verbally underground."
+				],
+				correctAnswer: "Mycorrhizal fungi exchange soil minerals for tree sugars and link neighboring trees, though the mechanism of carbon sharing remains under active study.",
+				explanation: "Accurately captures both the symbiosis and the scientific caution."
+			}
+		],
+		listeningScript: "Biology Professor: Now, let’s connect yesterday’s reading on mycorrhizal fungi with forestry management. When commercial logging clear-cuts an entire hillside and disturbs topsoil, fungal diversity plunges, making newly planted seedlings far slower to establish. Leaving \"legacy mother trees\" standing preserves underground fungal inoculants and improves sapling survival rates noticeably.",
+		listeningQuestions: [
+			{
+				taskType: "Academic Lecture: Gist & Main Idea",
+				prompt: "What is the professor’s main point in this lecture excerpt?",
+				options: [
+					"Retaining legacy trees during logging preserves fungal networks that help new seedlings survive",
+					"Clear-cutting improves fungal diversity",
+					"Seedlings do not need topsoil",
+					"Commercial forestry no longer plants trees"
+				],
+				correctAnswer: "Retaining legacy trees during logging preserves fungal networks that help new seedlings survive",
+				explanation: "The professor connects legacy trees to preserved fungal inoculants and seedling survival."
+			},
+			{
+				taskType: "Academic Lecture: Detail & Example",
+				prompt: "What happens to fungal diversity when an entire hillside is clear-cut?",
+				options: [
+					"It plunges sharply",
+					"It doubles overnight",
+					"It remains completely unchanged",
+					"It turns into moss"
+				],
+				correctAnswer: "It plunges sharply",
+				explanation: "The lecture states fungal diversity plunges when topsoil is disturbed."
+			},
+			{
+				taskType: "Campus Conversation: Speaker Purpose",
+				prompt: "Why does the professor reference yesterday’s reading?",
+				options: [
+					"To apply biological theory directly to sustainable forestry management",
+					"To cancel the next exam",
+					"To announce a lab closure",
+					"To correct a typo in the textbook"
+				],
+				correctAnswer: "To apply biological theory directly to sustainable forestry management",
+				explanation: "The professor bridges reading theory to real-world forestry."
+			},
+			{
+				taskType: "Speaker Attitude & Inference",
+				prompt: "What forestry practice does the professor appear to favor?",
+				options: [
+					"Selective harvesting that retains legacy trees",
+					"Complete hillside clear-cutting",
+					"Removing all topsoil before replanting",
+					"Replacing native forests with pavement"
+				],
+				correctAnswer: "Selective harvesting that retains legacy trees",
+				explanation: "The professor emphasizes the survival benefit of keeping legacy trees."
+			}
+		],
+		writingTasks: [{
+			taskType: "Task 1: Integrated Reading + Lecture Writing (150–225 words)",
+			prompt: "Summarize how the professor’s forestry lecture extends and applies the biological concepts described in the reading passage on mycorrhizal fungal networks.",
+			wordCountMin: 150,
+			sampleResponse: "While the reading explains how mycorrhizal fungi exchange soil nutrients for tree sugars, the lecture applies this symbiosis to forestry, demonstrating that retaining legacy trees preserves underground fungal networks and boosts seedling survival after harvesting."
+		}, {
+			taskType: "Task 2: Writing for an Academic Discussion (100+ words, 10 min)",
+			prompt: "Professor’s Discussion Board: \"Should universities require all undergraduate students—regardless of major—to complete at least one environmental science course?\" Student A agrees for civic literacy; Student B prefers open electives. Contribute your own reasoned post (100+ words).",
+			wordCountMin: 100,
+			sampleResponse: "I agree with requiring a foundational environmental science course because climate, energy, and ecosystem decisions intersect with every career—from finance and law to engineering. Keeping the course interdisciplinary and project-based ensures humanities and business majors find it directly relevant without restricting specialization."
+		}],
+		speakingTasks: [
+			{
+				taskType: "Task 1: Independent Speaking (15s prep / 45s speak)",
+				prompt: "Do you prefer courses evaluated primarily through research projects or through timed written examinations? Explain with specific reasons.",
+				prepTimeSec: 15,
+				responseTimeSec: 45,
+				followUpQuestions: ["State your stance in the first 5 seconds, then give 2 concrete reasons."],
+				sampleResponse: "I strongly prefer research projects because they mirror real-world problem solving and let me explore a topic deeply rather than memorizing facts for a single afternoon."
+			},
+			{
+				taskType: "Task 2: Campus Situation Integrated Speaking",
+				prompt: "The university library plans to extend 24-hour quiet study floors during finals week. Summarize the student’s reaction and two supporting reasons.",
+				prepTimeSec: 30,
+				responseTimeSec: 60,
+				followUpQuestions: ["Summarize objectively without inserting personal opinion."],
+				sampleResponse: "The student supports extended quiet hours because dormitory lounges get noisy at night and evening-shift student workers need late-night access to academic databases."
+			},
+			{
+				taskType: "Task 3: Academic Lecture Integrated Summary",
+				prompt: "Using the professor’s example of legacy trees, explain how preserving underground mycorrhizal networks supports forest regeneration.",
+				prepTimeSec: 20,
+				responseTimeSec: 60,
+				followUpQuestions: ["Include both the mechanism and the forestry outcome."],
+				sampleResponse: "The professor illustrates that keeping mature legacy trees intact maintains soil fungal networks, which immediately colonize newly planted saplings and accelerate their nutrient uptake and survival."
+			}
+		]
+	}, {
+		subjectCategory: "History and heritage",
+		title: "Ancient Roman Hydraulic Concrete & Marine Durability",
+		difficulty: "Advanced",
+		targetScoreRange: "95 – 112 / 120",
+		vocabulary: [
+			"pozzolanic",
+			"volcanic ash",
+			"mineral crystallization",
+			"hydraulic",
+			"resilience"
+		],
+		grammarObjectives: [
+			"Academic cause-effect",
+			"Hedging claims",
+			"Clear paragraph cohesion"
+		],
+		readingPassage: "Modern Portland-cement seawalls often corrode within decades as saltwater rusts internal steel rebar, yet two-thousand-year-old Roman harbor breakwaters still withstand Mediterranean waves. Mineralogical analysis shows Roman engineers mixed volcanic ash (pozzolana) with quicklime and seawater; over centuries, infiltrating seawater reacts with the ash to grow interlocking aluminum-tobermorite crystals that actually seal micro-cracks and harden the concrete.",
+		readingQuestions: [
+			{
+				taskType: "Factual Information",
+				prompt: "What volcanic ingredient gave Roman marine concrete its remarkable durability?",
+				options: [
+					"Volcanic ash (pozzolana) mixed with quicklime",
+					"Steel rebar",
+					"Plastic fibers",
+					"Crushed wood"
+				],
+				correctAnswer: "Volcanic ash (pozzolana) mixed with quicklime",
+				explanation: "Roman engineers combined pozzolana volcanic ash with quicklime and seawater."
+			},
+			{
+				taskType: "Vocabulary in Context",
+				prompt: "The word \"interlocking\" in the passage most closely means:",
+				options: [
+					"Tightly linked together",
+					"Easily dissolved",
+					"Widely separated",
+					"Painted brightly"
+				],
+				correctAnswer: "Tightly linked together",
+				explanation: "Interlocking crystals knit together to reinforce and seal cracks."
+			},
+			{
+				taskType: "Inference & Rhetorical Purpose",
+				prompt: "Why do modern Portland-cement marine structures often degrade faster than Roman harbors?",
+				options: [
+					"Saltwater penetrates and corrodes internal steel reinforcement",
+					"Modern waves are taller",
+					"Portland cement cannot dry",
+					"Roman harbors had no saltwater"
+				],
+				correctAnswer: "Saltwater penetrates and corrodes internal steel reinforcement",
+				explanation: "Saltwater rusts internal steel rebar, causing cracking."
+			},
+			{
+				taskType: "Prose Summary",
+				prompt: "Which statement best summarizes the discovery?",
+				options: [
+					"Seawater reacts chemically with Roman volcanic-ash concrete to grow self-healing mineral crystals that strengthen harbors over centuries.",
+					"Roman builders used stainless steel underwater.",
+					"Ancient concrete dissolves faster in the Mediterranean.",
+					"Modern cement lasts two thousand years without repair."
+				],
+				correctAnswer: "Seawater reacts chemically with Roman volcanic-ash concrete to grow self-healing mineral crystals that strengthen harbors over centuries.",
+				explanation: "Captures the self-healing crystal growth mechanism."
+			}
+		],
+		listeningScript: "Materials Professor: Notice why modern coastal engineers are studying Roman concrete recipes so intensely today: producing conventional Portland cement accounts for roughly 8 percent of global CO2 emissions because limestone must be heated to 1,450 degrees Celsius, whereas volcanic-ash blends cure at much lower kiln temperatures.",
+		listeningQuestions: [
+			{
+				taskType: "Academic Lecture: Gist & Main Idea",
+				prompt: "What environmental motivation drives modern research into Roman concrete?",
+				options: [
+					"Cutting the ~8% of global CO2 emissions from high-heat Portland cement production",
+					"Mining more ocean sand",
+					"Replacing all bridges with wood",
+					"Increasing kiln temperatures"
+				],
+				correctAnswer: "Cutting the ~8% of global CO2 emissions from high-heat Portland cement production",
+				explanation: "Lower kiln temperatures sharply reduce cement carbon emissions."
+			},
+			{
+				taskType: "Academic Lecture: Detail & Example",
+				prompt: "What kiln temperature is required for conventional Portland cement?",
+				options: [
+					"1,450 degrees Celsius",
+					"100 degrees Celsius",
+					"350 degrees Celsius",
+					"50 degrees Celsius"
+				],
+				correctAnswer: "1,450 degrees Celsius",
+				explanation: "The professor states limestone is heated to 1,450°C."
+			},
+			{
+				taskType: "Campus Conversation: Speaker Purpose",
+				prompt: "How does the lecture complement the reading passage?",
+				options: [
+					"By adding climate and carbon-emission benefits to the durability findings",
+					"By disproving Roman harbors exist",
+					"By arguing steel is cheaper",
+					"By discussing ancient coinage"
+				],
+				correctAnswer: "By adding climate and carbon-emission benefits to the durability findings",
+				explanation: "The reading covers marine durability; the lecture adds emissions savings."
+			},
+			{
+				taskType: "Speaker Attitude & Inference",
+				prompt: "What tone does the professor convey toward reviving ancient material science?",
+				options: [
+					"Enthusiastic about practical low-carbon engineering applications",
+					"Skeptical that chemistry works",
+					"Uninterested in sustainability",
+					"Dismissive of ancient builders"
+				],
+				correctAnswer: "Enthusiastic about practical low-carbon engineering applications",
+				explanation: "The professor emphasizes active, practical modern engineering interest."
+			}
+		],
+		writingTasks: [{
+			taskType: "Task 1: Integrated Reading + Lecture Writing (150–225 words)",
+			prompt: "Explain how the chemistry of Roman marine concrete described in the reading and the carbon-reduction advantages discussed in the lecture could inspire modern coastal engineering.",
+			wordCountMin: 150,
+			sampleResponse: "The reading shows Roman pozzolanic concrete self-heals through seawater-driven crystal growth, while the lecture emphasizes that volcanic-ash alternatives also curb the 8 percent of global CO2 emissions generated by high-temperature Portland cement kilns."
+		}, {
+			taskType: "Task 2: Writing for an Academic Discussion (100+ words, 10 min)",
+			prompt: "Professor’s Discussion Board: \"Should public infrastructure budgets favor slightly more expensive materials that last 100+ years over cheaper materials requiring replacement every 30 years?\" Write your response (100+ words).",
+			wordCountMin: 100,
+			sampleResponse: "Investing in century-scale materials is fiscally and environmentally wiser over the full asset lifecycle. Repeated demolition and reconstruction multiply carbon emissions, disrupt commuters, and ultimately cost taxpayers far more than durable upfront engineering."
+		}],
+		speakingTasks: [
+			{
+				taskType: "Task 1: Independent Speaking (15s prep / 45s speak)",
+				prompt: "Do you think studying ancient history helps solve modern technical challenges, or should students focus solely on recent innovations?",
+				prepTimeSec: 15,
+				responseTimeSec: 45,
+				followUpQuestions: ["Support your view with an example."],
+				sampleResponse: "Studying historical engineering offers surprisingly practical insights—from passive desert cooling towers to self-healing Roman marine concrete—that complement cutting-edge modern science."
+			},
+			{
+				taskType: "Task 2: Campus Situation Integrated Speaking",
+				prompt: "Summarize the proposal to preserve a historic stone campus auditorium rather than demolishing it for a new lecture hall.",
+				prepTimeSec: 30,
+				responseTimeSec: 60,
+				followUpQuestions: ["Mention both heritage and sustainability arguments."],
+				sampleResponse: "The speaker advocates restoring the historic auditorium because adaptive reuse avoids demolition emissions while preserving an irreplaceable architectural landmark for students."
+			},
+			{
+				taskType: "Task 3: Academic Lecture Integrated Summary",
+				prompt: "Explain why Roman concrete interests both marine engineers and climate scientists.",
+				prepTimeSec: 20,
+				responseTimeSec: 60,
+				followUpQuestions: ["Cover durability and kiln emissions."],
+				sampleResponse: "Marine engineers value its self-healing mineral crystals in saltwater, while climate scientists highlight its lower kiln temperatures compared with high-emission Portland cement."
+			}
+		]
+	}],
+	CAMBRIDGE_ENGLISH: [{
+		subjectCategory: "Arts and entertainment",
+		title: "Civic Orchestras & Accessible Youth Conservatories",
+		difficulty: "Advanced",
+		targetScoreRange: "C1 Advanced (180 – 205)",
+		vocabulary: [
+			"repertoire",
+			"patronage",
+			"outreach",
+			"acoustics",
+			"transformative"
+		],
+		grammarObjectives: [
+			"C1 Inversion & Cleft sentences",
+			"Collocational precision",
+			"Formal report register"
+		],
+		readingPassage: "Long regarded as the preserve of seasoned subscribers, symphony orchestras across Europe are reinventing their civic role through free neighborhood ensembles and instrument-lending libraries. Far from diluting artistic standards, music directors report that performing relaxed afternoon matinees alongside rigorous evening recitals cultivates discerning young audiences whose enthusiasm revitalizes the entire concert hall.",
+		readingQuestions: [
+			{
+				taskType: "Use of English: Multiple-Choice Cloze",
+				prompt: "Choose the best collocation: \"Far from _______ artistic standards, outreach concerts cultivate new audiences.\"",
+				options: [
+					"diluting",
+					"melting",
+					"folding",
+					"painting"
+				],
+				correctAnswer: "diluting",
+				explanation: "\"Diluting standards\" is the idiomatic C1 collocation."
+			},
+			{
+				taskType: "Use of English: Word Formation",
+				prompt: "Form the correct adjective from DISCERN: \"Outreach builds _______ (DISCERN) young audiences.\"",
+				options: [
+					"discerning",
+					"discernment",
+					"discernedly",
+					"undiscern"
+				],
+				correctAnswer: "discerning",
+				explanation: "\"Discerning\" describes audiences with thoughtful artistic judgment."
+			},
+			{
+				taskType: "Key Word Transformation",
+				prompt: "Complete using NOT ONLY: \"Youth concerts attract families and also energize musicians.\" → \"_______ attract families, but they also energize musicians.\"",
+				options: [
+					"Not only do youth concerts",
+					"Not only youth concerts do",
+					"Youth concerts not only",
+					"Do not only youth concerts"
+				],
+				correctAnswer: "Not only do youth concerts",
+				explanation: "Negative adverbial \"Not only\" at sentence start requires subject-auxiliary inversion."
+			},
+			{
+				taskType: "Cross-Text Multiple Matching",
+				prompt: "What misconception about orchestral outreach does the passage refute?",
+				options: [
+					"That accessible matinees lower artistic quality",
+					"That instruments need tuning",
+					"That concert halls have seats",
+					"That rehearsals take time"
+				],
+				correctAnswer: "That accessible matinees lower artistic quality",
+				explanation: "The text states outreach is \"far from diluting artistic standards.\""
+			}
+		],
+		listeningScript: "Interviewer: Clara, when your orchestra launched its free instrument library, were board members skeptical? Clara: Initially, yes—they worried about maintenance costs. Yet within two years, community sponsorships doubled because local businesses saw children flourishing on stage.",
+		listeningQuestions: [
+			{
+				taskType: "Part 3: Extended Interview Multiple Choice",
+				prompt: "What initial concern did board members express about the instrument library?",
+				options: [
+					"Ongoing maintenance costs",
+					"Lack of sheet music",
+					"Shortage of stage lights",
+					"Hall acoustics"
+				],
+				correctAnswer: "Ongoing maintenance costs",
+				explanation: "Clara mentions board members worried about maintenance costs."
+			},
+			{
+				taskType: "Part 2: Sentence Completion",
+				prompt: "Within two years of launching the library, community sponsorships _______.",
+				options: [
+					"doubled",
+					"halved",
+					"vanished",
+					"paused"
+				],
+				correctAnswer: "doubled",
+				explanation: "Community sponsorships doubled within two years."
+			},
+			{
+				taskType: "Part 1: Short Extract Attitude & Agreement",
+				prompt: "How does Clara feel about the outcome of the program?",
+				options: [
+					"Deeply vindicated and encouraged by community backing",
+					"Regretful about launching it",
+					"Indifferent to young musicians",
+					"Concerned about ticket sales"
+				],
+				correctAnswer: "Deeply vindicated and encouraged by community backing",
+				explanation: "Her tone highlights how sponsorships doubled after seeing children flourish."
+			},
+			{
+				taskType: "Part 4: Multiple Matching",
+				prompt: "What persuaded local businesses to increase sponsorship?",
+				options: [
+					"Seeing neighborhood children flourish on stage",
+					"Tax penalties",
+					"Billboard size",
+					"Free parking"
+				],
+				correctAnswer: "Seeing neighborhood children flourish on stage",
+				explanation: "Visible youth impact inspired local business sponsors."
+			}
+		],
+		writingTasks: [{
+			taskType: "Part 1: Compulsory Discursive Essay (220–260 words)",
+			prompt: "Your class debated how municipal councils should allocate arts funding (Youth Conservatories, Public Museums, or Street Festivals). Write an essay discussing TWO of these areas and justifying which merits highest priority (220–260 words).",
+			wordCountMin: 220,
+			sampleResponse: "Allocating limited civic arts budgets requires balancing broad public access with long-term talent development. While public museums safeguard collective memory, investing first in youth music conservatories empowers active creative participation across generations."
+		}, {
+			taskType: "Part 2: Formal Report / Proposal / Review",
+			prompt: "Write a formal Proposal to your city’s Cultural Committee recommending a weekend community music initiative. Include clear headings: Background, Proposed Activities, and Expected Community Benefits.",
+			wordCountMin: 220,
+			sampleResponse: "Proposal: Community Weekend Music Series — Background: Expanding accessible music programming will connect local ensembles with families across all districts..."
+		}],
+		speakingTasks: [
+			{
+				taskType: "Part 1: Personal & Academic Interview",
+				prompt: "What role does live music or cultural events play in your town’s social life?",
+				prepTimeSec: 5,
+				responseTimeSec: 30,
+				followUpQuestions: ["Have you ever learned to play a musical instrument?"],
+				sampleResponse: "Seasonal outdoor concerts bring neighbors of every generation together and give local artists a welcoming platform."
+			},
+			{
+				taskType: "Part 2: Long-Turn Visual Comparison",
+				prompt: "Compare two settings: a formal evening symphony hall and an open-air park concert. Explain why people might choose each experience.",
+				prepTimeSec: 15,
+				responseTimeSec: 60,
+				followUpQuestions: ["Which atmosphere do you personally prefer?"],
+				sampleResponse: "Whereas a formal hall offers pristine acoustics and focused immersion, a park concert provides relaxed warmth where families can enjoy music informally."
+			},
+			{
+				taskType: "Part 3 & 4: Collaborative Decision & Discussion",
+				prompt: "How effective are instrument-lending libraries, school music classes, and free youth tickets at sustaining interest in the arts? Decide which has the most lasting impact.",
+				prepTimeSec: 15,
+				responseTimeSec: 90,
+				followUpQuestions: ["Should music remain mandatory in secondary schools?"],
+				sampleResponse: "Combining school classes with free instrument lending removes the financial barrier that most frequently stops curious students from continuing."
+			}
+		]
+	}],
+	OET_HEALTHCARE: [{
+		subjectCategory: "Health and lifestyle",
+		title: "Type 2 Diabetes Self-Management & Podiatry Referral",
+		difficulty: "Advanced",
+		targetScoreRange: "Grade B (350+)",
+		vocabulary: [
+			"glycemic control",
+			"peripheral neuropathy",
+			"HbA1c",
+			"metformin",
+			"podiatry"
+		],
+		grammarObjectives: [
+			"Objective clinical referral register",
+			"Concise case-note synthesis",
+			"Empathetic patient counseling"
+		],
+		readingPassage: "Clinical Guideline Extract (Part B — Outpatient Care): Patients diagnosed with Type 2 diabetes whose HbA1c exceeds 7.5% despite lifestyle modification should undergo a structured medication adherence review before dose escalation. Annual monofilament foot screening is mandatory to detect early peripheral neuropathy, and any non-healing plantar ulcer requires urgent same-week podiatry referral.",
+		readingQuestions: [
+			{
+				taskType: "Part B: Workplace Healthcare Policy",
+				prompt: "What must clinicians complete BEFORE escalating medication when HbA1c exceeds 7.5%?",
+				options: [
+					"A structured medication adherence review",
+					"Immediate surgery",
+					"Discharging the patient permanently",
+					"Stopping all blood glucose checks"
+				],
+				correctAnswer: "A structured medication adherence review",
+				explanation: "The protocol mandates an adherence review prior to dose escalation."
+			},
+			{
+				taskType: "Part A: Expeditious Clinical Reference",
+				prompt: "How frequently is monofilament foot screening required?",
+				options: [
+					"Annually",
+					"Every five years",
+					"Only once at diagnosis",
+					"Monthly for every patient"
+				],
+				correctAnswer: "Annually",
+				explanation: "Annual monofilament foot screening is mandatory."
+			},
+			{
+				taskType: "Part A: Expeditious Clinical Reference",
+				prompt: "What is the required referral timeframe for a non-healing plantar ulcer?",
+				options: [
+					"Urgent same-week podiatry referral",
+					"Routine six-month follow-up",
+					"Self-care at home only",
+					"Annual dental check"
+				],
+				correctAnswer: "Urgent same-week podiatry referral",
+				explanation: "Non-healing plantar ulcers require urgent same-week podiatry referral."
+			},
+			{
+				taskType: "Medical Terminology in Context",
+				prompt: "What condition is annual monofilament foot screening designed to detect early?",
+				options: [
+					"Peripheral neuropathy",
+					"Seasonal allergies",
+					"Color blindness",
+					"Hearing loss"
+				],
+				correctAnswer: "Peripheral neuropathy",
+				explanation: "Monofilament testing detects early loss of protective foot sensation (peripheral neuropathy)."
+			}
+		],
+		listeningScript: "Clinician: Good morning, Mr. Patel. Thank you for bringing your blood glucose logbook. I noticed you mentioned tingling in your toes at night and occasionally skipping your evening metformin because of mild stomach upset. Let’s switch to the extended-release formulation taken with dinner and arrange a podiatry check this week.",
+		listeningQuestions: [
+			{
+				taskType: "Part A: Patient Consultation Note Completion",
+				prompt: "Why was Mr. Patel occasionally skipping his evening metformin dose?",
+				options: [
+					"Mild stomach upset",
+					"He lost his prescription",
+					"He felt cured",
+					"The pharmacy was closed"
+				],
+				correctAnswer: "Mild stomach upset",
+				explanation: "The clinician notes mild gastrointestinal upset caused missed evening doses."
+			},
+			{
+				taskType: "Part A: Patient Consultation Note Completion",
+				prompt: "What symptom in his feet did Mr. Patel report?",
+				options: [
+					"Tingling in his toes at night",
+					"Ankle fracture",
+					"Severe rash",
+					"Knee swelling"
+				],
+				correctAnswer: "Tingling in his toes at night",
+				explanation: "Nocturnal toe tingling indicates possible peripheral neuropathy."
+			},
+			{
+				taskType: "Part B: Workplace Healthcare Extracts",
+				prompt: "What medication adjustment did the clinician propose?",
+				options: [
+					"Switching to extended-release metformin taken with dinner",
+					"Stopping all diabetes treatment",
+					"Tripling the morning dose immediately",
+					"Prescribing antibiotics"
+				],
+				correctAnswer: "Switching to extended-release metformin taken with dinner",
+				explanation: "Extended-release metformin with food improves gastrointestinal tolerance."
+			},
+			{
+				taskType: "Patient Safety Handover Detail",
+				prompt: "Which specialist appointment is being arranged this week?",
+				options: [
+					"Podiatry review",
+					"Ophthalmology surgery",
+					"Orthopedic casting",
+					"Audiology"
+				],
+				correctAnswer: "Podiatry review",
+				explanation: "A podiatry check is arranged this week."
+			}
+		],
+		writingTasks: [{
+			taskType: "Clinical Referral / Discharge / Transfer Letter (180–200 words)",
+			prompt: "Case Notes: Mr. Rajesh Patel, 58, Type 2 DM (8 yrs), HbA1c 8.1%, nocturnal toe tingling, 1 cm non-healing right plantar callus/ulcer, switched to metformin XR 1000mg with dinner. Write a concise referral letter (180–200 words) to the Community Podiatrist requesting urgent assessment.",
+			wordCountMin: 180,
+			sampleResponse: "Dear Community Podiatrist, Re: Mr. Rajesh Patel (DOB: 14/05/1968). I am writing to request an urgent podiatry assessment for Mr. Patel, a 58-year-old patient with an eight-year history of Type 2 diabetes who presents with nocturnal toe paresthesia and a non-healing right plantar ulcer..."
+		}],
+		speakingTasks: [{
+			taskType: "Clinical Role-Play 1: Patient Reassurance & History Taking",
+			prompt: "Role-Play: A 58-year-old patient with Type 2 diabetes is anxious after noticing numbness in his toes. Reassure him empathetically, explain why foot checks protect his health, and check his understanding of daily foot inspection.",
+			prepTimeSec: 180,
+			responseTimeSec: 300,
+			followUpQuestions: ["Avoid jargon, validate the patient’s feelings, and summarize next steps clearly."],
+			sampleResponse: "I can understand why noticing tingling in your toes feels worrying, Mr. Patel. You did exactly the right thing by mentioning it early—catching nerve sensitivity changes promptly lets us protect your feet with simple daily checks and a podiatry visit."
+		}, {
+			taskType: "Clinical Role-Play 2: Discharge Plan & Medication Counseling",
+			prompt: "Explain the switch to extended-release metformin taken with dinner and confirm the patient knows when to seek urgent medical care for any foot redness or swelling.",
+			prepTimeSec: 60,
+			responseTimeSec: 180,
+			followUpQuestions: ["Use teach-back to verify the patient’s understanding."],
+			sampleResponse: "Taking the extended-release tablet right with your evening meal should be much gentler on your stomach. Could you tell me in your own words what signs on your feet would prompt you to call the clinic right away?"
+		}]
+	}]
+};
+function buildInitialSeedTopics() {
+	const out = [];
+	for (const exam of SEED_STANDARDIZED_EXAMS) (EXAM_SPECIFIC_BLUEPRINTS[exam.examCode] || EXAM_SPECIFIC_BLUEPRINTS.IELTS_ACADEMIC).forEach((bp, idx) => {
+		out.push({
+			id: `septop_${exam.examCode.toLowerCase()}_${idx + 1}`,
+			title: bp.title,
+			description: `Original ${exam.name} (${exam.variant}) topic covering ${bp.subjectCategory}.`,
+			examCode: exam.examCode,
+			variant: exam.variant,
+			module: "All",
+			taskType: exam.modules[1]?.taskTypes[0] || "Standard Task",
+			subjectCategory: bp.subjectCategory,
+			difficulty: bp.difficulty,
+			targetScoreRange: bp.targetScoreRange,
+			relatedVocabulary: bp.vocabulary,
+			grammarObjectives: bp.grammarObjectives,
+			status: "approved",
+			formatVersion: exam.formatVersion,
+			generatedAt: NOW$1
+		});
+	});
+	return out;
+}
+// src/types/standardizedExams.ts
+var OFFICIAL_NON_AFFILIATION_DISCLAIMER = "EduBridge practice material is independently generated for examination preparation. It is not an official examination paper and is not affiliated with the examination provider.";
+// server/standardizedExamsService.ts
+var ALL_FOUR_MODULES = [
+	"Speaking",
+	"Reading",
+	"Writing",
+	"Listening"
+];
+var sepReady = false;
+var generationLocks = /* @__PURE__ */ new Set();
+var memExams$1 = new Map(SEED_STANDARDIZED_EXAMS.map((e) => [e.examCode, JSON.parse(JSON.stringify(e))]));
+var memTopics$1 = new Map(buildInitialSeedTopics().map((t) => [t.id, JSON.parse(JSON.stringify(t))]));
+var memTestSets = /* @__PURE__ */ new Map();
+var memRuns = /* @__PURE__ */ new Map();
+var memGoals = /* @__PURE__ */ new Map();
+var memAttempts$1 = [];
+function useDb() {
+	return process.env.SEP_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function safeJson$7(val, fallback) {
+	if (val === null || val === void 0) return fallback;
+	if (typeof val === "object") return val;
+	try {
+		return JSON.parse(String(val));
+	} catch {
+		return fallback;
+	}
+}
+function normalizeContentText(text) {
+	return String(text || "").toLowerCase().replace(/<[^>]+>/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+function computeContentFingerprint(parts) {
+	const normalized = parts.map(normalizeContentText).join("||");
+	return crypto.createHash("sha256").update(normalized).digest("hex").slice(0, 32);
+}
+function validateCompleteTestSet(testSet, exam, existingFingerprints = /* @__PURE__ */ new Set()) {
+	const errors = [];
+	if (testSet.examCode !== exam.examCode) errors.push(`Exam code mismatch: expected ${exam.examCode}, got ${testSet.examCode}`);
+	if (testSet.formatVersion !== exam.formatVersion) errors.push(`Format version mismatch: expected ${exam.formatVersion}, got ${testSet.formatVersion}`);
+	if (testSet.assessmentKind === "full_mock" && (exam.verificationStatus === "outdated" || exam.verificationStatus === "pending_approval" || !exam.adminApproved)) errors.push(`Format ${exam.formatVersion} is ${exam.verificationStatus} / unapproved — blocked for full mock tests.`);
+	if (testSet.assessmentKind === "complete_set" || testSet.assessmentKind === "full_mock") {
+		for (const mod of ALL_FOUR_MODULES) if (!testSet.modulesIncluded.includes(mod)) errors.push(`Missing required module in complete test set: ${mod}`);
+		if (!testSet.speakingItems || testSet.speakingItems.length === 0) errors.push("Speaking module has 0 items");
+		if (!testSet.readingItems || testSet.readingItems.length === 0) errors.push("Reading module has 0 items");
+		if (!testSet.writingItems || testSet.writingItems.length === 0) errors.push("Writing module has 0 items");
+		if (!testSet.listeningItems || testSet.listeningItems.length === 0) errors.push("Listening module has 0 items");
+	}
+	for (const r of testSet.readingItems || []) {
+		if (!r.passage || r.passage.trim().length < 40) errors.push(`Reading item ${r.id} missing valid passage`);
+		if (!r.correctAnswer || !r.correctAnswer.trim()) errors.push(`Reading item ${r.id} missing answer key`);
+		if (r.options && r.options.length > 0 && !r.options.includes(r.correctAnswer || "")) errors.push(`Reading item ${r.id} answer key not in options`);
+	}
+	for (const l of testSet.listeningItems || []) {
+		if (!l.audioScript || l.audioScript.trim().length < 25) errors.push(`Listening item ${l.id} missing audio script`);
+		if (l.audioAvailable === false) errors.push(`Listening item ${l.id} audio unavailable — cannot publish complete listening`);
+		if (!l.correctAnswer || !l.correctAnswer.trim()) errors.push(`Listening item ${l.id} missing answer key`);
+	}
+	for (const w of testSet.writingItems || []) {
+		if (!w.prompt || w.prompt.trim().length < 20) errors.push(`Writing item ${w.id} prompt too short`);
+		if (!w.rubricCriteria || w.rubricCriteria.length === 0) errors.push(`Writing item ${w.id} missing evaluation rubric`);
+	}
+	for (const s of testSet.speakingItems || []) {
+		if (!s.prompt || s.prompt.trim().length < 15) errors.push(`Speaking item ${s.id} prompt too short`);
+		if (!s.rubricCriteria || s.rubricCriteria.length === 0) errors.push(`Speaking item ${s.id} missing evaluation rubric`);
+	}
+	const allItems = [
+		...testSet.speakingItems || [],
+		...testSet.readingItems || [],
+		...testSet.writingItems || [],
+		...testSet.listeningItems || []
+	];
+	const seenItemFps = /* @__PURE__ */ new Set();
+	for (const it of allItems) {
+		if (seenItemFps.has(it.contentFingerprint)) errors.push(`Duplicate question detected inside test set: ${it.prompt.slice(0, 60)}`);
+		seenItemFps.add(it.contentFingerprint);
+	}
+	if (existingFingerprints.has(testSet.contentFingerprint)) errors.push(`Duplicate test set content fingerprint detected (${testSet.contentFingerprint})`);
+	if (exam.examCode === "IELTS_GENERAL") {
+		if ((testSet.writingItems || []).some((w) => /academic task 1:\s*chart/i.test(w.taskType))) errors.push("IELTS General Training must use Task 1 Letter Writing, not Academic chart analysis");
+	}
+	return {
+		valid: errors.length === 0,
+		errors
+	};
+}
+var DAILY_CONTEXT_ANGLES = [
+	{
+		focus: "Policy & Institutional Perspective",
+		region: "European metropolitan case study",
+		angleTag: "Policy Focus"
+	},
+	{
+		focus: "Empirical Data & Field Evidence",
+		region: "Asia-Pacific longitudinal study",
+		angleTag: "Research Evidence"
+	},
+	{
+		focus: "Community & Everyday Practical Impact",
+		region: "North American civic initiative",
+		angleTag: "Applied Practice"
+	},
+	{
+		focus: "Economic Sustainability & Trade-Offs",
+		region: "global comparative analysis",
+		angleTag: "Economic Analysis"
+	},
+	{
+		focus: "Future Innovation & Ethical Governance",
+		region: "international collaborative framework",
+		angleTag: "Future Outlook"
+	},
+	{
+		focus: "Historical Evolution & Lessons Learned",
+		region: "cross-regional archival review",
+		angleTag: "Comparative Review"
+	}
+];
+function buildExamSpecificTestSet(exam, generationDate, setNumber, assessmentKind = "complete_set", targetModule) {
+	const blueprints = EXAM_SPECIFIC_BLUEPRINTS[exam.examCode] || EXAM_SPECIFIC_BLUEPRINTS.IELTS_ACADEMIC;
+	const dateHash = generationDate.split("-").reduce((acc, part) => acc + Number(part || 0), 0);
+	const bpIdx = (setNumber - 1 + dateHash) % blueprints.length;
+	const bp = blueprints[bpIdx];
+	const angle = DAILY_CONTEXT_ANGLES[(setNumber - 1 + Math.floor(dateHash / 3)) % DAILY_CONTEXT_ANGLES.length];
+	const categoryName = STANDARDIZED_TOPIC_CATEGORIES[(dateHash + setNumber * 3 + exam.examCode.length) % STANDARDIZED_TOPIC_CATEGORIES.length] || bp.subjectCategory;
+	const uniqueTag = `${generationDate} · Set ${setNumber} (${angle.angleTag})`;
+	const setId = `sep_${exam.examCode.toLowerCase()}_${assessmentKind}_${generationDate.replace(/-/g, "")}_s${setNumber}_${crypto.randomBytes(3).toString("hex")}`;
+	const speakingMod = exam.modules.find((m) => m.module === "Speaking") || exam.modules[0];
+	const readingMod = exam.modules.find((m) => m.module === "Reading") || exam.modules[1];
+	const writingMod = exam.modules.find((m) => m.module === "Writing") || exam.modules[2];
+	const listeningMod = exam.modules.find((m) => m.module === "Listening") || exam.modules[3];
+	const includeAll = assessmentKind === "complete_set" || assessmentKind === "full_mock";
+	const speakingItems = includeAll || targetModule === "Speaking" ? bp.speakingTasks.map((st, idx) => {
+		const prompt = `[${exam.name} · ${angle.angleTag}] ${st.prompt}`;
+		return {
+			id: `${setId}_sp_${idx + 1}`,
+			module: "Speaking",
+			taskType: st.taskType,
+			prompt,
+			instruction: speakingMod?.instructions || `Complete this ${exam.name} Speaking task clearly.`,
+			prepTimeSec: st.prepTimeSec,
+			responseTimeSec: st.responseTimeSec,
+			followUpQuestions: st.followUpQuestions,
+			rubricCriteria: speakingMod?.scoringCriteria || [
+				"Fluency",
+				"Vocabulary",
+				"Grammar",
+				"Pronunciation"
+			],
+			sampleResponse: st.sampleResponse,
+			difficulty: bp.difficulty,
+			contentFingerprint: computeContentFingerprint([
+				exam.examCode,
+				"Speaking",
+				uniqueTag,
+				st.taskType,
+				prompt
+			])
+		};
+	}) : [];
+	const contextualPassage = `[${exam.name} (${exam.variant}) · ${angle.focus} — ${angle.region}, ${generationDate}] ${bp.readingPassage}`;
+	const readingItems = includeAll || targetModule === "Reading" || assessmentKind === "quiz" ? bp.readingQuestions.slice(0, assessmentKind === "quiz" ? 3 : bp.readingQuestions.length).map((rq, idx) => {
+		const prompt = `[${rq.taskType} · Set ${setNumber}] ${rq.prompt}`;
+		return {
+			id: `${setId}_rd_${idx + 1}`,
+			module: "Reading",
+			taskType: rq.taskType,
+			prompt,
+			instruction: readingMod?.instructions || `Answer based strictly on the ${exam.name} passage.`,
+			passage: contextualPassage,
+			options: rq.options,
+			correctAnswer: rq.correctAnswer,
+			explanation: rq.explanation,
+			rubricCriteria: readingMod?.scoringCriteria || ["Reading Accuracy"],
+			difficulty: bp.difficulty,
+			contentFingerprint: computeContentFingerprint([
+				exam.examCode,
+				"Reading",
+				uniqueTag,
+				rq.taskType,
+				prompt,
+				rq.correctAnswer
+			])
+		};
+	}) : [];
+	const writingItems = includeAll || targetModule === "Writing" ? bp.writingTasks.map((wt, idx) => {
+		const prompt = `[${exam.name} · ${angle.focus}] ${wt.prompt}`;
+		return {
+			id: `${setId}_wr_${idx + 1}`,
+			module: "Writing",
+			taskType: wt.taskType,
+			prompt,
+			instruction: writingMod?.instructions || `Write your ${exam.name} response adhering to the rubric.`,
+			wordCountMin: wt.wordCountMin,
+			rubricCriteria: writingMod?.scoringCriteria || [
+				"Task Achievement",
+				"Coherence",
+				"Lexis",
+				"Grammar"
+			],
+			sampleResponse: wt.sampleResponse,
+			difficulty: bp.difficulty,
+			contentFingerprint: computeContentFingerprint([
+				exam.examCode,
+				"Writing",
+				uniqueTag,
+				wt.taskType,
+				prompt
+			])
+		};
+	}) : [];
+	const contextualScript = `[Audio Script · ${exam.name} Set ${setNumber} · ${angle.region}] ${bp.listeningScript}`;
+	const listeningItems = includeAll || targetModule === "Listening" ? bp.listeningQuestions.map((lq, idx) => {
+		const prompt = `[${lq.taskType} · Set ${setNumber}] ${lq.prompt}`;
+		return {
+			id: `${setId}_ls_${idx + 1}`,
+			module: "Listening",
+			taskType: lq.taskType,
+			prompt,
+			instruction: listeningMod?.instructions || `Listen to the ${exam.name} audio and answer accurately.`,
+			audioScript: contextualScript,
+			audioDurationSec: Math.max(25, Math.round(contextualScript.split(/\s+/).length * .42)),
+			audioAvailable: true,
+			options: lq.options,
+			correctAnswer: lq.correctAnswer,
+			explanation: lq.explanation,
+			rubricCriteria: listeningMod?.scoringCriteria || ["Listening Accuracy"],
+			difficulty: bp.difficulty,
+			contentFingerprint: computeContentFingerprint([
+				exam.examCode,
+				"Listening",
+				uniqueTag,
+				lq.taskType,
+				prompt,
+				lq.correctAnswer
+			])
+		};
+	}) : [];
+	const modulesIncluded = [];
+	if (speakingItems.length > 0) modulesIncluded.push("Speaking");
+	if (readingItems.length > 0) modulesIncluded.push("Reading");
+	if (writingItems.length > 0) modulesIncluded.push("Writing");
+	if (listeningItems.length > 0) modulesIncluded.push("Listening");
+	const totalDurationMinutes = includeAll ? exam.modules.reduce((acc, m) => acc + m.durationMinutes, 0) : assessmentKind === "quiz" ? 10 : exam.modules.find((m) => m.module === targetModule)?.durationMinutes || 25;
+	const titlePrefix = assessmentKind === "complete_set" ? `${exam.name} Daily Complete Set #${setNumber}` : assessmentKind === "full_mock" ? `${exam.name} Full Mock Exam #${setNumber}` : assessmentKind === "quiz" ? `${exam.name} Daily Skill Quiz #${setNumber}` : `${exam.name} ${targetModule || "Module"} Practice #${setNumber}`;
+	const contentFingerprint = computeContentFingerprint([
+		exam.examCode,
+		exam.formatVersion,
+		assessmentKind,
+		generationDate,
+		String(setNumber),
+		bp.title,
+		angle.focus,
+		contextualPassage,
+		contextualScript
+	]);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		id: setId,
+		examCode: exam.examCode,
+		examName: exam.name,
+		variant: exam.variant,
+		formatVersion: exam.formatVersion,
+		assessmentKind,
+		title: `${titlePrefix}: ${bp.title} (${angle.angleTag})`,
+		topicId: `septop_${exam.examCode.toLowerCase()}_${bpIdx + 1}`,
+		topicTitle: `${bp.title} — ${angle.focus}`,
+		subjectCategory: categoryName,
+		difficulty: bp.difficulty,
+		targetScoreRange: bp.targetScoreRange,
+		generationDate,
+		setNumber,
+		totalDurationMinutes,
+		modulesIncluded,
+		speakingItems,
+		readingItems,
+		writingItems,
+		listeningItems,
+		contentFingerprint,
+		validationPassed: false,
+		validationErrors: [],
+		status: "draft",
+		disclaimer: OFFICIAL_NON_AFFILIATION_DISCLAIMER,
+		createdAt: now
+	};
+}
+async function ensureStandardizedExamTables() {
+	if (sepReady || !useDb()) return;
+	const sql = getSql();
+	if (isMysql()) {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_exam_catalogue (
+        exam_code VARCHAR(64) PRIMARY KEY,
+        name VARCHAR(160) NOT NULL,
+        family VARCHAR(64) NOT NULL,
+        variant VARCHAR(120) NOT NULL,
+        variants_json LONGTEXT NOT NULL,
+        description TEXT NOT NULL,
+        is_enabled TINYINT(1) NOT NULL DEFAULT 1,
+        is_core_mandatory TINYINT(1) NOT NULL DEFAULT 0,
+        format_version VARCHAR(48) NOT NULL,
+        effective_date VARCHAR(32) NOT NULL,
+        official_reference_url VARCHAR(255) NOT NULL,
+        last_verified_at VARCHAR(48) NOT NULL,
+        verification_status VARCHAR(32) NOT NULL DEFAULT 'verified',
+        admin_approved TINYINT(1) NOT NULL DEFAULT 1,
+        score_scale_label VARCHAR(80) NOT NULL,
+        target_score_options_json LONGTEXT NOT NULL,
+        daily_complete_sets_target INT NOT NULL DEFAULT 5,
+        daily_practice_target INT NOT NULL DEFAULT 4,
+        daily_quiz_target INT NOT NULL DEFAULT 3,
+        daily_mock_target INT NOT NULL DEFAULT 1,
+        auto_publish_validated TINYINT(1) NOT NULL DEFAULT 1,
+        modules_json LONGTEXT NOT NULL,
+        version_history_json LONGTEXT NOT NULL,
+        updated_at VARCHAR(48) NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_exam_topics (
+        id VARCHAR(80) PRIMARY KEY,
+        title VARCHAR(200) NOT NULL,
+        description TEXT NOT NULL,
+        exam_code VARCHAR(64) NOT NULL,
+        variant VARCHAR(120) NOT NULL,
+        module_name VARCHAR(32) NOT NULL,
+        task_type VARCHAR(160) NOT NULL,
+        subject_category VARCHAR(120) NOT NULL,
+        difficulty VARCHAR(32) NOT NULL,
+        target_score_range VARCHAR(64) NOT NULL,
+        related_vocab_json LONGTEXT NOT NULL,
+        grammar_objectives_json LONGTEXT NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'approved',
+        format_version VARCHAR(48) NOT NULL,
+        generated_at VARCHAR(48) NOT NULL,
+        last_used_at VARCHAR(48) NULL,
+        INDEX idx_septop_exam (exam_code, status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_test_sets (
+        id VARCHAR(96) PRIMARY KEY,
+        exam_code VARCHAR(64) NOT NULL,
+        exam_name VARCHAR(160) NOT NULL,
+        variant VARCHAR(120) NOT NULL,
+        format_version VARCHAR(48) NOT NULL,
+        assessment_kind VARCHAR(32) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        topic_id VARCHAR(80) NOT NULL,
+        topic_title VARCHAR(220) NOT NULL,
+        subject_category VARCHAR(120) NOT NULL,
+        difficulty VARCHAR(32) NOT NULL,
+        target_score_range VARCHAR(64) NOT NULL,
+        generation_date VARCHAR(16) NOT NULL,
+        set_number INT NOT NULL DEFAULT 1,
+        total_duration_minutes INT NOT NULL DEFAULT 60,
+        modules_included_json LONGTEXT NOT NULL,
+        speaking_items_json LONGTEXT NOT NULL,
+        reading_items_json LONGTEXT NOT NULL,
+        writing_items_json LONGTEXT NOT NULL,
+        listening_items_json LONGTEXT NOT NULL,
+        content_fingerprint VARCHAR(64) NOT NULL,
+        validation_passed TINYINT(1) NOT NULL DEFAULT 0,
+        validation_errors_json LONGTEXT NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'draft',
+        disclaimer TEXT NOT NULL,
+        created_at VARCHAR(48) NOT NULL,
+        published_at VARCHAR(48) NULL,
+        INDEX idx_sepset_exam_date (exam_code, generation_date, assessment_kind),
+        INDEX idx_sepset_fp (content_fingerprint)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_daily_generation_runs (
+        id VARCHAR(96) PRIMARY KEY,
+        generation_date VARCHAR(16) NOT NULL,
+        exam_code VARCHAR(64) NOT NULL,
+        exam_name VARCHAR(160) NOT NULL,
+        format_version VARCHAR(48) NOT NULL,
+        target_complete_sets INT NOT NULL DEFAULT 5,
+        generated_complete_sets INT NOT NULL DEFAULT 0,
+        validated_complete_sets INT NOT NULL DEFAULT 0,
+        published_complete_sets INT NOT NULL DEFAULT 0,
+        failed_complete_sets INT NOT NULL DEFAULT 0,
+        incomplete_sets INT NOT NULL DEFAULT 0,
+        practice_generated INT NOT NULL DEFAULT 0,
+        quizzes_generated INT NOT NULL DEFAULT 0,
+        duplicates_blocked INT NOT NULL DEFAULT 0,
+        ai_requests_used INT NOT NULL DEFAULT 0,
+        tokens_used INT NOT NULL DEFAULT 0,
+        audio_assets_generated INT NOT NULL DEFAULT 0,
+        storage_bytes_delta INT NOT NULL DEFAULT 0,
+        duration_ms INT NOT NULL DEFAULT 0,
+        status VARCHAR(32) NOT NULL DEFAULT 'completed',
+        error_details TEXT NULL,
+        started_at VARCHAR(48) NOT NULL,
+        completed_at VARCHAR(48) NOT NULL,
+        INDEX idx_seprun_date_exam (generation_date, exam_code)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_student_exam_goals (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(64) NOT NULL,
+        exam_code VARCHAR(64) NOT NULL,
+        variant VARCHAR(120) NOT NULL,
+        target_score VARCHAR(48) NOT NULL,
+        estimated_current_score VARCHAR(48) NOT NULL,
+        preparation_weeks INT NOT NULL DEFAULT 8,
+        planned_exam_date VARCHAR(32) NULL,
+        daily_minutes_available INT NOT NULL DEFAULT 45,
+        updated_at VARCHAR(48) NOT NULL,
+        UNIQUE KEY uq_sep_goal_user_exam (user_id, exam_code)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_student_exam_attempts (
+        id VARCHAR(96) PRIMARY KEY,
+        user_id VARCHAR(64) NOT NULL,
+        exam_code VARCHAR(64) NOT NULL,
+        variant VARCHAR(120) NOT NULL,
+        format_version VARCHAR(48) NOT NULL,
+        test_set_id VARCHAR(96) NOT NULL,
+        test_title VARCHAR(255) NOT NULL,
+        assessment_kind VARCHAR(32) NOT NULL,
+        module_name VARCHAR(32) NOT NULL,
+        score_label VARCHAR(64) NOT NULL,
+        numeric_percent INT NOT NULL DEFAULT 0,
+        score_source VARCHAR(64) NOT NULL,
+        confidence_note TEXT NOT NULL,
+        time_taken_sec INT NOT NULL DEFAULT 0,
+        criterion_scores_json LONGTEXT NOT NULL,
+        strengths_json LONGTEXT NOT NULL,
+        improvements_json LONGTEXT NOT NULL,
+        snapshot_json LONGTEXT NOT NULL,
+        submitted_at VARCHAR(48) NOT NULL,
+        INDEX idx_sepatt_user_exam (user_id, exam_code, submitted_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+	} else {
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_exam_catalogue (
+        exam_code TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        family TEXT NOT NULL,
+        variant TEXT NOT NULL,
+        variants_json TEXT NOT NULL,
+        description TEXT NOT NULL,
+        is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        is_core_mandatory BOOLEAN NOT NULL DEFAULT FALSE,
+        format_version TEXT NOT NULL,
+        effective_date TEXT NOT NULL,
+        official_reference_url TEXT NOT NULL,
+        last_verified_at TEXT NOT NULL,
+        verification_status TEXT NOT NULL DEFAULT 'verified',
+        admin_approved BOOLEAN NOT NULL DEFAULT TRUE,
+        score_scale_label TEXT NOT NULL,
+        target_score_options_json TEXT NOT NULL,
+        daily_complete_sets_target INTEGER NOT NULL DEFAULT 5,
+        daily_practice_target INTEGER NOT NULL DEFAULT 4,
+        daily_quiz_target INTEGER NOT NULL DEFAULT 3,
+        daily_mock_target INTEGER NOT NULL DEFAULT 1,
+        auto_publish_validated BOOLEAN NOT NULL DEFAULT TRUE,
+        modules_json TEXT NOT NULL,
+        version_history_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_exam_topics (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        exam_code TEXT NOT NULL,
+        variant TEXT NOT NULL,
+        module_name TEXT NOT NULL,
+        task_type TEXT NOT NULL,
+        subject_category TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        target_score_range TEXT NOT NULL,
+        related_vocab_json TEXT NOT NULL,
+        grammar_objectives_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'approved',
+        format_version TEXT NOT NULL,
+        generated_at TEXT NOT NULL,
+        last_used_at TEXT
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_test_sets (
+        id TEXT PRIMARY KEY,
+        exam_code TEXT NOT NULL,
+        exam_name TEXT NOT NULL,
+        variant TEXT NOT NULL,
+        format_version TEXT NOT NULL,
+        assessment_kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        topic_id TEXT NOT NULL,
+        topic_title TEXT NOT NULL,
+        subject_category TEXT NOT NULL,
+        difficulty TEXT NOT NULL,
+        target_score_range TEXT NOT NULL,
+        generation_date TEXT NOT NULL,
+        set_number INTEGER NOT NULL DEFAULT 1,
+        total_duration_minutes INTEGER NOT NULL DEFAULT 60,
+        modules_included_json TEXT NOT NULL,
+        speaking_items_json TEXT NOT NULL,
+        reading_items_json TEXT NOT NULL,
+        writing_items_json TEXT NOT NULL,
+        listening_items_json TEXT NOT NULL,
+        content_fingerprint TEXT NOT NULL,
+        validation_passed BOOLEAN NOT NULL DEFAULT FALSE,
+        validation_errors_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft',
+        disclaimer TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        published_at TEXT
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_daily_generation_runs (
+        id TEXT PRIMARY KEY,
+        generation_date TEXT NOT NULL,
+        exam_code TEXT NOT NULL,
+        exam_name TEXT NOT NULL,
+        format_version TEXT NOT NULL,
+        target_complete_sets INTEGER NOT NULL DEFAULT 5,
+        generated_complete_sets INTEGER NOT NULL DEFAULT 0,
+        validated_complete_sets INTEGER NOT NULL DEFAULT 0,
+        published_complete_sets INTEGER NOT NULL DEFAULT 0,
+        failed_complete_sets INTEGER NOT NULL DEFAULT 0,
+        incomplete_sets INTEGER NOT NULL DEFAULT 0,
+        practice_generated INTEGER NOT NULL DEFAULT 0,
+        quizzes_generated INTEGER NOT NULL DEFAULT 0,
+        duplicates_blocked INTEGER NOT NULL DEFAULT 0,
+        ai_requests_used INTEGER NOT NULL DEFAULT 0,
+        tokens_used INTEGER NOT NULL DEFAULT 0,
+        audio_assets_generated INTEGER NOT NULL DEFAULT 0,
+        storage_bytes_delta INTEGER NOT NULL DEFAULT 0,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'completed',
+        error_details TEXT,
+        started_at TEXT NOT NULL,
+        completed_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_student_exam_goals (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        exam_code TEXT NOT NULL,
+        variant TEXT NOT NULL,
+        target_score TEXT NOT NULL,
+        estimated_current_score TEXT NOT NULL,
+        preparation_weeks INTEGER NOT NULL DEFAULT 8,
+        planned_exam_date TEXT,
+        daily_minutes_available INTEGER NOT NULL DEFAULT 45,
+        updated_at TEXT NOT NULL
+      )
+    `);
+		await sql.unsafe(`
+      CREATE TABLE IF NOT EXISTS sep_student_exam_attempts (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        exam_code TEXT NOT NULL,
+        variant TEXT NOT NULL,
+        format_version TEXT NOT NULL,
+        test_set_id TEXT NOT NULL,
+        test_title TEXT NOT NULL,
+        assessment_kind TEXT NOT NULL,
+        module_name TEXT NOT NULL,
+        score_label TEXT NOT NULL,
+        numeric_percent INTEGER NOT NULL DEFAULT 0,
+        score_source TEXT NOT NULL,
+        confidence_note TEXT NOT NULL,
+        time_taken_sec INTEGER NOT NULL DEFAULT 0,
+        criterion_scores_json TEXT NOT NULL,
+        strengths_json TEXT NOT NULL,
+        improvements_json TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        submitted_at TEXT NOT NULL
+      )
+    `);
+	}
+	for (const exam of SEED_STANDARDIZED_EXAMS) {
+		const ex = await sql.unsafe(`SELECT exam_code FROM sep_exam_catalogue WHERE exam_code = $1`, [exam.examCode]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO sep_exam_catalogue (exam_code, name, family, variant, variants_json, description, is_enabled, is_core_mandatory, format_version, effective_date, official_reference_url, last_verified_at, verification_status, admin_approved, score_scale_label, target_score_options_json, daily_complete_sets_target, daily_practice_target, daily_quiz_target, daily_mock_target, auto_publish_validated, modules_json, version_history_json, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`, [
+			exam.examCode,
+			exam.name,
+			exam.family,
+			exam.variant,
+			JSON.stringify(exam.variantsAvailable),
+			exam.description,
+			exam.isEnabled,
+			exam.isCoreMandatory,
+			exam.formatVersion,
+			exam.effectiveDate,
+			exam.officialReferenceUrl,
+			exam.lastVerifiedAt,
+			exam.verificationStatus,
+			exam.adminApproved,
+			exam.scoreScaleLabel,
+			JSON.stringify(exam.targetScoreOptions),
+			exam.dailyCompleteSetsTarget,
+			exam.dailyPracticeTarget,
+			exam.dailyQuizTarget,
+			exam.dailyMockTarget,
+			exam.autoPublishValidated,
+			JSON.stringify(exam.modules),
+			JSON.stringify(exam.versionHistory),
+			exam.updatedAt
+		]);
+	}
+	for (const t of buildInitialSeedTopics()) {
+		const ex = await sql.unsafe(`SELECT id FROM sep_exam_topics WHERE id = $1`, [t.id]);
+		if (!ex || ex.length === 0) await sql.unsafe(`INSERT INTO sep_exam_topics (id, title, description, exam_code, variant, module_name, task_type, subject_category, difficulty, target_score_range, related_vocab_json, grammar_objectives_json, status, format_version, generated_at, last_used_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, [
+			t.id,
+			t.title,
+			t.description,
+			t.examCode,
+			t.variant,
+			t.module,
+			t.taskType,
+			t.subjectCategory,
+			t.difficulty,
+			t.targetScoreRange,
+			JSON.stringify(t.relatedVocabulary),
+			JSON.stringify(t.grammarObjectives),
+			t.status,
+			t.formatVersion,
+			t.generatedAt,
+			null
+		]);
+	}
+	sepReady = true;
+}
+function mapExamRow(r) {
+	return {
+		examCode: r.exam_code,
+		name: r.name,
+		family: r.family,
+		variant: r.variant,
+		variantsAvailable: safeJson$7(r.variants_json, [r.variant]),
+		description: r.description,
+		isEnabled: Boolean(r.is_enabled),
+		isCoreMandatory: Boolean(r.is_core_mandatory),
+		formatVersion: r.format_version,
+		effectiveDate: r.effective_date,
+		officialReferenceUrl: r.official_reference_url,
+		lastVerifiedAt: r.last_verified_at,
+		verificationStatus: r.verification_status || "verified",
+		adminApproved: Boolean(r.admin_approved),
+		scoreScaleLabel: r.score_scale_label,
+		targetScoreOptions: safeJson$7(r.target_score_options_json, []),
+		dailyCompleteSetsTarget: Math.max(1, Number(r.daily_complete_sets_target ?? 5)),
+		dailyPracticeTarget: Math.max(0, Number(r.daily_practice_target ?? 4)),
+		dailyQuizTarget: Math.max(0, Number(r.daily_quiz_target ?? 3)),
+		dailyMockTarget: Math.max(0, Number(r.daily_mock_target ?? 1)),
+		autoPublishValidated: Boolean(r.auto_publish_validated),
+		modules: safeJson$7(r.modules_json, []),
+		versionHistory: safeJson$7(r.version_history_json, []),
+		updatedAt: String(r.updated_at)
+	};
+}
+function mapTestSetRow(r) {
+	return {
+		id: r.id,
+		examCode: r.exam_code,
+		examName: r.exam_name,
+		variant: r.variant,
+		formatVersion: r.format_version,
+		assessmentKind: r.assessment_kind,
+		title: r.title,
+		topicId: r.topic_id,
+		topicTitle: r.topic_title,
+		subjectCategory: r.subject_category,
+		difficulty: r.difficulty,
+		targetScoreRange: r.target_score_range,
+		generationDate: r.generation_date,
+		setNumber: Number(r.set_number ?? 1),
+		totalDurationMinutes: Number(r.total_duration_minutes ?? 60),
+		modulesIncluded: safeJson$7(r.modules_included_json, []),
+		speakingItems: safeJson$7(r.speaking_items_json, []),
+		readingItems: safeJson$7(r.reading_items_json, []),
+		writingItems: safeJson$7(r.writing_items_json, []),
+		listeningItems: safeJson$7(r.listening_items_json, []),
+		contentFingerprint: r.content_fingerprint,
+		validationPassed: Boolean(r.validation_passed),
+		validationErrors: safeJson$7(r.validation_errors_json, []),
+		status: r.status,
+		disclaimer: r.disclaimer || "EduBridge practice material is independently generated for examination preparation. It is not an official examination paper and is not affiliated with the examination provider.",
+		createdAt: String(r.created_at),
+		publishedAt: r.published_at ? String(r.published_at) : void 0
+	};
+}
+async function listStandardizedExams(onlyEnabled = false) {
+	if (!useDb()) {
+		const all = Array.from(memExams$1.values());
+		return onlyEnabled ? all.filter((e) => e.isEnabled) : all;
+	}
+	await ensureStandardizedExamTables();
+	const sql = getSql();
+	return ((onlyEnabled ? await sql.unsafe(`SELECT * FROM sep_exam_catalogue WHERE is_enabled = $1 ORDER BY is_core_mandatory DESC, name ASC`, [true]) : await sql.unsafe(`SELECT * FROM sep_exam_catalogue ORDER BY is_core_mandatory DESC, name ASC`)) || []).map(mapExamRow);
+}
+async function upsertStandardizedExam(payload) {
+	const code = String(payload.examCode).trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+	const existing = (await listStandardizedExams(false)).find((e) => e.examCode === code);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const next = existing ? {
+		...existing,
+		...payload,
+		examCode: code,
+		dailyCompleteSetsTarget: Math.max(1, Number(payload.dailyCompleteSetsTarget ?? existing.dailyCompleteSetsTarget)),
+		updatedAt: now
+	} : {
+		examCode: code,
+		name: payload.name || code.replace(/_/g, " "),
+		family: payload.family || "Custom",
+		variant: payload.variant || "Standard",
+		variantsAvailable: payload.variantsAvailable?.length ? payload.variantsAvailable : [payload.variant || "Standard"],
+		description: payload.description || `Admin-configured standardized examination: ${payload.name || code}`,
+		isEnabled: payload.isEnabled ?? true,
+		isCoreMandatory: false,
+		formatVersion: payload.formatVersion || "2026.1",
+		effectiveDate: payload.effectiveDate || now.slice(0, 10),
+		officialReferenceUrl: payload.officialReferenceUrl || "https://helpandeducate.com/exam-formats",
+		lastVerifiedAt: now,
+		verificationStatus: payload.verificationStatus || "pending_approval",
+		adminApproved: payload.adminApproved ?? false,
+		scoreScaleLabel: payload.scoreScaleLabel || "0 – 100 Scale",
+		targetScoreOptions: payload.targetScoreOptions?.length ? payload.targetScoreOptions : [
+			"70+",
+			"80+",
+			"90+"
+		],
+		dailyCompleteSetsTarget: Math.max(5, Number(payload.dailyCompleteSetsTarget ?? 5)),
+		dailyPracticeTarget: Math.max(1, Number(payload.dailyPracticeTarget ?? 4)),
+		dailyQuizTarget: Math.max(1, Number(payload.dailyQuizTarget ?? 3)),
+		dailyMockTarget: Math.max(1, Number(payload.dailyMockTarget ?? 1)),
+		autoPublishValidated: payload.autoPublishValidated ?? false,
+		modules: payload.modules?.length ? payload.modules : SEED_STANDARDIZED_EXAMS[0].modules,
+		versionHistory: [{
+			version: payload.formatVersion || "2026.1",
+			effectiveDate: payload.effectiveDate || now.slice(0, 10),
+			summary: "Initial Admin examination registration.",
+			verifiedAt: now,
+			approvedBy: "Admin",
+			status: payload.verificationStatus || "pending_approval"
+		}],
+		updatedAt: now
+	};
+	if (!useDb()) {
+		memExams$1.set(code, next);
+		return next;
+	}
+	await ensureStandardizedExamTables();
+	const sql = getSql();
+	if (existing) await sql.unsafe(`UPDATE sep_exam_catalogue
+         SET name=$1, family=$2, variant=$3, variants_json=$4, description=$5, is_enabled=$6,
+             format_version=$7, effective_date=$8, official_reference_url=$9, last_verified_at=$10,
+             verification_status=$11, admin_approved=$12, score_scale_label=$13, target_score_options_json=$14,
+             daily_complete_sets_target=$15, daily_practice_target=$16, daily_quiz_target=$17, daily_mock_target=$18,
+             auto_publish_validated=$19, modules_json=$20, version_history_json=$21, updated_at=$22
+       WHERE exam_code=$23`, [
+		next.name,
+		next.family,
+		next.variant,
+		JSON.stringify(next.variantsAvailable),
+		next.description,
+		next.isEnabled,
+		next.formatVersion,
+		next.effectiveDate,
+		next.officialReferenceUrl,
+		next.lastVerifiedAt,
+		next.verificationStatus,
+		next.adminApproved,
+		next.scoreScaleLabel,
+		JSON.stringify(next.targetScoreOptions),
+		next.dailyCompleteSetsTarget,
+		next.dailyPracticeTarget,
+		next.dailyQuizTarget,
+		next.dailyMockTarget,
+		next.autoPublishValidated,
+		JSON.stringify(next.modules),
+		JSON.stringify(next.versionHistory),
+		next.updatedAt,
+		code
+	]);
+	else await sql.unsafe(`INSERT INTO sep_exam_catalogue (exam_code, name, family, variant, variants_json, description, is_enabled, is_core_mandatory, format_version, effective_date, official_reference_url, last_verified_at, verification_status, admin_approved, score_scale_label, target_score_options_json, daily_complete_sets_target, daily_practice_target, daily_quiz_target, daily_mock_target, auto_publish_validated, modules_json, version_history_json, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`, [
+		next.examCode,
+		next.name,
+		next.family,
+		next.variant,
+		JSON.stringify(next.variantsAvailable),
+		next.description,
+		next.isEnabled,
+		next.isCoreMandatory,
+		next.formatVersion,
+		next.effectiveDate,
+		next.officialReferenceUrl,
+		next.lastVerifiedAt,
+		next.verificationStatus,
+		next.adminApproved,
+		next.scoreScaleLabel,
+		JSON.stringify(next.targetScoreOptions),
+		next.dailyCompleteSetsTarget,
+		next.dailyPracticeTarget,
+		next.dailyQuizTarget,
+		next.dailyMockTarget,
+		next.autoPublishValidated,
+		JSON.stringify(next.modules),
+		JSON.stringify(next.versionHistory),
+		next.updatedAt
+	]);
+	return next;
+}
+async function verifyOrUpdateExamFormatVersion(examCode, action, adminName, newVersion, summary) {
+	const exam = (await listStandardizedExams(false)).find((e) => e.examCode === examCode);
+	if (!exam) throw new Error(`Exam not found: ${examCode}`);
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const nextStatus = action === "approve" ? "verified" : action === "flag_outdated" ? "outdated" : "review_required";
+	const version = newVersion?.trim() || exam.formatVersion;
+	const entry = {
+		version,
+		effectiveDate: now.slice(0, 10),
+		summary: summary?.trim() || `Admin ${action} action on ${exam.name} format ${version}.`,
+		verifiedAt: now,
+		approvedBy: adminName || "Admin",
+		status: nextStatus
+	};
+	return upsertStandardizedExam({
+		...exam,
+		formatVersion: version,
+		lastVerifiedAt: now,
+		verificationStatus: nextStatus,
+		adminApproved: action === "approve",
+		versionHistory: [entry, ...exam.versionHistory || []].slice(0, 20)
+	});
+}
+async function persistTestSet(ts) {
+	if (!useDb()) {
+		memTestSets.set(ts.id, ts);
+		return;
+	}
+	await ensureStandardizedExamTables();
+	await getSql().unsafe(`INSERT INTO sep_test_sets (id, exam_code, exam_name, variant, format_version, assessment_kind, title, topic_id, topic_title, subject_category, difficulty, target_score_range, generation_date, set_number, total_duration_minutes, modules_included_json, speaking_items_json, reading_items_json, writing_items_json, listening_items_json, content_fingerprint, validation_passed, validation_errors_json, status, disclaimer, created_at, published_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)`, [
+		ts.id,
+		ts.examCode,
+		ts.examName,
+		ts.variant,
+		ts.formatVersion,
+		ts.assessmentKind,
+		ts.title,
+		ts.topicId,
+		ts.topicTitle,
+		ts.subjectCategory,
+		ts.difficulty,
+		ts.targetScoreRange,
+		ts.generationDate,
+		ts.setNumber,
+		ts.totalDurationMinutes,
+		JSON.stringify(ts.modulesIncluded),
+		JSON.stringify(ts.speakingItems),
+		JSON.stringify(ts.readingItems),
+		JSON.stringify(ts.writingItems),
+		JSON.stringify(ts.listeningItems),
+		ts.contentFingerprint,
+		ts.validationPassed,
+		JSON.stringify(ts.validationErrors),
+		ts.status,
+		ts.disclaimer,
+		ts.createdAt,
+		ts.publishedAt || null
+	]);
+}
+async function persistGenerationRun(run) {
+	if (!useDb()) {
+		memRuns.set(run.id, run);
+		return;
+	}
+	await ensureStandardizedExamTables();
+	await getSql().unsafe(`INSERT INTO sep_daily_generation_runs (id, generation_date, exam_code, exam_name, format_version, target_complete_sets, generated_complete_sets, validated_complete_sets, published_complete_sets, failed_complete_sets, incomplete_sets, practice_generated, quizzes_generated, duplicates_blocked, ai_requests_used, tokens_used, audio_assets_generated, storage_bytes_delta, duration_ms, status, error_details, started_at, completed_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`, [
+		run.id,
+		run.generationDate,
+		run.examCode,
+		run.examName,
+		run.formatVersion,
+		run.targetCompleteSets,
+		run.generatedCompleteSets,
+		run.validatedCompleteSets,
+		run.publishedCompleteSets,
+		run.failedCompleteSets,
+		run.incompleteSets,
+		run.practiceGenerated,
+		run.quizzesGenerated,
+		run.duplicatesBlocked,
+		run.aiRequestsUsed,
+		run.tokensUsed,
+		run.audioAssetsGenerated,
+		run.storageBytesDelta,
+		run.durationMs,
+		run.status,
+		run.errorDetails || null,
+		run.startedAt,
+		run.completedAt
+	]);
+}
+async function listTestSets(filters) {
+	if (!useDb()) {
+		let arr = Array.from(memTestSets.values());
+		if (filters?.examCode) arr = arr.filter((t) => t.examCode === filters.examCode);
+		if (filters?.generationDate) arr = arr.filter((t) => t.generationDate === filters.generationDate);
+		if (filters?.assessmentKind) arr = arr.filter((t) => t.assessmentKind === filters.assessmentKind);
+		if (filters?.onlyPublished) arr = arr.filter((t) => t.status === "published");
+		arr.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+		return filters?.limit ? arr.slice(0, filters.limit) : arr;
+	}
+	await ensureStandardizedExamTables();
+	const sql = getSql();
+	const clauses = [];
+	const params = [];
+	if (filters?.examCode) {
+		params.push(filters.examCode);
+		clauses.push(`exam_code = $${params.length}`);
+	}
+	if (filters?.generationDate) {
+		params.push(filters.generationDate);
+		clauses.push(`generation_date = $${params.length}`);
+	}
+	if (filters?.assessmentKind) {
+		params.push(filters.assessmentKind);
+		clauses.push(`assessment_kind = $${params.length}`);
+	}
+	if (filters?.onlyPublished) {
+		params.push("published");
+		clauses.push(`status = $${params.length}`);
+	}
+	const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+	const limitSql = filters?.limit ? `LIMIT ${Math.max(1, Math.min(200, filters.limit))}` : "LIMIT 150";
+	return (await sql.unsafe(`SELECT * FROM sep_test_sets ${where} ORDER BY generation_date DESC, set_number ASC, created_at DESC ${limitSql}`, params) || []).map(mapTestSetRow);
+}
+/**
+* Generates at least 5 complete 4-module test sets (Speaking, Reading, Writing, Listening)
+* PLUS daily module-specific practice sets and quizzes for every enabled standardized exam.
+* Fully idempotent per (generationDate, examCode) so retries fill only remaining shortfall.
+*/
+async function runDailyStandardizedExamGeneration(options) {
+	const generationDate = options?.generationDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	const allEnabled = await listStandardizedExams(true);
+	const targetExams = options?.examCode ? allEnabled.filter((e) => e.examCode === options.examCode) : allEnabled;
+	const runs = [];
+	let totalCompleteSetsGenerated = 0;
+	let totalPracticeGenerated = 0;
+	let totalQuizzesGenerated = 0;
+	for (const exam of targetExams) {
+		const lockKey = `${generationDate}:${exam.examCode}`;
+		if (generationLocks.has(lockKey)) continue;
+		generationLocks.add(lockKey);
+		const t0 = Date.now();
+		const startedAt = (/* @__PURE__ */ new Date()).toISOString();
+		let generatedComplete = 0;
+		let validatedComplete = 0;
+		let publishedComplete = 0;
+		let failedComplete = 0;
+		let incompleteSets = 0;
+		let practiceGenerated = 0;
+		let quizzesGenerated = 0;
+		let duplicatesBlocked = 0;
+		let audioAssetsGenerated = 0;
+		let storageBytesDelta = 0;
+		const errorNotes = [];
+		try {
+			const existingToday = await listTestSets({
+				examCode: exam.examCode,
+				generationDate
+			});
+			const existingFingerprints = new Set(existingToday.map((s) => s.contentFingerprint));
+			const existingCompleteCount = existingToday.filter((s) => s.assessmentKind === "complete_set" && s.validationPassed && s.modulesIncluded.length === 4).length;
+			const targetSets = Math.max(5, exam.dailyCompleteSetsTarget);
+			for (let setNo = existingCompleteCount + 1; setNo <= targetSets; setNo++) {
+				const candidate = buildExamSpecificTestSet(exam, generationDate, setNo, "complete_set");
+				const val = validateCompleteTestSet(candidate, exam, existingFingerprints);
+				candidate.validationPassed = val.valid;
+				candidate.validationErrors = val.errors;
+				if (!val.valid) {
+					if (val.errors.some((e) => /duplicate/i.test(e))) duplicatesBlocked++;
+					candidate.status = val.errors.some((e) => /missing required module|audio unavailable/i.test(e)) ? "incomplete" : "rejected";
+					if (candidate.status === "incomplete") incompleteSets++;
+					failedComplete++;
+					errorNotes.push(...val.errors);
+					await persistTestSet(candidate);
+					continue;
+				}
+				existingFingerprints.add(candidate.contentFingerprint);
+				candidate.status = exam.autoPublishValidated ? "published" : "validated";
+				if (candidate.status === "published") candidate.publishedAt = (/* @__PURE__ */ new Date()).toISOString();
+				await persistTestSet(candidate);
+				generatedComplete++;
+				validatedComplete++;
+				if (candidate.status === "published") publishedComplete++;
+				audioAssetsGenerated += candidate.listeningItems.length;
+				storageBytesDelta += Buffer.byteLength(JSON.stringify(candidate), "utf8");
+			}
+			const existingPracticeCount = existingToday.filter((s) => s.assessmentKind === "module_practice").length;
+			for (let p = existingPracticeCount + 1; p <= exam.dailyPracticeTarget; p++) {
+				const mod = ALL_FOUR_MODULES[(p - 1) % ALL_FOUR_MODULES.length];
+				const practiceSet = buildExamSpecificTestSet(exam, generationDate, p, "module_practice", mod);
+				const val = validateCompleteTestSet(practiceSet, exam, existingFingerprints);
+				practiceSet.validationPassed = val.valid;
+				practiceSet.validationErrors = val.errors;
+				if (val.valid) {
+					existingFingerprints.add(practiceSet.contentFingerprint);
+					practiceSet.status = exam.autoPublishValidated ? "published" : "validated";
+					if (practiceSet.status === "published") practiceSet.publishedAt = (/* @__PURE__ */ new Date()).toISOString();
+					await persistTestSet(practiceSet);
+					practiceGenerated++;
+					storageBytesDelta += Buffer.byteLength(JSON.stringify(practiceSet), "utf8");
+				}
+			}
+			const existingQuizCount = existingToday.filter((s) => s.assessmentKind === "quiz").length;
+			for (let q = existingQuizCount + 1; q <= exam.dailyQuizTarget; q++) {
+				const quizSet = buildExamSpecificTestSet(exam, generationDate, q, "quiz", "Reading");
+				const val = validateCompleteTestSet(quizSet, exam, existingFingerprints);
+				quizSet.validationPassed = val.valid;
+				quizSet.validationErrors = val.errors;
+				if (val.valid) {
+					existingFingerprints.add(quizSet.contentFingerprint);
+					quizSet.status = exam.autoPublishValidated ? "published" : "validated";
+					if (quizSet.status === "published") quizSet.publishedAt = (/* @__PURE__ */ new Date()).toISOString();
+					await persistTestSet(quizSet);
+					quizzesGenerated++;
+					storageBytesDelta += Buffer.byteLength(JSON.stringify(quizSet), "utf8");
+				}
+			}
+			if (existingToday.filter((s) => s.assessmentKind === "full_mock").length < exam.dailyMockTarget && exam.adminApproved && exam.verificationStatus === "verified") {
+				const mockSet = buildExamSpecificTestSet(exam, generationDate, 1, "full_mock");
+				const val = validateCompleteTestSet(mockSet, exam, existingFingerprints);
+				mockSet.validationPassed = val.valid;
+				mockSet.validationErrors = val.errors;
+				if (val.valid) {
+					existingFingerprints.add(mockSet.contentFingerprint);
+					mockSet.status = exam.autoPublishValidated ? "published" : "validated";
+					if (mockSet.status === "published") mockSet.publishedAt = (/* @__PURE__ */ new Date()).toISOString();
+					await persistTestSet(mockSet);
+					storageBytesDelta += Buffer.byteLength(JSON.stringify(mockSet), "utf8");
+				}
+			}
+			const finalCompleteCount = existingCompleteCount + validatedComplete;
+			const runStatus = finalCompleteCount >= targetSets && failedComplete === 0 ? "completed" : finalCompleteCount > 0 ? "partially_completed" : "failed";
+			const run = {
+				id: `seprun_${exam.examCode.toLowerCase()}_${generationDate.replace(/-/g, "")}_${crypto.randomBytes(3).toString("hex")}`,
+				generationDate,
+				examCode: exam.examCode,
+				examName: exam.name,
+				formatVersion: exam.formatVersion,
+				targetCompleteSets: targetSets,
+				generatedCompleteSets: existingCompleteCount + generatedComplete,
+				validatedCompleteSets: existingCompleteCount + validatedComplete,
+				publishedCompleteSets: existingCompleteCount + publishedComplete,
+				failedCompleteSets: failedComplete,
+				incompleteSets,
+				practiceGenerated: existingPracticeCount + practiceGenerated,
+				quizzesGenerated: existingQuizCount + quizzesGenerated,
+				duplicatesBlocked,
+				aiRequestsUsed: generatedComplete,
+				tokensUsed: generatedComplete * 650,
+				audioAssetsGenerated,
+				storageBytesDelta,
+				durationMs: Math.max(1, Date.now() - t0),
+				status: runStatus,
+				errorDetails: errorNotes.length > 0 ? errorNotes.slice(0, 5).join(" | ") : void 0,
+				startedAt,
+				completedAt: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			await persistGenerationRun(run);
+			runs.push(run);
+			totalCompleteSetsGenerated += generatedComplete;
+			totalPracticeGenerated += practiceGenerated;
+			totalQuizzesGenerated += quizzesGenerated;
+		} finally {
+			generationLocks.delete(lockKey);
+		}
+	}
+	return {
+		generationDate,
+		runs,
+		totalCompleteSetsGenerated,
+		totalPracticeGenerated,
+		totalQuizzesGenerated
+	};
+}
+async function updateTestSetStatus(testSetId, status) {
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	if (!isDbConfigured()) {
+		const existing = memTestSets.get(testSetId);
+		if (!existing) throw new Error("Test set not found.");
+		existing.status = status;
+		if (status === "published") existing.publishedAt = now;
+		return true;
+	}
+	await ensureStandardizedExamTables();
+	await getSql().unsafe(`UPDATE sep_test_sets SET status = $1, published_at = $2 WHERE id = $3`, [
+		status,
+		status === "published" ? now : null,
+		testSetId
+	]);
+	return true;
+}
+async function getStudentExamGoal(userId, examCode) {
+	if (!isDbConfigured()) return memGoals.get(`${userId}:${examCode}`) || null;
+	await ensureStandardizedExamTables();
+	const rows = await getSql().unsafe(`SELECT * FROM sep_student_exam_goals WHERE user_id = $1 AND exam_code = $2 LIMIT 1`, [userId, examCode]);
+	if (!rows?.[0]) return null;
+	const r = rows[0];
+	return {
+		userId: r.user_id,
+		examCode: r.exam_code,
+		variant: r.variant,
+		targetScore: r.target_score,
+		estimatedCurrentScore: r.estimated_current_score,
+		preparationWeeks: Number(r.preparation_weeks ?? 8),
+		plannedExamDate: r.planned_exam_date || void 0,
+		dailyMinutesAvailable: Number(r.daily_minutes_available ?? 45),
+		updatedAt: String(r.updated_at)
+	};
+}
+async function upsertStudentExamGoal(userId, payload) {
+	const exam = (await listStandardizedExams(false)).find((e) => e.examCode === payload.examCode) || SEED_STANDARDIZED_EXAMS[0];
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const goal = {
+		userId,
+		examCode: exam.examCode,
+		variant: payload.variant || exam.variant,
+		targetScore: payload.targetScore || exam.targetScoreOptions[2] || exam.targetScoreOptions[0] || "7.0",
+		estimatedCurrentScore: payload.estimatedCurrentScore || exam.targetScoreOptions[0] || "5.5",
+		preparationWeeks: Math.max(1, Math.min(52, Number(payload.preparationWeeks ?? 8))),
+		plannedExamDate: payload.plannedExamDate || void 0,
+		dailyMinutesAvailable: Math.max(10, Math.min(360, Number(payload.dailyMinutesAvailable ?? 45))),
+		updatedAt: now
+	};
+	if (!isDbConfigured()) {
+		memGoals.set(`${userId}:${exam.examCode}`, goal);
+		return goal;
+	}
+	await ensureStandardizedExamTables();
+	const sql = getSql();
+	const ex = await sql.unsafe(`SELECT id FROM sep_student_exam_goals WHERE user_id = $1 AND exam_code = $2`, [userId, exam.examCode]);
+	if (ex && ex.length > 0) await sql.unsafe(`UPDATE sep_student_exam_goals SET variant=$1, target_score=$2, estimated_current_score=$3, preparation_weeks=$4, planned_exam_date=$5, daily_minutes_available=$6, updated_at=$7 WHERE user_id=$8 AND exam_code=$9`, [
+		goal.variant,
+		goal.targetScore,
+		goal.estimatedCurrentScore,
+		goal.preparationWeeks,
+		goal.plannedExamDate || null,
+		goal.dailyMinutesAvailable,
+		goal.updatedAt,
+		userId,
+		exam.examCode
+	]);
+	else await sql.unsafe(`INSERT INTO sep_student_exam_goals (id, user_id, exam_code, variant, target_score, estimated_current_score, preparation_weeks, planned_exam_date, daily_minutes_available, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [
+		`sepgoal_${crypto.randomBytes(6).toString("hex")}`,
+		userId,
+		exam.examCode,
+		goal.variant,
+		goal.targetScore,
+		goal.estimatedCurrentScore,
+		goal.preparationWeeks,
+		goal.plannedExamDate || null,
+		goal.dailyMinutesAvailable,
+		goal.updatedAt
+	]);
+	return goal;
+}
+/**
+* Pure, examination-specific scoring converter & criterion evaluator.
+* Never claims an official exam score — explicitly marks EduBridge Practice / AI-Estimated Score.
+*/
+function evaluateExamSubmissionPure(exam, testSet, moduleScope, answers, writingText = "", speakingTranscript = "") {
+	const objectiveItems = [...moduleScope === "All" || moduleScope === "Reading" ? testSet.readingItems : [], ...moduleScope === "All" || moduleScope === "Listening" ? testSet.listeningItems : []].filter((it) => Boolean(it.correctAnswer));
+	let objCorrect = 0;
+	for (const item of objectiveItems) if (normalizeContentText(answers[item.id] || "") === normalizeContentText(item.correctAnswer || "")) objCorrect++;
+	const objPct = objectiveItems.length > 0 ? Math.round(objCorrect / objectiveItems.length * 100) : null;
+	const wWords = writingText.trim() ? writingText.trim().split(/\s+/).length : 0;
+	const wTarget = testSet.writingItems[0]?.wordCountMin || 150;
+	const wCoverage = Math.min(1, wWords / Math.max(50, wTarget));
+	const hasCohesion = /\b(however|moreover|therefore|furthermore|consequently|while|although|firstly|finally)\b/i.test(writingText);
+	const writingPct = moduleScope === "Writing" || moduleScope === "All" && wWords > 0 ? Math.min(100, Math.round(wCoverage * 75 + (hasCohesion ? 18 : 5) + (wWords >= wTarget ? 7 : 0))) : null;
+	const sWords = speakingTranscript.trim() ? speakingTranscript.trim().split(/\s+/).length : 0;
+	const speakingPct = moduleScope === "Speaking" || moduleScope === "All" && sWords > 0 ? Math.min(100, Math.round(Math.min(1, sWords / 45) * 80 + (sWords >= 20 ? 15 : 5))) : null;
+	const parts = [
+		objPct,
+		writingPct,
+		speakingPct
+	].filter((v) => v !== null);
+	const numericPercent = parts.length > 0 ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) : 0;
+	let scoreLabel = `${numericPercent}%`;
+	const criterionScores = [];
+	if (exam.examCode === "IELTS_ACADEMIC" || exam.examCode === "IELTS_GENERAL") {
+		const band = Math.max(4, Math.min(9, Math.round((4 + numericPercent / 100 * 5) * 2) / 2));
+		scoreLabel = `Est. Band ${band.toFixed(1)} / 9.0`;
+		const criteria = moduleScope === "Speaking" ? [
+			"Fluency and Coherence",
+			"Lexical Resource",
+			"Grammatical Range and Accuracy",
+			"Pronunciation"
+		] : [
+			"Task Achievement / Response",
+			"Coherence and Cohesion",
+			"Lexical Resource",
+			"Grammatical Range and Accuracy"
+		];
+		for (const c of criteria) criterionScores.push({
+			criterion: c,
+			score: band,
+			maxScore: 9,
+			feedback: band >= 7 ? `Strong ${c.toLowerCase()} aligned with Band 7+ descriptors.` : `Develop ${c.toLowerCase()} further to reach your target Band.`
+		});
+	} else if (exam.examCode === "PTE_ACADEMIC") {
+		const gse = Math.max(10, Math.min(90, Math.round(10 + numericPercent / 100 * 80)));
+		scoreLabel = `Est. ${gse} / 90 GSE`;
+		for (const c of [
+			"Content",
+			"Form & Word Limit",
+			"Oral Fluency / Discourse",
+			"Pronunciation & Vocabulary"
+		]) criterionScores.push({
+			criterion: c,
+			score: gse,
+			maxScore: 90,
+			feedback: `PTE ${c} estimated at ${gse}/90.`
+		});
+	} else if (exam.examCode === "TOEFL_IBT") {
+		const secScore = Math.round(numericPercent / 100 * 30);
+		const total120 = Math.round(numericPercent / 100 * 120);
+		scoreLabel = moduleScope === "All" ? `Est. ${total120} / 120` : `Est. ${secScore} / 30 (${moduleScope})`;
+		for (const c of [
+			"Delivery / Factual Precision",
+			"Language Use & Syntax",
+			"Topic Development & Synthesis"
+		]) criterionScores.push({
+			criterion: c,
+			score: secScore,
+			maxScore: 30,
+			feedback: `TOEFL iBT ${c}: ${secScore}/30.`
+		});
+	} else if (exam.examCode === "CAMBRIDGE_ENGLISH") {
+		const camScale = Math.max(140, Math.min(230, Math.round(140 + numericPercent / 100 * 90)));
+		const cefr = camScale >= 200 ? "C2" : camScale >= 180 ? "C1" : camScale >= 160 ? "B2" : "B1";
+		scoreLabel = `Est. ${camScale} / 230 (${cefr})`;
+		for (const c of [
+			"Content",
+			"Communicative Achievement",
+			"Organisation",
+			"Language & Use of English"
+		]) criterionScores.push({
+			criterion: c,
+			score: camScale,
+			maxScore: 230,
+			feedback: `Cambridge ${c} aligned with CEFR ${cefr}.`
+		});
+	} else if (exam.examCode === "OET_HEALTHCARE") {
+		const oetScore = Math.max(100, Math.min(500, Math.round(100 + numericPercent / 100 * 400)));
+		const grade = oetScore >= 450 ? "Grade A" : oetScore >= 350 ? "Grade B" : oetScore >= 300 ? "Grade C+" : "Grade C";
+		scoreLabel = `Est. ${oetScore} / 500 (${grade})`;
+		for (const c of [
+			"Clinical Purpose & Content",
+			"Conciseness & Clarity",
+			"Patient-Centered Communication",
+			"Clinical Language Accuracy"
+		]) criterionScores.push({
+			criterion: c,
+			score: oetScore,
+			maxScore: 500,
+			feedback: `OET ${c}: ${grade} (${oetScore}/500).`
+		});
+	} else {
+		scoreLabel = `Est. ${numericPercent}%`;
+		criterionScores.push({
+			criterion: "Overall Exam Readiness",
+			score: numericPercent,
+			maxScore: 100,
+			feedback: `Practice accuracy: ${numericPercent}%.`
+		});
+	}
+	const strengths = [];
+	const improvements = [];
+	if (objPct !== null) {
+		if (objPct >= 75) strengths.push(`Strong objective accuracy (${objCorrect}/${objectiveItems.length} correct).`);
+		else improvements.push(`Review passage/audio evidence carefully (${objCorrect}/${objectiveItems.length} correct).`);
+	}
+	if (writingPct !== null) {
+		if (wWords >= wTarget) strengths.push(`Met required response length (${wWords} words).`);
+		else improvements.push(`Expand written response to at least ${wTarget} words (submitted ${wWords}).`);
+		if (hasCohesion) strengths.push("Used academic cohesive linkers effectively.");
+		else improvements.push("Add clear transition linkers (however, moreover, consequently) to boost coherence.");
+	}
+	if (speakingPct !== null) {
+		if (sWords >= 30) strengths.push("Sustained spoken response with relevant ideas.");
+		else improvements.push("Elaborate your spoken response with 2 supporting examples.");
+	}
+	return {
+		numericPercent,
+		scoreLabel,
+		scoreSource: writingPct !== null || speakingPct !== null ? "AI-Estimated Practice Score" : "EduBridge Practice Score",
+		confidenceNote: "Indicative EduBridge practice estimate based on verified rubric criteria. This is not an official examination score or guaranteed prediction.",
+		criterionScores,
+		strengths,
+		improvements
+	};
+}
+async function submitStandardizedExamAttempt(userId, payload) {
+	const testSet = (await listTestSets({ limit: 200 })).find((s) => s.id === payload.testSetId);
+	if (!testSet) throw new Error("Test set not found.");
+	const exam = (await listStandardizedExams(false)).find((e) => e.examCode === testSet.examCode) || SEED_STANDARDIZED_EXAMS[0];
+	const evalOut = evaluateExamSubmissionPure(exam, testSet, payload.module || "All", payload.answers || {}, payload.writingText || "", payload.speakingTranscript || "");
+	const attempt = {
+		id: `sepatt_${crypto.randomBytes(6).toString("hex")}`,
+		userId,
+		examCode: exam.examCode,
+		variant: testSet.variant,
+		formatVersion: testSet.formatVersion,
+		testSetId: testSet.id,
+		testTitle: testSet.title,
+		assessmentKind: testSet.assessmentKind,
+		module: payload.module || "All",
+		scoreLabel: evalOut.scoreLabel,
+		numericPercent: evalOut.numericPercent,
+		scoreSource: evalOut.scoreSource,
+		confidenceNote: evalOut.confidenceNote,
+		timeTakenSec: Math.max(1, Math.round(Number(payload.timeTakenSec ?? 60))),
+		criterionScores: evalOut.criterionScores,
+		strengths: evalOut.strengths,
+		improvements: evalOut.improvements,
+		snapshot: {
+			topicTitle: testSet.topicTitle,
+			formatVersion: testSet.formatVersion,
+			answersCount: Object.keys(payload.answers || {}).length,
+			writingWords: (payload.writingText || "").trim().split(/\s+/).filter(Boolean).length
+		},
+		submittedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (!isDbConfigured()) {
+		memAttempts$1.unshift(attempt);
+		return attempt;
+	}
+	await ensureStandardizedExamTables();
+	await getSql().unsafe(`INSERT INTO sep_student_exam_attempts (id, user_id, exam_code, variant, format_version, test_set_id, test_title, assessment_kind, module_name, score_label, numeric_percent, score_source, confidence_note, time_taken_sec, criterion_scores_json, strengths_json, improvements_json, snapshot_json, submitted_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`, [
+		attempt.id,
+		attempt.userId,
+		attempt.examCode,
+		attempt.variant,
+		attempt.formatVersion,
+		attempt.testSetId,
+		attempt.testTitle,
+		attempt.assessmentKind,
+		attempt.module,
+		attempt.scoreLabel,
+		attempt.numericPercent,
+		attempt.scoreSource,
+		attempt.confidenceNote,
+		attempt.timeTakenSec,
+		JSON.stringify(attempt.criterionScores),
+		JSON.stringify(attempt.strengths),
+		JSON.stringify(attempt.improvements),
+		JSON.stringify(attempt.snapshot),
+		attempt.submittedAt
+	]);
+	return attempt;
+}
+function buildPersonalizedExamRecommendations(exam, goal, attempts, availableSets) {
+	const examAttempts = attempts.filter((a) => a.examCode === exam.examCode);
+	const examSets = availableSets.filter((s) => s.examCode === exam.examCode && s.status === "published");
+	const recs = [];
+	for (const mod of ALL_FOUR_MODULES) {
+		const modAttempts = examAttempts.filter((a) => a.module === mod || a.module === "All");
+		const avg = modAttempts.length > 0 ? Math.round(modAttempts.reduce((s, a) => s + a.numericPercent, 0) / modAttempts.length) : null;
+		let recommendedDifficulty = "Intermediate";
+		let reason = `Start building baseline fluency in ${exam.name} ${mod} toward your target (${goal?.targetScore || exam.targetScoreOptions[2] || "target score"}).`;
+		if (avg !== null) {
+			if (avg < 55) {
+				recommendedDifficulty = "Intermediate";
+				reason = `Your recent ${exam.name} ${mod} average is ${avg}%. Focus on structured intermediate practice before moving to timed exam difficulty.`;
+			} else if (avg < 78) {
+				recommendedDifficulty = "Upper Intermediate";
+				reason = `Your ${exam.name} ${mod} average (${avg}%) is progressing steadily — step up to Upper Intermediate tasks to close the gap to ${goal?.targetScore || "your target"}.`;
+			} else {
+				recommendedDifficulty = "Advanced";
+				reason = `Strong ${exam.name} ${mod} accuracy (${avg}%)! Challenge yourself with Advanced full-speed exam sets.`;
+			}
+		}
+		const matchingSet = examSets.find((s) => s.assessmentKind === "module_practice" && s.modulesIncluded.includes(mod)) || examSets.find((s) => s.assessmentKind === "complete_set");
+		recs.push({
+			id: `rec_${exam.examCode}_${mod.toLowerCase()}`,
+			examCode: exam.examCode,
+			module: mod,
+			recommendedDifficulty,
+			title: `${exam.name} ${mod} · ${recommendedDifficulty} Focus`,
+			reason,
+			targetTestSetId: matchingSet?.id
+		});
+	}
+	return recs;
+}
+async function getStudentStandardizedExamHub(userId, examCode, page = 1, pageSize = 5) {
+	const exams = await listStandardizedExams(true);
+	const activeExam = exams.find((e) => e.examCode === examCode) || exams[0] || SEED_STANDARDIZED_EXAMS[0];
+	const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	let todaySets = await listTestSets({
+		examCode: activeExam.examCode,
+		generationDate: today,
+		onlyPublished: true
+	});
+	if (todaySets.filter((s) => s.assessmentKind === "complete_set").length < 5) {
+		await runDailyStandardizedExamGeneration({
+			generationDate: today,
+			examCode: activeExam.examCode
+		});
+		todaySets = await listTestSets({
+			examCode: activeExam.examCode,
+			generationDate: today,
+			onlyPublished: true
+		});
+	}
+	const allExamSets = await listTestSets({
+		examCode: activeExam.examCode,
+		onlyPublished: true,
+		limit: 80
+	});
+	const goal = await getStudentExamGoal(userId, activeExam.examCode);
+	let attempts = [];
+	if (!isDbConfigured()) attempts = memAttempts$1.filter((a) => a.userId === userId && a.examCode === activeExam.examCode);
+	else {
+		await ensureStandardizedExamTables();
+		attempts = (await getSql().unsafe(`SELECT * FROM sep_student_exam_attempts WHERE user_id = $1 AND exam_code = $2 ORDER BY submitted_at DESC LIMIT 100`, [userId, activeExam.examCode]) || []).map((r) => ({
+			id: r.id,
+			userId: r.user_id,
+			examCode: r.exam_code,
+			variant: r.variant,
+			formatVersion: r.format_version,
+			testSetId: r.test_set_id,
+			testTitle: r.test_title,
+			assessmentKind: r.assessment_kind,
+			module: r.module_name,
+			scoreLabel: r.score_label,
+			numericPercent: Number(r.numeric_percent ?? 0),
+			scoreSource: r.score_source,
+			confidenceNote: r.confidence_note,
+			timeTakenSec: Number(r.time_taken_sec ?? 0),
+			criterionScores: safeJson$7(r.criterion_scores_json, []),
+			strengths: safeJson$7(r.strengths_json, []),
+			improvements: safeJson$7(r.improvements_json, []),
+			snapshot: safeJson$7(r.snapshot_json, {}),
+			submittedAt: String(r.submitted_at)
+		}));
+	}
+	const recommendations = buildPersonalizedExamRecommendations(activeExam, goal, attempts, allExamSets);
+	const start = (Math.max(1, page) - 1) * pageSize;
+	const paginatedAttempts = attempts.slice(start, start + pageSize);
+	const avgPercent = attempts.length > 0 ? Math.round(attempts.reduce((s, a) => s + a.numericPercent, 0) / attempts.length) : 0;
+	const highestPercent = attempts.length > 0 ? Math.max(...attempts.map((a) => a.numericPercent)) : 0;
+	const lowestPercent = attempts.length > 0 ? Math.min(...attempts.map((a) => a.numericPercent)) : 0;
+	return {
+		exams,
+		activeExam,
+		disclaimer: OFFICIAL_NON_AFFILIATION_DISCLAIMER,
+		goal,
+		dailyCompleteSets: todaySets.filter((s) => s.assessmentKind === "complete_set"),
+		modulePracticeSets: allExamSets.filter((s) => s.assessmentKind === "module_practice").slice(0, 12),
+		dailyQuizzes: allExamSets.filter((s) => s.assessmentKind === "quiz").slice(0, 12),
+		fullMockTests: allExamSets.filter((s) => s.assessmentKind === "full_mock").slice(0, 10),
+		previousSets: allExamSets.filter((s) => s.generationDate !== today).slice(0, 15),
+		recommendations,
+		performance: {
+			totalAttempts: attempts.length,
+			practiceCompleted: attempts.filter((a) => a.assessmentKind === "module_practice").length,
+			mocksCompleted: attempts.filter((a) => a.assessmentKind === "full_mock" || a.assessmentKind === "complete_set").length,
+			quizzesCompleted: attempts.filter((a) => a.assessmentKind === "quiz").length,
+			avgPercent,
+			highestPercent,
+			lowestPercent
+		},
+		recentAttempts: paginatedAttempts,
+		attemptsTotal: attempts.length,
+		page,
+		pageSize
+	};
+}
+async function getAdminStandardizedExamsDashboard(dateFilter) {
+	const today = dateFilter || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+	const exams = await listStandardizedExams(false);
+	const todaySets = await listTestSets({
+		generationDate: today,
+		limit: 200
+	});
+	const recentSets = await listTestSets({ limit: 80 });
+	let runs = [];
+	let topics = [];
+	if (!isDbConfigured()) {
+		runs = Array.from(memRuns.values()).sort((a, b) => b.completedAt.localeCompare(a.completedAt)).slice(0, 40);
+		topics = Array.from(memTopics$1.values());
+	} else {
+		await ensureStandardizedExamTables();
+		const sql = getSql();
+		const [runRows, topRows] = await Promise.all([sql.unsafe(`SELECT * FROM sep_daily_generation_runs ORDER BY completed_at DESC LIMIT 40`), sql.unsafe(`SELECT * FROM sep_exam_topics ORDER BY exam_code ASC, title ASC LIMIT 120`)]);
+		runs = (runRows || []).map((r) => ({
+			id: r.id,
+			generationDate: r.generation_date,
+			examCode: r.exam_code,
+			examName: r.exam_name,
+			formatVersion: r.format_version,
+			targetCompleteSets: Number(r.target_complete_sets ?? 5),
+			generatedCompleteSets: Number(r.generated_complete_sets ?? 0),
+			validatedCompleteSets: Number(r.validated_complete_sets ?? 0),
+			publishedCompleteSets: Number(r.published_complete_sets ?? 0),
+			failedCompleteSets: Number(r.failed_complete_sets ?? 0),
+			incompleteSets: Number(r.incomplete_sets ?? 0),
+			practiceGenerated: Number(r.practice_generated ?? 0),
+			quizzesGenerated: Number(r.quizzes_generated ?? 0),
+			duplicatesBlocked: Number(r.duplicates_blocked ?? 0),
+			aiRequestsUsed: Number(r.ai_requests_used ?? 0),
+			tokensUsed: Number(r.tokens_used ?? 0),
+			audioAssetsGenerated: Number(r.audio_assets_generated ?? 0),
+			storageBytesDelta: Number(r.storage_bytes_delta ?? 0),
+			durationMs: Number(r.duration_ms ?? 0),
+			status: r.status,
+			errorDetails: r.error_details || void 0,
+			startedAt: String(r.started_at),
+			completedAt: String(r.completed_at)
+		}));
+		topics = (topRows || []).map((r) => ({
+			id: r.id,
+			title: r.title,
+			description: r.description,
+			examCode: r.exam_code,
+			variant: r.variant,
+			module: r.module_name,
+			taskType: r.task_type,
+			subjectCategory: r.subject_category,
+			difficulty: r.difficulty,
+			targetScoreRange: r.target_score_range,
+			relatedVocabulary: safeJson$7(r.related_vocab_json, []),
+			grammarObjectives: safeJson$7(r.grammar_objectives_json, []),
+			status: r.status,
+			formatVersion: r.format_version,
+			generatedAt: String(r.generated_at),
+			lastUsedAt: r.last_used_at || void 0
+		}));
+	}
+	const dailyMatrix = exams.map((exam) => {
+		const setsForExam = todaySets.filter((s) => s.examCode === exam.examCode && s.assessmentKind === "complete_set");
+		const practiceCount = todaySets.filter((s) => s.examCode === exam.examCode && s.assessmentKind === "module_practice").length;
+		const quizCount = todaySets.filter((s) => s.examCode === exam.examCode && s.assessmentKind === "quiz").length;
+		return {
+			examCode: exam.examCode,
+			examName: exam.name,
+			isEnabled: exam.isEnabled,
+			formatVersion: exam.formatVersion,
+			verificationStatus: exam.verificationStatus,
+			dailyTarget: exam.dailyCompleteSetsTarget,
+			generated: setsForExam.length,
+			validated: setsForExam.filter((s) => s.validationPassed && s.modulesIncluded.length === 4).length,
+			published: setsForExam.filter((s) => s.status === "published" && s.modulesIncluded.length === 4).length,
+			failed: setsForExam.filter((s) => s.status === "rejected" || s.status === "incomplete").length,
+			practiceCount,
+			quizCount,
+			targetMet: setsForExam.filter((s) => s.validationPassed && s.modulesIncluded.length === 4).length >= exam.dailyCompleteSetsTarget
+		};
+	});
+	const enabledCount = exams.filter((e) => e.isEnabled).length;
+	const totalDailyTargetSets = exams.filter((e) => e.isEnabled).reduce((s, e) => s + e.dailyCompleteSetsTarget, 0);
+	const avgBytesPerSet = recentSets.length > 0 ? Math.round(recentSets.reduce((s, t) => s + Buffer.byteLength(JSON.stringify(t), "utf8"), 0) / recentSets.length) : 9500;
+	const totalAiRequestsMeasured = runs.reduce((s, r) => s + r.aiRequestsUsed, 0);
+	const totalTokensMeasured = runs.reduce((s, r) => s + r.tokensUsed, 0);
+	const totalAudioMeasured = runs.reduce((s, r) => s + r.audioAssetsGenerated, 0);
+	return {
+		generationDate: today,
+		exams,
+		dailyMatrix,
+		recentRuns: runs,
+		recentSets,
+		topics,
+		topicCategories: STANDARDIZED_TOPIC_CATEGORIES,
+		resourceForecast: {
+			enabledExamsCount: enabledCount,
+			dailyCompleteSetsTargetTotal: totalDailyTargetSets,
+			estimatedDailyAiRequests: totalDailyTargetSets,
+			estimatedMonthlyAiRequests: totalDailyTargetSets * 30,
+			estimatedDailyAudioClips: totalDailyTargetSets * 4,
+			estimatedDailyStorageKb: Math.round(totalDailyTargetSets * avgBytesPerSet / 1024),
+			estimatedMonthlyStorageMb: Number((totalDailyTargetSets * avgBytesPerSet * 30 / 1048576).toFixed(2)),
+			measuredAiRequests: totalAiRequestsMeasured,
+			measuredTokens: totalTokensMeasured,
+			measuredAudioClips: totalAudioMeasured,
+			paidFallbackBlocked: true
+		}
+	};
+}
+async function upsertAdminExamTopic(payload) {
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const exam = (await listStandardizedExams(false)).find((e) => e.examCode === payload.examCode) || SEED_STANDARDIZED_EXAMS[0];
+	const topic = {
+		id: payload.id || `septop_${crypto.randomBytes(5).toString("hex")}`,
+		title: payload.title.trim(),
+		description: payload.description?.trim() || `${exam.name} topic: ${payload.title.trim()}`,
+		examCode: exam.examCode,
+		variant: payload.variant || exam.variant,
+		module: payload.module || "All",
+		taskType: payload.taskType || exam.modules[1]?.taskTypes[0] || "Standard Task",
+		subjectCategory: payload.subjectCategory || STANDARDIZED_TOPIC_CATEGORIES[0],
+		difficulty: payload.difficulty || "Upper Intermediate",
+		targetScoreRange: payload.targetScoreRange || exam.targetScoreOptions[2] || "Target",
+		relatedVocabulary: Array.isArray(payload.relatedVocabulary) ? payload.relatedVocabulary : [],
+		grammarObjectives: Array.isArray(payload.grammarObjectives) ? payload.grammarObjectives : [],
+		status: payload.status || "approved",
+		formatVersion: exam.formatVersion,
+		generatedAt: payload.generatedAt || now,
+		lastUsedAt: payload.lastUsedAt
+	};
+	if (!isDbConfigured()) {
+		memTopics$1.set(topic.id, topic);
+		return topic;
+	}
+	await ensureStandardizedExamTables();
+	const sql = getSql();
+	const ex = await sql.unsafe(`SELECT id FROM sep_exam_topics WHERE id = $1`, [topic.id]);
+	if (ex && ex.length > 0) await sql.unsafe(`UPDATE sep_exam_topics SET title=$1, description=$2, exam_code=$3, variant=$4, module_name=$5, task_type=$6, subject_category=$7, difficulty=$8, target_score_range=$9, related_vocab_json=$10, grammar_objectives_json=$11, status=$12 WHERE id=$13`, [
+		topic.title,
+		topic.description,
+		topic.examCode,
+		topic.variant,
+		topic.module,
+		topic.taskType,
+		topic.subjectCategory,
+		topic.difficulty,
+		topic.targetScoreRange,
+		JSON.stringify(topic.relatedVocabulary),
+		JSON.stringify(topic.grammarObjectives),
+		topic.status,
+		topic.id
+	]);
+	else await sql.unsafe(`INSERT INTO sep_exam_topics (id, title, description, exam_code, variant, module_name, task_type, subject_category, difficulty, target_score_range, related_vocab_json, grammar_objectives_json, status, format_version, generated_at, last_used_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`, [
+		topic.id,
+		topic.title,
+		topic.description,
+		topic.examCode,
+		topic.variant,
+		topic.module,
+		topic.taskType,
+		topic.subjectCategory,
+		topic.difficulty,
+		topic.targetScoreRange,
+		JSON.stringify(topic.relatedVocabulary),
+		JSON.stringify(topic.grammarObjectives),
+		topic.status,
+		topic.formatVersion,
+		topic.generatedAt,
+		null
+	]);
+	return topic;
+}
 // server/scheduler.ts
 var runningJobLocks = /* @__PURE__ */ new Set();
 /**
@@ -22629,8 +27186,18 @@ async function executeJobOnDatabase(jobId, customTimestamp) {
 				});
 				practiceTestsCount++;
 			}
-			itemsGenerated = mockTestsCount + practiceTestsCount;
-			details = `Generated and stored ${mockTestsCount} standardized mock tests and ${practiceTestsCount} age-banded practice tests across all 5 age cohorts and 6 exam types in standard_tests table.`;
+			let sepCompleteCount = 0;
+			try {
+				const sepResult = await runDailyStandardizedExamGeneration({ generationDate: todayStr });
+				sepCompleteCount = sepResult.totalCompleteSetsGenerated;
+				practiceTestsCount += sepResult.totalPracticeGenerated;
+				quizzesCount += sepResult.totalQuizzesGenerated;
+				mockTestsCount += sepCompleteCount;
+			} catch (sepErr) {
+				console.warn("[EduBridge Scheduler] Standardized Exam 5-set daily generation warning:", sepErr?.message || sepErr);
+			}
+			itemsGenerated = mockTestsCount + practiceTestsCount + quizzesCount;
+			details = `Generated ${mockTestsCount} standardized mock/complete sets (${sepCompleteCount} complete 4-module exam sets across all enabled standardized exams), ${practiceTestsCount} practice sets, and ${quizzesCount} daily quizzes.`;
 			let scheduledTime = "00:00";
 			try {
 				const schedCfg = await DbStorage.getConfiguration("daily_job_schedule");
@@ -61830,6 +66397,205 @@ serverApp.post("/api/parent-custom/admin/config", authenticateToken, async (req,
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to update config."
+		});
+	}
+});
+serverApp.get("/api/standardized-exams/catalogue", authenticateToken, async (_req, res) => {
+	try {
+		const exams = await listStandardizedExams(true);
+		res.json({
+			success: true,
+			exams
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load exam catalogue."
+		});
+	}
+});
+serverApp.get("/api/standardized-exams/hub", authenticateToken, async (req, res) => {
+	try {
+		const data = await getStudentStandardizedExamHub(String(req.user.id), String(req.query.examCode || "IELTS_ACADEMIC"), Number(req.query.page || 1), Number(req.query.pageSize || 5));
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load standardized exam hub."
+		});
+	}
+});
+serverApp.get("/api/standardized-exams/goals", authenticateToken, async (req, res) => {
+	try {
+		const goal = await getStudentExamGoal(String(req.user.id), String(req.query.examCode || "IELTS_ACADEMIC"));
+		res.json({
+			success: true,
+			goal
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load exam goal."
+		});
+	}
+});
+serverApp.put("/api/standardized-exams/goals", authenticateToken, async (req, res) => {
+	try {
+		const goal = await upsertStudentExamGoal(String(req.user.id), req.body || {});
+		res.json({
+			success: true,
+			goal
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save exam goal."
+		});
+	}
+});
+serverApp.post("/api/standardized-exams/attempts/submit", authenticateToken, async (req, res) => {
+	try {
+		const attempt = await submitStandardizedExamAttempt(String(req.user.id), req.body || {});
+		res.json({
+			success: true,
+			attempt
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to evaluate exam submission."
+		});
+	}
+});
+serverApp.get("/api/standardized-exams/admin/dashboard", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const data = await getAdminStandardizedExamsDashboard(req.query.date ? String(req.query.date) : void 0);
+		res.json({
+			success: true,
+			...data
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Admin exam dashboard."
+		});
+	}
+});
+serverApp.post("/api/standardized-exams/admin/exams", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const exam = await upsertStandardizedExam(req.body || {});
+		res.json({
+			success: true,
+			exam
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save examination."
+		});
+	}
+});
+serverApp.post("/api/standardized-exams/admin/exams/:examCode/format-verify", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const { action, newVersion, summary } = req.body || {};
+		const exam = await verifyOrUpdateExamFormatVersion(String(req.params.examCode), action === "flag_outdated" ? "flag_outdated" : action === "mark_review" ? "mark_review" : "approve", String(req.user?.name || req.user?.email || "Admin"), newVersion, summary);
+		res.json({
+			success: true,
+			exam
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update format verification."
+		});
+	}
+});
+serverApp.post("/api/standardized-exams/admin/generate", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const { generationDate, examCode } = req.body || {};
+		const result = await runDailyStandardizedExamGeneration({
+			generationDate: generationDate ? String(generationDate) : void 0,
+			examCode: examCode ? String(examCode) : void 0
+		});
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Daily generation run failed."
+		});
+	}
+});
+serverApp.post("/api/standardized-exams/admin/sets/:id/status", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const status = String(req.body?.status || "published");
+		await updateTestSetStatus(String(req.params.id), status);
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update test set status."
+		});
+	}
+});
+serverApp.post("/api/standardized-exams/admin/topics", authenticateToken, async (req, res) => {
+	try {
+		if (String(req.user?.role || "").toLowerCase() !== "admin") {
+			res.status(403).json({
+				success: false,
+				error: "Admin access required."
+			});
+			return;
+		}
+		const topic = await upsertAdminExamTopic(req.body || {});
+		res.json({
+			success: true,
+			topic
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save exam topic."
 		});
 	}
 });

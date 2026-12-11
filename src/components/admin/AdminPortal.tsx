@@ -65,6 +65,7 @@ import { AdminVirtualAssistantPortal } from './AdminVirtualAssistantPortal';
 import { AdminAiVideoPanel } from './AdminAiVideoPanel';
 import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
+import { AdminStandardizedExamsPanel } from './AdminStandardizedExamsPanel';
 import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { AdminDevelopmentalFrameworkPanel } from './AdminDevelopmentalFrameworkPanel';
 import { AdminEarlyYearsPanel } from '../earlyYears/AdminEarlyYearsPanel';
@@ -3566,7 +3567,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       )}
 
       {activeAdminTab === 'daily_learning' && (
-        <AdminDailyLearningPanel />
+        <div className="space-y-6">
+          <AdminStandardizedExamsPanel />
+          <AdminDailyLearningPanel />
+        </div>
       )}
 
       {activeAdminTab === 'backup' && (

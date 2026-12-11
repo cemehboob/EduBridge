@@ -154,6 +154,19 @@ import {
   updateAdminIdealScenario
 } from './adventureBenchmarksService';
 import {
+  listStandardizedExams,
+  upsertStandardizedExam,
+  verifyOrUpdateExamFormatVersion,
+  runDailyStandardizedExamGeneration,
+  updateTestSetStatus,
+  getStudentExamGoal,
+  upsertStudentExamGoal,
+  submitStandardizedExamAttempt,
+  getStudentStandardizedExamHub,
+  getAdminStandardizedExamsDashboard,
+  upsertAdminExamTopic
+} from './standardizedExamsService';
+import {
   getParentCustomizationConfig,
   updateParentCustomizationConfig,
   listParentCustomizations,
@@ -6552,6 +6565,151 @@ serverApp.post('/api/parent-custom/admin/config', authenticateToken, async (req:
     res.json({ success: true, config });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to update config.' });
+  }
+});
+
+// ============================================================================
+// ADVANCED STANDARDIZED EXAMINATIONS & DAILY 5-SET AUTOMATED GENERATION APIS
+// ============================================================================
+
+serverApp.get('/api/standardized-exams/catalogue', authenticateToken, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const exams = await listStandardizedExams(true);
+    res.json({ success: true, exams });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load exam catalogue.' });
+  }
+});
+
+serverApp.get('/api/standardized-exams/hub', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = String(req.user!.id);
+    const examCode = String(req.query.examCode || 'IELTS_ACADEMIC');
+    const page = Number(req.query.page || 1);
+    const pageSize = Number(req.query.pageSize || 5);
+    const data = await getStudentStandardizedExamHub(userId, examCode, page, pageSize);
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load standardized exam hub.' });
+  }
+});
+
+serverApp.get('/api/standardized-exams/goals', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const goal = await getStudentExamGoal(String(req.user!.id), String(req.query.examCode || 'IELTS_ACADEMIC'));
+    res.json({ success: true, goal });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load exam goal.' });
+  }
+});
+
+serverApp.put('/api/standardized-exams/goals', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const goal = await upsertStudentExamGoal(String(req.user!.id), req.body || {});
+    res.json({ success: true, goal });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save exam goal.' });
+  }
+});
+
+serverApp.post('/api/standardized-exams/attempts/submit', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const attempt = await submitStandardizedExamAttempt(String(req.user!.id), req.body || {});
+    res.json({ success: true, attempt });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to evaluate exam submission.' });
+  }
+});
+
+// ADMIN-ONLY Standardized Exams Management Portal APIs
+serverApp.get('/api/standardized-exams/admin/dashboard', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const dateFilter = req.query.date ? String(req.query.date) : undefined;
+    const data = await getAdminStandardizedExamsDashboard(dateFilter);
+    res.json({ success: true, ...data });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Admin exam dashboard.' });
+  }
+});
+
+serverApp.post('/api/standardized-exams/admin/exams', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const exam = await upsertStandardizedExam(req.body || {});
+    res.json({ success: true, exam });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save examination.' });
+  }
+});
+
+serverApp.post('/api/standardized-exams/admin/exams/:examCode/format-verify', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const { action, newVersion, summary } = req.body || {};
+    const exam = await verifyOrUpdateExamFormatVersion(
+      String(req.params.examCode),
+      action === 'flag_outdated' ? 'flag_outdated' : action === 'mark_review' ? 'mark_review' : 'approve',
+      String(req.user?.name || req.user?.email || 'Admin'),
+      newVersion,
+      summary
+    );
+    res.json({ success: true, exam });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update format verification.' });
+  }
+});
+
+serverApp.post('/api/standardized-exams/admin/generate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const { generationDate, examCode } = req.body || {};
+    const result = await runDailyStandardizedExamGeneration({
+      generationDate: generationDate ? String(generationDate) : undefined,
+      examCode: examCode ? String(examCode) : undefined
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Daily generation run failed.' });
+  }
+});
+
+serverApp.post('/api/standardized-exams/admin/sets/:id/status', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const status = String(req.body?.status || 'published') as any;
+    await updateTestSetStatus(String(req.params.id), status);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update test set status.' });
+  }
+});
+
+serverApp.post('/api/standardized-exams/admin/topics', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (String(req.user?.role || '').toLowerCase() !== 'admin') {
+      res.status(403).json({ success: false, error: 'Admin access required.' });
+      return;
+    }
+    const topic = await upsertAdminExamTopic(req.body || {});
+    res.json({ success: true, topic });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save exam topic.' });
   }
 });
 

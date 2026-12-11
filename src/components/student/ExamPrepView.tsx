@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AIQuotaBanner } from '../common/AIQuotaBanner';
+import { StandardizedExamStudio } from './StandardizedExamStudio';
 import confetti from 'canvas-confetti';
 import {
   Clock,
@@ -1282,6 +1283,7 @@ export const ExamPrepView: React.FC<ExamPrepViewProps> = ({
   return (
     <div className="w-full space-y-6 pb-12">
       <AIQuotaBanner feature="all" />
+      <StandardizedExamStudio />
 
       {/* Incomplete Attempt Autosave Recovery Banner (Cross-Device) */}
       {activeIncompleteAttempt && (
