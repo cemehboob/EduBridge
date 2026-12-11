@@ -155,11 +155,6 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const hasEyGameParam = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('eyGame');
   
   const [internalTab, setInternalTab] = useState<StudentTab>(defaultTab);
-  useEffect(() => {
-    if (propActiveTab === undefined && (hasEyGameParam || (studentAge !== null && studentAge >= 3 && studentAge <= 5))) {
-      setInternalTab('early_years');
-    }
-  }, [hasEyGameParam, studentAge]);
   const activeTab = propActiveTab !== undefined ? propActiveTab : internalTab;
   const setActiveTab = (tab: StudentTab) => {
     setInternalTab(tab);
@@ -207,13 +202,6 @@ export const StudentView: React.FC<StudentViewProps> = ({
       label: isKidMode ? '🌟 Activity Board' : 'Activity Board & History',
       icon: <Activity className="w-4 h-4 text-indigo-500" />,
       badge: 'Dashboard',
-      isKidDefault: true
-    },
-    {
-      id: 'early_years',
-      label: '🎮 Play & Learn Studio',
-      icon: <Sparkles className="w-4 h-4 text-amber-500" />,
-      badge: 'All Ages',
       isKidDefault: true
     },
     {

@@ -36,10 +36,12 @@ import {
   EarlyYearsVoicePresetId
 } from '../../services/earlyYearsAudio';
 import { PlayLearnGamePlayer } from './PlayLearnGamePlayer';
+import { EarlyYearsDashboard } from '../earlyYears/EarlyYearsDashboard';
 
 interface PlayLearnStudioProps {
   userId: string;
   userName: string;
+  userRole?: string;
   portalContext: PlayLearnPortalId;
   onXpSynced?: (deltaXp: number) => void;
 }
@@ -65,9 +67,16 @@ const PAGE_SIZE = 20;
 export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
   userId,
   userName,
+  userRole,
   portalContext,
   onXpSynced
 }) => {
+  const [studioMode, setStudioMode] = useState<'games' | 'toddler_zone'>(() => {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('eyGame')) {
+      return 'toddler_zone';
+    }
+    return 'games';
+  });
   const [loading, setLoading] = useState(true);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
@@ -134,6 +143,9 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
       }
       setCohort(data.cohort || 'early');
       setActualAge(data.actualAge ?? null);
+      if (data.actualAge !== null && data.actualAge !== undefined && data.actualAge >= 3 && data.actualAge <= 5) {
+        setStudioMode('toddler_zone');
+      }
       setGames(data.games || []);
       setCatalogue(data.catalogue || null);
       setRecentSessions(data.recentSessions || []);
@@ -290,7 +302,14 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
     return { starsEarned: 0, xpAwarded: 0, scorePct: 0 };
   };
 
-  const isStaffOrGuardian = portalContext === 'admin' || portalContext === 'teacher' || portalContext === 'parent';
+  const isParentAccount = userRole === 'parent' || portalContext === 'parent';
+  const isStaffOrGuardian = portalContext === 'admin' || portalContext === 'teacher' || isParentAccount;
+  const canAccessToddlerZone =
+    isParentAccount ||
+    userRole === 'admin' ||
+    portalContext === 'admin' ||
+    cohort === 'early' ||
+    (actualAge !== null && actualAge >= 3 && actualAge <= 8);
   const activeCohortFilter: string =
     isStaffOrGuardian
       ? (selectedAgeGroup === 'auto' ? 'all' : selectedAgeGroup)
@@ -570,6 +589,41 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
           </div>
         </div>
 
+        {/* Parent-Controlled Toddler Gaming Zone Switcher (Visible to Parents, Admins, and Early Years Ages 3-8) */}
+        {canAccessToddlerZone && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white/15 rounded-2xl p-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStudioMode('games')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  studioMode === 'games'
+                    ? 'bg-white text-indigo-700 shadow-xs'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                🎮 Play &amp; Learn Games ({ageFilteredGames.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('toddler_zone')}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  studioMode === 'toddler_zone'
+                    ? 'bg-amber-400 text-slate-900 shadow-xs'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                🧸 {isParentAccount ? 'Parent Toddler Zone — Tiny Touch & Learn (Ages 3–5)' : 'Tiny Touch & Learn (Early Years 3–5)'}
+              </button>
+            </div>
+            {isParentAccount && (
+              <span className="text-[11px] font-bold text-amber-100">
+                Parent-controlled zone for toddlers without separate accounts
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Voice Persona Selector */}
         <div className="flex flex-wrap items-center gap-2 bg-white/10 rounded-2xl p-2.5">
           <span className="text-xs font-black mr-1">🦉 Bridgie Voice:</span>
@@ -591,6 +645,11 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
         </div>
       </div>
 
+      {/* Parent-Controlled Early Years Toddler Zone (Tiny Touch & Learn) */}
+      {canAccessToddlerZone && studioMode === 'toddler_zone' ? (
+        <EarlyYearsDashboard userId={userId} userName={userName} />
+      ) : (
+      <>
       {/* SECTION 1 – MY PINNED GAMES (Universal User Favourites — Always First) */}
       {favouritesEnabled && pinnedGames.length > 0 && (
         <section className="space-y-3">
@@ -782,6 +841,8 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
             ))}
           </div>
         </section>
+      )}
+      </>
       )}
 
       {/* Teacher Lesson Game Challenge Modal */}

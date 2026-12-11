@@ -1604,6 +1604,7 @@ export default function App() {
                 <PlayLearnStudio
                   userId={currentUser.id}
                   userName={currentUser.name}
+                  userRole={currentUser.role}
                   portalContext={isELearningView ? 'elearning' : (activeRole || currentUser.role || 'student')}
                 />
               </main>
