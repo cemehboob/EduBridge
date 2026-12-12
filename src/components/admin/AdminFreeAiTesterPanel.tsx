@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   KeyRound,
   Loader2,
@@ -8,6 +9,7 @@ import {
   ShieldCheck,
   XCircle
 } from 'lucide-react';
+import { StorageService } from '../../services/storage';
 
 interface EnvProviderStatus {
   id: string;
@@ -39,16 +41,20 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
   );
   const [results, setResults] = useState<ProviderTestResult[]>([]);
   const [lastTestedAt, setLastTestedAt] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
+    const activeUser = StorageService.getActiveUser();
     const h: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) h.Authorization = `Bearer ${token}`;
+    if (activeUser?.id) h['X-User-Id'] = activeUser.id;
     return h;
   };
 
   const fetchEnvStatus = async () => {
     setLoadingStatus(true);
+    setErrorBanner(null);
     try {
       const res = await fetch('/api/admin/ai-providers/env-status', {
         headers: authHeaders(),
@@ -57,7 +63,11 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         setProviders(data.providers || []);
+      } else {
+        setErrorBanner(data?.error || `Failed to load environment key status (HTTP ${res.status}).`);
       }
+    } catch (err: any) {
+      setErrorBanner(err?.message || 'Network error while checking environment keys.');
     } finally {
       setLoadingStatus(false);
     }
@@ -69,6 +79,7 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
 
   const runLiveTest = async (provider: 'gemini_free' | 'huggingface' | 'all') => {
     setTestingTarget(provider);
+    setErrorBanner(null);
     try {
       const res = await fetch('/api/admin/ai-providers/test', {
         method: 'POST',
@@ -79,7 +90,11 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
       if (res.ok && data.success) {
         setResults(data.results || []);
         setLastTestedAt(data.testedAt || new Date().toISOString());
+      } else {
+        setErrorBanner(data?.error || `AI provider test request failed (HTTP ${res.status}).`);
       }
+    } catch (err: any) {
+      setErrorBanner(err?.message || 'Network error while testing AI providers.');
     } finally {
       setTestingTarget(null);
     }
@@ -110,6 +125,13 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
           <span>Recheck Env Keys</span>
         </button>
       </div>
+
+      {errorBanner && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorBanner}</span>
+        </div>
+      )}
 
       {/* Live Env Detection Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

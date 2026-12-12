@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Sliders
 } from 'lucide-react';
+import { StorageService } from '../../services/storage';
 import type {
   MlcGlobalSettings,
   MlcLanguageConfig,
@@ -32,7 +33,8 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
-    const h: Record<string, string> = { 'Content-Type': 'application/json', 'X-User-Id': adminUserId };
+    const activeUser = StorageService.getActiveUser();
+    const h: Record<string, string> = { 'Content-Type': 'application/json', 'X-User-Id': activeUser?.id || adminUserId };
     if (token) h.Authorization = `Bearer ${token}`;
     return h;
   };
