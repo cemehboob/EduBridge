@@ -5454,8 +5454,8 @@ function normalizeQuestionText(raw) {
 	return String(raw || "").normalize("NFKC").replace(/<[^>]*>/g, " ").replace(/[\r\n\t]+/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 function fnv1a64Hex(input) {
-	let h1 = 2166136261;
-	let h2 = 2166136261;
+	let h1 = 0x811c9dc5;
+	let h2 = 0x811c9dc5;
 	for (let i = 0; i < input.length; i++) {
 		const c = input.charCodeAt(i);
 		h1 ^= c;
@@ -59658,7 +59658,7 @@ function isSessionExpiredOrIdle(session, now = Date.now()) {
 function setBoundedSession(token, session) {
 	if (activeSessions.size >= MAX_ACTIVE_SESSIONS && !activeSessions.has(token)) {
 		let oldestKey = null;
-		let oldestActivity = Infinity;
+		let oldestActivity = 1e400;
 		for (const [k, v] of activeSessions.entries()) {
 			if (isPermanentTestToken(k)) continue;
 			const ts = v.lastActivityAt || v.createdAt;
