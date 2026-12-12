@@ -1720,13 +1720,24 @@ export default function App() {
             )}
 
             {!isELearningView && !isPlayAndLearnView && !isAdventurePetView && effectiveRole === 'parent' && (
-              <main className="w-full px-3 sm:px-4 lg:px-6">
-                <ParentPortal progress={childProgress} currentUser={currentUser} onOpenELearning={() => setIsELearningView(true)} />
+              <main className="w-full px-2 sm:px-4 lg:px-6">
+                <ParentPortal
+                  progress={childProgress}
+                  currentUser={currentUser}
+                  onOpenELearning={() => setIsELearningView(true)}
+                  onOpenPlayAndLearn={playAndLearnVisible ? () => {
+                    setIsAdventurePetView(false);
+                    setIsPlayAndLearnView(true);
+                  } : undefined}
+                  onOpenUserGuide={() => setIsGuideModalOpen(true)}
+                  onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+                  onLogout={handleLogout}
+                />
               </main>
             )}
 
             {!isELearningView && !isPlayAndLearnView && !isAdventurePetView && effectiveRole === 'teacher' && (
-              <main className="w-full px-3 sm:px-4 lg:px-6">
+              <main className="w-full px-2 sm:px-4 lg:px-6">
                 <TeacherPortal
                   assignments={assignments}
                   questionBank={questionBank}
@@ -1734,6 +1745,9 @@ export default function App() {
                   onAddQuestion={handleAddQuestion}
                   onAddAssignment={handleAddAssignment}
                   onOpenELearning={() => setIsELearningView(true)}
+                  onOpenUserGuide={() => setIsGuideModalOpen(true)}
+                  onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+                  onLogout={handleLogout}
                 />
               </main>
             )}
