@@ -1,4 +1,5 @@
 import { DbStorage } from './db';
+import { invokeFreeAiFromRegistry } from './aiModelRegistryService';
 
 export type FreeAiProviderName = 'huggingface' | 'ollama' | 'gemini_free';
 
@@ -179,6 +180,12 @@ export async function invokeFreeAiText(prompt: string, systemInstruction: string
       durationMs: Date.now() - started,
       error: 'AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel.'
     };
+  }
+
+  // Primary path: execute enabled free models directly from database registry (ai_provider_models)
+  const dbRegistryResult = await invokeFreeAiFromRegistry(prompt, systemInstruction);
+  if (dbRegistryResult.ok && dbRegistryResult.data) {
+    return dbRegistryResult;
   }
 
   const providerName = (cfg.defaultAiProvider === 'huggingface' ? 'gemini_free' : cfg.defaultAiProvider) as FreeAiProviderName;
@@ -393,6 +400,12 @@ export async function invokeAiSolverText(
       durationMs: Date.now() - started,
       error: 'AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel.'
     };
+  }
+
+  // Primary path: execute enabled free models directly from database registry (ai_provider_models)
+  const dbRegistryResult = await invokeFreeAiFromRegistry(prompt, systemInstruction);
+  if (dbRegistryResult.ok && dbRegistryResult.data) {
+    return dbRegistryResult;
   }
 
   const gCfg = cfg.providers.gemini_free;
