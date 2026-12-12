@@ -322,7 +322,7 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
           type="button"
           onClick={() => setIsOpen(true)}
           aria-label={`Open ${config.displayName} Virtual Assistant`}
-          className="fixed bottom-5 right-5 z-50 group flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full bg-white border-2 border-indigo-200 shadow-xl hover:shadow-2xl hover:border-indigo-400 transition-all cursor-pointer"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] right-4 lg:bottom-5 lg:right-5 z-40 group flex items-center gap-2 sm:gap-2.5 p-1.5 sm:pl-2 sm:pr-4 sm:py-2 rounded-full bg-white border-2 border-indigo-200 shadow-xl hover:shadow-2xl hover:border-indigo-400 transition-all cursor-pointer"
         >
           <div className="relative w-12 h-12 rounded-full overflow-hidden ring-2 ring-indigo-500/30 bg-indigo-50 shrink-0">
             <img
@@ -349,7 +349,7 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
         <div
           role="dialog"
           aria-label={`${config.displayName} Virtual Assistant`}
-          className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[420px] max-h-[84vh] h-[640px] bg-white rounded-3xl shadow-2xl border border-indigo-200/80 flex flex-col overflow-hidden"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] right-4 lg:bottom-4 lg:right-4 z-50 w-[calc(100vw-2rem)] sm:w-[420px] max-h-[75vh] lg:max-h-[84vh] h-[640px] bg-white rounded-3xl shadow-2xl border border-indigo-200/80 flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
