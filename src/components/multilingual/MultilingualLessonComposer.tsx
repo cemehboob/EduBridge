@@ -14,7 +14,8 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
-  AlertCircle
+  AlertCircle,
+  Plus
 } from 'lucide-react';
 import type {
   MlcDifficulty,
@@ -32,6 +33,15 @@ interface MultilingualLessonComposerProps {
   ageCohort?: string;
 }
 
+const FALLBACK_LANGUAGES: MlcLanguageConfig[] = [
+  { code: 'en', name: 'English', nativeName: 'English', direction: 'ltr', enabled: true, isDefault: true, testedApproved: true, lessonGenEnabled: true, translationEnabled: true, responseEnabled: true, ttsEnabled: true },
+  { code: 'ur', name: 'Urdu', nativeName: 'اردو', direction: 'rtl', enabled: true, isDefault: false, testedApproved: true, lessonGenEnabled: true, translationEnabled: true, responseEnabled: true, ttsEnabled: true },
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية', direction: 'rtl', enabled: true, isDefault: false, testedApproved: true, lessonGenEnabled: true, translationEnabled: true, responseEnabled: true, ttsEnabled: true },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', direction: 'ltr', enabled: true, isDefault: false, testedApproved: true, lessonGenEnabled: true, translationEnabled: true, responseEnabled: true, ttsEnabled: true },
+  { code: 'fr', name: 'French', nativeName: 'Français', direction: 'ltr', enabled: true, isDefault: false, testedApproved: true, lessonGenEnabled: true, translationEnabled: true, responseEnabled: true, ttsEnabled: true },
+  { code: 'es', name: 'Spanish', nativeName: 'Español', direction: 'ltr', enabled: true, isDefault: false, testedApproved: true, lessonGenEnabled: true, translationEnabled: true, responseEnabled: true, ttsEnabled: true }
+];
+
 export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProps> = ({
   userId,
   userRole,
@@ -40,17 +50,23 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   const [subTab, setSubTab] = useState<'compose' | 'reader' | 'library'>('compose');
   const [loadingMeta, setLoadingMeta] = useState(true);
   const [settings, setSettings] = useState<MlcGlobalSettings | null>(null);
-  const [languages, setLanguages] = useState<MlcLanguageConfig[]>([]);
+  const [languages, setLanguages] = useState<MlcLanguageConfig[]>(FALLBACK_LANGUAGES);
+  const [subjectsList, setSubjectsList] = useState<string[]>([
+    'Science', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science',
+    'English', 'Urdu', 'Arabic', 'History', 'Geography', 'General Knowledge'
+  ]);
   const [suggestedTopics, setSuggestedTopics] = useState<Record<string, string[]>>({});
 
   // Composer form state
   const [learningMode, setLearningMode] = useState<MlcLearningMode>('ai_generated');
   const [subject, setSubject] = useState('Science');
+  const [newSubjectInput, setNewSubjectInput] = useState('');
   const [topic, setTopic] = useState('Photosynthesis');
   const [customTopic, setCustomTopic] = useState('');
+  const [addingToCatalog, setAddingToCatalog] = useState(false);
   const [sourceLanguage, setSourceLanguage] = useState('en');
-  const [learningLanguage, setLearningLanguage] = useState('ur');
-  const [responseLanguage, setResponseLanguage] = useState('ur');
+  const [learningLanguage, setLearningLanguage] = useState('en');
+  const [responseLanguage, setResponseLanguage] = useState('en');
   const [difficulty, setDifficulty] = useState<MlcDifficulty>('Beginner');
   const [sourceTitle, setSourceTitle] = useState('');
   const [sourceText, setSourceText] = useState('');
@@ -87,12 +103,73 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
     return h;
   };
 
-  const loadMetaAndLibrary = async () => {
-    setLoadingMeta(true);
+  const loadCatalogForLanguage = async (langCode: string) => {
+    try {
+      const res = await fetch(`/api/multilingual-lessons/catalog?language=${encodeURIComponent(langCode)}`, {
+        headers: authHeaders(),
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.catalog) {
+        if (Array.isArray(data.catalog.subjects) && data.catalog.subjects.length > 0) {
+          setSubjectsList(data.catalog.subjects);
+        }
+        const map = data.catalog.topicsBySubject || {};
+        setSuggestedTopics(map);
+        const listForCurrent = map[subject] || [];
+        if (listForCurrent.length > 0 && !listForCurrent.includes(topic)) {
+          setTopic(listForCurrent[0]);
+        }
+      }
+    } catch {}
+  };
+
+  const handleAddSubjectOrTopicToCatalog = async (subjVal: string, topicVal: string) => {
+    const cleanSubj = subjVal.trim();
+    const cleanTopic = topicVal.trim();
+    if (!cleanSubj || !cleanTopic) {
+      setErrorMsg('Enter both a Subject and a Topic to add to the list.');
+      return;
+    }
+    setAddingToCatalog(true);
     setErrorMsg(null);
     try {
+      const res = await fetch('/api/multilingual-lessons/catalog', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          languageCode: learningLanguage,
+          subject: cleanSubj,
+          topic: cleanTopic
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Could not add item to the list.');
+        return;
+      }
+      if (data.catalog) {
+        setSubjectsList(data.catalog.subjects || subjectsList);
+        setSuggestedTopics(data.catalog.topicsBySubject || suggestedTopics);
+      }
+      setSubject(cleanSubj);
+      setTopic(cleanTopic);
+      setNewSubjectInput('');
+      setCustomTopic('');
+      sound.playSuccess();
+      setStatusBanner(`Added "${cleanTopic}" under "${cleanSubj}" for ${learningLanguage.toUpperCase()}.`);
+    } finally {
+      setAddingToCatalog(false);
+    }
+  };
+
+  const loadMetaAndLibrary = async (langOverride?: string) => {
+    setLoadingMeta(true);
+    setErrorMsg(null);
+    const activeLang = langOverride || learningLanguage;
+    try {
       const [metaRes, mineRes, sharedRes] = await Promise.all([
-        fetch('/api/multilingual-lessons/meta', { headers: authHeaders(), cache: 'no-store' }),
+        fetch(`/api/multilingual-lessons/meta?language=${encodeURIComponent(activeLang)}`, { headers: authHeaders(), cache: 'no-store' }),
         fetch('/api/multilingual-lessons/library?scope=mine', { headers: authHeaders(), cache: 'no-store' }),
         fetch('/api/multilingual-lessons/library?scope=shared', { headers: authHeaders(), cache: 'no-store' })
       ]);
@@ -102,17 +179,25 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
 
       if (metaData.success) {
         setSettings(metaData.settings);
-        setLanguages(metaData.languages || []);
-        setSuggestedTopics(metaData.suggestedTopics || {});
-        if (metaData.languages?.length > 0 && !metaData.languages.some((l: MlcLanguageConfig) => l.code === learningLanguage)) {
-          setLearningLanguage(metaData.languages[0].code);
-          setResponseLanguage(metaData.languages[0].code);
+        const loadedLangs: MlcLanguageConfig[] =
+          Array.isArray(metaData.languages) && metaData.languages.length > 0
+            ? metaData.languages
+            : FALLBACK_LANGUAGES;
+        setLanguages(loadedLangs);
+        if (metaData.catalog?.subjects?.length) {
+          setSubjectsList(metaData.catalog.subjects);
+        }
+        const topicMap = metaData.catalog?.topicsBySubject || metaData.suggestedTopics || {};
+        setSuggestedTopics(topicMap);
+        if (!loadedLangs.some((l) => l.code === activeLang)) {
+          setLearningLanguage(loadedLangs[0].code);
+          setResponseLanguage(loadedLangs[0].code);
         }
       }
       if (mineData.success) setMyLibrary(mineData.lessons || []);
       if (sharedData.success) setSharedLibrary(sharedData.lessons || []);
     } catch {
-      setErrorMsg('Could not load Multilingual Lesson Composer configuration.');
+      setLanguages(FALLBACK_LANGUAGES);
     } finally {
       setLoadingMeta(false);
     }
@@ -150,9 +235,10 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   };
 
   const handleComposeLesson = async (retryKey?: string) => {
+    const chosenSubject = (newSubjectInput.trim() || subject.trim());
     const chosenTopic = (customTopic.trim() || topic.trim());
-    if (!subject || !chosenTopic) {
-      setErrorMsg('Please select a subject and enter or choose a topic.');
+    if (!chosenSubject || !chosenTopic) {
+      setErrorMsg('Please select or enter both a Subject and a Topic.');
       return;
     }
     setGenerating(true);
@@ -167,7 +253,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
         headers: authHeaders(),
         body: JSON.stringify({
           ageCohort,
-          subject,
+          subject: chosenSubject,
           topic: chosenTopic,
           learningMode,
           sourceLanguage,
@@ -184,7 +270,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.saved) {
-        setErrorMsg(data.error || 'Lesson could not be saved to MySQL. You can safely retry without losing your inputs.');
+        setErrorMsg(data.error || 'Lesson could not be saved. You can safely retry without losing your inputs.');
         return;
       }
       sound.playSuccess();
@@ -193,15 +279,19 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       setSelectedAnswers({});
       setQuizSubmitted(false);
       setResponseLanguage(learningLanguage);
+      setSubject(chosenSubject);
+      setTopic(chosenTopic);
+      setNewSubjectInput('');
+      setCustomTopic('');
       setStatusBanner(
         data.reusedExisting
-          ? 'Retrieved existing saved lesson from MySQL database (no duplicate created).'
-          : 'Lesson generated via Free AI and permanently saved to MySQL database.'
+          ? 'Opened your existing saved lesson.'
+          : 'Your lesson is ready and saved to your Learning Library.'
       );
       setSubTab('reader');
-      loadMetaAndLibrary();
+      loadMetaAndLibrary(learningLanguage);
     } catch {
-      setErrorMsg('Network error while saving lesson to MySQL. Click Retry to try again safely.');
+      setErrorMsg('Network error while saving lesson. Click Safe Retry to try again.');
     } finally {
       setGenerating(false);
     }
@@ -226,7 +316,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       setSelectedAnswers(data.lesson.progress?.savedAnswers || {});
       setQuizSubmitted(data.lesson.progress?.completionStatus === 'completed');
       setResponseLanguage(data.lesson.activeVersion?.languageCode || data.lesson.defaultLanguage || 'en');
-      setStatusBanner('Opened permanently saved lesson directly from MySQL database (0 AI tokens used).');
+      setStatusBanner('Opened your saved lesson from the Learning Library.');
       setSubTab('reader');
     } catch {
       setErrorMsg('Failed to retrieve saved lesson from database.');
@@ -251,8 +341,8 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       await handleOpenSavedLesson(activeLesson.id, targetCode);
       setStatusBanner(
         data.fromDatabase
-          ? `Switched to saved ${targetCode.toUpperCase()} version directly from MySQL (no regeneration).`
-          : `Generated & saved new independent ${targetCode.toUpperCase()} version in MySQL — original language versions preserved.`
+          ? `Switched to your saved ${targetCode.toUpperCase()} lesson version.`
+          : `Created & saved new ${targetCode.toUpperCase()} version — previous language versions are preserved.`
       );
     } finally {
       setSwitchingLang(false);
@@ -284,7 +374,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
         })
       });
       sound.playSuccess();
-      setStatusBanner(`Progress saved permanently to MySQL (${correct}/${qs.length} correct).`);
+      setStatusBanner(`Progress saved (${correct}/${qs.length} correct).`);
     } finally {
       setSavingProgress(false);
     }
@@ -377,13 +467,13 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00535E]">
             <Languages className="w-4 h-4" />
-            <span>AI Multilingual Lesson Composer · Free AI + Permanent MySQL Library</span>
+            <span>AI Multilingual Lesson Composer</span>
           </div>
           <h2 className="stitch-headline text-xl font-bold text-[#181C1D]">
             Learn Any Subject in Your Preferred Language
           </h2>
           <p className="text-xs text-[#3F484A]">
-            Generate structured lessons with examples, vocabulary, practice quizzes, bilingual view, and an interactive AI Tutor — saved permanently to MySQL.
+            Select your language first, choose or add any subject and topic, and generate structured lessons with examples, vocabulary, practice quizzes, and an AI Tutor.
           </p>
         </div>
 
@@ -442,6 +532,62 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       {/* ======================== 1. COMPOSE TAB ======================== */}
       {subTab === 'compose' && (
         <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#BEC8CB]/70 shadow-2xs space-y-5">
+          {/* TOP OF SECTION: Language Selection (Links Subjects & Topics below) */}
+          <div className="p-4 rounded-2xl bg-[#DAE4E7]/45 border border-[#00535E]/25 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="mlc-top-language-select" className="text-xs font-bold uppercase tracking-wider text-[#00535E] flex items-center gap-1.5">
+                <Globe2 className="w-4 h-4" />
+                <span>Step 1 · Select Learning / Explanation Language</span>
+              </label>
+              <span className="text-[11px] font-semibold text-[#3F484A]">
+                Subjects &amp; topics below link to this language
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {languages.map((l) => {
+                const active = learningLanguage === l.code;
+                return (
+                  <button
+                    key={l.code}
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      setLearningLanguage(l.code);
+                      setResponseLanguage(l.code);
+                      loadCatalogForLanguage(l.code);
+                    }}
+                    className={`px-3 py-2 min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#00535E] text-white border-[#00535E] shadow-2xs'
+                        : 'bg-white text-[#181C1D] border-[#BEC8CB] hover:bg-[#F1F4F5]'
+                    }`}
+                  >
+                    {l.name} ({l.nativeName})
+                  </button>
+                );
+              })}
+            </div>
+
+            <select
+              id="mlc-top-language-select"
+              value={learningLanguage}
+              onChange={(e) => {
+                const nextLang = e.target.value;
+                setLearningLanguage(nextLang);
+                setResponseLanguage(nextLang);
+                loadCatalogForLanguage(nextLang);
+              }}
+              className="w-full sm:w-80 px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-white text-xs font-bold text-[#181C1D]"
+            >
+              {languages.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name} ({l.nativeName}) {l.direction === 'rtl' ? '· RTL' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Mode Selector */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
@@ -458,7 +604,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 <span>Mode A: Generate New Lesson with AI</span>
               </div>
               <p className="text-xs text-[#3F484A] mt-1">
-                Pick any subject, topic, language &amp; difficulty — Free AI composes a full 13-part lesson.
+                Pick or add any subject, topic &amp; difficulty — AI composes a full structured lesson in your selected language.
               </p>
             </button>
 
@@ -476,34 +622,46 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 <span>Mode B: Learn from Existing Material</span>
               </div>
               <p className="text-xs text-[#3F484A] mt-1">
-                Paste lesson text or upload a supported document — original source is preserved permanently in MySQL.
+                Paste lesson text or upload a supported document — your original source is preserved alongside the lesson.
               </p>
             </button>
           </div>
 
-          {/* Subject, Topic, Language & Difficulty */}
+          {/* User-Expandable Subject, Topic & Difficulty (Linked to Selected Language) */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#3F484A] block">A. Select Subject</label>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[#3F484A] block">
+                A. Select Subject ({learningLanguage.toUpperCase()} List)
+              </label>
               <select
                 value={subject}
                 onChange={(e) => {
                   const nextSubj = e.target.value;
                   setSubject(nextSubj);
+                  setNewSubjectInput('');
                   const first = suggestedTopics[nextSubj]?.[0] || '';
                   setTopic(first);
                   setCustomTopic('');
                 }}
                 className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D]"
               >
-                {(settings?.supportedSubjects || ['Science', 'Mathematics', 'English', 'Urdu', 'Arabic']).map((s) => (
+                {subjectsList.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
+              <input
+                type="text"
+                value={newSubjectInput}
+                onChange={(e) => setNewSubjectInput(e.target.value)}
+                placeholder="Or type a new Subject to add to this language list..."
+                className="w-full px-3 py-2 min-h-[40px] rounded-xl border border-[#BEC8CB] bg-white text-xs text-[#181C1D]"
+              />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#3F484A] block">B. Select Suggested Topic</label>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[#3F484A] block">
+                B. Select Topic ({subjectTopics.length} in {learningLanguage.toUpperCase()} List)
+              </label>
               <select
                 value={topic}
                 onChange={(e) => {
@@ -512,52 +670,42 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 }}
                 className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D]"
               >
-                {subjectTopics.map((tp) => (
-                  <option key={tp} value={tp}>{tp}</option>
-                ))}
+                {subjectTopics.length > 0 ? (
+                  subjectTopics.map((tp) => (
+                    <option key={tp} value={tp}>{tp}</option>
+                  ))
+                ) : (
+                  <option value="">No saved topics yet — enter a new topic below</option>
+                )}
               </select>
-            </div>
-
-            {settings?.customTopicsAllowed !== false && (
-              <div className="md:col-span-2 space-y-1.5">
-                <label className="text-xs font-bold text-[#3F484A] block">
-                  Or Enter Custom Topic (Optional — overrides dropdown above)
-                </label>
+              <div className="flex gap-1.5">
                 <input
                   type="text"
                   value={customTopic}
                   onChange={(e) => setCustomTopic(e.target.value)}
-                  placeholder="e.g., Photosynthesis, Fractions, اسم فعل حرف, World War II..."
-                  className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs text-[#181C1D]"
+                  placeholder="Enter new topic (saved to list for this language)..."
+                  className="flex-1 px-3 py-2 min-h-[40px] rounded-xl border border-[#BEC8CB] bg-white text-xs text-[#181C1D]"
                 />
+                <button
+                  type="button"
+                  disabled={addingToCatalog || (!customTopic.trim() && !newSubjectInput.trim())}
+                  onClick={() => handleAddSubjectOrTopicToCatalog(newSubjectInput.trim() || subject, customTopic.trim() || topic)}
+                  className="px-3 py-2 min-h-[40px] rounded-xl bg-[#DAE4E7] hover:bg-[#BEC8CB] disabled:opacity-50 text-[#00535E] text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                  title="Save this Subject & Topic permanently to the selected language list"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
               </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#3F484A] block">C. Learning / Explanation Language</label>
-              <select
-                value={learningLanguage}
-                onChange={(e) => {
-                  setLearningLanguage(e.target.value);
-                  setResponseLanguage(e.target.value);
-                }}
-                className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D]"
-              >
-                {languages.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.name} ({l.nativeName}) {l.direction === 'rtl' ? '· RTL' : ''}
-                  </option>
-                ))}
-              </select>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#3F484A] block">D. Learning Difficulty</label>
+            <div className="md:col-span-2 space-y-1.5">
+              <label className="text-xs font-bold text-[#3F484A] block">C. Learning Difficulty</label>
               <select
                 value={difficulty}
                 disabled={userRole === 'student' && settings?.studentsCanChangeDifficulty === false}
                 onChange={(e) => setDifficulty(e.target.value as MlcDifficulty)}
-                className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D] disabled:opacity-60"
+                className="w-full sm:w-72 px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D] disabled:opacity-60"
               >
                 {(['Beginner', 'Basic', 'Intermediate', 'Advanced'] as MlcDifficulty[]).map((d) => (
                   <option key={d} value={d}>{d}</option>
@@ -596,7 +744,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
 
               <div>
                 <label className="text-xs font-bold text-[#3F484A] block mb-1">
-                  Paste Existing Lesson Material (Preserved Separately in MySQL)
+                  Paste Existing Lesson Material (Preserved Separately)
                 </label>
                 <textarea
                   rows={4}
@@ -619,16 +767,13 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                   />
                 </label>
                 <span className="text-[11px] text-[#3F484A]">
-                  Stored permanently in MySQL (max {settings?.maxAttachmentMb || 5} MB).
+                  Maximum file size: {settings?.maxAttachmentMb || 5} MB.
                 </span>
               </div>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <span className="text-[11px] font-semibold text-[#3F484A]">
-              Uses Free AI models only · Saved permanently in EduBridge MySQL database.
-            </span>
+          <div className="flex justify-end pt-2">
             <button
               type="button"
               disabled={generating}
@@ -636,7 +781,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
               className="px-6 py-3 min-h-[48px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
             >
               {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              <span>{generating ? 'Composing & Saving to MySQL...' : 'Generate My Lesson'}</span>
+              <span>{generating ? 'Composing & Saving Lesson...' : 'Generate My Lesson'}</span>
             </button>
           </div>
         </div>
@@ -675,7 +820,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                             ? 'bg-[#D2F4E8]/70 text-[#064030] border-[#0D7A5F]/30 hover:bg-[#D2F4E8]'
                             : 'bg-[#F7FAFA] text-[#3F484A] border-[#BEC8CB] hover:bg-[#ECEEEF]'
                       }`}
-                      title={isSaved ? 'Saved in MySQL — opens instantly' : 'Generate & save new independent language version'}
+                      title={isSaved ? 'Saved version — opens instantly' : 'Generate & save new language version'}
                     >
                       {l.nativeName} {isSaved ? '✓' : '+'}
                     </button>
@@ -865,7 +1010,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                     className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{savingProgress ? 'Saving Progress...' : 'Check Answers & Save Progress to MySQL'}</span>
+                    <span>{savingProgress ? 'Saving Progress...' : 'Check Answers & Save Progress'}</span>
                   </button>
                 </div>
               </section>
@@ -981,17 +1126,17 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
             </div>
             <button
               type="button"
-              onClick={loadMetaAndLibrary}
+              onClick={() => loadMetaAndLibrary()}
               className="px-3 py-2 min-h-[40px] rounded-xl bg-[#F7FAFA] border border-[#BEC8CB] text-xs font-bold text-[#00535E] flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh from MySQL</span>
+              <span>Refresh Library</span>
             </button>
           </div>
 
           {visibleLibrary.length === 0 ? (
             <p className="text-xs text-[#3F484A] py-6 text-center">
-              No saved lessons in this library yet. Compose a lesson to store it permanently in MySQL.
+              No saved lessons in this library yet. Compose a lesson to add it to your Learning Library.
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

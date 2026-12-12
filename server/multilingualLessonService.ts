@@ -188,7 +188,25 @@ const memVersions = new Map<string, MlcLessonLanguageVersion>();
 const memInteractions = new Map<string, MlcInteractionRecord[]>();
 const memProgress = new Map<string, MlcStudentProgressRecord>();
 const memAudit: Array<{ id: string; lessonId?: string | null; versionId?: string | null; actorId: string; actorRole: string; action: string; details: any; createdAt: string }> = [];
+const memSubjectTopics: Array<{ id: string; languageCode: string; subject: string; topic: string; createdBy: string; isSystemSeed: boolean }> = [];
 let memFailedSaves = 0;
+
+function seedMemorySubjectTopics() {
+  if (memSubjectTopics.length > 0) return;
+  for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) {
+    for (const tp of topics) {
+      const lang = subj === 'Urdu' ? 'ur' : subj === 'Arabic' ? 'ar' : 'en';
+      memSubjectTopics.push({
+        id: makeId('mlcst'),
+        languageCode: lang,
+        subject: subj,
+        topic: tp,
+        createdBy: 'system',
+        isSystemSeed: true
+      });
+    }
+  }
+}
 
 function useLiveDb(): boolean {
   return process.env.MLC_IN_MEMORY_TEST !== '1' && isDbConfigured();
@@ -351,6 +369,18 @@ export async function ensureMultilingualLessonTables(): Promise<void> {
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_mlc_audit_lesson (lesson_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_subject_topics (
+      id VARCHAR(64) PRIMARY KEY,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      created_by VARCHAR(128) NOT NULL DEFAULT 'system',
+      is_system_seed TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mlc_lang_subj_topic (language_code, subject, topic(150)),
+      INDEX idx_mlc_st_lang_subj (language_code, subject)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
   } else {
     // PostgreSQL-compatible DDL
     await sql`CREATE TABLE IF NOT EXISTS mlc_settings (
@@ -478,6 +508,16 @@ export async function ensureMultilingualLessonTables(): Promise<void> {
       details_json TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_subject_topics (
+      id VARCHAR(64) PRIMARY KEY,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      created_by VARCHAR(128) NOT NULL DEFAULT 'system',
+      is_system_seed BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (language_code, subject, topic)
+    )`;
   }
 
   // Seed default settings and languages if absent
@@ -496,7 +536,117 @@ export async function ensureMultilingualLessonTables(): Promise<void> {
     }
   }
 
+  const existingTopics = await sql`SELECT id FROM mlc_subject_topics LIMIT 1`;
+  if (!existingTopics || existingTopics.length === 0) {
+    for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) {
+      const lang = subj === 'Urdu' ? 'ur' : subj === 'Arabic' ? 'ar' : 'en';
+      for (const tp of topics) {
+        try {
+          await sql`
+            INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
+            VALUES (${makeId('mlcst')}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
+          `;
+        } catch {}
+      }
+    }
+  }
+
   mlcTablesReady = true;
+}
+
+export async function getLanguageLinkedCatalog(languageCode: string): Promise<{
+  languageCode: string;
+  subjects: string[];
+  topicsBySubject: Record<string, string[]>;
+}> {
+  await ensureMultilingualLessonTables();
+  const settings = await getMlcSettings();
+  const lang = (languageCode || 'en').trim().toLowerCase();
+  const subjectSet = new Set<string>(settings.supportedSubjects || DEFAULT_MLC_SETTINGS.supportedSubjects);
+  const topicsBySubject: Record<string, string[]> = {};
+
+  const pushTopic = (s: string, t: string) => {
+    const cleanS = s.trim();
+    const cleanT = t.trim();
+    if (!cleanS) return;
+    subjectSet.add(cleanS);
+    if (!topicsBySubject[cleanS]) topicsBySubject[cleanS] = [];
+    if (cleanT && !topicsBySubject[cleanS].includes(cleanT)) {
+      topicsBySubject[cleanS].push(cleanT);
+    }
+  };
+
+  if (!useLiveDb()) {
+    seedMemorySubjectTopics();
+    // Include rows for the selected language, plus English fallback topics for universal subjects
+    for (const row of memSubjectTopics) {
+      if (row.languageCode === lang) pushTopic(row.subject, row.topic);
+    }
+    if (lang !== 'en') {
+      for (const row of memSubjectTopics) {
+        if (row.languageCode === 'en') pushTopic(row.subject, row.topic);
+      }
+    }
+  } else {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT language_code, subject, topic FROM mlc_subject_topics
+      WHERE language_code = ${lang} OR language_code = 'en'
+      ORDER BY CASE WHEN language_code = ${lang} THEN 0 ELSE 1 END, is_system_seed ASC, created_at DESC
+    `;
+    for (const r of rows || []) {
+      pushTopic(String(r.subject), String(r.topic));
+    }
+  }
+
+  return {
+    languageCode: lang,
+    subjects: Array.from(subjectSet),
+    topicsBySubject
+  };
+}
+
+export async function addUserSubjectTopic(params: {
+  languageCode: string;
+  subject: string;
+  topic: string;
+  userId: string;
+}): Promise<{ added: boolean; catalog: { languageCode: string; subjects: string[]; topicsBySubject: Record<string, string[]> } }> {
+  await ensureMultilingualLessonTables();
+  const languageCode = (params.languageCode || 'en').trim().toLowerCase();
+  const subject = String(params.subject || '').trim();
+  const topic = String(params.topic || '').trim();
+  if (!subject || !topic) throw new Error('Subject and Topic are required.');
+
+  if (!useLiveDb()) {
+    seedMemorySubjectTopics();
+    const exists = memSubjectTopics.some(
+      (r) => r.languageCode === languageCode && r.subject.toLowerCase() === subject.toLowerCase() && r.topic.toLowerCase() === topic.toLowerCase()
+    );
+    if (!exists) {
+      memSubjectTopics.unshift({
+        id: makeId('mlcst'),
+        languageCode,
+        subject,
+        topic,
+        createdBy: params.userId,
+        isSystemSeed: false
+      });
+    }
+  } else {
+    const sql = getSql();
+    try {
+      await sql`
+        INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
+        VALUES (${makeId('mlcst')}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
+      `;
+    } catch {
+      // Unique key already exists — safe no-op
+    }
+  }
+
+  const catalog = await getLanguageLinkedCatalog(languageCode);
+  return { added: true, catalog };
 }
 
 export async function getMlcSettings(): Promise<MlcGlobalSettings> {
@@ -1209,6 +1359,14 @@ export async function composeAndSaveLesson(input: ComposeLessonInput): Promise<{
       provider: generated.provider,
       model: generated.model
     });
+
+    // Automatically persist the user's subject & topic into the language-linked DB list
+    await addUserSubjectTopic({
+      languageCode: targetLang.code,
+      subject,
+      topic,
+      userId: input.userId
+    }).catch(() => {});
 
     return { saved: true, reusedExisting: false, lesson: lessonRecord, version: versionRecord };
   } finally {

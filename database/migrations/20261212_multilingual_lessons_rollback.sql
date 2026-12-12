@@ -3,6 +3,7 @@
 -- Safely removes only the isolated mlc_* tables; existing tables untouched.
 -- ============================================================================
 
+DROP TABLE IF EXISTS mlc_subject_topics;
 DROP TABLE IF EXISTS mlc_approval_audit;
 DROP TABLE IF EXISTS mlc_student_progress;
 DROP TABLE IF EXISTS mlc_lesson_interactions;

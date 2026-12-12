@@ -153,3 +153,15 @@ CREATE TABLE IF NOT EXISTS mlc_approval_audit (
   INDEX idx_mlc_audit_lesson (lesson_id),
   INDEX idx_mlc_audit_action (action)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS mlc_subject_topics (
+  id VARCHAR(64) PRIMARY KEY,
+  language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+  subject VARCHAR(100) NOT NULL,
+  topic VARCHAR(255) NOT NULL,
+  created_by VARCHAR(128) NOT NULL DEFAULT 'system',
+  is_system_seed TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_mlc_lang_subj_topic (language_code, subject, topic(150)),
+  INDEX idx_mlc_st_lang_subj (language_code, subject)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -10,7 +10,9 @@ import {
   listLessonsForUser,
   getChildMultilingualProgress,
   getStorageMonitoringReport,
-  updateMlcLanguage
+  updateMlcLanguage,
+  addUserSubjectTopic,
+  getLanguageLinkedCatalog
 } from './multilingualLessonService';
 
 async function runTests() {
@@ -170,7 +172,19 @@ async function runTests() {
   assert.equal(storage.privateStudentLessons, 1);
   assert.equal(storage.approvedSharedLessons, 1);
   console.log('✓ Test 6 PASS: Progress persistence, Parent visibility & Admin Storage Monitoring');
-  console.log('\nALL 6/6 MULTILINGUAL LESSON COMPOSER TESTS PASSED!');
+  const urCatalogBefore = await addUserSubjectTopic({
+    languageCode: 'ur',
+    subject: 'Islamiyat',
+    topic: 'اخلاقیات اور دیانتداری',
+    userId: 'stu_1'
+  });
+  assert.ok(urCatalogBefore.catalog.subjects.includes('Islamiyat'));
+  assert.ok(urCatalogBefore.catalog.topicsBySubject['Islamiyat']?.includes('اخلاقیات اور دیانتداری'));
+  const enCatalog = await getLanguageLinkedCatalog('en');
+  assert.ok(!enCatalog.topicsBySubject['Islamiyat']?.includes('اخلاقیات اور دیانتداری'));
+  console.log('✓ Test 7 PASS: Language-linked user-added Subjects & Topics persist per language');
+
+  console.log('\nALL 7/7 MULTILINGUAL LESSON COMPOSER TESTS PASSED!');
 }
 
 runTests().catch((err) => {

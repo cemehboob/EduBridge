@@ -195,7 +195,9 @@ import {
   saveStudentProgress,
   updateLessonStatusAndPublish,
   getChildMultilingualProgress,
-  getStorageMonitoringReport
+  getStorageMonitoringReport,
+  getLanguageLinkedCatalog,
+  addUserSubjectTopic
 } from './multilingualLessonService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
@@ -6749,18 +6751,48 @@ serverApp.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 serverApp.get('/api/multilingual-lessons/meta', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const isAdmin = req.user?.role === 'admin';
-    const [settings, languages] = await Promise.all([
+    const langCode = String(req.query.language || 'en');
+    const [settings, languages, catalog] = await Promise.all([
       getMlcSettings(),
-      getMlcLanguages(!isAdmin)
+      getMlcLanguages(!isAdmin),
+      getLanguageLinkedCatalog(langCode)
     ]);
     res.json({
       success: true,
       settings,
       languages,
-      suggestedTopics: SUBJECT_SUGGESTED_TOPICS
+      catalog,
+      suggestedTopics: catalog.topicsBySubject
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to load Multilingual Lesson Composer metadata.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/catalog', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const langCode = String(req.query.language || 'en');
+    const catalog = await getLanguageLinkedCatalog(langCode);
+    res.json({ success: true, catalog });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load subject and topic catalog.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/catalog', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const languageCode = String(req.body?.languageCode || 'en');
+    const subject = String(req.body?.subject || '').trim();
+    const topic = String(req.body?.topic || '').trim();
+    const out = await addUserSubjectTopic({
+      languageCode,
+      subject,
+      topic,
+      userId: String(req.user!.id)
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save subject/topic to list.' });
   }
 });
 
