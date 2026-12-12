@@ -145,4 +145,33 @@ A: No. EduBridge practice materials and scores are independently generated for p
 A: Use the **A / A+ / A++** buttons in the left vertical utility bar to resize text anytime. In Tiny Touch & Learn, pick from Bridgie's 5 voice personas (*Warm Storyteller, Cheerful Buddy, Gentle Teacher, Playful Owl, Calm Lullaby*) right on the welcome banner.
 
 **Q: How can I report an issue or suggest a feature?**  
-A: Click **Feedback** in the left vertical utility bar to submit a message directly to the EduBridge team.
+A: Click **Feedback** in the left vertical utility bar (or inside your Profile / More menu in Mobile App View) to submit a message directly to the EduBridge team.
+
+---
+
+## 10. Unified Mobile App View, Device Auto-Detection, Notifications & Draggable Bridgie
+
+### 10.1 Automatic Mobile/Web View Detection & Top-Bar Switcher
+- EduBridge automatically detects the user's device screen width:
+  - **Smartphones & Tablets (`< 1024px`)** open in the **Google Stitch Material-3 Mobile App View** featuring a sticky header, 5-tab fixed bottom navigation bar, and a `More` bottom-sheet drawer across all 6 portals (**Student**, **Parent**, **Teacher**, **Classrooms**, **Play & Learn**, and **Adventure & Pet World**).
+  - **Laptops & Desktops (`>= 1024px`)** open in the full-width **Web View**.
+- A one-click **`Mobile View` / `Web View`** toggle button in the top-right header lets any Student, Parent, or Teacher switch between Mobile App View and Web View at any time (saved in `localStorage`). Both views preserve 100% identical features, forms, and permissions.
+
+### 10.2 Interactive Notifications Bell Popover & Hover Tooltips
+- The **Bell icon** in the Student, Parent, and Teacher headers displays a live numeric badge for pending items (pending daily study tasks for Students, family task alerts for Parents, ungraded assignments for Teachers).
+- Hovering over the **Bell**, **Streak**, or **More Menu** icon shows a guiding tooltip explaining what it does.
+- Clicking the **Bell icon** opens a live **Notifications Popover** listing pending items with one-tap navigation to `Student Tasks`, `Parent Tasks & Classrooms`, or the `Teacher Evaluation Queue`.
+
+### 10.3 Draggable Bridgie Floating Assistant
+- On both mobile touchscreens and desktop browsers, users can **tap Bridgie** to open the chat window or **press and drag Bridgie** anywhere on screen.
+- Bridgie automatically clamps inside viewport bounds (staying clear of the fixed mobile bottom navigation bar) and saves the user's chosen position automatically.
+
+**Q: Why is the Bell icon showing a number like 3, and how do I view those notifications?**  
+A: The number shows your live pending items (for Students, your pending daily study tasks; for Teachers, ungraded assignments). Click the Bell icon to open the Notifications popover and see each item, or hover over the Bell for a quick summary tooltip.
+
+**Q: Can I move Bridgie if it is covering a button on my phone?**  
+A: Yes! Press and drag Bridgie to any open spot on your screen. Your chosen placement is saved automatically.
+
+**Q: How do I switch between Mobile App View and Web View?**  
+A: Click the **Mobile View** / **Web View** button in the top-right header next to your profile badge. Phones and tablets default to Mobile App View automatically, while laptops and desktops default to Web View.
+

@@ -1845,5 +1845,62 @@ export const initialUserGuideArticles: UserGuideArticle[] = [
         ]
       }
     ]
+  },
+  {
+    id: 'guide_mobile_app_view_switcher',
+    title: 'Mobile App View & Automatic Device Switcher (All 6 Portals)',
+    category: 'Getting Started',
+    icon: 'Smartphone',
+    minRole: 'student',
+    summary: 'Use EduBridge naturally on phones, tablets, and laptops with automatic Mobile/Web View detection and a one-click top-bar View Switcher across Student, Parent, Teacher, Classrooms, Play & Learn, and Adventure & Pet World.',
+    keywords: ['mobile view', 'web view', 'tablet', 'smartphone', 'responsive', 'bottom navigation', 'stitch', 'switcher'],
+    screenshotUrl: '/assets/guide/mobile_view_header_toggle.png',
+    screenshotCaption: 'Top navigation bar with mutually exclusive active portal highlighting and the one-click Mobile View / Web View switcher.',
+    imagePlaceholder: {
+      title: 'Unified Mobile App & Web View Switcher',
+      caption: 'Automatic device-aware presentation with 100% feature parity across all 6 portals.',
+      badge: 'All Portals',
+      accentColor: 'from-teal-700 to-cyan-600'
+    },
+    contentSections: [
+      {
+        heading: '1. Automatic Device Detection & One-Click Switching',
+        text: 'EduBridge automatically detects your screen size: smartphones and tablets (< 1024px) open directly in the Material-3 Mobile App View with a sticky header, 5-tab fixed bottom navigation bar, and a More bottom-sheet menu. Laptops and desktops (>= 1024px) open in the full-width Web View.',
+        steps: [
+          'Look at the top-right header next to your profile badge and click Mobile View or Web View anytime to switch presentation modes.',
+          'In Mobile App View, use the 5-tab bottom bar for primary navigation and tap the grid (More) icon for secondary tools.',
+          'All existing features, forms, assessments, games, and permissions remain 100% identical in both views.'
+        ],
+        tip: 'Your preferred view mode is remembered automatically in your browser, while first-time visits adapt automatically to your device.'
+      }
+    ]
+  },
+  {
+    id: 'guide_notifications_and_draggable_bridgie',
+    title: 'Notifications Bell Popover, Tooltips & Draggable Bridgie Assistant',
+    category: 'Getting Started',
+    icon: 'Bell',
+    minRole: 'student',
+    summary: 'Inspect pending daily tasks and alerts directly from the header Bell icon popover, hover for guidance tooltips, and drag Bridgie anywhere on your screen.',
+    keywords: ['bell', 'notifications', 'pending tasks', 'tooltip', 'bridgie', 'draggable', 'moveable', 'chatbot'],
+    screenshotUrl: '/assets/guide/stitch_student_notifications_bar.png',
+    screenshotCaption: 'Portal header displaying the learning streak pill, interactive Bell notifications popover with pending count badge, and More menu trigger.',
+    imagePlaceholder: {
+      title: 'Notifications Popover & Draggable Bridgie',
+      caption: 'Instant task/evaluation alerts and freely movable AI assistant on mobile and desktop.',
+      badge: 'New UX',
+      accentColor: 'from-amber-600 to-teal-700'
+    },
+    contentSections: [
+      {
+        heading: '1. Reading Notifications & Pending Alerts',
+        text: 'The red badge on the Bell icon shows your live count of pending items: daily study tasks for Students, family task alerts for Parents, and ungraded assignments for Teachers. Hover over any header icon to see a guiding tooltip.',
+        steps: [
+          'Click the Bell icon to open the Notifications popover showing each pending item (title, module, schedule, and priority).',
+          'Click any notification item or the action button at the bottom of the popover to jump straight to your Tasks or Evaluation queue.',
+          'To move Bridgie (the floating owl assistant), press and drag Bridgie to any comfortable area on your screen — your placement is saved automatically and never blocks the mobile bottom navigation bar.'
+        ]
+      }
+    ]
   }
 ];

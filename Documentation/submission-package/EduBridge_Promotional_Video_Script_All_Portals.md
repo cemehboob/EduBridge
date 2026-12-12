@@ -70,7 +70,16 @@
 
 ---
 
-## SCENE 8: CLOSING CALL TO ACTION (2:35 – 2:45)
+## SCENE 7B: SEAMLESS MOBILE & TABLET EXPERIENCE ANYWHERE (2:30 – 2:42)
+
+- **[VISUAL]:** Smooth split-screen transition showing a student tapping through the **Mobile App View** on a smartphone (5-tab bottom navigation bar, tapping the **Bell** icon to check pending study tasks, dragging **Bridgie the Owl** gently to a corner of the screen), while a parent on a tablet switches seamlessly between **Mobile View** and **Web View** with a single tap in the top bar.
+- **[ON-SCREEN TEXT]:** **Automatic Mobile & Tablet App View • Instant Web/Mobile Switcher • Movable Bridgie Assistant**
+- **[VOICEOVER]:**  
+  *"Learn comfortably on any screen. EduBridge automatically adapts into a sleek, thumb-friendly **Mobile App View** on phones and tablets and a full **Web View** on laptops — with instant notifications, one-tap view switching, and **Bridgie** ready to move wherever you need."*
+
+---
+
+## SCENE 8: CLOSING CALL TO ACTION (2:42 – 2:55)
 
 - **[VISUAL]:** Pull back to a warm collage of smiling learners across all generations alongside Bridgie the Owl waving. Fade to crisp white end-card with the **EduBridge** logo and website URL.
 - **[ON-SCREEN TEXT]:**  
