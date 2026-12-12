@@ -206,7 +206,7 @@ export const Header: React.FC<HeaderProps> = ({
         label: 'Learning App',
         shortLabel: 'Learning',
         icon: <GraduationCap className="w-4 h-4" />,
-        isActive: !isELearningActive && activeRole === 'student',
+        isActive: !isELearningActive && !isPlayAndLearnActive && !isAdventurePetActive && activeRole === 'student',
         tooltip: 'Switch to Learning App',
         onClick: () => {
           sound.playClick();
@@ -218,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
         label: currentUser.role === 'parent' ? 'Parent Portal' : 'Teacher Studio',
         shortLabel: currentUser.role === 'parent' ? 'Parent' : 'Teacher',
         icon: currentUser.role === 'parent' ? <Users className="w-4 h-4" /> : <BookOpenCheck className="w-4 h-4" />,
-        isActive: !isELearningActive && activeRole === currentUser.role,
+        isActive: !isELearningActive && !isPlayAndLearnActive && !isAdventurePetActive && activeRole === currentUser.role,
         tooltip: currentUser.role === 'parent' ? 'Switch to Parent Portal' : 'Switch to Teacher Studio',
         onClick: () => {
           sound.playClick();
@@ -242,7 +242,7 @@ export const Header: React.FC<HeaderProps> = ({
         label: 'Student Portal',
         shortLabel: 'Student',
         icon: <GraduationCap className="w-4 h-4" />,
-        isActive: !isELearningActive,
+        isActive: !isELearningActive && !isPlayAndLearnActive && !isAdventurePetActive,
         tooltip: 'Open Student Portal (Unlocked)',
         onClick: () => {
           sound.playClick();
@@ -258,7 +258,7 @@ export const Header: React.FC<HeaderProps> = ({
         label: 'Classrooms',
         shortLabel: 'Classrooms',
         icon: <Sparkles className="w-4 h-4" />,
-        isActive: Boolean(isELearningActive) && !isPlayAndLearnActive,
+        isActive: Boolean(isELearningActive) && !isPlayAndLearnActive && !isAdventurePetActive,
         tooltip: 'Open Classrooms & eLearning Hub',
         onClick: () => {
           sound.playClick();
@@ -273,7 +273,7 @@ export const Header: React.FC<HeaderProps> = ({
         label: 'Play & Learn Studio',
         shortLabel: 'Play & Learn',
         icon: <Gamepad2 className="w-4 h-4" />,
-        isActive: Boolean(isPlayAndLearnActive),
+        isActive: Boolean(isPlayAndLearnActive) && !isAdventurePetActive,
         tooltip: 'Open EduBridge Play & Learn Studio (100+ Age-Adaptive Games)',
         onClick: () => {
           sound.playClick();
