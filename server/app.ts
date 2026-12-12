@@ -6969,6 +6969,200 @@ serverApp.put('/api/multilingual-lessons/admin/languages/:code', authenticateTok
   }
 });
 
+// ============================================================================
+// ADMIN FREE AI PROVIDER KEY STATUS & LIVE CONNECTIVITY TESTER
+// ============================================================================
+
+function maskSecretKey(raw?: string): string | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (s.length <= 8) return `${s.slice(0, 2)}***`;
+  return `${s.slice(0, 4)}...${s.slice(-4)} (${s.length} chars)`;
+}
+
+serverApp.get('/api/admin/ai-providers/env-status', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  const geminiRaw = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+  const hfRaw = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '';
+  const ollamaUrl = process.env.OLLAMA_BASE_URL || '';
+  res.json({
+    success: true,
+    providers: [
+      {
+        id: 'gemini_free',
+        label: 'Google Gemini Free Tier',
+        envVar: 'GEMINI_API_KEY',
+        aliasVar: 'GOOGLE_API_KEY',
+        model: 'gemini-2.5-flash',
+        configured: Boolean(geminiRaw.trim()),
+        maskedValue: maskSecretKey(geminiRaw)
+      },
+      {
+        id: 'huggingface',
+        label: 'Hugging Face Free Inference Router',
+        envVar: 'HF_TOKEN',
+        aliasVar: 'HUGGINGFACE_API_KEY',
+        model: 'Qwen/Qwen2.5-7B-Instruct',
+        configured: Boolean(hfRaw.trim()),
+        maskedValue: maskSecretKey(hfRaw)
+      },
+      {
+        id: 'ollama',
+        label: 'Local Ollama (Optional Self-Hosted)',
+        envVar: 'OLLAMA_BASE_URL',
+        aliasVar: null,
+        model: 'llama3.2',
+        configured: Boolean(ollamaUrl.trim()),
+        maskedValue: ollamaUrl.trim() ? ollamaUrl.trim() : null
+      }
+    ]
+  });
+});
+
+serverApp.post('/api/admin/ai-providers/test', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  const target = String(req.body?.provider || 'all');
+  const testPrompt =
+    String(req.body?.prompt || '').trim() ||
+    'Reply in one short sentence confirming EduBridge Free AI connection in English and Urdu.';
+
+  const results: Array<{
+    provider: string;
+    label: string;
+    model: string;
+    ok: boolean;
+    latencyMs: number;
+    httpStatus?: number;
+    preview?: string;
+    error?: string;
+  }> = [];
+
+  const runGeminiTest = async () => {
+    const start = Date.now();
+    const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+    const model = 'gemini-2.5-flash';
+    if (!key) {
+      results.push({
+        provider: 'gemini_free',
+        label: 'Google Gemini Free Tier',
+        model,
+        ok: false,
+        latencyMs: 0,
+        error: 'GEMINI_API_KEY is not set in server environment variables.'
+      });
+      return;
+    }
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: testPrompt }] }] }),
+        signal: AbortSignal.timeout(15000)
+      });
+      const data: any = await resp.json().catch(() => ({}));
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      if (resp.ok && text) {
+        results.push({
+          provider: 'gemini_free',
+          label: 'Google Gemini Free Tier',
+          model,
+          ok: true,
+          latencyMs: Date.now() - start,
+          httpStatus: resp.status,
+          preview: String(text).trim().slice(0, 320)
+        });
+      } else {
+        results.push({
+          provider: 'gemini_free',
+          label: 'Google Gemini Free Tier',
+          model,
+          ok: false,
+          latencyMs: Date.now() - start,
+          httpStatus: resp.status,
+          error: data?.error?.message || `HTTP ${resp.status}`
+        });
+      }
+    } catch (err: any) {
+      results.push({
+        provider: 'gemini_free',
+        label: 'Google Gemini Free Tier',
+        model,
+        ok: false,
+        latencyMs: Date.now() - start,
+        error: err?.message || 'Connection failed'
+      });
+    }
+  };
+
+  const runHfTest = async () => {
+    const start = Date.now();
+    const token = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '').trim();
+    const model = 'Qwen/Qwen2.5-7B-Instruct';
+    if (!token) {
+      results.push({
+        provider: 'huggingface',
+        label: 'Hugging Face Free Inference Router',
+        model,
+        ok: false,
+        latencyMs: 0,
+        error: 'HF_TOKEN is not set in server environment variables.'
+      });
+      return;
+    }
+    try {
+      const resp = await fetch('https://router.huggingface.co/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: testPrompt }],
+          max_tokens: 120
+        }),
+        signal: AbortSignal.timeout(18000)
+      });
+      const data: any = await resp.json().catch(() => ({}));
+      const text = data?.choices?.[0]?.message?.content || '';
+      if (resp.ok && text) {
+        results.push({
+          provider: 'huggingface',
+          label: 'Hugging Face Free Inference Router',
+          model,
+          ok: true,
+          latencyMs: Date.now() - start,
+          httpStatus: resp.status,
+          preview: String(text).trim().slice(0, 320)
+        });
+      } else {
+        results.push({
+          provider: 'huggingface',
+          label: 'Hugging Face Free Inference Router',
+          model,
+          ok: false,
+          latencyMs: Date.now() - start,
+          httpStatus: resp.status,
+          error: data?.error?.message || data?.error || `HTTP ${resp.status}`
+        });
+      }
+    } catch (err: any) {
+      results.push({
+        provider: 'huggingface',
+        label: 'Hugging Face Free Inference Router',
+        model,
+        ok: false,
+        latencyMs: Date.now() - start,
+        error: err?.message || 'Connection failed'
+      });
+    }
+  };
+
+  if (target === 'gemini_free' || target === 'all') await runGeminiTest();
+  if (target === 'huggingface' || target === 'all') await runHfTest();
+
+  res.json({ success: true, results, testedAt: new Date().toISOString() });
+});
+
 // Server background interval check (runs automatically every 60 seconds on server / daemons at Admin-configured setup time)
 if (
   process.env.NODE_ENV !== 'test' &&

@@ -67,6 +67,7 @@ import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
 import { AdminStandardizedExamsPanel } from './AdminStandardizedExamsPanel';
 import { AdminMultilingualLessonsPanel } from './AdminMultilingualLessonsPanel';
+import { AdminFreeAiTesterPanel } from './AdminFreeAiTesterPanel';
 import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { AdminDevelopmentalFrameworkPanel } from './AdminDevelopmentalFrameworkPanel';
 import { AdminEarlyYearsPanel } from '../earlyYears/AdminEarlyYearsPanel';
@@ -3581,6 +3582,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
       {activeAdminTab === 'models' && (
         <div className="space-y-6">
+          <AdminFreeAiTesterPanel />
           <AIQuotaRecoveryManager />
           <div className="flex items-center justify-between">
             <div>
