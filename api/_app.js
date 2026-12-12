@@ -1959,6 +1959,187 @@ var initialUserGuideArticles = [
 				]
 			}
 		]
+	},
+	{
+		id: "guide_standardized_exams_studio",
+		title: "Standardized Exams Studio (IELTS, PTE, TOEFL, Cambridge & OET)",
+		category: "Exam Mastery",
+		icon: "Award",
+		minRole: "student",
+		summary: "Daily 5 complete 4-module test sets (Speaking, Reading, Writing, Listening) per exam, target-score personalization, and exam-specific scoring.",
+		keywords: [
+			"ielts academic",
+			"ielts general",
+			"pte",
+			"toefl ibt",
+			"cambridge",
+			"oet",
+			"target score",
+			"daily complete sets",
+			"mock",
+			"rubric"
+		],
+		screenshotUrl: "/assets/guide/standardized_exams_sets.jpg",
+		screenshotCaption: "Standardized Exam Prep Sets: 100% unique age-group topics and daily complete 4-module sets across IELTS, PTE, TOEFL, Cambridge, and OET.",
+		imagePlaceholder: {
+			title: "Standardized Exams Daily 5-Set Studio",
+			caption: "Exam-specific Speaking, Reading, Writing & Listening sets with Target-Score recommendations.",
+			badge: "6 Exam Standards",
+			accentColor: "from-indigo-600 to-violet-700"
+		},
+		contentSections: [{
+			heading: "1. Six Verified International Examination Categories",
+			text: "Select IELTS Academic, IELTS General Training (with Letter Writing), PTE Academic, TOEFL iBT (current 2-hour format with Academic Discussion), Cambridge English (B2/C1/C2), or OET Healthcare. Every enabled exam generates at least 5 fresh complete 4-module test sets daily, plus separate Module Practice, Daily Quizzes, and Full Mock Tests.",
+			steps: [
+				"Open Learning → Exam Prep (IELTS/PTE) and select your target examination pill.",
+				"Set your Target Score (e.g., Band 7.5 or PTE 79+) and Planned Exam Date to activate personalized recommendations.",
+				"Launch any of today’s 5 Complete Sets to practice Speaking, Reading, Writing, and Listening with instant exam-specific rubric feedback."
+			],
+			tip: "All EduBridge practice scores are clearly labeled as indicative EduBridge Practice / AI-Estimated Scores and are not official exam provider scores."
+		}]
+	},
+	{
+		id: "guide_play_learn_studio",
+		title: "Play & Learn Studio (100+ Games & Tiny Touch & Learn Toddler Zone)",
+		category: "Interactive Gaming",
+		icon: "Sparkles",
+		minRole: "student",
+		summary: "Explore 100+ age-adaptive educational games across all 5 age cohorts, 9 signature puzzle engines, universal Favourites, NEW badges, and the Parent-Controlled Toddler Zone.",
+		keywords: [
+			"play and learn",
+			"tiny touch",
+			"toddler",
+			"wordle",
+			"sudoku",
+			"math 24",
+			"crossword",
+			"trivia",
+			"favourites",
+			"bridgie voice"
+		],
+		screenshotUrl: "/assets/guide/play_learn_toddler_zone.jpg",
+		screenshotCaption: "Play & Learn Studio featuring Tiny Touch & Learn (Ages 3–5), Bridgie’s 5 selectable voice personas, and 100+ age-adaptive games.",
+		imagePlaceholder: {
+			title: "EduBridge Play & Learn Studio",
+			caption: "100+ games across 5 cohorts plus Parent-Controlled Tiny Touch & Learn for ages 3–5.",
+			badge: "Play & Learn",
+			accentColor: "from-amber-500 to-pink-600"
+		},
+		contentSections: [{
+			heading: "1. Nine Signature Puzzle Engines Across All 5 Age Groups",
+			text: "Enjoy Daily Word Guess, Word Scramble, Mini Crossword, Mini Sudoku (4×4 & 6×6), Math 24, Number Pattern Sequence, Term-to-Definition Memory Match, Category Sorting, and 60-Second Trivia Sprint — all automatically adapted to your age group.",
+			steps: [
+				"Click Play & Learn in the top horizontal menu bar.",
+				"Star (⭐) your favorite games to pin them, and spot newly published titles marked with the NEW badge.",
+				"For preschool children (Ages 3–5), open Tiny Touch & Learn under Play & Learn and select from Bridgie’s 5 friendly voice personas."
+			]
+		}]
+	},
+	{
+		id: "guide_adventure_pet_world",
+		title: "Adventure & Pet World (2D / 2.5D / 3D Islands & AI Pet Academy)",
+		category: "Interactive Gaming",
+		icon: "TreePine",
+		minRole: "student",
+		summary: "Build 10 unlockable virtual worlds in 2D, 2.5D, or 3D, adopt and train companions in AI Pet Academy, and earn Bronze-to-Platinum rewards from learning progress.",
+		keywords: [
+			"adventure world",
+			"pet academy",
+			"2d",
+			"2.5d",
+			"3d",
+			"garden world",
+			"how to play",
+			"rewards",
+			"learning missions"
+		],
+		screenshotUrl: "/assets/guide/adventure_world_builder.jpg",
+		screenshotCaption: "Adventure World Island Builder with selectable 2D / 2.5D / 3D views, Building & Decoration Palette, and How to Play guides.",
+		imagePlaceholder: {
+			title: "Adventure World & AI Pet Academy",
+			caption: "Build islands and raise virtual pets using Wood, Stone, Seeds, and Coins earned from real learning.",
+			badge: "2D / 2.5D / 3D",
+			accentColor: "from-emerald-500 to-teal-700"
+		},
+		contentSections: [{
+			heading: "1. Learning-Earned Building & Pet Care",
+			text: "Complete EduBridge lessons and quizzes to claim Wood, Stone, Seeds, Water, Energy, and Coins in Learning Missions. Switch freely between 2D, 2.5D, and 3D views, read each scenario’s dedicated How to Play guide, and click Submit Challenge to earn Bronze, Silver, Gold, or Platinum rewards.",
+			steps: [
+				"Open Adventure & Pet World from the top navigation bar (first entry per login shows a brief 3–5s illustrated sample preview).",
+				"Choose a structure from the Building & Decoration Palette and click any plot on the 6×4 island grid.",
+				"Switch to AI Pet Academy to adopt a companion, Feed/Play/Groom/Rest/Train, and equip accessories."
+			]
+		}]
+	},
+	{
+		id: "guide_family_dashboard_custom",
+		title: "Multi-Child Family Dashboard & Parent-Customized Toddler Activities",
+		category: "Parent Guidance",
+		icon: "Users",
+		minRole: "parent",
+		summary: "Manage multiple linked children from one dashboard, launch cooperative Family Challenges, and customize toddler activities with Parent-approved AI or manual objects.",
+		keywords: [
+			"multi-child",
+			"family dashboard",
+			"shared challenge",
+			"family xp",
+			"customize activities",
+			"parent approval",
+			"library"
+		],
+		screenshotUrl: "/assets/guide/play_learn_toddler_zone.jpg",
+		screenshotCaption: "Parent-Controlled Early Years & Multi-Child Family Learning Suite with side-by-side progress and custom activity drafts.",
+		imagePlaceholder: {
+			title: "Family Dashboard & Custom Activities",
+			caption: "Monitor all linked children, create cooperative challenges, and personalize toddler learning.",
+			badge: "Family Suite",
+			accentColor: "from-rose-500 to-indigo-600"
+		},
+		contentSections: [{
+			heading: "1. Unified Family Dashboard & Cooperative Challenges",
+			text: "Switch smoothly between individual child profiles or All Children Overview without logging out. Compare progress across weekly, monthly, or quarterly windows and run cooperative Family Challenges to earn shared Family XP.",
+			steps: [
+				"Open Parent from the top horizontal menu bar.",
+				"Select any linked child card or All Children Overview to review progress and achievements.",
+				"Open Customize Learning Activities to add familiar objects (e.g., fruits, vehicles, toys) via AI Draft or manual entry, review them, and click Approve & Publish."
+			],
+			tip: "Original EduBridge activities are never altered — your approved customizations stay private to your linked child and can be reused from your Customization Library."
+		}]
+	},
+	{
+		id: "guide_admin_standardized_and_benchmarks",
+		title: "Admin Governance: Standardized Exams, Adventure Benchmarks & Cron Jobs",
+		category: "Admin System Setup",
+		icon: "ShieldAlert",
+		minRole: "admin",
+		summary: "Manage daily 5-set standardized exam generation, format version approvals, confidential Adventure & Pet World ideal benchmarks, and Hostinger nightly cron jobs.",
+		keywords: [
+			"admin",
+			"standardized exams",
+			"benchmarks",
+			"ideal scenario",
+			"cron",
+			"scheduled jobs",
+			"format version",
+			"approval"
+		],
+		screenshotUrl: "/assets/guide/admin_adventure_benchmarks.png",
+		screenshotCaption: "Admin-Only Confidential Benchmark Inspector with 6×4 ideal layouts, 100% scoring formulas, and live editing across all worlds and AI Pet Academy.",
+		imagePlaceholder: {
+			title: "Admin Standardized Exams & Benchmarks",
+			caption: "Enterprise governance for daily exam generation, format versions, and confidential benchmarks.",
+			badge: "Admin Only",
+			accentColor: "from-rose-600 to-amber-600"
+		},
+		contentSections: [{
+			heading: "1. Standardized Exams & Daily 5-Set Monitor",
+			text: "Under Admin → Daily Topics, monitor the Daily Generation Matrix across IELTS Academic, IELTS General, PTE Academic, TOEFL iBT, Cambridge, and OET. Approve or flag official format versions, manage the 30-category Topic Bank, and review AI/audio resource forecasts.",
+			steps: [
+				"Open Admin → Daily Topics → Standardized Exams Management to trigger or audit daily 5-complete-set generation.",
+				"Open Admin → Cohorts & Rules → Adventure & Pet World → Benchmarks to inspect or edit all 10 world ideal layouts and AI Pet Academy scoring targets.",
+				"Open Admin → Jobs (00:00) to verify Hostinger nightly cron timestamps and accumulated generated items."
+			]
+		}]
 	}
 ];
 // src/data/activityData.ts
