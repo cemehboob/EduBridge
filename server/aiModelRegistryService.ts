@@ -461,25 +461,45 @@ export async function callSingleRegisteredModel(
 
   try {
     if (model.apiProtocol === 'gemini') {
-      const urlBase = model.endpointUrl.replace('{model}', encodeURIComponent(model.modelName));
-      const url = `${urlBase}${urlBase.includes('?') ? '&' : '?'}key=${encodeURIComponent(secretOrUrl)}`;
-      const bodyPayload: any = {
-        contents: [{ parts: [{ text: `${systemInstruction}\n\n${prompt}`.trim() }] }],
-        generationConfig: {
-          temperature: model.temperature,
-          topP: model.topP,
-          maxOutputTokens: model.maxTokens,
-          ...(typeof model.customParams?.topK === 'number' ? { topK: model.customParams.topK } : {})
-        }
-      };
+      const isInteractionsApi = model.endpointUrl.includes('/interactions');
+      const url = isInteractionsApi
+        ? model.endpointUrl.trim()
+        : model.endpointUrl.replace('{model}', encodeURIComponent(model.modelName));
+
+      const bodyPayload: any = isInteractionsApi
+        ? {
+            model: model.modelName,
+            input: `${systemInstruction}\n\n${prompt}`.trim()
+          }
+        : {
+            contents: [{ parts: [{ text: `${systemInstruction}\n\n${prompt}`.trim() }] }],
+            generationConfig: {
+              temperature: model.temperature,
+              topP: model.topP,
+              maxOutputTokens: model.maxTokens,
+              ...(typeof model.customParams?.topK === 'number' ? { topK: model.customParams.topK } : {})
+            }
+          };
+
       const resp = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': secretOrUrl
+        },
         body: JSON.stringify(bodyPayload),
         signal: AbortSignal.timeout(model.timeoutMs)
       });
       const data: any = await resp.json().catch(() => ({}));
-      const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+      const text = isInteractionsApi
+        ? String(
+            data?.outputs?.[data.outputs.length - 1]?.text ||
+              data?.output?.[0]?.content?.[0]?.text ||
+              data?.text ||
+              ''
+          ).trim()
+        : String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+
       if (resp.ok && text) {
         return {
           providerCode: model.providerCode,
@@ -494,6 +514,10 @@ export async function callSingleRegisteredModel(
           tokensUsed: Number(data?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4))
         };
       }
+      const keyFormatHint =
+        !secretOrUrl.startsWith('AIza') && resp.status === 400
+          ? ' (Note: Key does not start with "AIza". Google AI Studio Gemini keys start with "AIza..."; "AQ.A..." keys are Vertex AI keys.)'
+          : '';
       return {
         providerCode: model.providerCode,
         displayName: model.displayName,
@@ -502,7 +526,7 @@ export async function callSingleRegisteredModel(
         ok: false,
         latencyMs: Date.now() - start,
         httpStatus: resp.status,
-        error: data?.error?.message || `HTTP ${resp.status}`
+        error: `${data?.error?.message || `HTTP ${resp.status}`}${keyFormatHint}`
       };
     }
 
