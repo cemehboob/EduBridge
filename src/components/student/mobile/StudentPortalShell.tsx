@@ -12,6 +12,7 @@ import {
   Grid,
   History,
   Home,
+  Languages,
   LayoutGrid,
   ListChecks,
   PawPrint,
@@ -111,6 +112,7 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   ];
 
   const additionalDestinations: Array<{ label: string; icon: React.ReactNode; onClick: () => void }> = [
+    { label: 'AI Lesson Composer', icon: <Languages className="w-5 h-5 text-[#00535E]" />, onClick: () => onSelectTab('lesson_composer') },
     { label: 'Student Tasks', icon: <ListChecks className="w-5 h-5 text-[#00535E]" />, onClick: () => onSelectTab('planner') },
     {
       label: 'eLearning Classes',

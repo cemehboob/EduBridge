@@ -1,0 +1,1938 @@
+import crypto from 'crypto';
+import { getSql, isDbConfigured, isMysql } from './db';
+import { invokeFreeAiText } from './aiProviderAdapter';
+import type {
+  MlcDifficulty,
+  MlcGlobalSettings,
+  MlcInteractionRecord,
+  MlcLanguageConfig,
+  MlcLearningMode,
+  MlcLessonLanguageVersion,
+  MlcLessonRecord,
+  MlcLessonStatus,
+  MlcOriginalMaterial,
+  MlcStorageMonitoringReport,
+  MlcStructuredLessonContent,
+  MlcStudentProgressRecord,
+  MlcVisibilityScope
+} from '../src/types/multilingualLessons';
+
+export const DEFAULT_MLC_SETTINGS: MlcGlobalSettings = {
+  enabled: true,
+  studentAccessEnabled: true,
+  teacherAccessEnabled: true,
+  parentVisibilityEnabled: true,
+  bilingualModeEnabled: true,
+  customTopicsAllowed: true,
+  studentsCanChangeDifficulty: true,
+  sharedLibraryEnabled: true,
+  requireTeacherApproval: true,
+  maxLessonLengthWords: 900,
+  defaultPracticeQuestions: 4,
+  maxAttachmentMb: 5,
+  historyRetentionDays: 365,
+  allowedDocumentTypes: ['txt', 'md', 'pdf', 'doc', 'docx'],
+  supportedSubjects: [
+    'Mathematics',
+    'Science',
+    'Physics',
+    'Chemistry',
+    'Biology',
+    'Computer Science',
+    'English',
+    'Urdu',
+    'Arabic',
+    'History',
+    'Geography',
+    'General Knowledge'
+  ]
+};
+
+export const SEED_MLC_LANGUAGES: MlcLanguageConfig[] = [
+  {
+    code: 'en',
+    name: 'English',
+    nativeName: 'English',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: true,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'ur',
+    name: 'Urdu',
+    nativeName: 'اردو',
+    direction: 'rtl',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'ar',
+    name: 'Arabic',
+    nativeName: 'العربية',
+    direction: 'rtl',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'hi',
+    name: 'Hindi',
+    nativeName: 'हिन्दी',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'fr',
+    name: 'French',
+    nativeName: 'Français',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'es',
+    name: 'Spanish',
+    nativeName: 'Español',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'de',
+    name: 'German',
+    nativeName: 'Deutsch',
+    direction: 'ltr',
+    enabled: false,
+    isDefault: false,
+    testedApproved: false,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'zh',
+    name: 'Chinese',
+    nativeName: '中文',
+    direction: 'ltr',
+    enabled: false,
+    isDefault: false,
+    testedApproved: false,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  }
+];
+
+export const SUBJECT_SUGGESTED_TOPICS: Record<string, string[]> = {
+  Science: ['Photosynthesis', 'Human Digestive System', 'Water Cycle', 'Solar System', 'Electricity'],
+  Mathematics: ['Fractions', 'Algebra', 'Geometry', 'Percentage', 'Multiplication'],
+  Physics: ['Newton Laws of Motion', 'Light & Reflection', 'Electricity & Circuits', 'Sound Waves'],
+  Chemistry: ['States of Matter', 'Acids and Bases', 'Periodic Table Basics', 'Chemical Reactions'],
+  Biology: ['Cell Structure', 'Ecosystems & Food Chains', 'Plant Reproduction', 'Human Nervous System'],
+  'Computer Science': ['Algorithms & Flowcharts', 'Binary Numbers', 'Internet Safety', 'Introduction to Programming'],
+  English: ['Grammar', 'Tenses', 'Vocabulary', 'Sentence Formation', 'Reading Comprehension'],
+  Urdu: ['حروف تہجی', 'اسم، فعل اور حرف', 'واحد اور جمع', 'مذکر اور مؤنث', 'مضمون نویسی'],
+  Arabic: ['الحروف الهجائية', 'الجملة الاسمية والفعلية', 'المفرد والمثنى والجمع', 'قواعد النحو الأساسية'],
+  History: ['Ancient Civilizations', 'Silk Road Trade', 'Industrial Revolution', 'Modern World History'],
+  Geography: ['Continents & Oceans', 'Climate Zones', 'Rivers & Mountains', 'Maps & Coordinates'],
+  'General Knowledge': ['World Capitals', 'Environmental Conservation', 'Renewable Energy', 'Space Exploration']
+};
+
+let mlcTablesReady = false;
+const activeGenLocks = new Set<string>();
+
+// In-memory store for offline tests (MLC_IN_MEMORY_TEST=1) or local dev without DB
+let memSettings: MlcGlobalSettings = { ...DEFAULT_MLC_SETTINGS };
+const memLanguages = new Map<string, MlcLanguageConfig>(
+  SEED_MLC_LANGUAGES.map((l) => [l.code, { ...l }])
+);
+const memAttachments = new Map<
+  string,
+  { id: string; fileName: string; mimeType: string; sizeBytes: number; sha256Hash: string; binaryData: Buffer; creatorId: string; createdAt: string }
+>();
+const memMaterials = new Map<string, MlcOriginalMaterial>();
+const memLessons = new Map<string, MlcLessonRecord>();
+const memVersions = new Map<string, MlcLessonLanguageVersion>();
+const memInteractions = new Map<string, MlcInteractionRecord[]>();
+const memProgress = new Map<string, MlcStudentProgressRecord>();
+const memAudit: Array<{ id: string; lessonId?: string | null; versionId?: string | null; actorId: string; actorRole: string; action: string; details: any; createdAt: string }> = [];
+let memFailedSaves = 0;
+
+function useLiveDb(): boolean {
+  return process.env.MLC_IN_MEMORY_TEST !== '1' && isDbConfigured();
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}_${crypto.randomBytes(8).toString('hex')}`;
+}
+
+export async function ensureMultilingualLessonTables(): Promise<void> {
+  if (mlcTablesReady || !useLiveDb()) {
+    mlcTablesReady = true;
+    return;
+  }
+  const sql = getSql();
+  const mysql = isMysql();
+
+  if (mysql) {
+    await sql`CREATE TABLE IF NOT EXISTS mlc_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json LONGTEXT NOT NULL,
+      updated_by VARCHAR(128),
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_languages (
+      code VARCHAR(16) PRIMARY KEY,
+      name VARCHAR(64) NOT NULL,
+      native_name VARCHAR(64) NOT NULL,
+      direction VARCHAR(8) NOT NULL DEFAULT 'ltr',
+      enabled TINYINT(1) NOT NULL DEFAULT 1,
+      is_default TINYINT(1) NOT NULL DEFAULT 0,
+      tested_approved TINYINT(1) NOT NULL DEFAULT 1,
+      lesson_gen_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      translation_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      response_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      tts_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_material_attachments (
+      id VARCHAR(64) PRIMARY KEY,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(128) NOT NULL,
+      size_bytes INT NOT NULL DEFAULT 0,
+      sha256_hash VARCHAR(64) NOT NULL,
+      binary_data MEDIUMBLOB,
+      creator_id VARCHAR(128) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_att_creator (creator_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_learning_materials (
+      id VARCHAR(64) PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      source_type VARCHAR(32) NOT NULL DEFAULT 'pasted_text',
+      original_text LONGTEXT NOT NULL,
+      content_version INT NOT NULL DEFAULT 1,
+      creator_id VARCHAR(128) NOT NULL,
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      attachment_id VARCHAR(64) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_mlc_mat_creator (creator_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_lessons (
+      id VARCHAR(64) PRIMARY KEY,
+      material_id VARCHAR(64) NULL,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      learning_mode VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      default_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      creator_id VARCHAR(128) NOT NULL,
+      creator_role VARCHAR(32) NOT NULL DEFAULT 'student',
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      current_version INT NOT NULL DEFAULT 1,
+      idempotency_key VARCHAR(128) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mlc_lesson_idempotency (creator_id, idempotency_key),
+      INDEX idx_mlc_lessons_creator (creator_id),
+      INDEX idx_mlc_lessons_vis_status (visibility, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_versions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL,
+      version_number INT NOT NULL DEFAULT 1,
+      source_version INT NOT NULL DEFAULT 1,
+      content_json LONGTEXT NOT NULL,
+      content_bytes INT NOT NULL DEFAULT 0,
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      is_outdated TINYINT(1) NOT NULL DEFAULT 0,
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      ai_model_used VARCHAR(128) NOT NULL DEFAULT 'deterministic-free',
+      is_ai_generated TINYINT(1) NOT NULL DEFAULT 1,
+      created_by VARCHAR(128) NOT NULL,
+      approved_by VARCHAR(128) NULL,
+      approved_at DATETIME NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mlc_ver (lesson_id, language_code, version_number),
+      INDEX idx_mlc_ver_lesson_lang (lesson_id, language_code)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_interactions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      version_number INT NOT NULL DEFAULT 1,
+      student_id VARCHAR(128) NOT NULL,
+      question TEXT NOT NULL,
+      question_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      response LONGTEXT NOT NULL,
+      response_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_int_lesson_student (lesson_id, student_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_student_progress (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(128) NOT NULL,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      lesson_version INT NOT NULL DEFAULT 1,
+      completion_status VARCHAR(32) NOT NULL DEFAULT 'in_progress',
+      practice_attempts INT NOT NULL DEFAULT 0,
+      correct_answers INT NOT NULL DEFAULT 0,
+      incorrect_answers INT NOT NULL DEFAULT 0,
+      saved_answers_json LONGTEXT,
+      started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_accessed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      completed_at DATETIME NULL,
+      UNIQUE KEY uq_mlc_progress (student_id, lesson_id, language_code)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    await sql`CREATE TABLE IF NOT EXISTS mlc_approval_audit (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NULL,
+      version_id VARCHAR(64) NULL,
+      actor_id VARCHAR(128) NOT NULL,
+      actor_role VARCHAR(32) NOT NULL,
+      action VARCHAR(64) NOT NULL,
+      details_json LONGTEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_audit_lesson (lesson_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+  } else {
+    // PostgreSQL-compatible DDL
+    await sql`CREATE TABLE IF NOT EXISTS mlc_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      updated_by VARCHAR(128),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_languages (
+      code VARCHAR(16) PRIMARY KEY,
+      name VARCHAR(64) NOT NULL,
+      native_name VARCHAR(64) NOT NULL,
+      direction VARCHAR(8) NOT NULL DEFAULT 'ltr',
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      is_default BOOLEAN NOT NULL DEFAULT FALSE,
+      tested_approved BOOLEAN NOT NULL DEFAULT TRUE,
+      lesson_gen_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      translation_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      response_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      tts_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_material_attachments (
+      id VARCHAR(64) PRIMARY KEY,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(128) NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      sha256_hash VARCHAR(64) NOT NULL,
+      binary_data BYTEA,
+      creator_id VARCHAR(128) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_learning_materials (
+      id VARCHAR(64) PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      source_type VARCHAR(32) NOT NULL DEFAULT 'pasted_text',
+      original_text TEXT NOT NULL,
+      content_version INTEGER NOT NULL DEFAULT 1,
+      creator_id VARCHAR(128) NOT NULL,
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      attachment_id VARCHAR(64) NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_lessons (
+      id VARCHAR(64) PRIMARY KEY,
+      material_id VARCHAR(64) NULL,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      learning_mode VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      default_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      creator_id VARCHAR(128) NOT NULL,
+      creator_role VARCHAR(32) NOT NULL DEFAULT 'student',
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      current_version INTEGER NOT NULL DEFAULT 1,
+      idempotency_key VARCHAR(128) NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (creator_id, idempotency_key)
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_versions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      source_version INTEGER NOT NULL DEFAULT 1,
+      content_json TEXT NOT NULL,
+      content_bytes INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      is_outdated BOOLEAN NOT NULL DEFAULT FALSE,
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      ai_model_used VARCHAR(128) NOT NULL DEFAULT 'deterministic-free',
+      is_ai_generated BOOLEAN NOT NULL DEFAULT TRUE,
+      created_by VARCHAR(128) NOT NULL,
+      approved_by VARCHAR(128) NULL,
+      approved_at TIMESTAMPTZ NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (lesson_id, language_code, version_number)
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_interactions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      student_id VARCHAR(128) NOT NULL,
+      question TEXT NOT NULL,
+      question_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      response TEXT NOT NULL,
+      response_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_student_progress (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(128) NOT NULL,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      lesson_version INTEGER NOT NULL DEFAULT 1,
+      completion_status VARCHAR(32) NOT NULL DEFAULT 'in_progress',
+      practice_attempts INTEGER NOT NULL DEFAULT 0,
+      correct_answers INTEGER NOT NULL DEFAULT 0,
+      incorrect_answers INTEGER NOT NULL DEFAULT 0,
+      saved_answers_json TEXT,
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_accessed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      completed_at TIMESTAMPTZ NULL,
+      UNIQUE (student_id, lesson_id, language_code)
+    )`;
+    await sql`CREATE TABLE IF NOT EXISTS mlc_approval_audit (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NULL,
+      version_id VARCHAR(64) NULL,
+      actor_id VARCHAR(128) NOT NULL,
+      actor_role VARCHAR(32) NOT NULL,
+      action VARCHAR(64) NOT NULL,
+      details_json TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+  }
+
+  // Seed default settings and languages if absent
+  const existingSettings = await sql`SELECT id FROM mlc_settings WHERE id = 'default' LIMIT 1`;
+  if (!existingSettings || existingSettings.length === 0) {
+    await sql`INSERT INTO mlc_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(DEFAULT_MLC_SETTINGS)}, 'system')`;
+  }
+
+  const existingLangs = await sql`SELECT code FROM mlc_languages LIMIT 1`;
+  if (!existingLangs || existingLangs.length === 0) {
+    for (const l of SEED_MLC_LANGUAGES) {
+      await sql`
+        INSERT INTO mlc_languages (code, name, native_name, direction, enabled, is_default, tested_approved, lesson_gen_enabled, translation_enabled, response_enabled, tts_enabled)
+        VALUES (${l.code}, ${l.name}, ${l.nativeName}, ${l.direction}, ${l.enabled ? 1 : 0}, ${l.isDefault ? 1 : 0}, ${l.testedApproved ? 1 : 0}, ${l.lessonGenEnabled ? 1 : 0}, ${l.translationEnabled ? 1 : 0}, ${l.responseEnabled ? 1 : 0}, ${l.ttsEnabled ? 1 : 0})
+      `;
+    }
+  }
+
+  mlcTablesReady = true;
+}
+
+export async function getMlcSettings(): Promise<MlcGlobalSettings> {
+  await ensureMultilingualLessonTables();
+  if (!useLiveDb()) return { ...memSettings };
+  try {
+    const sql = getSql();
+    const rows = await sql`SELECT config_json FROM mlc_settings WHERE id = 'default' LIMIT 1`;
+    if (rows?.[0]?.config_json) {
+      return { ...DEFAULT_MLC_SETTINGS, ...JSON.parse(rows[0].config_json) };
+    }
+  } catch {}
+  return { ...DEFAULT_MLC_SETTINGS };
+}
+
+export async function updateMlcSettings(
+  patch: Partial<MlcGlobalSettings>,
+  actorId: string
+): Promise<MlcGlobalSettings> {
+  await ensureMultilingualLessonTables();
+  const current = await getMlcSettings();
+  const merged: MlcGlobalSettings = { ...current, ...patch };
+  if (!useLiveDb()) {
+    memSettings = merged;
+    return merged;
+  }
+  const sql = getSql();
+  if (isMysql()) {
+    await sql`
+      INSERT INTO mlc_settings (id, config_json, updated_by)
+      VALUES ('default', ${JSON.stringify(merged)}, ${actorId})
+      ON DUPLICATE KEY UPDATE config_json = VALUES(config_json), updated_by = VALUES(updated_by)
+    `;
+  } else {
+    await sql`
+      INSERT INTO mlc_settings (id, config_json, updated_by)
+      VALUES ('default', ${JSON.stringify(merged)}, ${actorId})
+      ON CONFLICT (id) DO UPDATE SET config_json = EXCLUDED.config_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+    `;
+  }
+  await logAudit(null, null, actorId, 'admin', 'UPDATE_SETTINGS', patch);
+  return merged;
+}
+
+export async function getMlcLanguages(onlyApprovedEnabled = false): Promise<MlcLanguageConfig[]> {
+  await ensureMultilingualLessonTables();
+  let list: MlcLanguageConfig[];
+  if (!useLiveDb()) {
+    list = Array.from(memLanguages.values());
+  } else {
+    const sql = getSql();
+    const rows = await sql`SELECT * FROM mlc_languages ORDER BY is_default DESC, name ASC`;
+    list = (rows || []).map((r: any) => ({
+      code: String(r.code),
+      name: String(r.name),
+      nativeName: String(r.native_name),
+      direction: r.direction === 'rtl' ? 'rtl' : 'ltr',
+      enabled: Boolean(r.enabled),
+      isDefault: Boolean(r.is_default),
+      testedApproved: Boolean(r.tested_approved),
+      lessonGenEnabled: Boolean(r.lesson_gen_enabled),
+      translationEnabled: Boolean(r.translation_enabled),
+      responseEnabled: Boolean(r.response_enabled),
+      ttsEnabled: Boolean(r.tts_enabled)
+    }));
+  }
+  return onlyApprovedEnabled ? list.filter((l) => l.enabled && l.testedApproved) : list;
+}
+
+export async function updateMlcLanguage(
+  code: string,
+  patch: Partial<MlcLanguageConfig>,
+  actorId: string
+): Promise<MlcLanguageConfig> {
+  await ensureMultilingualLessonTables();
+  const langs = await getMlcLanguages(false);
+  const existing = langs.find((l) => l.code === code);
+  if (!existing) throw new Error(`Language '${code}' not found.`);
+  const next: MlcLanguageConfig = { ...existing, ...patch, code };
+  if (!useLiveDb()) {
+    memLanguages.set(code, next);
+    return next;
+  }
+  const sql = getSql();
+  await sql`
+    UPDATE mlc_languages
+    SET name = ${next.name},
+        native_name = ${next.nativeName},
+        direction = ${next.direction},
+        enabled = ${next.enabled ? 1 : 0},
+        is_default = ${next.isDefault ? 1 : 0},
+        tested_approved = ${next.testedApproved ? 1 : 0},
+        lesson_gen_enabled = ${next.lessonGenEnabled ? 1 : 0},
+        translation_enabled = ${next.translationEnabled ? 1 : 0},
+        response_enabled = ${next.responseEnabled ? 1 : 0},
+        tts_enabled = ${next.ttsEnabled ? 1 : 0}
+    WHERE code = ${code}
+  `;
+  await logAudit(null, null, actorId, 'admin', 'UPDATE_LANGUAGE', { code, patch });
+  return next;
+}
+
+async function logAudit(
+  lessonId: string | null,
+  versionId: string | null,
+  actorId: string,
+  actorRole: string,
+  action: string,
+  details: any
+): Promise<void> {
+  const id = makeId('mlcaud');
+  if (!useLiveDb()) {
+    memAudit.unshift({ id, lessonId, versionId, actorId, actorRole, action, details, createdAt: nowIso() });
+    return;
+  }
+  try {
+    const sql = getSql();
+    await sql`
+      INSERT INTO mlc_approval_audit (id, lesson_id, version_id, actor_id, actor_role, action, details_json)
+      VALUES (${id}, ${lessonId}, ${versionId}, ${actorId}, ${actorRole}, ${action}, ${JSON.stringify(details || {})})
+    `;
+  } catch {}
+}
+
+/**
+ * Deterministic multilingual fallback lesson builder (strictly free, zero external dependency)
+ * Used whenever free AI providers are offline or rate-limited, ensuring 100% availability.
+ */
+function buildFallbackStructuredLesson(params: {
+  subject: string;
+  topic: string;
+  languageCode: string;
+  difficulty: MlcDifficulty;
+  ageCohort: string;
+  questionCount: number;
+  sourceText?: string;
+}): MlcStructuredLessonContent {
+  const { subject, topic, languageCode, difficulty, questionCount, sourceText } = params;
+  const srcSnippet = sourceText ? sourceText.trim().slice(0, 320) : '';
+
+  if (languageCode === 'ur') {
+    return {
+      title: `${topic} — ${subject} (${difficulty})`,
+      introduction: srcSnippet
+        ? `یہ سبق فراہم کردہ تعلیمی مواد کی بنیاد پر "${topic}" کے بنیادی تصورات کو آسان اردو میں سمجھاتا ہے۔ اصل مواد کا خلاصہ: "${srcSnippet}"`
+        : `اس سبق میں ہم ${subject} کے اہم موضوع "${topic}" کو آسان اور واضح اردو میں سیکھیں گے تاکہ آپ اس کا عملی استعمال سمجھ سکیں۔`,
+      learningObjectives: [
+        `"${topic}" کی بنیادی تعریف اور اہمیت کو سمجھنا۔`,
+        `${subject} میں "${topic}" کے مرحلہ وار اصول سیکھنا۔`,
+        `روزمرہ زندگی کی مثالوں اور مشقی سوالات کے ذریعے مہارت حاصل کرنا۔`
+      ],
+      mainExplanation: srcSnippet
+        ? `فراہم کردہ اصل مواد کے مطابق "${topic}" کا مرکزی تصور یہ ہے کہ ہر جز ایک منظم ترتیب میں کام کرتا ہے۔ AI وضاحت (اضافی مدد): اس تصور کو سمجھنے کے لیے پہلے بنیادی اصطلاحات یاد رکھیں اور پھر ان کا تعلق عملی مثالوں سے جوڑیں۔`
+        : `"${topic}" ${subject} کا ایک بنیادی تصور ہے۔ اس عمل یا اصول میں مختلف عناصر ایک دوسرے کے ساتھ مل کر نتیجہ پیدا کرتے ہیں۔ ${difficulty} سطح پر اسے سمجھنے کے لیے ضروری ہے کہ آپ ہر مرحلے کی وجہ اور اثر کو ذہن نشین کریں۔`,
+      stepByStepExplanation: [
+        `مرحلہ 1: "${topic}" کے بنیادی اجزاء اور ان کے نام پہچانیں۔`,
+        `مرحلہ 2: سمجھیں کہ یہ اجزاء کس ترتیب سے ایک دوسرے پر اثر انداز ہوتے ہیں۔`,
+        `مرحلہ 3: ایک سادہ مثال پر اس اصول کو لاگو کر کے نتیجہ چیک کریں۔`,
+        `مرحلہ 4: آخر میں خود سے ایک سوال حل کر کے اپنی سمجھ کی جانچ کریں۔`
+      ],
+      practicalExamples: [
+        `عملی مثال 1: روزمرہ مشاہدے میں "${topic}" کا کردار — غور کریں کہ ${subject} کا یہ اصول ہمارے اردگرد کیسے نظر آتا ہے۔`,
+        `عملی مثال 2: کلاس روم کی سرگرمی — "${topic}" کے تین اہم نکات کاغذ پر لکھ کر ان کا آپس میں موازنہ کریں۔`
+      ],
+      importantVocabulary: [
+        { term: topic, meaning: `${subject} کا مرکزی موضوع جس کا اس سبق میں مطالعہ کیا جا رہا ہے۔`, englishGloss: topic },
+        { term: 'بنیادی اصول (Core Principle)', meaning: 'وہ قاعدہ جس پر پورا عمل یا حساب مبنی ہوتا ہے۔', englishGloss: 'Core Principle' },
+        { term: 'عملی اطلاق (Application)', meaning: 'سیکھے ہوئے علم کو حقیقی زندگی میں استعمال کرنا۔', englishGloss: 'Practical Application' }
+      ],
+      keyLearningPoints: [
+        `"${topic}" کو مرحلہ وار سمجھنا یادداشت اور فہم دونوں کو مضبوط بناتا ہے۔`,
+        `ہر نئے تصور کو ایک عملی مثال سے جوڑنا سیکھنے کو آسان بناتا ہے۔`,
+        `مشقی سوالات حل کرنے سے غلطیوں کی اصلاح فوری طور پر ہو جاتی ہے۔`
+      ],
+      summary: `خلاصہ: اس سبق میں ہم نے ${subject} کے موضوع "${topic}" کا تعارف، مرحلہ وار وضاحت، اہم الفاظ اور عملی مثالیں سیکھیں۔`,
+      practiceQuestions: Array.from({ length: Math.max(2, Math.min(questionCount, 5)) }, (_, i) => ({
+        id: `q_ur_${i + 1}`,
+        question:
+          i === 0
+            ? `"${topic}" کو سمجھنے کا سب سے مؤثر طریقہ کون سا ہے؟`
+            : i === 1
+              ? `${subject} میں "${topic}" کے مطالعے کا بنیادی مقصد کیا ہے؟`
+              : `سوال ${i + 1}: "${topic}" کے اصولوں کو عملی مثالوں سے جوڑنے کا کیا فائدہ ہے؟`,
+        options: [
+          'بنیادی اجزاء اور مرحلہ وار اصولوں کو عملی مثالوں کے ساتھ سمجھنا',
+          'بغیر سمجھے صرف ایک لفظ رٹ لینا',
+          'مشقی سوالات کو بالکل چھوڑ دینا',
+          'اصطلاحات کے معانی نظر انداز کرنا'
+        ],
+        correctAnswer: 'بنیادی اجزاء اور مرحلہ وار اصولوں کو عملی مثالوں کے ساتھ سمجھنا',
+        explanation: `درست جواب پہلا آپشن ہے کیونکہ "${topic}" کی پائیدار سمجھ مرحلہ وار وضاحت اور عملی مثالوں سے حاصل ہوتی ہے۔`
+      })),
+      furtherLearningSuggestions: [
+        `"${topic}" کی مزید مشقی سرگرمیاں حل کریں۔`,
+        `${subject} کے اگلے متعلقہ باب کا مطالعہ کریں۔`
+      ],
+      bilingualSummary: {
+        englishIntro: `This lesson explains "${topic}" in ${subject} at the ${difficulty} level with step-by-step examples and practice checks.`,
+        englishMainPoints: [
+          `Identify the core building blocks of ${topic}.`,
+          `Connect each step to a real-world ${subject} example.`,
+          `Verify mastery with the practice questions below.`
+        ]
+      },
+      sourceAttributionNote: srcSnippet
+        ? 'یہ سبق صارف کے فراہم کردہ اصل تعلیمی مواد پر مبنی ہے۔ AI نے اضافی وضاحت اور مشقی سوالات شامل کیے ہیں۔'
+        : 'یہ سبق EduBridge AI Multilingual Lesson Composer (مفت AI ماڈل) کی مدد سے تیار کیا گیا ہے؛ یہ رسمی نصابی کتاب کا متبادل نہیں۔'
+    };
+  }
+
+  if (languageCode === 'ar') {
+    return {
+      title: `${topic} — ${subject} (${difficulty})`,
+      introduction: srcSnippet
+        ? `يشرح هذا الدرس موضوع "${topic}" باللغة العربية الواضحة اعتماداً على المادة التعليمية المقدمة.`
+        : `في هذا الدرس سنتعلم موضوع "${topic}" في مادة ${subject} بطريقة مبسطة ومنظمة مع أمثلة عملية وتمارين.`,
+      learningObjectives: [
+        `فهم المفهوم الأساسي لموضوع "${topic}".`,
+        `تطبيق الخطوات العلمية الصحيحة في ${subject}.`,
+        `حل أسئلة تدريبية للتحقق من الفهم.`
+      ],
+      mainExplanation: `يمثل "${topic}" مفهوماً أساسياً في ${subject}. لفهمه في مستوى ${difficulty}، نبدأ بالتعرف على العناصر الرئيسية ثم نربطها بأمثلة واقعية واضحة.`,
+      stepByStepExplanation: [
+        `الخطوة 1: التعرف على المصطلحات الأساسية المرتبطة بموضوع "${topic}".`,
+        `الخطوة 2: فهم العلاقة بين السبب والنتيجة في كل مرحلة.`,
+        `الخطوة 3: تطبيق القاعدة على مثال عملي مبسط.`,
+        `الخطوة 4: مراجعة الحل والتحقق من دقة النتيجة.`
+      ],
+      practicalExamples: [
+        `مثال عملي 1: كيف نلاحظ "${topic}" في حياتنا اليومية ضمن سياق ${subject}.`,
+        `مثال عملي 2: نشاط تطبيقي لتلخيص أهم ثلاث أفكار حول "${topic}".`
+      ],
+      importantVocabulary: [
+        { term: topic, meaning: `الموضوع الرئيسي للدرس في مادة ${subject}.`, englishGloss: topic },
+        { term: 'المبدأ الأساسي', meaning: 'القاعدة التي يعتمد عليها المفهوم.', englishGloss: 'Core Principle' },
+        { term: 'التطبيق العملي', meaning: 'استخدام المعرفة في مواقف حقيقية.', englishGloss: 'Practical Application' }
+      ],
+      keyLearningPoints: [
+        `التدرج خطوة بخطوة يسهل استيعاب "${topic}".`,
+        `ربط المفاهيم بالأمثلة الواقعية يرسخ التعلم.`
+      ],
+      summary: `الخلاصة: تعرّفنا في هذا الدرس على "${topic}" في ${subject} مع الشرح المتدرج والمفردات والأمثلة والتدريبات.`,
+      practiceQuestions: Array.from({ length: Math.max(2, Math.min(questionCount, 5)) }, (_, i) => ({
+        id: `q_ar_${i + 1}`,
+        question: `السؤال ${i + 1}: ما أفضل طريقة لإتقان مفهوم "${topic}" في ${subject}؟`,
+        options: [
+          'فهم المبادئ الأساسية وتطبيقها على أمثلة عملية متدرجة',
+          'حفظ العنوان فقط دون فهم الشرح',
+          'تجاهل التمارين التطبيقية',
+          'تخطي المفردات الأساسية'
+        ],
+        correctAnswer: 'فهم المبادئ الأساسية وتطبيقها على أمثلة عملية متدرجة',
+        explanation: `الإجابة الصحيحة هي الأولى لأن الفهم المتدرج والتطبيق العملي يضمنان إتقان "${topic}".`
+      })),
+      furtherLearningSuggestions: [`مراجعة المزيد من التمارين حول "${topic}"`, `استكشاف الدرس التالي في ${subject}`],
+      bilingualSummary: {
+        englishIntro: `This lesson covers "${topic}" in ${subject} (${difficulty}) with structured Arabic explanations and practice checks.`,
+        englishMainPoints: [
+          `Master core vocabulary and principles of ${topic}.`,
+          `Apply concepts through worked examples and self-check questions.`
+        ]
+      },
+      sourceAttributionNote: srcSnippet
+        ? 'تم إعداد هذا الشرح بناءً على المادة الأصلية المقدمة مع شروحات مساعدة من الذكاء الاصطناعي.'
+        : 'تم إنشاء هذا الدرس بواسطة EduBridge AI Multilingual Lesson Composer لأغراض التعلم والممارسة.'
+    };
+  }
+
+  // English + other LTR languages (hi, fr, es, de, zh) with localized header cues
+  const langBanner: Record<string, string> = {
+    en: 'English',
+    hi: 'हिन्दी (Hindi)',
+    fr: 'Français (French)',
+    es: 'Español (Spanish)',
+    de: 'Deutsch (German)',
+    zh: '中文 (Chinese)'
+  };
+  const langLabel = langBanner[languageCode] || languageCode.toUpperCase();
+
+  return {
+    title: `${topic} — ${subject} (${difficulty} · ${langLabel})`,
+    introduction: srcSnippet
+      ? `This lesson builds directly on your supplied source material for "${topic}" in ${subject} (${langLabel}). Source excerpt: "${srcSnippet}"`
+      : `Welcome to this structured ${difficulty}-level ${subject} lesson on "${topic}" (${langLabel}). You will explore core ideas, step-by-step reasoning, practical examples, vocabulary, and practice questions.`,
+    learningObjectives: [
+      `Define "${topic}" clearly and explain why it matters in ${subject}.`,
+      `Follow the step-by-step process behind "${topic}" accurately.`,
+      `Apply "${topic}" to real-world examples and verify mastery through practice questions.`
+    ],
+    mainExplanation: srcSnippet
+      ? `Based on the supplied source material, "${topic}" centers on clear relationships between key elements. Additional AI explanation: break "${topic}" into inputs, process, and outcome so every concept stays concrete and memorable.`
+      : `"${topic}" is a foundational concept in ${subject}. At the ${difficulty} level, focus on understanding how each component contributes to the overall system or rule rather than memorizing isolated facts.`,
+    stepByStepExplanation: [
+      `Step 1 — Identify the core components and definitions of "${topic}".`,
+      `Step 2 — Trace how each component interacts in sequence.`,
+      `Step 3 — Work through a concrete ${subject} example step by step.`,
+      `Step 4 — Check your understanding using the practice questions and explanations below.`
+    ],
+    practicalExamples: [
+      `Example 1 (Everyday Context): Observe how "${topic}" appears in real-world ${subject} situations around you.`,
+      `Example 2 (Guided Practice): Summarize "${topic}" in three bullet points and test it on a fresh scenario.`
+    ],
+    importantVocabulary: [
+      { term: topic, meaning: `The primary concept explored in this ${subject} lesson.`, englishGloss: topic },
+      { term: 'Core Principle', meaning: 'The underlying rule that explains how the concept works.', englishGloss: 'Core Principle' },
+      { term: 'Worked Example', meaning: 'A guided step-by-step demonstration showing the concept in action.', englishGloss: 'Worked Example' }
+    ],
+    keyLearningPoints: [
+      `Always connect "${topic}" definitions to concrete examples.`,
+      `Verify each step sequentially to avoid common mistakes.`,
+      `Review wrong answers using the detailed explanations to strengthen retention.`
+    ],
+    summary: `Summary: You explored "${topic}" in ${subject} (${difficulty}), covering core concepts, step-by-step reasoning, key vocabulary, practical examples, and practice questions.`,
+    practiceQuestions: Array.from({ length: Math.max(2, Math.min(questionCount, 5)) }, (_, i) => ({
+      id: `q_${languageCode}_${i + 1}`,
+      question:
+        i === 0
+          ? `Which approach best builds lasting mastery of "${topic}" in ${subject}?`
+          : `Question ${i + 1}: Why are worked examples essential when studying "${topic}"?`,
+      options: [
+        'Understanding the core principles step by step and applying them to real examples',
+        'Memorizing the title without checking how the steps connect',
+        'Skipping practice questions and vocabulary definitions',
+        'Ignoring explanations for incorrect answers'
+      ],
+      correctAnswer: 'Understanding the core principles step by step and applying them to real examples',
+      explanation: `Understanding the underlying principles of "${topic}" and practicing with worked examples ensures accurate recall and real-world application.`
+    })),
+    furtherLearningSuggestions: [
+      `Try switching the lesson language or enabling Bilingual Mode to compare terminology.`,
+      `Ask the AI Lesson Tutor a follow-up question for another custom example of "${topic}".`
+    ],
+    bilingualSummary: {
+      englishIntro: `Structured ${difficulty} lesson on "${topic}" in ${subject}.`,
+      englishMainPoints: [
+        `Core concept and terminology for ${topic}.`,
+        `Step-by-step worked examples and practice questions.`
+      ]
+    },
+    sourceAttributionNote: srcSnippet
+      ? 'Generated strictly from the supplied source material with clearly separated AI explanatory aids.'
+      : 'AI-generated educational practice lesson via EduBridge Free AI models — not an official textbook substitute.'
+  };
+}
+
+function tryParseJsonLesson(rawText: string): MlcStructuredLessonContent | null {
+  try {
+    const start = rawText.indexOf('{');
+    const end = rawText.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) return null;
+    const parsed = JSON.parse(rawText.slice(start, end + 1));
+    if (
+      parsed &&
+      typeof parsed.title === 'string' &&
+      typeof parsed.introduction === 'string' &&
+      typeof parsed.mainExplanation === 'string' &&
+      Array.isArray(parsed.practiceQuestions) &&
+      parsed.practiceQuestions.length > 0
+    ) {
+      return {
+        title: parsed.title,
+        introduction: parsed.introduction,
+        learningObjectives: Array.isArray(parsed.learningObjectives) ? parsed.learningObjectives : [],
+        mainExplanation: parsed.mainExplanation,
+        stepByStepExplanation: Array.isArray(parsed.stepByStepExplanation) ? parsed.stepByStepExplanation : [],
+        practicalExamples: Array.isArray(parsed.practicalExamples) ? parsed.practicalExamples : [],
+        importantVocabulary: Array.isArray(parsed.importantVocabulary) ? parsed.importantVocabulary : [],
+        keyLearningPoints: Array.isArray(parsed.keyLearningPoints) ? parsed.keyLearningPoints : [],
+        summary: typeof parsed.summary === 'string' ? parsed.summary : '',
+        practiceQuestions: parsed.practiceQuestions.map((q: any, idx: number) => ({
+          id: q.id || `q_${idx + 1}`,
+          question: String(q.question || ''),
+          options: Array.isArray(q.options) && q.options.length >= 2 ? q.options.map(String) : ['Option A', 'Option B', 'Option C', 'Option D'],
+          correctAnswer: String(q.correctAnswer || (Array.isArray(q.options) ? q.options[0] : 'Option A')),
+          explanation: String(q.explanation || 'Review the lesson explanation above.')
+        })),
+        furtherLearningSuggestions: Array.isArray(parsed.furtherLearningSuggestions) ? parsed.furtherLearningSuggestions : [],
+        bilingualSummary: parsed.bilingualSummary,
+        sourceAttributionNote: parsed.sourceAttributionNote
+      };
+    }
+  } catch {}
+  return null;
+}
+
+async function generateLessonContentWithFreeAi(params: {
+  subject: string;
+  topic: string;
+  language: MlcLanguageConfig;
+  difficulty: MlcDifficulty;
+  ageCohort: string;
+  questionCount: number;
+  sourceText?: string;
+}): Promise<{ content: MlcStructuredLessonContent; provider: string; model: string }> {
+  const { subject, topic, language, difficulty, ageCohort, questionCount, sourceText } = params;
+
+  // In offline unit test mode, use deterministic multilingual generator directly
+  if (process.env.MLC_IN_MEMORY_TEST === '1') {
+    return {
+      content: buildFallbackStructuredLesson({
+        subject,
+        topic,
+        languageCode: language.code,
+        difficulty,
+        ageCohort,
+        questionCount,
+        sourceText
+      }),
+      provider: 'free_deterministic',
+      model: 'edubridge-multilingual-v1'
+    };
+  }
+
+  const systemInstruction = `You are EduBridge AI Multilingual Lesson Composer.
+Compose a complete, age-appropriate, factually accurate educational lesson strictly in ${language.name} (${language.nativeName}).
+Return ONLY valid JSON matching this exact schema:
+{
+  "title": "string",
+  "introduction": "string",
+  "learningObjectives": ["string"],
+  "mainExplanation": "string",
+  "stepByStepExplanation": ["string"],
+  "practicalExamples": ["string"],
+  "importantVocabulary": [{"term": "string", "meaning": "string", "englishGloss": "string"}],
+  "keyLearningPoints": ["string"],
+  "summary": "string",
+  "practiceQuestions": [{"id": "q1", "question": "string", "options": ["A","B","C","D"], "correctAnswer": "exact option string", "explanation": "string"}],
+  "furtherLearningSuggestions": ["string"],
+  "bilingualSummary": {"englishIntro": "string", "englishMainPoints": ["string"]},
+  "sourceAttributionNote": "string"
+}
+Rules:
+- Never fabricate scientific/historical facts or literary quotes.
+- If source material is provided, base explanations faithfully on it and clearly separate AI elaboration.
+- Use natural, grammatically accurate ${language.name} script.
+- Include exactly ${questionCount} unique multiple-choice practice questions with verified correctAnswer and explanation.`;
+
+  const prompt = sourceText
+    ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4000)}\n\nCompose the complete JSON lesson in ${language.name} grounded in this source material.`
+    : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a complete JSON educational lesson in ${language.name}.`;
+
+  try {
+    const res = await invokeFreeAiText(prompt, systemInstruction);
+    if (res.ok && res.data) {
+      const parsed = tryParseJsonLesson(res.data);
+      if (parsed) {
+        return {
+          content: parsed,
+          provider: res.providerUsed || 'free_ai',
+          model: res.modelUsed || 'free-model'
+        };
+      }
+    }
+  } catch {}
+
+  return {
+    content: buildFallbackStructuredLesson({
+      subject,
+      topic,
+      languageCode: language.code,
+      difficulty,
+      ageCohort,
+      questionCount,
+      sourceText
+    }),
+    provider: 'free_fallback',
+    model: 'edubridge-multilingual-v1'
+  };
+}
+
+export interface ComposeLessonInput {
+  userId: string;
+  userRole: string;
+  ageCohort?: string;
+  subject: string;
+  topic: string;
+  learningMode: MlcLearningMode;
+  sourceLanguage?: string;
+  learningLanguage: string;
+  difficulty: MlcDifficulty;
+  idempotencyKey?: string;
+  sourceTitle?: string;
+  sourceText?: string;
+  sourceType?: 'pasted_text' | 'edubridge_lesson' | 'uploaded_document';
+  attachment?: {
+    fileName: string;
+    mimeType: string;
+    base64Data: string;
+  } | null;
+}
+
+export async function composeAndSaveLesson(input: ComposeLessonInput): Promise<{
+  saved: boolean;
+  reusedExisting: boolean;
+  lesson: MlcLessonRecord;
+  version: MlcLessonLanguageVersion;
+}> {
+  await ensureMultilingualLessonTables();
+  const settings = await getMlcSettings();
+  if (!settings.enabled) throw new Error('AI Multilingual Lesson Composer is currently disabled by Admin.');
+  if (input.userRole === 'student' && !settings.studentAccessEnabled) {
+    throw new Error('Student access to AI Multilingual Lesson Composer is disabled by Admin.');
+  }
+  if (input.userRole === 'teacher' && !settings.teacherAccessEnabled) {
+    throw new Error('Teacher access to AI Multilingual Lesson Composer is disabled by Admin.');
+  }
+
+  const subject = String(input.subject || '').trim();
+  const topic = String(input.topic || '').trim();
+  if (!subject || !topic) throw new Error('Both Subject and Topic are required.');
+
+  const langs = await getMlcLanguages(true);
+  const targetLang = langs.find((l) => l.code === input.learningLanguage);
+  if (!targetLang || !targetLang.lessonGenEnabled) {
+    throw new Error(`Language '${input.learningLanguage}' is not enabled or approved for lesson generation.`);
+  }
+
+  const idempotencyKey = (input.idempotencyKey || '').trim() || null;
+  const lockKey = `${input.userId}:${idempotencyKey || `${subject}:${topic}:${targetLang.code}`}`;
+  if (activeGenLocks.has(lockKey)) {
+    throw new Error('A lesson generation request for this topic is already in progress. Please wait.');
+  }
+
+  // Check idempotency key to prevent duplicate creation on retry/double-click
+  if (idempotencyKey) {
+    const existingByIdemp = await findLessonByIdempotency(input.userId, idempotencyKey);
+    if (existingByIdemp && existingByIdemp.activeVersion) {
+      return {
+        saved: true,
+        reusedExisting: true,
+        lesson: existingByIdemp,
+        version: existingByIdemp.activeVersion
+      };
+    }
+  }
+
+  activeGenLocks.add(lockKey);
+  try {
+    // 1. Validate & store original attachment binary if provided (Mode B)
+    let attachmentId: string | null = null;
+    let attachmentMeta: { fileName: string; mimeType: string; sizeBytes: number } | null = null;
+    if (input.learningMode === 'existing_material' && input.attachment?.base64Data) {
+      const ext = (input.attachment.fileName.split('.').pop() || '').toLowerCase();
+      if (!settings.allowedDocumentTypes.includes(ext)) {
+        throw new Error(`File type '.${ext}' is not allowed. Permitted: ${settings.allowedDocumentTypes.join(', ')}`);
+      }
+      const rawBuf = Buffer.from(input.attachment.base64Data, 'base64');
+      const maxBytes = settings.maxAttachmentMb * 1024 * 1024;
+      if (rawBuf.length > maxBytes) {
+        throw new Error(`Uploaded file exceeds Admin limit of ${settings.maxAttachmentMb} MB.`);
+      }
+      attachmentId = makeId('mlcatt');
+      const sha256 = crypto.createHash('sha256').update(rawBuf).digest('hex');
+      attachmentMeta = {
+        fileName: input.attachment.fileName,
+        mimeType: input.attachment.mimeType || 'application/octet-stream',
+        sizeBytes: rawBuf.length
+      };
+
+      if (!useLiveDb()) {
+        memAttachments.set(attachmentId, {
+          id: attachmentId,
+          fileName: attachmentMeta.fileName,
+          mimeType: attachmentMeta.mimeType,
+          sizeBytes: attachmentMeta.sizeBytes,
+          sha256Hash: sha256,
+          binaryData: rawBuf,
+          creatorId: input.userId,
+          createdAt: nowIso()
+        });
+      } else {
+        const sql = getSql();
+        await sql`
+          INSERT INTO mlc_material_attachments (id, file_name, mime_type, size_bytes, sha256_hash, binary_data, creator_id)
+          VALUES (${attachmentId}, ${attachmentMeta.fileName}, ${attachmentMeta.mimeType}, ${attachmentMeta.sizeBytes}, ${sha256}, ${rawBuf}, ${input.userId})
+        `;
+      }
+    }
+
+    // 2. Store original learning material if Mode B
+    const visibility: MlcVisibilityScope =
+      input.userRole === 'teacher' || input.userRole === 'admin' ? 'teacher_draft' : 'private_student';
+    const initialStatus: MlcLessonStatus =
+      input.userRole === 'teacher' && settings.requireTeacherApproval ? 'draft' : 'ai_generated';
+
+    let materialId: string | null = null;
+    let savedMaterial: MlcOriginalMaterial | null = null;
+    if (input.learningMode === 'existing_material') {
+      const sourceText = String(input.sourceText || '').trim();
+      if (!sourceText && !attachmentId) {
+        throw new Error('Please paste lesson text or upload a supported document for Mode B.');
+      }
+      materialId = makeId('mlcmat');
+      const matTitle = (input.sourceTitle || `${topic} (Original Source)`).trim();
+      const now = nowIso();
+      savedMaterial = {
+        id: materialId,
+        title: matTitle,
+        subject,
+        topic,
+        sourceLanguage: input.sourceLanguage || 'en',
+        sourceType: input.sourceType || (attachmentId ? 'uploaded_document' : 'pasted_text'),
+        originalText: sourceText || `[Uploaded document: ${attachmentMeta?.fileName}]`,
+        contentVersion: 1,
+        creatorId: input.userId,
+        visibility,
+        approvalStatus: initialStatus,
+        attachmentId,
+        attachmentFileName: attachmentMeta?.fileName || null,
+        attachmentMimeType: attachmentMeta?.mimeType || null,
+        attachmentSizeBytes: attachmentMeta?.sizeBytes || null,
+        createdAt: now,
+        updatedAt: now
+      };
+      if (!useLiveDb()) {
+        memMaterials.set(materialId, savedMaterial);
+      } else {
+        const sql = getSql();
+        await sql`
+          INSERT INTO mlc_learning_materials (id, title, subject, topic, source_language, source_type, original_text, content_version, creator_id, visibility, approval_status, attachment_id)
+          VALUES (${savedMaterial.id}, ${savedMaterial.title}, ${savedMaterial.subject}, ${savedMaterial.topic}, ${savedMaterial.sourceLanguage}, ${savedMaterial.sourceType}, ${savedMaterial.originalText}, 1, ${savedMaterial.creatorId}, ${savedMaterial.visibility}, ${savedMaterial.approvalStatus}, ${attachmentId})
+        `;
+      }
+    }
+
+    // 3. Generate structured lesson via FREE AI models only
+    const generated = await generateLessonContentWithFreeAi({
+      subject,
+      topic,
+      language: targetLang,
+      difficulty: input.difficulty || 'Beginner',
+      ageCohort: input.ageCohort || 'junior',
+      questionCount: settings.defaultPracticeQuestions || 4,
+      sourceText: savedMaterial?.originalText
+    });
+
+    // 4. Persist Lesson + Language Version permanently to MySQL (or PG/in-memory)
+    const lessonId = makeId('mlcles');
+    const versionId = makeId('mlcver');
+    const now = nowIso();
+    const contentJson = JSON.stringify(generated.content);
+    const contentBytes = Buffer.byteLength(contentJson, 'utf8');
+
+    const versionRecord: MlcLessonLanguageVersion = {
+      id: versionId,
+      lessonId,
+      languageCode: targetLang.code,
+      versionNumber: 1,
+      sourceVersion: 1,
+      content: generated.content,
+      status: initialStatus,
+      isOutdated: false,
+      aiProviderUsed: generated.provider,
+      aiModelUsed: generated.model,
+      isAiGenerated: true,
+      createdBy: input.userId,
+      approvedBy: null,
+      approvedAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    const lessonRecord: MlcLessonRecord = {
+      id: lessonId,
+      materialId,
+      title: generated.content.title || `${topic} — ${subject}`,
+      subject,
+      topic,
+      difficulty: input.difficulty || 'Beginner',
+      ageCohort: input.ageCohort || 'junior',
+      learningMode: input.learningMode,
+      sourceLanguage: input.sourceLanguage || targetLang.code,
+      defaultLanguage: targetLang.code,
+      creatorId: input.userId,
+      creatorRole: input.userRole,
+      visibility,
+      status: initialStatus,
+      currentVersion: 1,
+      idempotencyKey,
+      availableLanguages: [targetLang.code],
+      createdAt: now,
+      updatedAt: now,
+      activeVersion: versionRecord,
+      originalMaterial: savedMaterial
+    };
+
+    try {
+      if (!useLiveDb()) {
+        memLessons.set(lessonId, lessonRecord);
+        memVersions.set(versionId, versionRecord);
+      } else {
+        const sql = getSql();
+        await sql`
+          INSERT INTO mlc_lessons (id, material_id, title, subject, topic, difficulty, age_cohort, learning_mode, source_language, default_language, creator_id, creator_role, visibility, status, current_version, idempotency_key)
+          VALUES (${lessonRecord.id}, ${materialId}, ${lessonRecord.title}, ${lessonRecord.subject}, ${lessonRecord.topic}, ${lessonRecord.difficulty}, ${lessonRecord.ageCohort}, ${lessonRecord.learningMode}, ${lessonRecord.sourceLanguage}, ${lessonRecord.defaultLanguage}, ${lessonRecord.creatorId}, ${lessonRecord.creatorRole}, ${lessonRecord.visibility}, ${lessonRecord.status}, 1, ${idempotencyKey})
+        `;
+        await sql`
+          INSERT INTO mlc_lesson_versions (id, lesson_id, language_code, version_number, source_version, content_json, content_bytes, status, is_outdated, ai_provider_used, ai_model_used, is_ai_generated, created_by)
+          VALUES (${versionRecord.id}, ${lessonRecord.id}, ${versionRecord.languageCode}, 1, 1, ${contentJson}, ${contentBytes}, ${versionRecord.status}, 0, ${versionRecord.aiProviderUsed}, ${versionRecord.aiModelUsed}, 1, ${input.userId})
+        `;
+      }
+    } catch (dbErr: any) {
+      memFailedSaves += 1;
+      await logAudit(lessonId, versionId, input.userId, input.userRole, 'SAVE_FAILED', { error: dbErr?.message });
+      throw new Error(`Lesson was generated but could not be committed to the database: ${dbErr?.message || 'DB error'}`);
+    }
+
+    await logAudit(lessonId, versionId, input.userId, input.userRole, 'LESSON_SAVED', {
+      languageCode: targetLang.code,
+      provider: generated.provider,
+      model: generated.model
+    });
+
+    return { saved: true, reusedExisting: false, lesson: lessonRecord, version: versionRecord };
+  } finally {
+    activeGenLocks.delete(lockKey);
+  }
+}
+
+async function findLessonByIdempotency(userId: string, key: string): Promise<MlcLessonRecord | null> {
+  if (!useLiveDb()) {
+    for (const l of memLessons.values()) {
+      if (l.creatorId === userId && l.idempotencyKey === key) return l;
+    }
+    return null;
+  }
+  const sql = getSql();
+  const rows = await sql`SELECT id FROM mlc_lessons WHERE creator_id = ${userId} AND idempotency_key = ${key} LIMIT 1`;
+  if (!rows?.[0]?.id) return null;
+  return getLessonById(rows[0].id, userId, 'student');
+}
+
+function canUserReadLesson(lesson: MlcLessonRecord, userId: string, userRole: string): boolean {
+  if (userRole === 'admin') return true;
+  if (lesson.creatorId === userId) return true;
+  if (lesson.visibility === 'approved_shared' && (lesson.status === 'approved' || lesson.status === 'published')) {
+    return true;
+  }
+  return false;
+}
+
+export async function getLessonById(
+  lessonId: string,
+  userId: string,
+  userRole: string,
+  preferredLanguage?: string
+): Promise<MlcLessonRecord | null> {
+  await ensureMultilingualLessonTables();
+  if (!useLiveDb()) {
+    const l = memLessons.get(lessonId);
+    if (!l || !canUserReadLesson(l, userId, userRole)) return null;
+    const versions = Array.from(memVersions.values()).filter((v) => v.lessonId === lessonId);
+    const langs = Array.from(new Set(versions.map((v) => v.languageCode)));
+    const targetLang = preferredLanguage || l.defaultLanguage;
+    const activeVersion =
+      versions
+        .filter((v) => v.languageCode === targetLang)
+        .sort((a, b) => b.versionNumber - a.versionNumber)[0] ||
+      versions[0] ||
+      null;
+    const originalMaterial = l.materialId ? memMaterials.get(l.materialId) || null : null;
+    const progKey = `${userId}:${lessonId}:${activeVersion?.languageCode || l.defaultLanguage}`;
+    return {
+      ...l,
+      availableLanguages: langs,
+      activeVersion,
+      originalMaterial,
+      progress: memProgress.get(progKey) || null
+    };
+  }
+
+  const sql = getSql();
+  const rows = await sql`SELECT * FROM mlc_lessons WHERE id = ${lessonId} LIMIT 1`;
+  const r = rows?.[0];
+  if (!r) return null;
+
+  const baseLesson: MlcLessonRecord = {
+    id: String(r.id),
+    materialId: r.material_id || null,
+    title: String(r.title),
+    subject: String(r.subject),
+    topic: String(r.topic),
+    difficulty: r.difficulty as MlcDifficulty,
+    ageCohort: String(r.age_cohort || 'junior'),
+    learningMode: r.learning_mode as MlcLearningMode,
+    sourceLanguage: String(r.source_language || 'en'),
+    defaultLanguage: String(r.default_language || 'en'),
+    creatorId: String(r.creator_id),
+    creatorRole: String(r.creator_role || 'student'),
+    visibility: r.visibility as MlcVisibilityScope,
+    status: r.status as MlcLessonStatus,
+    currentVersion: Number(r.current_version || 1),
+    idempotencyKey: r.idempotency_key || null,
+    availableLanguages: [],
+    createdAt: new Date(r.created_at).toISOString(),
+    updatedAt: new Date(r.updated_at).toISOString()
+  };
+
+  if (!canUserReadLesson(baseLesson, userId, userRole)) return null;
+
+  const verRows = await sql`
+    SELECT * FROM mlc_lesson_versions WHERE lesson_id = ${lessonId} ORDER BY version_number DESC
+  `;
+  const versions: MlcLessonLanguageVersion[] = (verRows || []).map((v: any) => ({
+    id: String(v.id),
+    lessonId: String(v.lesson_id),
+    languageCode: String(v.language_code),
+    versionNumber: Number(v.version_number || 1),
+    sourceVersion: Number(v.source_version || 1),
+    content: JSON.parse(v.content_json),
+    status: v.status as MlcLessonStatus,
+    isOutdated: Boolean(v.is_outdated),
+    aiProviderUsed: String(v.ai_provider_used || 'free_ai'),
+    aiModelUsed: String(v.ai_model_used || 'free-model'),
+    isAiGenerated: Boolean(v.is_ai_generated),
+    createdBy: String(v.created_by),
+    approvedBy: v.approved_by || null,
+    approvedAt: v.approved_at ? new Date(v.approved_at).toISOString() : null,
+    createdAt: new Date(v.created_at).toISOString(),
+    updatedAt: new Date(v.updated_at).toISOString()
+  }));
+
+  const targetLang = preferredLanguage || baseLesson.defaultLanguage;
+  const activeVersion = versions.find((v) => v.languageCode === targetLang) || versions[0] || null;
+  baseLesson.availableLanguages = Array.from(new Set(versions.map((v) => v.languageCode)));
+  baseLesson.activeVersion = activeVersion;
+
+  if (baseLesson.materialId) {
+    const matRows = await sql`
+      SELECT m.*, a.file_name, a.mime_type, a.size_bytes
+      FROM mlc_learning_materials m
+      LEFT JOIN mlc_material_attachments a ON a.id = m.attachment_id
+      WHERE m.id = ${baseLesson.materialId}
+      LIMIT 1
+    `;
+    const m = matRows?.[0];
+    if (m) {
+      baseLesson.originalMaterial = {
+        id: String(m.id),
+        title: String(m.title),
+        subject: String(m.subject),
+        topic: String(m.topic),
+        sourceLanguage: String(m.source_language),
+        sourceType: m.source_type,
+        originalText: String(m.original_text),
+        contentVersion: Number(m.content_version || 1),
+        creatorId: String(m.creator_id),
+        visibility: m.visibility,
+        approvalStatus: m.approval_status,
+        attachmentId: m.attachment_id || null,
+        attachmentFileName: m.file_name || null,
+        attachmentMimeType: m.mime_type || null,
+        attachmentSizeBytes: m.size_bytes != null ? Number(m.size_bytes) : null,
+        createdAt: new Date(m.created_at).toISOString(),
+        updatedAt: new Date(m.updated_at).toISOString()
+      };
+    }
+  }
+
+  const progRows = await sql`
+    SELECT * FROM mlc_student_progress
+    WHERE student_id = ${userId} AND lesson_id = ${lessonId} AND language_code = ${activeVersion?.languageCode || baseLesson.defaultLanguage}
+    LIMIT 1
+  `;
+  if (progRows?.[0]) {
+    const p = progRows[0];
+    baseLesson.progress = {
+      id: String(p.id),
+      studentId: String(p.student_id),
+      lessonId: String(p.lesson_id),
+      languageCode: String(p.language_code),
+      lessonVersion: Number(p.lesson_version || 1),
+      completionStatus: p.completion_status,
+      practiceAttempts: Number(p.practice_attempts || 0),
+      correctAnswers: Number(p.correct_answers || 0),
+      incorrectAnswers: Number(p.incorrect_answers || 0),
+      savedAnswers: p.saved_answers_json ? JSON.parse(p.saved_answers_json) : {},
+      startedAt: new Date(p.started_at).toISOString(),
+      lastAccessedAt: new Date(p.last_accessed_at).toISOString(),
+      completedAt: p.completed_at ? new Date(p.completed_at).toISOString() : null
+    };
+  }
+
+  return baseLesson;
+}
+
+/**
+ * Retrieve an existing language version from MySQL without regenerating,
+ * OR generate and save a brand-new independent language version without overwriting others.
+ */
+export async function getOrCreateLanguageVersion(params: {
+  lessonId: string;
+  languageCode: string;
+  userId: string;
+  userRole: string;
+  forceNewVersion?: boolean;
+}): Promise<{ version: MlcLessonLanguageVersion; fromDatabase: boolean }> {
+  await ensureMultilingualLessonTables();
+  const lesson = await getLessonById(params.lessonId, params.userId, params.userRole, params.languageCode);
+  if (!lesson) throw new Error('Lesson not found or access denied.');
+
+  if (!params.forceNewVersion && lesson.activeVersion && lesson.activeVersion.languageCode === params.languageCode) {
+    return { version: lesson.activeVersion, fromDatabase: true };
+  }
+
+  const langs = await getMlcLanguages(true);
+  const targetLang = langs.find((l) => l.code === params.languageCode);
+  if (!targetLang || !targetLang.translationEnabled) {
+    throw new Error(`Language '${params.languageCode}' is not enabled for translation/lesson versions.`);
+  }
+
+  const generated = await generateLessonContentWithFreeAi({
+    subject: lesson.subject,
+    topic: lesson.topic,
+    language: targetLang,
+    difficulty: lesson.difficulty,
+    ageCohort: lesson.ageCohort,
+    questionCount: (await getMlcSettings()).defaultPracticeQuestions || 4,
+    sourceText: lesson.originalMaterial?.originalText || lesson.activeVersion?.content.mainExplanation
+  });
+
+  const now = nowIso();
+  const contentJson = JSON.stringify(generated.content);
+  const contentBytes = Buffer.byteLength(contentJson, 'utf8');
+
+  let nextVerNum = 1;
+  if (!useLiveDb()) {
+    const existingSameLang = Array.from(memVersions.values()).filter(
+      (v) => v.lessonId === lesson.id && v.languageCode === targetLang.code
+    );
+    nextVerNum = existingSameLang.reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
+  } else {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT MAX(version_number) AS max_ver FROM mlc_lesson_versions
+      WHERE lesson_id = ${lesson.id} AND language_code = ${targetLang.code}
+    `;
+    nextVerNum = Number(rows?.[0]?.max_ver || 0) + 1;
+  }
+
+  const versionRecord: MlcLessonLanguageVersion = {
+    id: makeId('mlcver'),
+    lessonId: lesson.id,
+    languageCode: targetLang.code,
+    versionNumber: nextVerNum,
+    sourceVersion: lesson.currentVersion,
+    content: generated.content,
+    status: params.userRole === 'teacher' ? 'draft' : 'ai_generated',
+    isOutdated: false,
+    aiProviderUsed: generated.provider,
+    aiModelUsed: generated.model,
+    isAiGenerated: true,
+    createdBy: params.userId,
+    approvedBy: null,
+    approvedAt: null,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  if (!useLiveDb()) {
+    memVersions.set(versionRecord.id, versionRecord);
+    const updatedLesson = memLessons.get(lesson.id);
+    if (updatedLesson && !updatedLesson.availableLanguages.includes(targetLang.code)) {
+      updatedLesson.availableLanguages = [...updatedLesson.availableLanguages, targetLang.code];
+    }
+  } else {
+    const sql = getSql();
+    await sql`
+      INSERT INTO mlc_lesson_versions (id, lesson_id, language_code, version_number, source_version, content_json, content_bytes, status, is_outdated, ai_provider_used, ai_model_used, is_ai_generated, created_by)
+      VALUES (${versionRecord.id}, ${lesson.id}, ${versionRecord.languageCode}, ${versionRecord.versionNumber}, ${versionRecord.sourceVersion}, ${contentJson}, ${contentBytes}, ${versionRecord.status}, 0, ${versionRecord.aiProviderUsed}, ${versionRecord.aiModelUsed}, 1, ${params.userId})
+    `;
+  }
+
+  await logAudit(lesson.id, versionRecord.id, params.userId, params.userRole, 'LANGUAGE_VERSION_CREATED', {
+    languageCode: targetLang.code,
+    versionNumber: nextVerNum
+  });
+
+  return { version: versionRecord, fromDatabase: false };
+}
+
+export async function listLessonsForUser(params: {
+  userId: string;
+  userRole: string;
+  scope?: 'mine' | 'shared' | 'all_admin';
+  subject?: string;
+  language?: string;
+}): Promise<MlcLessonRecord[]> {
+  await ensureMultilingualLessonTables();
+  const scope = params.scope || 'mine';
+
+  if (!useLiveDb()) {
+    let items = Array.from(memLessons.values());
+    if (scope === 'mine') {
+      items = items.filter((l) => l.creatorId === params.userId);
+    } else if (scope === 'shared') {
+      items = items.filter(
+        (l) => l.visibility === 'approved_shared' && (l.status === 'approved' || l.status === 'published')
+      );
+    } else if (params.userRole !== 'admin') {
+      items = items.filter((l) => canUserReadLesson(l, params.userId, params.userRole));
+    }
+    if (params.subject && params.subject !== 'All') {
+      items = items.filter((l) => l.subject === params.subject);
+    }
+    if (params.language && params.language !== 'All') {
+      items = items.filter((l) => l.availableLanguages.includes(params.language!));
+    }
+    return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  const sql = getSql();
+  let rows: any[];
+  if (scope === 'all_admin' && params.userRole === 'admin') {
+    rows = await sql`SELECT * FROM mlc_lessons ORDER BY updated_at DESC LIMIT 100`;
+  } else if (scope === 'shared') {
+    rows = await sql`
+      SELECT * FROM mlc_lessons
+      WHERE visibility = 'approved_shared' AND status IN ('approved', 'published')
+      ORDER BY updated_at DESC LIMIT 100
+    `;
+  } else {
+    rows = await sql`
+      SELECT * FROM mlc_lessons WHERE creator_id = ${params.userId} ORDER BY updated_at DESC LIMIT 100
+    `;
+  }
+
+  const out: MlcLessonRecord[] = [];
+  for (const r of rows || []) {
+    const verRows = await sql`SELECT DISTINCT language_code FROM mlc_lesson_versions WHERE lesson_id = ${r.id}`;
+    const availableLanguages = (verRows || []).map((v: any) => String(v.language_code));
+    if (params.subject && params.subject !== 'All' && r.subject !== params.subject) continue;
+    if (params.language && params.language !== 'All' && !availableLanguages.includes(params.language)) continue;
+    out.push({
+      id: String(r.id),
+      materialId: r.material_id || null,
+      title: String(r.title),
+      subject: String(r.subject),
+      topic: String(r.topic),
+      difficulty: r.difficulty as MlcDifficulty,
+      ageCohort: String(r.age_cohort || 'junior'),
+      learningMode: r.learning_mode as MlcLearningMode,
+      sourceLanguage: String(r.source_language || 'en'),
+      defaultLanguage: String(r.default_language || 'en'),
+      creatorId: String(r.creator_id),
+      creatorRole: String(r.creator_role || 'student'),
+      visibility: r.visibility as MlcVisibilityScope,
+      status: r.status as MlcLessonStatus,
+      currentVersion: Number(r.current_version || 1),
+      idempotencyKey: r.idempotency_key || null,
+      availableLanguages,
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString()
+    });
+  }
+  return out;
+}
+
+export async function askLessonTutor(params: {
+  lessonId: string;
+  studentId: string;
+  userRole: string;
+  question: string;
+  questionLanguage: string;
+  responseLanguage: string;
+}): Promise<MlcInteractionRecord> {
+  await ensureMultilingualLessonTables();
+  const lesson = await getLessonById(params.lessonId, params.studentId, params.userRole);
+  if (!lesson || !lesson.activeVersion) throw new Error('Lesson not found or access denied.');
+
+  const langs = await getMlcLanguages(true);
+  const respLang = langs.find((l) => l.code === params.responseLanguage && l.responseEnabled) || langs[0];
+
+  let answerText = '';
+  let providerUsed = 'free_fallback';
+
+  if (process.env.MLC_IN_MEMORY_TEST !== '1') {
+    const sys = `You are EduBridge AI Multilingual Lesson Tutor.
+Answer the student's question strictly in ${respLang.name} (${respLang.nativeName}).
+Keep explanations age-appropriate, clear, encouraging, and faithful to the lesson context. Never fabricate scientific or historical facts. If unsure, advise verifying with a teacher.`;
+    const prompt = `Lesson: ${lesson.title} (${lesson.subject} — ${lesson.topic})\nSummary: ${lesson.activeVersion.content.summary}\nMain Explanation: ${lesson.activeVersion.content.mainExplanation.slice(0, 1200)}\n\nStudent Question (${params.questionLanguage}): ${params.question}\n\nAnswer clearly in ${respLang.name}:`;
+    try {
+      const res = await invokeFreeAiText(prompt, sys);
+      if (res.ok && res.data) {
+        answerText = res.data.trim();
+        providerUsed = res.providerUsed || 'free_ai';
+      }
+    } catch {}
+  }
+
+  if (!answerText) {
+    if (respLang.code === 'ur') {
+      answerText = `آپ کا سوال "${params.question}" بہت اچھا ہے۔ "${lesson.topic}" (${lesson.subject}) کے مطابق: ${lesson.activeVersion.content.summary} مزید وضاحت کے لیے اس سبق کی مرحلہ وار مثالوں کو دوبارہ دیکھیں یا اگلا سوال پوچھیں!`;
+    } else if (respLang.code === 'ar') {
+      answerText = `سؤال رائع حول "${lesson.topic}" (${lesson.subject}): ${lesson.activeVersion.content.summary} يمكنك مراجعة الأمثلة العملية في الدرس أو طرح سؤال إضافي.`;
+    } else {
+      answerText = `Great question about "${lesson.topic}" (${lesson.subject})! ${lesson.activeVersion.content.summary} Try reviewing the step-by-step examples above or ask me for another real-world example.`;
+    }
+  }
+
+  const record: MlcInteractionRecord = {
+    id: makeId('mlcint'),
+    lessonId: lesson.id,
+    versionNumber: lesson.activeVersion.versionNumber,
+    studentId: params.studentId,
+    question: params.question.trim(),
+    questionLanguage: params.questionLanguage || 'en',
+    response: answerText,
+    responseLanguage: respLang.code,
+    aiProviderUsed: providerUsed,
+    createdAt: nowIso()
+  };
+
+  if (!useLiveDb()) {
+    const key = `${lesson.id}:${params.studentId}`;
+    const prev = memInteractions.get(key) || [];
+    memInteractions.set(key, [...prev, record]);
+  } else {
+    const sql = getSql();
+    await sql`
+      INSERT INTO mlc_lesson_interactions (id, lesson_id, version_number, student_id, question, question_language, response, response_language, ai_provider_used)
+      VALUES (${record.id}, ${record.lessonId}, ${record.versionNumber}, ${record.studentId}, ${record.question}, ${record.questionLanguage}, ${record.response}, ${record.responseLanguage}, ${record.aiProviderUsed})
+    `;
+  }
+
+  return record;
+}
+
+export async function getLessonInteractions(lessonId: string, studentId: string): Promise<MlcInteractionRecord[]> {
+  await ensureMultilingualLessonTables();
+  if (!useLiveDb()) {
+    return memInteractions.get(`${lessonId}:${studentId}`) || [];
+  }
+  const sql = getSql();
+  const rows = await sql`
+    SELECT * FROM mlc_lesson_interactions
+    WHERE lesson_id = ${lessonId} AND student_id = ${studentId}
+    ORDER BY created_at ASC LIMIT 40
+  `;
+  return (rows || []).map((r: any) => ({
+    id: String(r.id),
+    lessonId: String(r.lesson_id),
+    versionNumber: Number(r.version_number || 1),
+    studentId: String(r.student_id),
+    question: String(r.question),
+    questionLanguage: String(r.question_language),
+    response: String(r.response),
+    responseLanguage: String(r.response_language),
+    aiProviderUsed: String(r.ai_provider_used || 'free_ai'),
+    createdAt: new Date(r.created_at).toISOString()
+  }));
+}
+
+export async function saveStudentProgress(params: {
+  studentId: string;
+  lessonId: string;
+  languageCode: string;
+  lessonVersion: number;
+  savedAnswers: Record<string, string>;
+  correctAnswers: number;
+  incorrectAnswers: number;
+  completed?: boolean;
+}): Promise<MlcStudentProgressRecord> {
+  await ensureMultilingualLessonTables();
+  const now = nowIso();
+  const status: MlcStudentProgressRecord['completionStatus'] = params.completed ? 'completed' : 'in_progress';
+  const progKey = `${params.studentId}:${params.lessonId}:${params.languageCode}`;
+
+  if (!useLiveDb()) {
+    const prev = memProgress.get(progKey);
+    const rec: MlcStudentProgressRecord = {
+      id: prev?.id || makeId('mlcprg'),
+      studentId: params.studentId,
+      lessonId: params.lessonId,
+      languageCode: params.languageCode,
+      lessonVersion: params.lessonVersion,
+      completionStatus: status,
+      practiceAttempts: (prev?.practiceAttempts || 0) + 1,
+      correctAnswers: params.correctAnswers,
+      incorrectAnswers: params.incorrectAnswers,
+      savedAnswers: params.savedAnswers,
+      startedAt: prev?.startedAt || now,
+      lastAccessedAt: now,
+      completedAt: params.completed ? now : prev?.completedAt || null
+    };
+    memProgress.set(progKey, rec);
+    return rec;
+  }
+
+  const sql = getSql();
+  const id = makeId('mlcprg');
+  const savedJson = JSON.stringify(params.savedAnswers || {});
+  const completedAt = params.completed ? new Date() : null;
+
+  if (isMysql()) {
+    await sql`
+      INSERT INTO mlc_student_progress (id, student_id, lesson_id, language_code, lesson_version, completion_status, practice_attempts, correct_answers, incorrect_answers, saved_answers_json, completed_at)
+      VALUES (${id}, ${params.studentId}, ${params.lessonId}, ${params.languageCode}, ${params.lessonVersion}, ${status}, 1, ${params.correctAnswers}, ${params.incorrectAnswers}, ${savedJson}, ${completedAt})
+      ON DUPLICATE KEY UPDATE
+        lesson_version = VALUES(lesson_version),
+        completion_status = VALUES(completion_status),
+        practice_attempts = practice_attempts + 1,
+        correct_answers = VALUES(correct_answers),
+        incorrect_answers = VALUES(incorrect_answers),
+        saved_answers_json = VALUES(saved_answers_json),
+        completed_at = COALESCE(VALUES(completed_at), completed_at)
+    `;
+  } else {
+    await sql`
+      INSERT INTO mlc_student_progress (id, student_id, lesson_id, language_code, lesson_version, completion_status, practice_attempts, correct_answers, incorrect_answers, saved_answers_json, completed_at)
+      VALUES (${id}, ${params.studentId}, ${params.lessonId}, ${params.languageCode}, ${params.lessonVersion}, ${status}, 1, ${params.correctAnswers}, ${params.incorrectAnswers}, ${savedJson}, ${completedAt})
+      ON CONFLICT (student_id, lesson_id, language_code) DO UPDATE SET
+        lesson_version = EXCLUDED.lesson_version,
+        completion_status = EXCLUDED.completion_status,
+        practice_attempts = mlc_student_progress.practice_attempts + 1,
+        correct_answers = EXCLUDED.correct_answers,
+        incorrect_answers = EXCLUDED.incorrect_answers,
+        saved_answers_json = EXCLUDED.saved_answers_json,
+        last_accessed_at = NOW(),
+        completed_at = COALESCE(EXCLUDED.completed_at, mlc_student_progress.completed_at)
+    `;
+  }
+
+  const rows = await sql`
+    SELECT * FROM mlc_student_progress
+    WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
+    LIMIT 1
+  `;
+  const r = rows[0];
+  return {
+    id: String(r.id),
+    studentId: String(r.student_id),
+    lessonId: String(r.lesson_id),
+    languageCode: String(r.language_code),
+    lessonVersion: Number(r.lesson_version || 1),
+    completionStatus: r.completion_status,
+    practiceAttempts: Number(r.practice_attempts || 1),
+    correctAnswers: Number(r.correct_answers || 0),
+    incorrectAnswers: Number(r.incorrect_answers || 0),
+    savedAnswers: r.saved_answers_json ? JSON.parse(r.saved_answers_json) : {},
+    startedAt: new Date(r.started_at).toISOString(),
+    lastAccessedAt: new Date(r.last_accessed_at).toISOString(),
+    completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null
+  };
+}
+
+export async function updateLessonStatusAndPublish(params: {
+  lessonId: string;
+  actorId: string;
+  actorRole: string;
+  nextStatus: MlcLessonStatus;
+  publishToShared?: boolean;
+}): Promise<MlcLessonRecord> {
+  await ensureMultilingualLessonTables();
+  if (!['teacher', 'admin'].includes(params.actorRole)) {
+    throw new Error('Only authorized Teachers or Administrators can approve or publish lessons.');
+  }
+  const existing = await getLessonById(params.lessonId, params.actorId, params.actorRole);
+  if (!existing) throw new Error('Lesson not found or access denied.');
+  if (params.actorRole === 'teacher' && existing.creatorId !== params.actorId) {
+    throw new Error('Teachers can only approve or publish their own created lessons.');
+  }
+
+  const nextVisibility: MlcVisibilityScope =
+    params.publishToShared && (params.nextStatus === 'approved' || params.nextStatus === 'published')
+      ? 'approved_shared'
+      : existing.visibility;
+
+  if (!useLiveDb()) {
+    const rec = memLessons.get(params.lessonId)!;
+    rec.status = params.nextStatus;
+    rec.visibility = nextVisibility;
+    rec.updatedAt = nowIso();
+    for (const v of memVersions.values()) {
+      if (v.lessonId === params.lessonId) {
+        v.status = params.nextStatus;
+        if (params.nextStatus === 'approved' || params.nextStatus === 'published') {
+          v.approvedBy = params.actorId;
+          v.approvedAt = nowIso();
+        }
+      }
+    }
+    await logAudit(params.lessonId, null, params.actorId, params.actorRole, `STATUS_${params.nextStatus.toUpperCase()}`, {
+      nextVisibility
+    });
+    return (await getLessonById(params.lessonId, params.actorId, params.actorRole))!;
+  }
+
+  const sql = getSql();
+  await sql`
+    UPDATE mlc_lessons SET status = ${params.nextStatus}, visibility = ${nextVisibility} WHERE id = ${params.lessonId}
+  `;
+  if (params.nextStatus === 'approved' || params.nextStatus === 'published') {
+    await sql`
+      UPDATE mlc_lesson_versions
+      SET status = ${params.nextStatus}, approved_by = ${params.actorId}, approved_at = CURRENT_TIMESTAMP
+      WHERE lesson_id = ${params.lessonId}
+    `;
+  } else {
+    await sql`UPDATE mlc_lesson_versions SET status = ${params.nextStatus} WHERE lesson_id = ${params.lessonId}`;
+  }
+  await logAudit(params.lessonId, null, params.actorId, params.actorRole, `STATUS_${params.nextStatus.toUpperCase()}`, {
+    nextVisibility
+  });
+  return (await getLessonById(params.lessonId, params.actorId, params.actorRole))!;
+}
+
+export async function getChildMultilingualProgress(childId: string): Promise<
+  Array<{
+    lessonId: string;
+    title: string;
+    subject: string;
+    topic: string;
+    languageCode: string;
+    completionStatus: string;
+    correctAnswers: number;
+    incorrectAnswers: number;
+    lastAccessedAt: string;
+  }>
+> {
+  await ensureMultilingualLessonTables();
+  if (!useLiveDb()) {
+    const out: any[] = [];
+    for (const p of memProgress.values()) {
+      if (p.studentId !== childId) continue;
+      const l = memLessons.get(p.lessonId);
+      if (!l) continue;
+      out.push({
+        lessonId: l.id,
+        title: l.title,
+        subject: l.subject,
+        topic: l.topic,
+        languageCode: p.languageCode,
+        completionStatus: p.completionStatus,
+        correctAnswers: p.correctAnswers,
+        incorrectAnswers: p.incorrectAnswers,
+        lastAccessedAt: p.lastAccessedAt
+      });
+    }
+    return out;
+  }
+
+  const sql = getSql();
+  const rows = await sql`
+    SELECT p.lesson_id, l.title, l.subject, l.topic, p.language_code, p.completion_status, p.correct_answers, p.incorrect_answers, p.last_accessed_at
+    FROM mlc_student_progress p
+    INNER JOIN mlc_lessons l ON l.id = p.lesson_id
+    WHERE p.student_id = ${childId}
+    ORDER BY p.last_accessed_at DESC
+    LIMIT 30
+  `;
+  return (rows || []).map((r: any) => ({
+    lessonId: String(r.lesson_id),
+    title: String(r.title),
+    subject: String(r.subject),
+    topic: String(r.topic),
+    languageCode: String(r.language_code),
+    completionStatus: String(r.completion_status),
+    correctAnswers: Number(r.correct_answers || 0),
+    incorrectAnswers: Number(r.incorrect_answers || 0),
+    lastAccessedAt: new Date(r.last_accessed_at).toISOString()
+  }));
+}
+
+export async function getStorageMonitoringReport(): Promise<MlcStorageMonitoringReport> {
+  await ensureMultilingualLessonTables();
+  if (!useLiveDb()) {
+    const lessons = Array.from(memLessons.values());
+    const versions = Array.from(memVersions.values());
+    const attachments = Array.from(memAttachments.values());
+    const totalTextBytes = versions.reduce(
+      (sum, v) => sum + Buffer.byteLength(JSON.stringify(v.content), 'utf8'),
+      0
+    );
+    const totalAttachmentBytes = attachments.reduce((sum, a) => sum + a.sizeBytes, 0);
+    const langMap = new Map<string, number>();
+    for (const v of versions) langMap.set(v.languageCode, (langMap.get(v.languageCode) || 0) + 1);
+    const subjMap = new Map<string, number>();
+    for (const l of lessons) subjMap.set(l.subject, (subjMap.get(l.subject) || 0) + 1);
+
+    return {
+      totalLearningMaterials: memMaterials.size,
+      totalLessons: lessons.length,
+      totalLanguageVersions: versions.length,
+      totalAttachments: attachments.length,
+      privateStudentLessons: lessons.filter((l) => l.visibility === 'private_student').length,
+      teacherDraftLessons: lessons.filter((l) => l.visibility === 'teacher_draft').length,
+      approvedSharedLessons: lessons.filter((l) => l.visibility === 'approved_shared').length,
+      totalTextBytes,
+      totalAttachmentBytes,
+      estimatedTotalMb: Number(((totalTextBytes + totalAttachmentBytes) / (1024 * 1024)).toFixed(3)),
+      failedSaveCount: memFailedSaves,
+      lastVerifiedBackupAt: null,
+      byLanguage: Array.from(langMap.entries()).map(([languageCode, count]) => ({ languageCode, count })),
+      bySubject: Array.from(subjMap.entries()).map(([subject, count]) => ({ subject, count }))
+    };
+  }
+
+  const sql = getSql();
+  const [matCnt, lesCnt, verCnt, attCnt, byLang, bySubj, failCnt] = await Promise.all([
+    sql`SELECT COUNT(*) AS c FROM mlc_learning_materials`,
+    sql`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN visibility = 'private_student' THEN 1 ELSE 0 END) AS priv,
+               SUM(CASE WHEN visibility = 'teacher_draft' THEN 1 ELSE 0 END) AS draft,
+               SUM(CASE WHEN visibility = 'approved_shared' THEN 1 ELSE 0 END) AS shared
+        FROM mlc_lessons`,
+    sql`SELECT COUNT(*) AS c, COALESCE(SUM(content_bytes), 0) AS bytes FROM mlc_lesson_versions`,
+    sql`SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes), 0) AS bytes FROM mlc_material_attachments`,
+    sql`SELECT language_code, COUNT(*) AS c FROM mlc_lesson_versions GROUP BY language_code`,
+    sql`SELECT subject, COUNT(*) AS c FROM mlc_lessons GROUP BY subject`,
+    sql`SELECT COUNT(*) AS c FROM mlc_approval_audit WHERE action = 'SAVE_FAILED'`
+  ]);
+
+  let lastVerifiedBackupAt: string | null = null;
+  try {
+    const bk = await sql`SELECT completed_at FROM db_backup_history WHERE status = 'completed' ORDER BY completed_at DESC LIMIT 1`;
+    if (bk?.[0]?.completed_at) lastVerifiedBackupAt = new Date(bk[0].completed_at).toISOString();
+  } catch {}
+
+  const totalTextBytes = Number(verCnt?.[0]?.bytes || 0);
+  const totalAttachmentBytes = Number(attCnt?.[0]?.bytes || 0);
+
+  return {
+    totalLearningMaterials: Number(matCnt?.[0]?.c || 0),
+    totalLessons: Number(lesCnt?.[0]?.total || 0),
+    totalLanguageVersions: Number(verCnt?.[0]?.c || 0),
+    totalAttachments: Number(attCnt?.[0]?.c || 0),
+    privateStudentLessons: Number(lesCnt?.[0]?.priv || 0),
+    teacherDraftLessons: Number(lesCnt?.[0]?.draft || 0),
+    approvedSharedLessons: Number(lesCnt?.[0]?.shared || 0),
+    totalTextBytes,
+    totalAttachmentBytes,
+    estimatedTotalMb: Number(((totalTextBytes + totalAttachmentBytes) / (1024 * 1024)).toFixed(3)),
+    failedSaveCount: Number(failCnt?.[0]?.c || 0),
+    lastVerifiedBackupAt,
+    byLanguage: (byLang || []).map((r: any) => ({ languageCode: String(r.language_code), count: Number(r.c || 0) })),
+    bySubject: (bySubj || []).map((r: any) => ({ subject: String(r.subject), count: Number(r.c || 0) }))
+  };
+}

@@ -27,6 +27,7 @@ import { StudentTestReviewPanel } from '../common/StudentTestReviewPanel';
 import { TestAttemptHistoryReview } from '../common/TestAttemptHistoryReview';
 import { CentralizedTaskWidget } from '../elearning/CentralizedTaskWidget';
 import { ParentEarlyYearsPanel } from '../earlyYears/ParentEarlyYearsPanel';
+import { MultilingualLessonComposer } from '../multilingual/MultilingualLessonComposer';
 import { TeacherPortalShell, TeacherMobileTab } from './mobile/TeacherPortalShell';
 
 interface TeacherPortalProps {
@@ -517,6 +518,13 @@ export const TeacherPortal: React.FC<TeacherPortalProps> = ({
         {/* ======================== TAB 3: EXAMS, ASSIGNMENTS & QUESTION BANK ======================== */}
         {activeTab === 'exams' && (
           <div className="space-y-6">
+            {/* AI Multilingual Lesson Composer (Teacher Draft -> Approve -> Publish) */}
+            <MultilingualLessonComposer
+              userId={activeUser?.id || 'teacher_guest'}
+              userRole={activeUser?.role || 'teacher'}
+              ageCohort="academy"
+            />
+
             {/* Active Class Cohort Assignments */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">

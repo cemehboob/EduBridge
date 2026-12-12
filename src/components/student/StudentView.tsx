@@ -69,13 +69,14 @@ import { StitchStudentHomeDashboard } from './mobile/StitchStudentHomeDashboard'
 import { StitchLearningHub } from './mobile/StitchLearningHub';
 import { StitchExaminationSelection } from './mobile/StitchExaminationSelection';
 import { StitchStudentProfile } from './mobile/StitchStudentProfile';
+import { MultilingualLessonComposer } from '../multilingual/MultilingualLessonComposer';
 import { calculateAge } from '../../utils/userProfile';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
 import { sound } from '../../utils/audio';
 
-export type StudentTab = 'dashboard' | 'profile' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
+export type StudentTab = 'dashboard' | 'profile' | 'lesson_composer' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
 
 interface StudentViewProps {
   profile: UserProfile;
@@ -403,6 +404,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
     if (activeTab === 'vocab_quiz') return { title: 'Vocabulary Quiz', subtitle: `${vocabularyWords.length} curated words` };
     if (activeTab === 'language') return { title: 'Academic Language Tree', subtitle: 'Structured mastery units' };
     if (activeTab === 'cohorts') return { title: 'Universal Arena', subtitle: 'Age-adaptive learning quests' };
+    if (activeTab === 'lesson_composer') return { title: 'AI Lesson Composer', subtitle: 'Multilingual AI lessons & MySQL library' };
     if (activeTab === 'career') return { title: 'Career & Portfolio', subtitle: 'Roadmaps & certificates' };
     return { title: 'Student Portal', subtitle: todayLabel };
   })();
@@ -1219,6 +1221,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
           ) : (
             <Leaderboard profile={profile} />
           )
+        )}
+
+        {activeTab === 'lesson_composer' && (
+          <MultilingualLessonComposer
+            userId={currentUser?.id || 'guest_student'}
+            userRole={currentUser?.role || 'student'}
+            ageCohort={profile.ageCohort || 'junior'}
+          />
         )}
 
         {activeTab === 'badges' && (

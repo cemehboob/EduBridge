@@ -180,6 +180,23 @@ import {
   applyLibraryToActivity,
   copyCustomizationToAnotherChild
 } from './parentCustomizationService';
+import {
+  SUBJECT_SUGGESTED_TOPICS,
+  getMlcSettings,
+  updateMlcSettings,
+  getMlcLanguages,
+  updateMlcLanguage,
+  composeAndSaveLesson,
+  getLessonById,
+  getOrCreateLanguageVersion,
+  listLessonsForUser,
+  askLessonTutor,
+  getLessonInteractions,
+  saveStudentProgress,
+  updateLessonStatusAndPublish,
+  getChildMultilingualProgress,
+  getStorageMonitoringReport
+} from './multilingualLessonService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -6722,6 +6739,201 @@ serverApp.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
       error: err.message || 'Internal Server Error',
       timestamp: new Date().toISOString()
     });
+  }
+});
+
+// ============================================================================
+// AI MULTILINGUAL LESSON COMPOSER APIS (ISOLATED, FREE AI ONLY, PERMANENT MYSQL)
+// ============================================================================
+
+serverApp.get('/api/multilingual-lessons/meta', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const isAdmin = req.user?.role === 'admin';
+    const [settings, languages] = await Promise.all([
+      getMlcSettings(),
+      getMlcLanguages(!isAdmin)
+    ]);
+    res.json({
+      success: true,
+      settings,
+      languages,
+      suggestedTopics: SUBJECT_SUGGESTED_TOPICS
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Multilingual Lesson Composer metadata.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/library', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const scope = (String(req.query.scope || 'mine') as 'mine' | 'shared' | 'all_admin');
+    const subject = req.query.subject ? String(req.query.subject) : undefined;
+    const language = req.query.language ? String(req.query.language) : undefined;
+    const lessons = await listLessonsForUser({
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student'),
+      scope,
+      subject,
+      language
+    });
+    res.json({ success: true, lessons });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load lesson library.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/compose', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    const result = await composeAndSaveLesson({
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student'),
+      ageCohort: body.ageCohort ? String(body.ageCohort) : 'junior',
+      subject: String(body.subject || ''),
+      topic: String(body.topic || ''),
+      learningMode: body.learningMode === 'existing_material' ? 'existing_material' : 'ai_generated',
+      sourceLanguage: body.sourceLanguage ? String(body.sourceLanguage) : 'en',
+      learningLanguage: String(body.learningLanguage || 'en'),
+      difficulty: body.difficulty || 'Beginner',
+      idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
+      sourceTitle: body.sourceTitle ? String(body.sourceTitle) : undefined,
+      sourceText: body.sourceText ? String(body.sourceText) : undefined,
+      sourceType: body.sourceType,
+      attachment: body.attachment || null
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to compose and save lesson.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/:lessonId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const lessonId = String(req.params.lessonId);
+    const lang = req.query.language ? String(req.query.language) : undefined;
+    const lesson = await getLessonById(lessonId, String(req.user!.id), String(req.user!.role || 'student'), lang);
+    if (!lesson) return res.status(404).json({ success: false, error: 'Lesson not found or access denied.' });
+    const interactions = await getLessonInteractions(lessonId, String(req.user!.id));
+    res.json({ success: true, lesson, interactions });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load lesson.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/:lessonId/language', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const lessonId = String(req.params.lessonId);
+    const languageCode = String(req.body?.languageCode || 'en');
+    const forceNewVersion = Boolean(req.body?.forceNewVersion);
+    const out = await getOrCreateLanguageVersion({
+      lessonId,
+      languageCode,
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student'),
+      forceNewVersion
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to load/create language version.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/:lessonId/ask', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const lessonId = String(req.params.lessonId);
+    const question = String(req.body?.question || '').trim();
+    if (!question) return res.status(400).json({ success: false, error: 'Question cannot be empty.' });
+    const interaction = await askLessonTutor({
+      lessonId,
+      studentId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student'),
+      question,
+      questionLanguage: String(req.body?.questionLanguage || 'en'),
+      responseLanguage: String(req.body?.responseLanguage || 'en')
+    });
+    res.json({ success: true, interaction });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to answer lesson question.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/:lessonId/progress', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const lessonId = String(req.params.lessonId);
+    const progress = await saveStudentProgress({
+      studentId: String(req.user!.id),
+      lessonId,
+      languageCode: String(req.body?.languageCode || 'en'),
+      lessonVersion: Number(req.body?.lessonVersion || 1),
+      savedAnswers: req.body?.savedAnswers || {},
+      correctAnswers: Number(req.body?.correctAnswers || 0),
+      incorrectAnswers: Number(req.body?.incorrectAnswers || 0),
+      completed: Boolean(req.body?.completed)
+    });
+    res.json({ success: true, progress });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save progress.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/:lessonId/status', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const lessonId = String(req.params.lessonId);
+    const lesson = await updateLessonStatusAndPublish({
+      lessonId,
+      actorId: String(req.user!.id),
+      actorRole: String(req.user!.role || 'student'),
+      nextStatus: req.body?.status || 'approved',
+      publishToShared: Boolean(req.body?.publishToShared)
+    });
+    res.json({ success: true, lesson });
+  } catch (err: any) {
+    res.status(403).json({ success: false, error: err?.message || 'Failed to update lesson status.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/parent/child/:childId', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const role = String(req.user?.role || '');
+    if (!['parent', 'teacher', 'admin'].includes(role)) {
+      return res.status(403).json({ success: false, error: 'Forbidden.' });
+    }
+    const items = await getChildMultilingualProgress(String(req.params.childId));
+    res.json({ success: true, items });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load child multilingual progress.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/admin/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [settings, languages, storage, lessons] = await Promise.all([
+      getMlcSettings(),
+      getMlcLanguages(false),
+      getStorageMonitoringReport(),
+      listLessonsForUser({ userId: 'admin', userRole: 'admin', scope: 'all_admin' })
+    ]);
+    res.json({ success: true, settings, languages, storage, lessons });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load admin overview.' });
+  }
+});
+
+serverApp.put('/api/multilingual-lessons/admin/settings', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await updateMlcSettings(req.body || {}, String(req.user!.id));
+    res.json({ success: true, settings });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update settings.' });
+  }
+});
+
+serverApp.put('/api/multilingual-lessons/admin/languages/:code', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const language = await updateMlcLanguage(String(req.params.code), req.body || {}, String(req.user!.id));
+    res.json({ success: true, language });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update language.' });
   }
 });
 

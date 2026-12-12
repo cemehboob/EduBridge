@@ -588,3 +588,18 @@ html.theme-high-contrast .text-slate-500 {
   color: #0f172a !important;
   font-weight: 600 !important;
 }
+
+/* Scoped RTL Typography for AI Multilingual Lesson Composer (Urdu & Arabic only — never global) */
+.mlc-rtl-ur {
+  direction: rtl;
+  text-align: right;
+  font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', serif;
+  line-height: 2.15;
+}
+
+.mlc-rtl-ar {
+  direction: rtl;
+  text-align: right;
+  font-family: 'Noto Sans Arabic', sans-serif;
+  line-height: 1.85;
+}
