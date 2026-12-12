@@ -423,25 +423,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            {/* Full Mode Toggle (Always Visible After Login across All Screen Sizes & Roles) */}
-            {currentUser && onToggleKidMode && (
-              <button
-                type="button"
-                onClick={() => {
-                  sound.playClick();
-                  onToggleKidMode();
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-all cursor-pointer shadow-2xs ${
-                  !isKidMode
-                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs ring-2 ring-indigo-300'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                }`}
-                title={!isKidMode ? 'Full Mode is Active (Click to switch to Kid Mode)' : 'Click to activate Full Mode'}
-              >
-                <span className="text-sm">{!isKidMode ? '🎓' : '🧸'}</span>
-                <span className="inline font-extrabold">{!isKidMode ? 'Full Mode (Active)' : 'Switch to Full Mode'}</span>
-              </button>
-            )}
+            {/* Full Mode Toggle disabled and hidden to preserve header space */}
 
             {/* User Account / Profile Menu on the Right Side */}
             <div ref={userMenuRef} className="relative ml-auto sm:ml-1">
@@ -582,32 +564,7 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                     </button>
 
-                    {/* Mode Toggle Option inside User Menu */}
-                    {onToggleKidMode && (
-                      <button
-                        onClick={() => {
-                          sound.playClick();
-                          setIsUserMenuOpen(false);
-                          onToggleKidMode();
-                        }}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer text-left transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-base">{!isKidMode ? '🎓' : '🧸'}</span>
-                          <div>
-                            <div className="font-bold text-slate-900">Full Mode</div>
-                            <div className="text-[10px] text-slate-400 font-normal">Switch between Full Academic Suite &amp; Kid Mode</div>
-                          </div>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-black border ${
-                          !isKidMode
-                            ? 'bg-indigo-100 text-indigo-800 border-indigo-300'
-                            : 'bg-amber-100 text-amber-800 border-amber-300'
-                        }`}>
-                          {!isKidMode ? 'Enabled' : 'Kid Mode'}
-                        </span>
-                      </button>
-                    )}
+                    {/* Full Mode Toggle disabled and hidden */}
                   </div>
 
                   {/* Sign Out Action */}
