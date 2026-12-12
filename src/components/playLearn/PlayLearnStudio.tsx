@@ -37,6 +37,8 @@ import {
 } from '../../services/earlyYearsAudio';
 import { PlayLearnGamePlayer } from './PlayLearnGamePlayer';
 import { EarlyYearsDashboard } from '../earlyYears/EarlyYearsDashboard';
+import { useAppViewMode } from '../../context/AppViewModeContext';
+import { PlayLearnMobileShell } from './mobile/PlayLearnMobileShell';
 
 interface PlayLearnStudioProps {
   userId: string;
@@ -71,6 +73,7 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
   portalContext,
   onXpSynced
 }) => {
+  const { isMobileAppView } = useAppViewMode();
   const [studioMode, setStudioMode] = useState<'games' | 'toddler_zone'>(() => {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('eyGame')) {
       return 'toddler_zone';
@@ -506,7 +509,7 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
     );
   };
 
-  return (
+  const studioBody = (
     <div className="space-y-6 pb-8">
       {statusToast && (
         <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold">
@@ -941,4 +944,41 @@ export const PlayLearnStudio: React.FC<PlayLearnStudioProps> = ({
       )}
     </div>
   );
+
+  if (isMobileAppView) {
+    return (
+      <PlayLearnMobileShell
+        userName={userName}
+        cohortLabel={COHORT_LABELS[cohort] || 'Play & Learn Studio'}
+        studioMode={studioMode}
+        totalStars={totalStars}
+        totalXp={totalXp}
+        gamesCount={games.length}
+        audioEnabled={audioEnabled}
+        musicEnabled={musicEnabled}
+        voicePreset={voicePreset}
+        onSelectMode={(mode) => setStudioMode(mode)}
+        onToggleAudio={() => {
+          const next = !audioEnabled;
+          setAudioEnabled(next);
+          if (!next) setMusicEnabled(false);
+          earlyYearsAudio.configure({ audioEnabled: next, musicEnabled: next ? musicEnabled : false });
+        }}
+        onToggleMusic={() => {
+          const next = !musicEnabled;
+          setMusicEnabled(next);
+          earlyYearsAudio.configure({ audioEnabled, musicEnabled: next });
+        }}
+        onSelectVoicePreset={(id) => {
+          setVoicePreset(id);
+          earlyYearsAudio.setVoicePreset(id);
+        }}
+        onQuickFilterCategory={(cat) => setSelectedCategory(cat)}
+      >
+        {studioBody}
+      </PlayLearnMobileShell>
+    );
+  }
+
+  return studioBody;
 };

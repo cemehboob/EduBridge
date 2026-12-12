@@ -32,6 +32,8 @@ import { ComprehensiveEvaluationModal } from './ComprehensiveEvaluationModal';
 import { SurpriseAppreciationModal } from './SurpriseAppreciationModal';
 import { StudentAchievementsGallery } from './StudentAchievementsGallery';
 import { REWARD_ICON_EMOJI } from '../../data/rewardCatalogSeed';
+import { useAppViewMode } from '../../context/AppViewModeContext';
+import { ClassroomsMobileShell } from './mobile/ClassroomsMobileShell';
 
 interface ELearningHubProps {
   currentUser: UserAccount | null;
@@ -39,6 +41,7 @@ interface ELearningHubProps {
 }
 
 export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initialTaskId }) => {
+  const { isMobileAppView } = useAppViewMode();
   const role = currentUser?.role || 'student';
   const isCreator = ['teacher', 'parent', 'admin'].includes(role);
 
@@ -333,10 +336,11 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
     } catch {}
   };
 
-  return (
-    <div className="w-full space-y-6 pb-12">
+  const hubInnerContent = (
+    <div className="w-full space-y-6 pb-4">
       <AIQuotaBanner feature="all" />
-      {/* Top Header */}
+      {/* Desktop Top Header (hidden in Mobile App View where ClassroomsMobileShell renders sticky Stitch header & bottom nav) */}
+      {!isMobileAppView && (
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600 block">
@@ -389,6 +393,7 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
           })}
         </div>
       </div>
+      )}
 
       {notice && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
@@ -1398,4 +1403,28 @@ export const ELearningHub: React.FC<ELearningHubProps> = ({ currentUser, initial
       )}
     </div>
   );
+
+  if (isMobileAppView) {
+    return (
+      <ClassroomsMobileShell
+        role={role}
+        isCreator={isCreator}
+        activeTab={activeTab}
+        groupsCount={groups.length}
+        tasksCount={tasks.length}
+        onSelectTab={(tab) => {
+          sound.playClick();
+          setActiveTab(tab);
+        }}
+        onRefresh={() => {
+          sound.playClick();
+          loadAll();
+        }}
+      >
+        {hubInnerContent}
+      </ClassroomsMobileShell>
+    );
+  }
+
+  return <div className="w-full pb-8">{hubInnerContent}</div>;
 };

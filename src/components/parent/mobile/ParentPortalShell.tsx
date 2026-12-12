@@ -19,6 +19,7 @@ import {
   X
 } from 'lucide-react';
 import type { UserAccount } from '../../../types';
+import { useAppViewMode } from '../../../context/AppViewModeContext';
 
 export type ParentMobileTab = 'dashboard' | 'children' | 'results' | 'tasks' | 'profile';
 
@@ -54,6 +55,7 @@ export const ParentPortalShell: React.FC<ParentPortalShellProps> = ({
   children
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const { isMobileAppView } = useAppViewMode();
 
   const parentName = currentUser?.name || 'Parent';
   const initials = parentName
@@ -133,13 +135,18 @@ export const ParentPortalShell: React.FC<ParentPortalShellProps> = ({
   };
 
   return (
-    <div className="stitch-student-shell min-h-[calc(100vh-4rem)] w-full rounded-2xl lg:rounded-3xl border border-[#BEC8CB]/50 overflow-x-clip">
+    <div
+      className={`stitch-student-shell min-h-[calc(100vh-4rem)] w-full rounded-2xl lg:rounded-3xl border border-[#BEC8CB]/50 overflow-x-clip ${
+        isMobileAppView ? 'max-w-xl mx-auto shadow-sm' : ''
+      }`}
+    >
       <div className="flex w-full">
-        {/* Desktop & Large Tablet Side Rail (lg+) */}
-        <aside
-          aria-label="Parent Portal Sidebar Navigation"
-          className="hidden lg:flex lg:flex-col lg:w-60 xl:w-64 shrink-0 bg-white border-r border-[#BEC8CB]/60 p-4 gap-5 sticky top-0 self-start min-h-[calc(100vh-4rem)]"
-        >
+        {/* Desktop Web View Side Rail */}
+        {!isMobileAppView && (
+          <aside
+            aria-label="Parent Portal Sidebar Navigation"
+            className="hidden sm:flex flex-col w-56 xl:w-64 shrink-0 bg-white border-r border-[#BEC8CB]/60 p-4 gap-5 sticky top-0 self-start min-h-[calc(100vh-4rem)]"
+          >
           <div className="flex items-center gap-3 pb-3 border-b border-[#BEC8CB]/40">
             <div className="w-11 h-11 rounded-full bg-[#00535E] text-white font-bold flex items-center justify-center shrink-0 stitch-headline text-sm">
               {initials}
@@ -198,22 +205,25 @@ export const ParentPortalShell: React.FC<ParentPortalShellProps> = ({
               <span>Sign Out</span>
             </button>
           )}
-        </aside>
+          </aside>
+        )}
 
-        {/* Main Mobile-First Column */}
+        {/* Main Column */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Sticky Stitch Parent Header */}
           <header className="sticky top-0 z-30 bg-[#F7FAFA]/95 backdrop-blur-sm border-b border-[#BEC8CB]/60 px-4 sm:px-6 py-3.5">
             <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto">
               <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('profile')}
-                  aria-label="Open Parent Profile"
-                  className="w-11 h-11 rounded-full bg-[#00535E] text-white font-bold flex items-center justify-center shrink-0 border border-[#BEC8CB] stitch-headline text-sm cursor-pointer lg:hidden"
-                >
-                  {initials}
-                </button>
+                {isMobileAppView && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('profile')}
+                    aria-label="Open Parent Profile"
+                    className="w-11 h-11 rounded-full bg-[#00535E] text-white font-bold flex items-center justify-center shrink-0 border border-[#BEC8CB] stitch-headline text-sm cursor-pointer"
+                  >
+                    {initials}
+                  </button>
+                )}
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#3F484A] truncate">{tabTitles[activeTab].subtitle}</p>
                   <h1 className="stitch-headline text-lg sm:text-xl font-bold text-[#181C1D] truncate">
@@ -255,40 +265,42 @@ export const ParentPortalShell: React.FC<ParentPortalShellProps> = ({
           </header>
 
           {/* Scrollable Main Content */}
-          <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 stitch-safe-bottom lg:pb-10">
+          <main className={`flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 ${isMobileAppView ? 'stitch-safe-bottom' : 'pb-10'}`}>
             {children}
           </main>
         </div>
       </div>
 
-      {/* Fixed Mobile Bottom Navigation Bar (< lg) */}
-      <nav
-        aria-label="Primary Parent Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#BEC8CB]/70 shadow-[0_-4px_16px_rgba(24,28,29,0.06)]"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-      >
-        <div className="grid grid-cols-5 items-center max-w-lg mx-auto px-1.5 py-1">
-          {primaryItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 rounded-xl transition-colors cursor-pointer ${
-                  isActive ? 'text-[#00535E] font-bold' : 'text-[#3F484A] hover:text-[#181C1D]'
-                }`}
-              >
-                <span className={`p-1 rounded-full ${isActive ? 'bg-[#DAE4E7]/80' : ''}`}>
-                  {item.icon}
-                </span>
-                <span className="text-[11px] leading-tight">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Fixed Mobile Bottom Navigation Bar (Active in Mobile App View) */}
+      {isMobileAppView && (
+        <nav
+          aria-label="Primary Parent Navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#BEC8CB]/70 shadow-[0_-4px_16px_rgba(24,28,29,0.06)]"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+        >
+          <div className="grid grid-cols-5 items-center max-w-lg mx-auto px-1.5 py-1">
+            {primaryItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 rounded-xl transition-colors cursor-pointer ${
+                    isActive ? 'text-[#00535E] font-bold' : 'text-[#3F484A] hover:text-[#181C1D]'
+                  }`}
+                >
+                  <span className={`p-1 rounded-full ${isActive ? 'bg-[#DAE4E7]/80' : ''}`}>
+                    {item.icon}
+                  </span>
+                  <span className="text-[11px] leading-tight">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* More Menu Drawer (Bottom Sheet on Mobile, Centered Modal on Tablet/Desktop) */}
       {moreOpen && (

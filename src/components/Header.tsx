@@ -30,10 +30,13 @@ import {
   ChevronLeft,
   Sparkles,
   Gamepad2,
-  Compass
+  Compass,
+  Smartphone,
+  Monitor
 } from 'lucide-react';
 import { UserProfile, UserRole, UserAccount, FontScale } from '../types';
 import { sound } from '../utils/audio';
+import { useAppViewMode } from '../context/AppViewModeContext';
 
 interface HeaderProps {
   profile: UserProfile;
@@ -109,6 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenStudentPortal
 }) => {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const { isMobileAppView, toggleViewMode } = useAppViewMode();
   const [dockMode, setDockMode] = useState<'pinned_icons' | 'pinned_expanded' | 'hidden'>(() => {
     try {
       const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_portal_dock_mode') : null;
@@ -424,6 +428,36 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             {/* Full Mode Toggle disabled and hidden to preserve header space */}
+
+            {/* Web View <-> Mobile App View Presentation Switcher */}
+            {currentUser && activeRole !== 'admin' && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  toggleViewMode();
+                }}
+                aria-label={isMobileAppView ? 'Switch to Web App View' : 'Switch to Mobile App View'}
+                title={isMobileAppView ? 'Currently in Mobile App View — Click to switch to Web View' : 'Currently in Web View — Click to switch to Mobile App View'}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+                  isMobileAppView
+                    ? 'bg-[#00535E] text-white border-[#00535E] hover:bg-[#0F6D7A]'
+                    : 'bg-slate-50 text-[#00535E] border-[#BEC8CB] hover:bg-[#DAE4E7]/60'
+                }`}
+              >
+                {isMobileAppView ? (
+                  <>
+                    <Monitor className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden xs:inline sm:inline">Web View</span>
+                  </>
+                ) : (
+                  <>
+                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden xs:inline sm:inline">Mobile View</span>
+                  </>
+                )}
+              </button>
+            )}
 
             {/* User Account / Profile Menu on the Right Side */}
             <div ref={userMenuRef} className="relative ml-auto sm:ml-1">

@@ -24,6 +24,8 @@ import {
   Volume2
 } from 'lucide-react';
 import { earlyYearsAudio } from '../../services/earlyYearsAudio';
+import { useAppViewMode } from '../../context/AppViewModeContext';
+import { AdventurePetMobileShell } from './mobile/AdventurePetMobileShell';
 import type {
   PreviewExperienceConfig,
   ScenarioGuideSection,
@@ -59,6 +61,7 @@ const RESOURCE_META = [
 ] as const;
 
 export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userName, onXpSynced }) => {
+  const { isMobileAppView } = useAppViewMode();
   const [loading, setLoading] = useState(true);
   const [blocked, setBlocked] = useState<{ reason: string; maintenance: boolean } | null>(null);
   const [permission, setPermission] = useState<AdventurePermissionDecision | null>(null);
@@ -436,7 +439,7 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
   const activePet = studentPetsList.find((p) => p.id === selectedPetId) || studentPetsList[0] || null;
   const activePetDef = activePet ? petCatalogue.find((c) => c.code === activePet.petCode) : null;
 
-  return (
+  const hubBody = (
     <div className="space-y-5 pb-10">
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold">
@@ -1378,4 +1381,30 @@ export const AdventurePetHub: React.FC<AdventurePetHubProps> = ({ userId, userNa
       })()}
     </div>
   );
+
+  if (isMobileAppView) {
+    const activeViewMode = activeExp === 'pets' ? petViewMode : advViewMode;
+    const activePolicy = activeExp === 'pets' ? petModePolicy : advModePolicy;
+    return (
+      <AdventurePetMobileShell
+        userName={userName}
+        activeExp={activeExp}
+        adventureEnabled={permission?.adventureWorldAllowed !== false}
+        petEnabled={permission?.petAcademyAllowed !== false}
+        activeViewMode={activeViewMode}
+        activePolicy={activePolicy}
+        onSelectExp={(exp) => setActiveExp(exp)}
+        onSelectViewMode={(mode) => {
+          if (activeExp === 'pets') setPetViewMode(mode);
+          else setAdvViewMode(mode);
+        }}
+        onOpenGuide={openContextualGuide}
+        onRefresh={loadHub}
+      >
+        {hubBody}
+      </AdventurePetMobileShell>
+    );
+  }
+
+  return hubBody;
 };

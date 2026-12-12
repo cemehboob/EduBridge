@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { UserAccount, UserProfile } from '../../../types';
 import type { StudentTab } from '../StudentView';
+import { useAppViewMode } from '../../../context/AppViewModeContext';
 
 export type PrimaryStudentNavId = 'home' | 'learn' | 'practice' | 'games' | 'profile';
 
@@ -61,6 +62,7 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   children
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const { isMobileAppView } = useAppViewMode();
 
   const activePrimary: PrimaryStudentNavId =
     activeTab === 'dashboard'
@@ -126,13 +128,18 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   const touchBtnMin = isYoungLearner ? 'min-h-[48px] min-w-[48px]' : 'min-h-[44px] min-w-[44px]';
 
   return (
-    <div className="stitch-student-shell min-h-[calc(100vh-4rem)] w-full rounded-2xl lg:rounded-3xl border border-[#BEC8CB]/50 overflow-x-clip">
+    <div
+      className={`stitch-student-shell min-h-[calc(100vh-4rem)] w-full rounded-2xl lg:rounded-3xl border border-[#BEC8CB]/50 overflow-x-clip ${
+        isMobileAppView ? 'max-w-xl mx-auto shadow-sm' : ''
+      }`}
+    >
       <div className="flex w-full">
-        {/* Tablet / Desktop Responsive Side Navigation Rail (lg+) */}
-        <aside
-          aria-label="Student Portal Sidebar Navigation"
-          className="hidden lg:flex lg:flex-col lg:w-60 xl:w-64 shrink-0 bg-white border-r border-[#BEC8CB]/60 p-4 gap-5 sticky top-0 self-start min-h-[calc(100vh-4rem)]"
-        >
+        {/* Desktop Web View Side Navigation Rail */}
+        {!isMobileAppView && (
+          <aside
+            aria-label="Student Portal Sidebar Navigation"
+            className="hidden sm:flex flex-col w-56 xl:w-64 shrink-0 bg-white border-r border-[#BEC8CB]/60 p-4 gap-5 sticky top-0 self-start min-h-[calc(100vh-4rem)]"
+          >
           <div className="flex items-center gap-3 pb-3 border-b border-[#BEC8CB]/40">
             <div className="w-11 h-11 rounded-full bg-[#00535E] text-white font-bold flex items-center justify-center shrink-0 stitch-headline text-sm">
               {initials}
@@ -188,22 +195,25 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
               <span>All Destinations ({additionalDestinations.length})</span>
             </button>
           </nav>
-        </aside>
+          </aside>
+        )}
 
-        {/* Main Mobile-First Column */}
+        {/* Main Column */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Sticky Stitch Student Header */}
           <header className="sticky top-0 z-30 bg-[#F7FAFA]/95 backdrop-blur-sm border-b border-[#BEC8CB]/60 px-4 sm:px-6 py-3.5">
             <div className="flex items-center justify-between gap-3 max-w-5xl mx-auto">
               <div className="flex items-center gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('profile')}
-                  aria-label="Open Student Profile"
-                  className="w-11 h-11 rounded-full bg-[#00535E] text-white font-bold flex items-center justify-center shrink-0 border border-[#BEC8CB] stitch-headline text-sm cursor-pointer lg:hidden"
-                >
-                  {initials}
-                </button>
+                {isMobileAppView && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('profile')}
+                    aria-label="Open Student Profile"
+                    className="w-11 h-11 rounded-full bg-[#00535E] text-white font-bold flex items-center justify-center shrink-0 border border-[#BEC8CB] stitch-headline text-sm cursor-pointer"
+                  >
+                    {initials}
+                  </button>
+                )}
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#3F484A] truncate">{headerSubtitle}</p>
                   <h1 className="stitch-headline text-lg sm:text-xl font-bold text-[#181C1D] truncate">{headerTitle}</h1>
@@ -250,39 +260,41 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
           </header>
 
           {/* Main Scrollable Viewport Content */}
-          <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 stitch-safe-bottom lg:pb-10">
+          <main className={`flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 ${isMobileAppView ? 'stitch-safe-bottom' : 'pb-10'}`}>
             {children}
           </main>
         </div>
       </div>
 
-      {/* Mobile & Small Tablet Fixed Bottom Navigation Bar (< lg) */}
-      <nav
-        aria-label="Primary Student Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#BEC8CB]/70 stitch-nav-safe-bottom shadow-[0_-2px_12px_rgba(0,0,0,0.06)]"
-      >
-        <div className="grid grid-cols-5 items-center max-w-xl mx-auto px-1.5 py-1.5">
-          {primaryItems.map((item) => {
-            const isActive = activePrimary === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handlePrimaryClick(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 rounded-xl transition-colors cursor-pointer ${
-                  isActive
-                    ? 'text-[#00535E] font-bold bg-[#DAE4E7]/45'
-                    : 'text-[#3F484A] hover:text-[#181C1D]'
-                }`}
-              >
-                {item.icon}
-                <span className="text-[11px] font-semibold leading-tight">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Fixed Bottom Navigation Bar (Active in Mobile App View) */}
+      {isMobileAppView && (
+        <nav
+          aria-label="Primary Student Navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#BEC8CB]/70 stitch-nav-safe-bottom shadow-[0_-2px_12px_rgba(0,0,0,0.06)]"
+        >
+          <div className="grid grid-cols-5 items-center max-w-xl mx-auto px-1.5 py-1.5">
+            {primaryItems.map((item) => {
+              const isActive = activePrimary === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handlePrimaryClick(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex flex-col items-center justify-center min-h-[48px] gap-0.5 rounded-xl transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[#00535E] font-bold bg-[#DAE4E7]/45'
+                      : 'text-[#3F484A] hover:text-[#181C1D]'
+                  }`}
+                >
+                  {item.icon}
+                  <span className="text-[11px] font-semibold leading-tight">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* All Student Destinations Drawer (Bottom Sheet on Mobile / Modal on Tablet+) */}
       {moreOpen && (
