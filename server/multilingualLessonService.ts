@@ -771,6 +771,240 @@ async function logAudit(
   } catch {}
 }
 
+function buildDistinctUrduQuestions(subject: string, topic: string, count: number) {
+  const isIsmFelHarf = topic.includes('اسم') && topic.includes('فعل');
+  const pool = isIsmFelHarf
+    ? [
+        {
+          id: 'q_ur_1',
+          question: 'اردو قواعد میں کسی شخص، جگہ یا چیز کے نام کو کیا کہا جاتا ہے؟',
+          options: ['فعل', 'اسم', 'حرف', 'ضمیر'],
+          correctAnswer: 'اسم',
+          explanation: 'کسی بھی شخص (احمد)، جگہ (لاہور) یا چیز (کتاب) کے نام کو "اسم" کہتے ہیں۔'
+        },
+        {
+          id: 'q_ur_2',
+          question: 'جملے "علی کتاب پڑھتا ہے" میں لفظ "پڑھتا ہے" قواعد کی رو سے کیا ہے؟',
+          options: ['اسم', 'حرف', 'فعل', 'صفت'],
+          correctAnswer: 'فعل',
+          explanation: '"پڑھتا ہے" سے کسی کام کے کرنے کا پتا چلتا ہے، اس لیے یہ "فعل" ہے۔'
+        },
+        {
+          id: 'q_ur_3',
+          question: 'وہ کلمہ جو اکیلا کوئی پورا معنی نہ دے بلکہ اسم اور فعل کو آپس میں ملائے، کیا کہلاتا ہے؟',
+          options: ['حرف', 'اسمِ معرفہ', 'فعلِ ماضی', 'مرکب'],
+          correctAnswer: 'حرف',
+          explanation: '"نے، کو، سے، میں، پر" جیسے الفاظ "حرف" کہلاتے ہیں جو جملے کے اجزاء کو جوڑتے ہیں۔'
+        },
+        {
+          id: 'q_ur_4',
+          question: 'مندرجہ ذیل میں سے کون سا گروپ ترتیب وار "اسم، فعل، حرف" کی درست مثال ہے؟',
+          options: [
+            'پر، دوڑنا، قلم',
+            'دوڑنا، قلم، میں',
+            'قلم، لکھنا، میں',
+            'میں، سے، کو'
+          ],
+          correctAnswer: 'قلم، لکھنا، میں',
+          explanation: '"قلم" اسم (چیز کا نام)، "لکھنا" فعل (کام) اور "میں" حرف ہے۔'
+        },
+        {
+          id: 'q_ur_5',
+          question: 'جملے "بچے باغ میں کھیلتے ہیں" میں "باغ" اور "میں" بالترتیب کیا ہیں؟',
+          options: ['فعل اور اسم', 'اسم اور حرف', 'حرف اور فعل', 'دونوں فعل'],
+          correctAnswer: 'اسم اور حرف',
+          explanation: '"باغ" ایک جگہ کا نام (اسم) ہے جبکہ "میں" ربط پیدا کرنے والا لفظ (حرف) ہے۔'
+        }
+      ]
+    : [
+        {
+          id: 'q_ur_1',
+          question: `${subject} میں "${topic}" کی بنیادی تعریف کس بات کی وضاحت کرتی ہے؟`,
+          options: [
+            'صرف مشکل الفاظ کی فہرست',
+            `"${topic}" کے مرکزی تصور اور اس کے بنیادی اجزاء کی`,
+            'بغیر مثال کے صرف عنوان کی',
+            'موضوع سے غیر متعلق معلومات کی'
+          ],
+          correctAnswer: `"${topic}" کے مرکزی تصور اور اس کے بنیادی اجزاء کی`,
+          explanation: `کسی بھی موضوع کی تعریف اس کے مرکزی تصور اور بنیادی اجزاء کو واضح کرتی ہے۔`
+        },
+        {
+          id: 'q_ur_2',
+          question: `"${topic}" کو مرحلہ وار سیکھنے کا پہلا درست قدم کیا ہے؟`,
+          options: [
+            'براہِ راست آخری نتیجہ یاد کر لینا',
+            'مشکل سوالات کو چھوڑ دینا',
+            'بنیادی اصطلاحات اور اجزاء کے نام پہچاننا',
+            'اصولوں کی ترتیب بدل دینا'
+          ],
+          correctAnswer: 'بنیادی اصطلاحات اور اجزاء کے نام پہچاننا',
+          explanation: 'پہلے بنیادی اصطلاحات سمجھنے سے اگلے تمام مراحل آسان ہو جاتے ہیں۔'
+        },
+        {
+          id: 'q_ur_3',
+          question: `روزمرہ زندگی کی عملی مثالیں "${topic}" سیکھنے میں کیسے مدد کرتی ہیں؟`,
+          options: [
+            'یہ نظریاتی تصور کو حقیقی مشاہدے سے جوڑ کر ذہن نشین کراتی ہیں',
+            'یہ سبق کو غیر ضروری طور پر طویل بناتی ہیں',
+            'ان کا موضوع کے اصولوں سے کوئی تعلق نہیں ہوتا',
+            'یہ صرف زبانی یادداشت کو کمزور کرتی ہیں'
+          ],
+          correctAnswer: 'یہ نظریاتی تصور کو حقیقی مشاہدے سے جوڑ کر ذہن نشین کراتی ہیں',
+          explanation: 'عملی مثالیں طالب علم کو یہ سمجھاتی ہیں کہ سیکھا ہوا اصول حقیقی زندگی میں کیسے کام کرتا ہے۔'
+        },
+        {
+          id: 'q_ur_4',
+          question: `"${topic}" کی مشق کرتے وقت کس غلطی سے بچنا سب سے زیادہ ضروری ہے؟`,
+          options: [
+            'اہم نکات کا خلاصہ بنانا',
+            'مرحلہ وار حل چیک کرنا',
+            'استاد یا AI ٹیوٹر سے سوال پوچھنا',
+            'غلط جواب کی وضاحت پڑھے بغیر آگے بڑھ جانا'
+          ],
+          correctAnswer: 'غلط جواب کی وضاحت پڑھے بغیر آگے بڑھ جانا',
+          explanation: 'وضاحت پڑھنے سے تصور کی کمی دور ہوتی ہے اور آئندہ وہی غلطی دوبارہ نہیں ہوتی۔'
+        },
+        {
+          id: 'q_ur_5',
+          question: `سبق کے آخر میں "${topic}" کے خلاصے کا اصل فائدہ کیا ہے؟`,
+          options: [
+            'اہم ترین نکات کو مختصر اور منظم انداز میں دہرانا',
+            'نئے غیر متعلق موضوعات شامل کرنا',
+            'مشقی سوالات کو حذف کرنا',
+            'صرف تاریخیں یاد کرنا'
+          ],
+          correctAnswer: 'اہم ترین نکات کو مختصر اور منظم انداز میں دہرانا',
+          explanation: 'خلاصہ پورے سبق کے مرکزی نکات کو ایک نظر میں دہرانے اور یاد رکھنے میں مدد دیتا ہے۔'
+        }
+      ];
+  return pool.slice(0, Math.max(2, Math.min(count, pool.length)));
+}
+
+function buildDistinctArabicQuestions(subject: string, topic: string, count: number) {
+  const pool = [
+    {
+      id: 'q_ar_1',
+      question: `ما الذي يوضحه التعريف الأساسي لموضوع "${topic}" في مادة ${subject}؟`,
+      options: [
+        'مجرد عنوان بلا شرح',
+        `الفكرة الجوهرية والعناصر الرئيسية لموضوع "${topic}"`,
+        'معلومات غير مرتبطة بالدرس',
+        'قائمة أسماء عشوائية'
+      ],
+      correctAnswer: `الفكرة الجوهرية والعناصر الرئيسية لموضوع "${topic}"`,
+      explanation: `التعريف العلمي الدقيق يوضح الفكرة الجوهرية والعناصر الأساسية لموضوع "${topic}".`
+    },
+    {
+      id: 'q_ar_2',
+      question: `ما الخطوة الأولى الصحيحة عند دراسة "${topic}" بشكل متدرج؟`,
+      options: [
+        'الانتقال مباشرة إلى النتيجة دون فهم السبب',
+        'تخطي الأمثلة العملية',
+        'التعرف على المصطلحات والمفاهيم الأساسية أولاً',
+        'تجاهل التمارين التطبيقية'
+      ],
+      correctAnswer: 'التعرف على المصطلحات والمفاهيم الأساسية أولاً',
+      explanation: 'إتقان المصطلحات الأساسية يمهد لفهم الخطوات التطبيقية بسهولة.'
+    },
+    {
+      id: 'q_ar_3',
+      question: `كيف تساعد الأمثلة الواقعية في ترسيخ فهم "${topic}"؟`,
+      options: [
+        'تربط القاعدة النظرية بمواقف حياتية ملموسة',
+        'تزيد صعوبة الدرس بلا فائدة',
+        'تغني عن قراءة الشرح الأساسي',
+        'تشتت الانتباه عن الهدف'
+      ],
+      correctAnswer: 'تربط القاعدة النظرية بمواقف حياتية ملموسة',
+      explanation: 'ربط المفهوم بالواقع يجعل التعلم أعمق وأكثر ثباتاً.'
+    },
+    {
+      id: 'q_ar_4',
+      question: `ما الخطأ الذي ينبغي تجنبه أثناء حل تدريبات "${topic}"؟`,
+      options: [
+        'مراجعة الشرح عند الخطأ',
+        'تنظيم الخطوات بالترتيب',
+        'تلخيص النقاط المهمة',
+        'تجاهل تفسير الإجابة الصحيحة بعد الحل'
+      ],
+      correctAnswer: 'تجاهل تفسير الإجابة الصحيحة بعد الحل',
+      explanation: 'قراءة التفسير تصحح الفهم وتمنع تكرار الخطأ.'
+    }
+  ];
+  return pool.slice(0, Math.max(2, Math.min(count, pool.length)));
+}
+
+function buildDistinctEnglishQuestions(subject: string, topic: string, languageCode: string, count: number) {
+  const pool = [
+    {
+      id: `q_${languageCode}_1`,
+      question: `What is the primary purpose of understanding the core definition of "${topic}" in ${subject}?`,
+      options: [
+        'To memorize the title without learning how it works',
+        `To identify the key components and governing rule behind "${topic}"`,
+        'To skip worked examples during practice',
+        'To avoid reviewing vocabulary terms'
+      ],
+      correctAnswer: `To identify the key components and governing rule behind "${topic}"`,
+      explanation: `Knowing the core components and governing rule of "${topic}" forms the foundation for every example and problem.`
+    },
+    {
+      id: `q_${languageCode}_2`,
+      question: `When following a step-by-step approach to "${topic}", what should you do first?`,
+      options: [
+        'Jump straight to the final answer without checking inputs',
+        'Ignore the sequence of operations',
+        'Identify the essential terms, inputs, and starting conditions',
+        'Leave out intermediate reasoning steps'
+      ],
+      correctAnswer: 'Identify the essential terms, inputs, and starting conditions',
+      explanation: 'Clarifying starting terms and inputs first prevents downstream errors.'
+    },
+    {
+      id: `q_${languageCode}_3`,
+      question: `How do real-world examples strengthen your mastery of "${topic}"?`,
+      options: [
+        'They connect abstract rules to concrete situations you can observe and verify',
+        'They replace the need to understand key definitions',
+        'They remove the need for practice questions',
+        'They only apply to unrelated subjects'
+      ],
+      correctAnswer: 'They connect abstract rules to concrete situations you can observe and verify',
+      explanation: 'Connecting concepts to concrete examples makes recall and transfer much stronger.'
+    },
+    {
+      id: `q_${languageCode}_4`,
+      question: `Which study habit should you AVOID when practicing "${topic}"?`,
+      options: [
+        'Checking explanations after answering each question',
+        'Summarizing the key learning points in your own words',
+        'Asking follow-up questions when a step feels unclear',
+        'Moving on without reviewing why an answer was incorrect'
+      ],
+      correctAnswer: 'Moving on without reviewing why an answer was incorrect',
+      explanation: 'Reviewing why an answer is right or wrong is the fastest way to close knowledge gaps.'
+    }
+  ];
+  return pool.slice(0, Math.max(2, Math.min(count, pool.length)));
+}
+
+function deduplicatePracticeQuestions(questions: MlcStructuredLessonContent['practiceQuestions']) {
+  const seenPrompts = new Set<string>();
+  const seenOptionSigs = new Set<string>();
+  const unique: MlcStructuredLessonContent['practiceQuestions'] = [];
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i];
+    const normPrompt = String(q.question || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const normOpts = (q.options || []).map((o) => String(o).trim().toLowerCase()).sort().join('|');
+    if (!normPrompt || seenPrompts.has(normPrompt) || seenOptionSigs.has(normOpts)) continue;
+    seenPrompts.add(normPrompt);
+    seenOptionSigs.add(normOpts);
+    unique.push({ ...q, id: q.id || `q_${unique.length + 1}` });
+  }
+  return unique;
+}
+
 /**
  * Deterministic multilingual fallback lesson builder (strictly free, zero external dependency)
  * Used whenever free AI providers are offline or rate-limited, ensuring 100% availability.
@@ -822,23 +1056,7 @@ function buildFallbackStructuredLesson(params: {
         `مشقی سوالات حل کرنے سے غلطیوں کی اصلاح فوری طور پر ہو جاتی ہے۔`
       ],
       summary: `خلاصہ: اس سبق میں ہم نے ${subject} کے موضوع "${topic}" کا تعارف، مرحلہ وار وضاحت، اہم الفاظ اور عملی مثالیں سیکھیں۔`,
-      practiceQuestions: Array.from({ length: Math.max(2, Math.min(questionCount, 5)) }, (_, i) => ({
-        id: `q_ur_${i + 1}`,
-        question:
-          i === 0
-            ? `"${topic}" کو سمجھنے کا سب سے مؤثر طریقہ کون سا ہے؟`
-            : i === 1
-              ? `${subject} میں "${topic}" کے مطالعے کا بنیادی مقصد کیا ہے؟`
-              : `سوال ${i + 1}: "${topic}" کے اصولوں کو عملی مثالوں سے جوڑنے کا کیا فائدہ ہے؟`,
-        options: [
-          'بنیادی اجزاء اور مرحلہ وار اصولوں کو عملی مثالوں کے ساتھ سمجھنا',
-          'بغیر سمجھے صرف ایک لفظ رٹ لینا',
-          'مشقی سوالات کو بالکل چھوڑ دینا',
-          'اصطلاحات کے معانی نظر انداز کرنا'
-        ],
-        correctAnswer: 'بنیادی اجزاء اور مرحلہ وار اصولوں کو عملی مثالوں کے ساتھ سمجھنا',
-        explanation: `درست جواب پہلا آپشن ہے کیونکہ "${topic}" کی پائیدار سمجھ مرحلہ وار وضاحت اور عملی مثالوں سے حاصل ہوتی ہے۔`
-      })),
+      practiceQuestions: buildDistinctUrduQuestions(subject, topic, questionCount),
       furtherLearningSuggestions: [
         `"${topic}" کی مزید مشقی سرگرمیاں حل کریں۔`,
         `${subject} کے اگلے متعلقہ باب کا مطالعہ کریں۔`
@@ -889,18 +1107,7 @@ function buildFallbackStructuredLesson(params: {
         `ربط المفاهيم بالأمثلة الواقعية يرسخ التعلم.`
       ],
       summary: `الخلاصة: تعرّفنا في هذا الدرس على "${topic}" في ${subject} مع الشرح المتدرج والمفردات والأمثلة والتدريبات.`,
-      practiceQuestions: Array.from({ length: Math.max(2, Math.min(questionCount, 5)) }, (_, i) => ({
-        id: `q_ar_${i + 1}`,
-        question: `السؤال ${i + 1}: ما أفضل طريقة لإتقان مفهوم "${topic}" في ${subject}؟`,
-        options: [
-          'فهم المبادئ الأساسية وتطبيقها على أمثلة عملية متدرجة',
-          'حفظ العنوان فقط دون فهم الشرح',
-          'تجاهل التمارين التطبيقية',
-          'تخطي المفردات الأساسية'
-        ],
-        correctAnswer: 'فهم المبادئ الأساسية وتطبيقها على أمثلة عملية متدرجة',
-        explanation: `الإجابة الصحيحة هي الأولى لأن الفهم المتدرج والتطبيق العملي يضمنان إتقان "${topic}".`
-      })),
+      practiceQuestions: buildDistinctArabicQuestions(subject, topic, questionCount),
       furtherLearningSuggestions: [`مراجعة المزيد من التمارين حول "${topic}"`, `استكشاف الدرس التالي في ${subject}`],
       bilingualSummary: {
         englishIntro: `This lesson covers "${topic}" in ${subject} (${difficulty}) with structured Arabic explanations and practice checks.`,
@@ -960,21 +1167,7 @@ function buildFallbackStructuredLesson(params: {
       `Review wrong answers using the detailed explanations to strengthen retention.`
     ],
     summary: `Summary: You explored "${topic}" in ${subject} (${difficulty}), covering core concepts, step-by-step reasoning, key vocabulary, practical examples, and practice questions.`,
-    practiceQuestions: Array.from({ length: Math.max(2, Math.min(questionCount, 5)) }, (_, i) => ({
-      id: `q_${languageCode}_${i + 1}`,
-      question:
-        i === 0
-          ? `Which approach best builds lasting mastery of "${topic}" in ${subject}?`
-          : `Question ${i + 1}: Why are worked examples essential when studying "${topic}"?`,
-      options: [
-        'Understanding the core principles step by step and applying them to real examples',
-        'Memorizing the title without checking how the steps connect',
-        'Skipping practice questions and vocabulary definitions',
-        'Ignoring explanations for incorrect answers'
-      ],
-      correctAnswer: 'Understanding the core principles step by step and applying them to real examples',
-      explanation: `Understanding the underlying principles of "${topic}" and practicing with worked examples ensures accurate recall and real-world application.`
-    })),
+    practiceQuestions: buildDistinctEnglishQuestions(subject, topic, languageCode, questionCount),
     furtherLearningSuggestions: [
       `Try switching the lesson language or enabling Bilingual Mode to compare terminology.`,
       `Ask the AI Lesson Tutor a follow-up question for another custom example of "${topic}".`
@@ -1016,13 +1209,15 @@ function tryParseJsonLesson(rawText: string): MlcStructuredLessonContent | null 
         importantVocabulary: Array.isArray(parsed.importantVocabulary) ? parsed.importantVocabulary : [],
         keyLearningPoints: Array.isArray(parsed.keyLearningPoints) ? parsed.keyLearningPoints : [],
         summary: typeof parsed.summary === 'string' ? parsed.summary : '',
-        practiceQuestions: parsed.practiceQuestions.map((q: any, idx: number) => ({
-          id: q.id || `q_${idx + 1}`,
-          question: String(q.question || ''),
-          options: Array.isArray(q.options) && q.options.length >= 2 ? q.options.map(String) : ['Option A', 'Option B', 'Option C', 'Option D'],
-          correctAnswer: String(q.correctAnswer || (Array.isArray(q.options) ? q.options[0] : 'Option A')),
-          explanation: String(q.explanation || 'Review the lesson explanation above.')
-        })),
+        practiceQuestions: deduplicatePracticeQuestions(
+          parsed.practiceQuestions.map((q: any, idx: number) => ({
+            id: q.id || `q_${idx + 1}`,
+            question: String(q.question || ''),
+            options: Array.isArray(q.options) && q.options.length >= 2 ? q.options.map(String) : ['Option A', 'Option B', 'Option C', 'Option D'],
+            correctAnswer: String(q.correctAnswer || (Array.isArray(q.options) ? q.options[0] : 'Option A')),
+            explanation: String(q.explanation || 'Review the lesson explanation above.')
+          }))
+        ),
         furtherLearningSuggestions: Array.isArray(parsed.furtherLearningSuggestions) ? parsed.furtherLearningSuggestions : [],
         bilingualSummary: parsed.bilingualSummary,
         sourceAttributionNote: parsed.sourceAttributionNote
@@ -1823,8 +2018,15 @@ export async function saveStudentProgress(params: {
   const status: MlcStudentProgressRecord['completionStatus'] = params.completed ? 'completed' : 'in_progress';
   const progKey = `${params.studentId}:${params.lessonId}:${params.languageCode}`;
 
+  if (params.completed && (!params.savedAnswers || Object.keys(params.savedAnswers).length === 0)) {
+    throw new Error('Please select an answer for every practice question before saving.');
+  }
+
   if (!useLiveDb()) {
     const prev = memProgress.get(progKey);
+    if (prev?.completionStatus === 'completed') {
+      throw new Error('Practice answers for this lesson are already submitted and locked.');
+    }
     const rec: MlcStudentProgressRecord = {
       id: prev?.id || makeId('mlcprg'),
       studentId: params.studentId,
@@ -1845,6 +2047,15 @@ export async function saveStudentProgress(params: {
   }
 
   const sql = getSql();
+  const existingCompleted = await sql`
+    SELECT completion_status FROM mlc_student_progress
+    WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
+    LIMIT 1
+  `;
+  if (existingCompleted?.[0]?.completion_status === 'completed') {
+    throw new Error('Practice answers for this lesson are already submitted and locked.');
+  }
+
   const id = makeId('mlcprg');
   const savedJson = JSON.stringify(params.savedAnswers || {});
   const completedAt = params.completed ? new Date() : null;

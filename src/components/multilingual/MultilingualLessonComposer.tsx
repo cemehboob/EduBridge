@@ -350,18 +350,25 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   };
 
   const handleSubmitPractice = async () => {
-    if (!activeLesson?.activeVersion) return;
+    if (!activeLesson?.activeVersion || quizSubmitted) return;
     const qs = activeLesson.activeVersion.content.practiceQuestions;
+    const unansweredCount = qs.filter((q) => !selectedAnswers[q.id]).length;
+    if (unansweredCount > 0) {
+      setErrorMsg(
+        `Please select an option for all ${qs.length} practice questions before saving (${unansweredCount} remaining).`
+      );
+      return;
+    }
+    setErrorMsg(null);
     let correct = 0;
     let incorrect = 0;
     for (const q of qs) {
       if (selectedAnswers[q.id] === q.correctAnswer) correct += 1;
       else incorrect += 1;
     }
-    setQuizSubmitted(true);
     setSavingProgress(true);
     try {
-      await fetch(`/api/multilingual-lessons/${encodeURIComponent(activeLesson.id)}/progress`, {
+      const res = await fetch(`/api/multilingual-lessons/${encodeURIComponent(activeLesson.id)}/progress`, {
         method: 'POST',
         headers: authHeaders(),
         body: JSON.stringify({
@@ -373,8 +380,14 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
           completed: true
         })
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Could not save practice progress.');
+        return;
+      }
+      setQuizSubmitted(true);
       sound.playSuccess();
-      setStatusBanner(`Progress saved (${correct}/${qs.length} correct).`);
+      setStatusBanner(`Practice submitted and locked (${correct}/${qs.length} correct). Answers can no longer be modified.`);
     } finally {
       setSavingProgress(false);
     }
@@ -976,9 +989,15 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                           <button
                             key={opt}
                             type="button"
-                            onClick={() => setSelectedAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                            className={`w-full p-2.5 min-h-[44px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                            disabled={quizSubmitted}
+                            onClick={() => {
+                              if (quizSubmitted) return;
+                              setSelectedAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                            }}
+                            className={`w-full p-2.5 min-h-[44px] rounded-xl border text-xs font-semibold transition-colors ${
                               isRtl ? 'text-right' : 'text-left'
+                            } ${
+                              quizSubmitted ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
                             } ${
                               chosen === opt
                                 ? 'bg-[#00535E] text-white border-[#00535E]'
@@ -1002,16 +1021,33 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                     </div>
                   );
                 })}
-                <div dir="ltr" className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={savingProgress}
-                    onClick={handleSubmitPractice}
-                    className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{savingProgress ? 'Saving Progress...' : 'Check Answers & Save Progress'}</span>
-                  </button>
+                <div dir="ltr" className="flex flex-wrap items-center justify-between gap-2">
+                  {quizSubmitted ? (
+                    <div className="ml-auto px-4 py-2.5 rounded-xl bg-[#D2F4E8] border border-[#0D7A5F]/30 text-[#064030] text-xs font-bold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Practice Submitted &amp; Locked (Answers Cannot Be Modified)</span>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-xs font-semibold text-[#3F484A]">
+                        Selected:{' '}
+                        <strong>
+                          {activeLesson.activeVersion.content.practiceQuestions.filter((q) => Boolean(selectedAnswers[q.id])).length} /{' '}
+                          {activeLesson.activeVersion.content.practiceQuestions.length}
+                        </strong>{' '}
+                        (all questions required before saving)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={savingProgress}
+                        onClick={handleSubmitPractice}
+                        className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{savingProgress ? 'Saving Progress...' : 'Check Answers & Save Progress'}</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </section>
 

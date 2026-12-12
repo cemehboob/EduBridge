@@ -184,7 +184,29 @@ async function runTests() {
   assert.ok(!enCatalog.topicsBySubject['Islamiyat']?.includes('اخلاقیات اور دیانتداری'));
   console.log('✓ Test 7 PASS: Language-linked user-added Subjects & Topics persist per language');
 
-  console.log('\nALL 7/7 MULTILINGUAL LESSON COMPOSER TESTS PASSED!');
+  // 8. Non-repeating Urdu questions + locked practice submission enforcement
+  const urPrompts = new Set(urVer.version.content.practiceQuestions.map((q) => q.question));
+  const urOptSigs = new Set(urVer.version.content.practiceQuestions.map((q) => [...q.options].sort().join('|')));
+  assert.equal(urPrompts.size, urVer.version.content.practiceQuestions.length);
+  assert.equal(urOptSigs.size, urVer.version.content.practiceQuestions.length);
+
+  await assert.rejects(
+    () =>
+      saveStudentProgress({
+        studentId: 'stu_1',
+        lessonId: res1.lesson.id,
+        languageCode: 'ur',
+        lessonVersion: 1,
+        savedAnswers: { q_ur_1: 'changed_answer' },
+        correctAnswers: 4,
+        incorrectAnswers: 0,
+        completed: true
+      }),
+    /already submitted and locked/i
+  );
+  console.log('✓ Test 8 PASS: Zero repeated questions/options + permanent lock after practice save');
+
+  console.log('\nALL 8/8 MULTILINGUAL LESSON COMPOSER TESTS PASSED!');
 }
 
 runTests().catch((err) => {
