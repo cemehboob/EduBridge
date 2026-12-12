@@ -64,13 +64,18 @@ import { ActivityBoardView } from './ActivityBoardView';
 import { ELearningHub } from '../elearning/ELearningHub';
 import { DailyLearningMenuWidget } from './DailyLearningMenuWidget';
 import { EarlyYearsDashboard } from '../earlyYears/EarlyYearsDashboard';
+import { StudentPortalShell } from './mobile/StudentPortalShell';
+import { StitchStudentHomeDashboard } from './mobile/StitchStudentHomeDashboard';
+import { StitchLearningHub } from './mobile/StitchLearningHub';
+import { StitchExaminationSelection } from './mobile/StitchExaminationSelection';
+import { StitchStudentProfile } from './mobile/StitchStudentProfile';
 import { calculateAge } from '../../utils/userProfile';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
 import { sound } from '../../utils/audio';
 
-export type StudentTab = 'dashboard' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
+export type StudentTab = 'dashboard' | 'profile' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
 
 interface StudentViewProps {
   profile: UserProfile;
@@ -105,6 +110,12 @@ interface StudentViewProps {
   onTabChange?: (tab: StudentTab) => void;
   resetTrigger?: number;
   onOpenELearning?: () => void;
+  onOpenGames?: () => void;
+  onOpenAdventureWorld?: () => void;
+  onOpenPetAcademy?: () => void;
+  onOpenUserGuide?: () => void;
+  onOpenFeedback?: () => void;
+  onLogout?: () => void;
   onUnsavedCvChange?: (dirty: boolean) => void;
 }
 
@@ -141,8 +152,17 @@ export const StudentView: React.FC<StudentViewProps> = ({
   onTabChange,
   resetTrigger,
   onOpenELearning,
+  onOpenGames,
+  onOpenAdventureWorld,
+  onOpenPetAcademy,
+  onOpenUserGuide,
+  onOpenFeedback,
+  onLogout,
   onUnsavedCvChange
 }) => {
+  const [showFullActivityBoard, setShowFullActivityBoard] = useState(false);
+  const [showFullAcademicModules, setShowFullAcademicModules] = useState(false);
+  const [showFullExamStudio, setShowFullExamStudio] = useState(false);
   const isKidMode = profile.simplifiedInterface !== undefined
     ? profile.simplifiedInterface
     : (profile.ageCohort === 'early' || profile.ageCohort === 'junior');
@@ -284,11 +304,12 @@ export const StudentView: React.FC<StudentViewProps> = ({
   // Filter tabs according to simplified mode and user's visibleModules preferences
   const visibleTabs = allTabs.filter((t) => {
     // Activity Board Dashboard is the fundamental landing board and always visible
-    if (t.id === 'dashboard') return true;
+    if (t.id === 'dashboard' || t.id === 'profile') return true;
+    const cfgMap = visibleConfig as Record<string, boolean | undefined>;
     // If explicitly disabled in user preferences, hide
-    if (visibleConfig[t.id] === false) return false;
+    if (cfgMap[t.id] === false) return false;
     // If explicitly enabled in user preferences, show
-    if (visibleConfig[t.id] === true) return true;
+    if (cfgMap[t.id] === true) return true;
     // In simplified kid-friendly mode, show kid defaults
     if (isKidMode) {
       return t.isKidDefault;
@@ -367,47 +388,100 @@ export const StudentView: React.FC<StudentViewProps> = ({
     return units[0]?.lessons[0] || null;
   })();
 
+  const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const firstName = (currentUser?.name || profile.name || 'Student').split(' ')[0];
+  const shellHeaderMeta = (() => {
+    if (activeTab === 'dashboard') return { title: `Welcome back, ${firstName}`, subtitle: todayLabel };
+    if (activeTab === 'academic') return { title: 'Learning Hub', subtitle: `${academicTopics.length + 4} learning areas` };
+    if (activeTab === 'exam') return { title: 'Examination Prep', subtitle: '6 standardized exam tracks' };
+    if (activeTab === 'profile') return { title: 'Student Profile', subtitle: 'Account, goals & display' };
+    if (activeTab === 'tutor') return { title: 'AI STEM Tutor', subtitle: 'Step-by-step Socratic mentoring' };
+    if (activeTab === 'planner') return { title: 'Student Tasks', subtitle: 'Daily schedule & study plan' };
+    if (activeTab === 'badges') return { title: 'Badges & Rewards', subtitle: `${unlockedBadgesCount} of ${badges.length} unlocked` };
+    if (activeTab === 'leaderboard') return { title: 'Leaderboard & XP', subtitle: `${profile.xp.toLocaleString()} total XP` };
+    if (activeTab === 'solver') return { title: 'AI Question Solver', subtitle: 'Step-by-step explanations' };
+    if (activeTab === 'vocab_quiz') return { title: 'Vocabulary Quiz', subtitle: `${vocabularyWords.length} curated words` };
+    if (activeTab === 'language') return { title: 'Academic Language Tree', subtitle: 'Structured mastery units' };
+    if (activeTab === 'cohorts') return { title: 'Universal Arena', subtitle: 'Age-adaptive learning quests' };
+    if (activeTab === 'career') return { title: 'Career & Portfolio', subtitle: 'Roadmaps & certificates' };
+    return { title: 'Student Portal', subtitle: todayLabel };
+  })();
+
+  const pendingTasksCount = dailyTasks.filter((t) => !t.completed).length;
+
   return (
-    <div className="space-y-6">
-      
-      {/* Student Sub-Navigation Bar: Streamlined Flex Wrap with Maximum Page Space */}
-      <div className="border-b border-slate-200 bg-white shadow-2xs">
-        <div className="w-full px-3 sm:px-4 lg:px-6 py-2.5">
-          <nav aria-label="Student Learning Navigation" className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {visibleTabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => {
-                    sound.playClick();
-                    setActiveTab(tab.id);
-                  }}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                    isActive
-                      ? isKidMode
-                        ? 'bg-amber-500 text-white shadow-xs ring-2 ring-amber-300'
-                        : 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-300'
-                      : 'text-slate-700 bg-slate-50/80 hover:text-slate-950 hover:bg-slate-100 border border-slate-200/80'
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {tab.badge && (
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-black ${
-                      isActive 
-                        ? (isKidMode ? 'bg-amber-700 text-amber-100' : 'bg-indigo-800 text-indigo-100')
-                        : 'bg-slate-200/80 text-slate-700'
-                    }`}>
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
+    <StudentPortalShell
+      profile={profile}
+      currentUser={currentUser}
+      activeTab={activeTab}
+      unreadNotificationsCount={pendingTasksCount}
+      headerTitle={shellHeaderMeta.title}
+      headerSubtitle={shellHeaderMeta.subtitle}
+      isYoungLearner={isKidMode}
+      onSelectTab={(t) => {
+        sound.playClick();
+        setShowFullActivityBoard(false);
+        setShowFullAcademicModules(false);
+        setShowFullExamStudio(false);
+        setActiveTab(t);
+      }}
+      onOpenGames={onOpenGames}
+      onOpenELearning={onOpenELearning}
+      onOpenAdventureWorld={onOpenAdventureWorld}
+      onOpenPetAcademy={onOpenPetAcademy}
+    >
+      <div className="space-y-5">
+      {/* Main Active Module Container */}
+      <div className="w-full space-y-5">
+        {activeTab === 'dashboard' && !showFullActivityBoard && (
+          <StitchStudentHomeDashboard
+            profile={profile}
+            currentUser={currentUser}
+            activities={activities}
+            dailyTasks={dailyTasks}
+            units={units}
+            academicTopics={academicTopics}
+            earnedBadgesCount={unlockedBadgesCount}
+            isYoungLearner={isKidMode}
+            onSelectTab={(t) => {
+              sound.playClick();
+              setActiveTab(t);
+            }}
+            onStartLesson={onStartLesson}
+            onToggleTask={onToggleTask}
+            onOpenELearning={onOpenELearning}
+            onOpenGames={onOpenGames}
+            onOpenAdventureWorld={onOpenAdventureWorld}
+            onOpenPetAcademy={onOpenPetAcademy}
+            onOpenFullActivityBoard={() => setShowFullActivityBoard(true)}
+          />
+        )}
+
+        {activeTab === 'dashboard' && showFullActivityBoard && (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setShowFullActivityBoard(false)}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#BEC8CB] text-sm font-bold text-[#00535E] hover:bg-[#F1F4F5] cursor-pointer"
+            >
+              ← Back to Student Home Dashboard
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'profile' && (
+          <StitchStudentProfile
+            profile={profile}
+            currentUser={currentUser}
+            earnedBadgesCount={unlockedBadgesCount}
+            onUpdateTargetBand={onUpdateTargetBand}
+            onToggleSimplifiedInterface={onToggleSimplifiedInterface}
+            onOpenResourceVault={onOpenResourceVault}
+            onOpenUserGuide={onOpenUserGuide}
+            onOpenFeedback={onOpenFeedback}
+            onLogout={onLogout}
+          />
+        )}
 
       {/* Celebratory Milestone Bar (Visible across all tabs when Goal is Reached) */}
       {profile.todayXp >= profile.dailyGoalXp && (
@@ -441,7 +515,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
       {/* Active Tab View */}
       <main className="w-full px-3 sm:px-4 lg:px-6">
-        {activeTab === 'dashboard' && (
+        {activeTab === 'dashboard' && showFullActivityBoard && (
           <div className="space-y-6">
             {/* Top & First Page Under Menu: Activity Board & Past/Current History */}
             <ActivityBoardView
@@ -930,14 +1004,36 @@ export const StudentView: React.FC<StudentViewProps> = ({
           />
         )}
 
-        {activeTab === 'exam' && (
-          <ExamPrepView
-            mockTests={mockTests}
+        {activeTab === 'exam' && !showFullExamStudio && (
+          <StitchExaminationSelection
             profile={profile}
-            currentUser={currentUser}
-            onRecordActivity={recordActivitySafe}
-            onUpdateMockTests={onUpdateMockTests}
+            mockTests={mockTests}
+            activities={activities}
+            onOpenExamStudio={() => setShowFullExamStudio(true)}
+            onOpenPastAttempts={() => {
+              setActiveTab('dashboard');
+              setShowFullActivityBoard(true);
+            }}
           />
+        )}
+
+        {activeTab === 'exam' && showFullExamStudio && (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setShowFullExamStudio(false)}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#BEC8CB] text-sm font-bold text-[#00535E] hover:bg-[#F1F4F5] cursor-pointer"
+            >
+              ← Back to Examination Selection
+            </button>
+            <ExamPrepView
+              mockTests={mockTests}
+              profile={profile}
+              currentUser={currentUser}
+              onRecordActivity={recordActivitySafe}
+              onUpdateMockTests={onUpdateMockTests}
+            />
+          </div>
         )}
 
         {activeTab === 'vocab_quiz' && (
@@ -982,34 +1078,57 @@ export const StudentView: React.FC<StudentViewProps> = ({
           />
         )}
 
-        {activeTab === 'academic' && (
-          isKidMode ? (
-            <KidScienceMathFun
-              profile={profile}
-              onEarnXp={() => {
-                recordActivitySafe({
-                  userId: currentUser?.id || profile.id,
-                  userName: currentUser?.name || profile.name,
-                  type: 'stem_game',
-                  title: 'STEM Discovery & Math Fun Challenge',
-                  category: 'Science & Math Fun',
-                  score: '🌟 100% Star Solver',
-                  xpEarned: 25,
-                  status: 'completed',
-                  details: 'Completed interactive science experiment and math calculation games for youth cohort.',
-                  replayPayload: {
-                    tab: 'academic'
-                  }
-                });
-                if (onCelebrate) onCelebrate('daily_goal');
-              }}
-            />
-          ) : (
-            <AcademicView
-              topics={academicTopics}
-              onConsultAI={handleConsultAIFromAcademic}
-            />
-          )
+        {activeTab === 'academic' && !showFullAcademicModules && (
+          <StitchLearningHub
+            academicTopics={academicTopics}
+            units={units}
+            vocabCount={vocabularyWords.length}
+            isYoungLearner={isKidMode}
+            onSelectTab={(t) => {
+              sound.playClick();
+              setActiveTab(t);
+            }}
+            onOpenAcademicModule={() => setShowFullAcademicModules(true)}
+          />
+        )}
+
+        {activeTab === 'academic' && showFullAcademicModules && (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setShowFullAcademicModules(false)}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-[#BEC8CB] text-sm font-bold text-[#00535E] hover:bg-[#F1F4F5] cursor-pointer"
+            >
+              ← Back to Learning Hub
+            </button>
+            {isKidMode ? (
+              <KidScienceMathFun
+                profile={profile}
+                onEarnXp={() => {
+                  recordActivitySafe({
+                    userId: currentUser?.id || profile.id,
+                    userName: currentUser?.name || profile.name,
+                    type: 'stem_game',
+                    title: 'STEM Discovery & Math Fun Challenge',
+                    category: 'Science & Math Fun',
+                    score: '🌟 100% Star Solver',
+                    xpEarned: 25,
+                    status: 'completed',
+                    details: 'Completed interactive science experiment and math calculation games for youth cohort.',
+                    replayPayload: {
+                      tab: 'academic'
+                    }
+                  });
+                  if (onCelebrate) onCelebrate('daily_goal');
+                }}
+              />
+            ) : (
+              <AcademicView
+                topics={academicTopics}
+                onConsultAI={handleConsultAIFromAcademic}
+              />
+            )}
+          </div>
         )}
 
         {activeTab === 'tutor' && (
@@ -1108,8 +1227,9 @@ export const StudentView: React.FC<StudentViewProps> = ({
           />
         )}
       </main>
-
-    </div>
+      </div>
+      </div>
+    </StudentPortalShell>
   );
 };
 

@@ -62,6 +62,57 @@ html.font-scale-xlarge {
   --color-primary-light: #eef2ff;
   --color-primary-border: #c7d2fe;
   --color-accent: #0d9488;
+
+  /* Google Stitch Student Portal Mobile-First Design Tokens */
+  --stitch-primary: #00535E;
+  --stitch-primary-container: #0F6D7A;
+  --stitch-on-primary-container: #9FECFB;
+  --stitch-secondary: #A7382D;
+  --stitch-tertiary: #713E11;
+  --stitch-success: #0D7A5F;
+  --stitch-success-container: #D2F4E8;
+  --stitch-on-success-container: #064030;
+  --stitch-warning: #B45309;
+  --stitch-warning-container: #FEF3C7;
+  --stitch-on-warning-container: #78350F;
+  --stitch-surface: #F7FAFA;
+  --stitch-surface-lowest: #FFFFFF;
+  --stitch-surface-low: #F1F4F5;
+  --stitch-surface-container: #ECEEEF;
+  --stitch-surface-variant: #DAE4E7;
+  --stitch-on-surface: #181C1D;
+  --stitch-on-surface-variant: #3F484A;
+  --stitch-outline-variant: #BEC8CB;
+}
+
+.stitch-student-shell {
+  font-family: 'Hanken Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+  background-color: var(--stitch-surface);
+  color: var(--stitch-on-surface);
+}
+
+.stitch-headline {
+  font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.stitch-mono {
+  font-family: 'Reddit Mono', 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.stitch-safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+}
+
+.stitch-nav-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stitch-student-shell * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Dynamic Primary Accent Overrides */

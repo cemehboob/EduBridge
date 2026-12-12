@@ -1701,6 +1701,21 @@ export default function App() {
                 }}
                 onToggleSimplifiedInterface={handleToggleSimplifiedInterface}
                 onOpenELearning={() => setIsELearningView(true)}
+                onOpenGames={playAndLearnVisible ? () => {
+                  setIsAdventurePetView(false);
+                  setIsPlayAndLearnView(true);
+                } : undefined}
+                onOpenAdventureWorld={adventurePetVisible ? () => {
+                  setIsPlayAndLearnView(false);
+                  setIsAdventurePetView(true);
+                } : undefined}
+                onOpenPetAcademy={adventurePetVisible ? () => {
+                  setIsPlayAndLearnView(false);
+                  setIsAdventurePetView(true);
+                } : undefined}
+                onOpenUserGuide={() => setIsGuideModalOpen(true)}
+                onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+                onLogout={handleLogout}
               />
             )}
 
