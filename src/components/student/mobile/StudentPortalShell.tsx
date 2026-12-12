@@ -28,11 +28,19 @@ import { useAppViewMode } from '../../../context/AppViewModeContext';
 
 export type PrimaryStudentNavId = 'home' | 'learn' | 'practice' | 'games' | 'profile';
 
+export interface PortalNotificationItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  meta?: string;
+}
+
 interface StudentPortalShellProps {
   profile: UserProfile;
   currentUser?: UserAccount | null;
   activeTab: StudentTab;
   unreadNotificationsCount?: number;
+  notificationItems?: PortalNotificationItem[];
   headerTitle: string;
   headerSubtitle: string;
   isYoungLearner?: boolean;
@@ -50,6 +58,7 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   currentUser,
   activeTab,
   unreadNotificationsCount = 0,
+  notificationItems = [],
   headerTitle,
   headerSubtitle,
   isYoungLearner = false,
@@ -62,6 +71,7 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   children
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const { isMobileAppView } = useAppViewMode();
 
   const activePrimary: PrimaryStudentNavId =
@@ -224,31 +234,122 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
                 {/* Streak Pill */}
                 <div
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#FEF3C7] text-[#78350F]"
+                  title={`Current learning streak: ${profile.currentStreak} day${profile.currentStreak === 1 ? '' : 's'}`}
                   aria-label={`${profile.currentStreak} day learning streak`}
                 >
                   <Flame className="w-4 h-4 fill-current text-[#B45309]" aria-hidden="true" />
                   <span className="stitch-mono text-xs font-semibold">{profile.currentStreak}d</span>
                 </div>
 
-                {/* Notifications Button */}
-                <button
-                  type="button"
-                  onClick={() => (onOpenNotifications ? onOpenNotifications() : onSelectTab('planner'))}
-                  aria-label={`Notifications, ${unreadNotificationsCount} pending`}
-                  className={`relative inline-flex items-center justify-center rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer ${touchBtnMin}`}
-                >
-                  <Bell className="w-5 h-5" aria-hidden="true" />
-                  {unreadNotificationsCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-[#A7382D] text-white stitch-mono text-[11px] font-bold">
-                      {unreadNotificationsCount}
-                    </span>
+                {/* Notifications Button + Popover */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen((prev) => !prev)}
+                    title={
+                      unreadNotificationsCount > 0
+                        ? `Notifications & Pending Tasks (${unreadNotificationsCount} pending) — Click to view`
+                        : 'Notifications & Tasks — Click to view'
+                    }
+                    aria-label={`Notifications, ${unreadNotificationsCount} pending`}
+                    aria-expanded={notifOpen}
+                    className={`relative inline-flex items-center justify-center rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer ${touchBtnMin}`}
+                  >
+                    <Bell className="w-5 h-5" aria-hidden="true" />
+                    {unreadNotificationsCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-[#A7382D] text-white stitch-mono text-[11px] font-bold">
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setNotifOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div
+                        role="dialog"
+                        aria-label="Notifications and Pending Tasks"
+                        className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 bg-white rounded-2xl shadow-2xl border border-[#BEC8CB] overflow-hidden"
+                      >
+                        <div className="px-4 py-3 bg-[#F7FAFA] border-b border-[#BEC8CB]/60 flex items-center justify-between">
+                          <div>
+                            <p className="stitch-headline text-sm font-bold text-[#181C1D]">Notifications &amp; Tasks</p>
+                            <p className="text-[11px] text-[#3F484A]">
+                              {unreadNotificationsCount > 0
+                                ? `${unreadNotificationsCount} pending daily task${unreadNotificationsCount === 1 ? '' : 's'}`
+                                : 'All caught up!'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setNotifOpen(false)}
+                            aria-label="Close notifications"
+                            className="p-1.5 rounded-full hover:bg-[#ECEEEF] text-[#3F484A] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="max-h-72 overflow-y-auto divide-y divide-[#BEC8CB]/40">
+                          {notificationItems.length > 0 ? (
+                            notificationItems.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  setNotifOpen(false);
+                                  if (onOpenNotifications) onOpenNotifications();
+                                  else onSelectTab('planner');
+                                }}
+                                className="w-full px-4 py-3 text-left hover:bg-[#F1F4F5] transition-colors flex items-start justify-between gap-2 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-[#181C1D] leading-snug">{item.title}</p>
+                                  {item.subtitle && (
+                                    <p className="text-[11px] text-[#3F484A] mt-0.5 truncate">{item.subtitle}</p>
+                                  )}
+                                </div>
+                                {item.meta && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] shrink-0">
+                                    {item.meta}
+                                  </span>
+                                )}
+                              </button>
+                            ))
+                          ) : (
+                            <div className="px-4 py-6 text-center text-xs text-[#3F484A]">
+                              No pending tasks or alerts right now.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="px-4 py-2.5 bg-[#F7FAFA] border-t border-[#BEC8CB]/60">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              if (onOpenNotifications) onOpenNotifications();
+                              else onSelectTab('planner');
+                            }}
+                            className="w-full py-2 rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] text-white text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            Open Student Tasks &amp; Study Plan
+                          </button>
+                        </div>
+                      </div>
+                    </>
                   )}
-                </button>
+                </div>
 
                 {/* More Menu Button */}
                 <button
                   type="button"
                   onClick={() => setMoreOpen(true)}
+                  title="All Student Destinations & Menu — Click to open"
                   aria-label="Open All Student Destinations"
                   aria-expanded={moreOpen}
                   className={`inline-flex items-center justify-center rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer ${touchBtnMin}`}

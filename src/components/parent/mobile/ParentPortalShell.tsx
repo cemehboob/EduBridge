@@ -55,6 +55,7 @@ export const ParentPortalShell: React.FC<ParentPortalShellProps> = ({
   children
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const { isMobileAppView } = useAppViewMode();
 
   const parentName = currentUser?.name || 'Parent';
@@ -237,23 +238,72 @@ export const ParentPortalShell: React.FC<ParentPortalShellProps> = ({
                   {linkedChildrenCount} {linkedChildrenCount === 1 ? 'child' : 'children'}
                 </span>
 
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('tasks')}
-                  aria-label={`Notifications and tasks, ${notificationCount} pending`}
-                  className="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer"
-                >
-                  <Bell className="w-5 h-5" aria-hidden="true" />
-                  {notificationCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-[#A7382D] text-white stitch-mono text-[11px] font-bold">
-                      {notificationCount}
-                    </span>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen((prev) => !prev)}
+                    title={
+                      notificationCount > 0
+                        ? `Family Notifications & Pending Tasks (${notificationCount}) — Click to view`
+                        : 'Family Notifications & Tasks — Click to view'
+                    }
+                    aria-label={`Notifications and tasks, ${notificationCount} pending`}
+                    aria-expanded={notifOpen}
+                    className="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer"
+                  >
+                    <Bell className="w-5 h-5" aria-hidden="true" />
+                    {notificationCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-[#A7382D] text-white stitch-mono text-[11px] font-bold">
+                        {notificationCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} aria-hidden="true" />
+                      <div
+                        role="dialog"
+                        aria-label="Parent Notifications"
+                        className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] z-50 bg-white rounded-2xl shadow-2xl border border-[#BEC8CB] overflow-hidden"
+                      >
+                        <div className="px-4 py-3 bg-[#F7FAFA] border-b border-[#BEC8CB]/60 flex items-center justify-between">
+                          <p className="stitch-headline text-sm font-bold text-[#181C1D]">Family Notifications</p>
+                          <button
+                            type="button"
+                            onClick={() => setNotifOpen(false)}
+                            aria-label="Close notifications"
+                            className="p-1 rounded-full hover:bg-[#ECEEEF] text-[#3F484A] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <div className="p-4 space-y-3 text-xs text-[#3F484A]">
+                          <p>
+                            {notificationCount > 0
+                              ? `You have ${notificationCount} pending family task notification(s).`
+                              : `All caught up for your ${linkedChildrenCount} linked ${linkedChildrenCount === 1 ? 'child' : 'children'}.`}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              onSelectTab('tasks');
+                            }}
+                            className="w-full py-2 rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] text-white font-bold cursor-pointer"
+                          >
+                            View Tasks &amp; Classrooms
+                          </button>
+                        </div>
+                      </div>
+                    </>
                   )}
-                </button>
+                </div>
 
                 <button
                   type="button"
                   onClick={() => setMoreOpen(true)}
+                  title="Parent Portal Menu — Click to open"
                   aria-label="Open Parent Portal Menu"
                   aria-expanded={moreOpen}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer"

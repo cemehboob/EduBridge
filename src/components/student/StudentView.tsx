@@ -407,7 +407,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
     return { title: 'Student Portal', subtitle: todayLabel };
   })();
 
-  const pendingTasksCount = dailyTasks.filter((t) => !t.completed).length;
+  const pendingTasks = dailyTasks.filter((t) => !t.completed);
+  const pendingTasksCount = pendingTasks.length;
 
   return (
     <StudentPortalShell
@@ -415,6 +416,12 @@ export const StudentView: React.FC<StudentViewProps> = ({
       currentUser={currentUser}
       activeTab={activeTab}
       unreadNotificationsCount={pendingTasksCount}
+      notificationItems={pendingTasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        subtitle: `${t.module} · ${t.timeSlot} (${t.durationMin} min)`,
+        meta: t.priority
+      }))}
       headerTitle={shellHeaderMeta.title}
       headerSubtitle={shellHeaderMeta.subtitle}
       isYoungLearner={isKidMode}

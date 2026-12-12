@@ -50,6 +50,7 @@ export const TeacherPortalShell: React.FC<TeacherPortalShellProps> = ({
   children
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const { isMobileAppView } = useAppViewMode();
 
   const teacherName = currentUser?.name || 'Teacher';
@@ -241,23 +242,72 @@ export const TeacherPortalShell: React.FC<TeacherPortalShellProps> = ({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('evaluate')}
-                  aria-label={`Pending evaluations, ${pendingCount}`}
-                  className="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer"
-                >
-                  <Bell className="w-5 h-5" aria-hidden="true" />
-                  {pendingCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-[#A7382D] text-white stitch-mono text-[11px] font-bold">
-                      {pendingCount}
-                    </span>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen((prev) => !prev)}
+                    title={
+                      pendingCount > 0
+                        ? `Pending Evaluations (${pendingCount}) — Click to view`
+                        : 'Evaluations & Alerts — Click to view'
+                    }
+                    aria-label={`Pending evaluations, ${pendingCount}`}
+                    aria-expanded={notifOpen}
+                    className="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer"
+                  >
+                    <Bell className="w-5 h-5" aria-hidden="true" />
+                    {pendingCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full bg-[#A7382D] text-white stitch-mono text-[11px] font-bold">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} aria-hidden="true" />
+                      <div
+                        role="dialog"
+                        aria-label="Teacher Notifications"
+                        className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] z-50 bg-white rounded-2xl shadow-2xl border border-[#BEC8CB] overflow-hidden"
+                      >
+                        <div className="px-4 py-3 bg-[#F7FAFA] border-b border-[#BEC8CB]/60 flex items-center justify-between">
+                          <p className="stitch-headline text-sm font-bold text-[#181C1D]">Evaluation Alerts</p>
+                          <button
+                            type="button"
+                            onClick={() => setNotifOpen(false)}
+                            aria-label="Close notifications"
+                            className="p-1 rounded-full hover:bg-[#ECEEEF] text-[#3F484A] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <div className="p-4 space-y-3 text-xs text-[#3F484A]">
+                          <p>
+                            {pendingCount > 0
+                              ? `${pendingCount} assignment${pendingCount === 1 ? '' : 's'} awaiting evaluation or review.`
+                              : 'No ungraded assignments right now.'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNotifOpen(false);
+                              onSelectTab('evaluate');
+                            }}
+                            className="w-full py-2 rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] text-white font-bold cursor-pointer"
+                          >
+                            Open Evaluation Queue
+                          </button>
+                        </div>
+                      </div>
+                    </>
                   )}
-                </button>
+                </div>
 
                 <button
                   type="button"
                   onClick={() => setMoreOpen(true)}
+                  title="Teacher Portal Menu — Click to open"
                   aria-label="Open Teacher Portal Menu"
                   aria-expanded={moreOpen}
                   className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white text-[#181C1D] border border-[#BEC8CB] hover:bg-[#F1F4F5] transition-colors cursor-pointer"
