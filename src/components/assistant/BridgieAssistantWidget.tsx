@@ -90,6 +90,101 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
 }) => {
   const [configLoading, setConfigLoading] = useState(true);
   const [visible, setVisible] = useState(true);
+  const launcherRef = useRef<HTMLButtonElement | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStateRef = useRef<{
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  }>({ pointerId: null, startX: 0, startY: 0, origX: 0, origY: 0, moved: false });
+  const [launcherPos, setLauncherPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_bridgie_pos') : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
+        return { x: parsed.x, y: parsed.y };
+      }
+    } catch {}
+    return null;
+  });
+
+  const clampLauncherPos = (x: number, y: number) => {
+    if (typeof window === 'undefined') return { x, y };
+    const rect = launcherRef.current?.getBoundingClientRect();
+    const w = rect?.width || 64;
+    const h = rect?.height || 64;
+    const bottomReserve = window.innerWidth < 1024 ? 84 : 16;
+    const maxX = Math.max(8, window.innerWidth - w - 8);
+    const maxY = Math.max(8, window.innerHeight - h - bottomReserve);
+    return {
+      x: Math.min(Math.max(8, x), maxX),
+      y: Math.min(Math.max(8, y), maxY)
+    };
+  };
+
+  useEffect(() => {
+    const handleResize = () => {
+      setLauncherPos((prev) => (prev ? clampLauncherPos(prev.x, prev.y) : null));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleLauncherPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      moved: false
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handleLauncherPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const st = dragStateRef.current;
+    if (st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.moved && Math.hypot(dx, dy) > 6) {
+      st.moved = true;
+      setIsDragging(true);
+    }
+    if (st.moved) {
+      const next = clampLauncherPos(st.origX + dx, st.origY + dy);
+      setLauncherPos(next);
+    }
+  };
+
+  const handleLauncherPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const st = dragStateRef.current;
+    if (st.pointerId !== e.pointerId) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+    st.pointerId = null;
+    if (st.moved) {
+      setIsDragging(false);
+      setLauncherPos((curr) => {
+        if (curr) {
+          try {
+            localStorage.setItem('edubridge_bridgie_pos', JSON.stringify(curr));
+          } catch {}
+        }
+        return curr;
+      });
+    } else {
+      setIsOpen(true);
+    }
+  };
   const [config, setConfig] = useState<{
     displayName: string;
     shortName: string;
@@ -316,23 +411,44 @@ export const BridgieAssistantWidget: React.FC<Props> = ({
 
   return (
     <>
-      {/* Floating Owl Mascot Launcher */}
+      {/* Floating Draggable Owl Mascot Launcher */}
       {!isOpen && (
         <button
+          ref={launcherRef}
           type="button"
-          onClick={() => setIsOpen(true)}
-          aria-label={`Open ${config.displayName} Virtual Assistant`}
-          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] right-4 lg:bottom-5 lg:right-5 z-40 group flex items-center gap-2 sm:gap-2.5 p-1.5 sm:pl-2 sm:pr-4 sm:py-2 rounded-full bg-white border-2 border-indigo-200 shadow-xl hover:shadow-2xl hover:border-indigo-400 transition-all cursor-pointer"
+          onPointerDown={handleLauncherPointerDown}
+          onPointerMove={handleLauncherPointerMove}
+          onPointerUp={handleLauncherPointerUp}
+          onPointerCancel={handleLauncherPointerUp}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setIsOpen(true);
+            }
+          }}
+          style={
+            launcherPos
+              ? { left: `${launcherPos.x}px`, top: `${launcherPos.y}px`, right: 'auto', bottom: 'auto' }
+              : undefined
+          }
+          aria-label={`Open ${config.displayName} Virtual Assistant (drag to move)`}
+          title={`Tap to ask ${config.shortName} • Drag anywhere to move`}
+          className={`fixed ${
+            launcherPos ? '' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] right-4 lg:bottom-5 lg:right-5'
+          } z-40 touch-none select-none group flex items-center gap-2 sm:gap-2.5 p-1.5 sm:pl-2 sm:pr-4 sm:py-2 rounded-full bg-white border-2 ${
+            isDragging ? 'border-indigo-500 scale-105 shadow-2xl cursor-grabbing' : 'border-indigo-200 shadow-xl hover:shadow-2xl hover:border-indigo-400 cursor-grab'
+          } transition-shadow`}
         >
-          <div className="relative w-12 h-12 rounded-full overflow-hidden ring-2 ring-indigo-500/30 bg-indigo-50 shrink-0">
+          <div className="relative w-12 h-12 rounded-full overflow-hidden ring-2 ring-indigo-500/30 bg-indigo-50 shrink-0 pointer-events-none">
             <img
               src={config.avatarUrl || '/assets/bridgie-mascot.jpg'}
               alt={config.displayName}
+              draggable={false}
               className="w-full h-full object-cover"
             />
             <span className="absolute bottom-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
           </div>
-          <div className="text-left hidden sm:block">
+          <div className="text-left hidden sm:block pointer-events-none">
             <div className="text-sm font-extrabold text-slate-900 leading-tight flex items-center gap-1">
               <span>{config.shortName}</span>
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
