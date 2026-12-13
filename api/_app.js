@@ -7,6 +7,7 @@ import fs from "fs";
 import path from "path";
 import net from "net";
 import tls from "tls";
+import crypto$1 from "node:crypto";
 // src/data/userManagementData.ts
 var initialUsers = [
 	{
@@ -60589,7 +60590,7 @@ function seedMemorySubjectTopics() {
 	for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) for (const tp of topics) {
 		const lang = subj === "Urdu" ? "ur" : subj === "Arabic" ? "ar" : "en";
 		memSubjectTopics.push({
-			id: makeId$1("mlcst"),
+			id: makeId$2("mlcst"),
 			languageCode: lang,
 			subject: subj,
 			topic: tp,
@@ -60598,17 +60599,17 @@ function seedMemorySubjectTopics() {
 		});
 	}
 }
-function useLiveDb$1() {
+function useLiveDb$2() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
 function nowIso() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
-function makeId$1(prefix) {
+function makeId$2(prefix) {
 	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 async function ensureMultilingualLessonTables() {
-	if (mlcTablesReady || !useLiveDb$1()) {
+	if (mlcTablesReady || !useLiveDb$2()) {
 		mlcTablesReady = true;
 		return;
 	}
@@ -60928,7 +60929,7 @@ async function ensureMultilingualLessonTables() {
 		for (const tp of topics) try {
 			await sql`
             INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-            VALUES (${makeId$1("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
+            VALUES (${makeId$2("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
           `;
 		} catch {}
 	}
@@ -60948,7 +60949,7 @@ async function getLanguageLinkedCatalog(languageCode) {
 		if (!topicsBySubject[cleanS]) topicsBySubject[cleanS] = [];
 		if (cleanT && !topicsBySubject[cleanS].includes(cleanT)) topicsBySubject[cleanS].push(cleanT);
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		seedMemorySubjectTopics();
 		for (const row of memSubjectTopics) if (row.languageCode === lang) pushTopic(row.subject, row.topic);
 		if (lang !== "en") {
@@ -60974,10 +60975,10 @@ async function addUserSubjectTopic(params) {
 	const subject = String(params.subject || "").trim();
 	const topic = String(params.topic || "").trim();
 	if (!subject || !topic) throw new Error("Subject and Topic are required.");
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		seedMemorySubjectTopics();
 		if (!memSubjectTopics.some((r) => r.languageCode === languageCode && r.subject.toLowerCase() === subject.toLowerCase() && r.topic.toLowerCase() === topic.toLowerCase())) memSubjectTopics.unshift({
-			id: makeId$1("mlcst"),
+			id: makeId$2("mlcst"),
 			languageCode,
 			subject,
 			topic,
@@ -60989,7 +60990,7 @@ async function addUserSubjectTopic(params) {
 		try {
 			await sql`
         INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-        VALUES (${makeId$1("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
+        VALUES (${makeId$2("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
       `;
 		} catch {}
 	}
@@ -61000,7 +61001,7 @@ async function addUserSubjectTopic(params) {
 }
 async function getMlcSettings() {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$1()) return { ...memSettings };
+	if (!useLiveDb$2()) return { ...memSettings };
 	try {
 		const rows = await getSql()`SELECT config_json FROM mlc_settings WHERE id = 'default' LIMIT 1`;
 		if (rows?.[0]?.config_json) return {
@@ -61016,7 +61017,7 @@ async function updateMlcSettings(patch, actorId) {
 		...await getMlcSettings(),
 		...patch
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		memSettings = merged;
 		return merged;
 	}
@@ -61037,7 +61038,7 @@ async function updateMlcSettings(patch, actorId) {
 async function getMlcLanguages(onlyApprovedEnabled = false) {
 	await ensureMultilingualLessonTables();
 	let list;
-	if (!useLiveDb$1()) list = Array.from(memLanguages.values());
+	if (!useLiveDb$2()) list = Array.from(memLanguages.values());
 	else list = (await getSql()`SELECT * FROM mlc_languages ORDER BY is_default DESC, name ASC` || []).map((r) => ({
 		code: String(r.code),
 		name: String(r.name),
@@ -61062,7 +61063,7 @@ async function updateMlcLanguage(code, patch, actorId) {
 		...patch,
 		code
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		memLanguages.set(code, next);
 		return next;
 	}
@@ -61087,8 +61088,8 @@ async function updateMlcLanguage(code, patch, actorId) {
 	return next;
 }
 async function logAudit(lessonId, versionId, actorId, actorRole, action, details) {
-	const id = makeId$1("mlcaud");
-	if (!useLiveDb$1()) {
+	const id = makeId$2("mlcaud");
+	if (!useLiveDb$2()) {
 		memAudit.unshift({
 			id,
 			lessonId,
@@ -62239,7 +62240,7 @@ Generate ${count} unique practice questions and explanations in ${targetLang.nam
 	const updatedJson = JSON.stringify(updatedContent);
 	const contentBytes = Buffer.byteLength(updatedJson, "utf8");
 	const now = nowIso();
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const v = memVersions.get(activeVersion.id);
 		if (v) {
 			v.content = updatedContent;
@@ -62305,14 +62306,14 @@ async function composeAndSaveLesson(input) {
 			const rawBuf = Buffer.from(input.attachment.base64Data, "base64");
 			const maxBytes = settings.maxAttachmentMb * 1024 * 1024;
 			if (rawBuf.length > maxBytes) throw new Error(`Uploaded file exceeds Admin limit of ${settings.maxAttachmentMb} MB.`);
-			attachmentId = makeId$1("mlcatt");
+			attachmentId = makeId$2("mlcatt");
 			const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
 			attachmentMeta = {
 				fileName: input.attachment.fileName,
 				mimeType: input.attachment.mimeType || "application/octet-stream",
 				sizeBytes: rawBuf.length
 			};
-			if (!useLiveDb$1()) memAttachments.set(attachmentId, {
+			if (!useLiveDb$2()) memAttachments.set(attachmentId, {
 				id: attachmentId,
 				fileName: attachmentMeta.fileName,
 				mimeType: attachmentMeta.mimeType,
@@ -62334,7 +62335,7 @@ async function composeAndSaveLesson(input) {
 		if (input.learningMode === "existing_material") {
 			const sourceText = String(input.sourceText || "").trim();
 			if (!sourceText && !attachmentId) throw new Error("Please paste lesson text or upload a supported document for Mode B.");
-			materialId = makeId$1("mlcmat");
+			materialId = makeId$2("mlcmat");
 			const matTitle = (input.sourceTitle || `${topic} (Original Source)`).trim();
 			const now = nowIso();
 			savedMaterial = {
@@ -62356,7 +62357,7 @@ async function composeAndSaveLesson(input) {
 				createdAt: now,
 				updatedAt: now
 			};
-			if (!useLiveDb$1()) memMaterials.set(materialId, savedMaterial);
+			if (!useLiveDb$2()) memMaterials.set(materialId, savedMaterial);
 			else await getSql()`
           INSERT INTO mlc_learning_materials (id, title, subject, topic, source_language, source_type, original_text, content_version, creator_id, visibility, approval_status, attachment_id)
           VALUES (${savedMaterial.id}, ${savedMaterial.title}, ${savedMaterial.subject}, ${savedMaterial.topic}, ${savedMaterial.sourceLanguage}, ${savedMaterial.sourceType}, ${savedMaterial.originalText}, 1, ${savedMaterial.creatorId}, ${savedMaterial.visibility}, ${savedMaterial.approvalStatus}, ${attachmentId})
@@ -62371,8 +62372,8 @@ async function composeAndSaveLesson(input) {
 			questionCount: settings.defaultPracticeQuestions || 4,
 			sourceText: savedMaterial?.originalText
 		});
-		const lessonId = makeId$1("mlcles");
-		const versionId = makeId$1("mlcver");
+		const lessonId = makeId$2("mlcles");
+		const versionId = makeId$2("mlcver");
 		const now = nowIso();
 		const contentJson = JSON.stringify(generated.content);
 		const contentBytes = Buffer.byteLength(contentJson, "utf8");
@@ -62418,7 +62419,7 @@ async function composeAndSaveLesson(input) {
 			originalMaterial: savedMaterial
 		};
 		try {
-			if (!useLiveDb$1()) {
+			if (!useLiveDb$2()) {
 				memLessons.set(lessonId, lessonRecord);
 				memVersions.set(versionId, versionRecord);
 			} else {
@@ -62459,7 +62460,7 @@ async function composeAndSaveLesson(input) {
 	}
 }
 async function findLessonByIdempotency(userId, key) {
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		for (const l of memLessons.values()) if (l.creatorId === userId && l.idempotencyKey === key) return l;
 		return null;
 	}
@@ -62475,7 +62476,7 @@ function canUserReadLesson(lesson, userId, userRole) {
 }
 async function getLessonById(lessonId, userId, userRole, preferredLanguage) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const l = memLessons.get(lessonId);
 		if (!l || !canUserReadLesson(l, userId, userRole)) return null;
 		const versions = Array.from(memVersions.values()).filter((v) => v.lessonId === lessonId);
@@ -62621,7 +62622,7 @@ async function getOrCreateLanguageVersion(params) {
 	const contentJson = JSON.stringify(generated.content);
 	const contentBytes = Buffer.byteLength(contentJson, "utf8");
 	let nextVerNum = 1;
-	if (!useLiveDb$1()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
+	if (!useLiveDb$2()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
 	else {
 		const rows = await getSql()`
       SELECT MAX(version_number) AS max_ver FROM mlc_lesson_versions
@@ -62630,7 +62631,7 @@ async function getOrCreateLanguageVersion(params) {
 		nextVerNum = Number(rows?.[0]?.max_ver || 0) + 1;
 	}
 	const versionRecord = {
-		id: makeId$1("mlcver"),
+		id: makeId$2("mlcver"),
 		lessonId: lesson.id,
 		languageCode: targetLang.code,
 		versionNumber: nextVerNum,
@@ -62647,7 +62648,7 @@ async function getOrCreateLanguageVersion(params) {
 		createdAt: now,
 		updatedAt: now
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		memVersions.set(versionRecord.id, versionRecord);
 		const updatedLesson = memLessons.get(lesson.id);
 		if (updatedLesson && !updatedLesson.availableLanguages.includes(targetLang.code)) updatedLesson.availableLanguages = [...updatedLesson.availableLanguages, targetLang.code];
@@ -62667,7 +62668,7 @@ async function getOrCreateLanguageVersion(params) {
 async function listLessonsForUser(params) {
 	await ensureMultilingualLessonTables();
 	const scope = params.scope || "mine";
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		let items = Array.from(memLessons.values());
 		if (scope === "mine") items = items.filter((l) => l.creatorId === params.userId);
 		else if (scope === "shared") items = items.filter((l) => l.visibility === "approved_shared" && (l.status === "approved" || l.status === "published"));
@@ -62743,7 +62744,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		else answerText = `Great question about "${lesson.topic}" (${lesson.subject})! ${lesson.activeVersion.content.summary} Try reviewing the step-by-step examples above or ask me for another real-world example.`;
 	}
 	const record = {
-		id: makeId$1("mlcint"),
+		id: makeId$2("mlcint"),
 		lessonId: lesson.id,
 		versionNumber: lesson.activeVersion.versionNumber,
 		studentId: params.studentId,
@@ -62754,7 +62755,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		aiProviderUsed: providerUsed,
 		createdAt: nowIso()
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const key = `${lesson.id}:${params.studentId}`;
 		const prev = memInteractions.get(key) || [];
 		memInteractions.set(key, [...prev, record]);
@@ -62766,7 +62767,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 }
 async function getLessonInteractions(lessonId, studentId) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$1()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
+	if (!useLiveDb$2()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
 	return (await getSql()`
     SELECT * FROM mlc_lesson_interactions
     WHERE lesson_id = ${lessonId} AND student_id = ${studentId}
@@ -62790,11 +62791,11 @@ async function saveStudentProgress(params) {
 	const status = params.completed ? "completed" : "in_progress";
 	const progKey = `${params.studentId}:${params.lessonId}:${params.languageCode}`;
 	if (params.completed && (!params.savedAnswers || Object.keys(params.savedAnswers).length === 0)) throw new Error("Please select an answer for every practice question before saving.");
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const prev = memProgress.get(progKey);
 		if (prev?.completionStatus === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
 		const rec = {
-			id: prev?.id || makeId$1("mlcprg"),
+			id: prev?.id || makeId$2("mlcprg"),
 			studentId: params.studentId,
 			lessonId: params.lessonId,
 			languageCode: params.languageCode,
@@ -62817,7 +62818,7 @@ async function saveStudentProgress(params) {
     WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
     LIMIT 1
   `)?.[0]?.completion_status === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
-	const id = makeId$1("mlcprg");
+	const id = makeId$2("mlcprg");
 	const savedJson = JSON.stringify(params.savedAnswers || {});
 	const completedAt = params.completed ? /* @__PURE__ */ new Date() : null;
 	if (isMysql()) await sql`
@@ -62873,7 +62874,7 @@ async function updateLessonStatusAndPublish(params) {
 	if (!existing) throw new Error("Lesson not found or access denied.");
 	if (params.actorRole === "teacher" && existing.creatorId !== params.actorId) throw new Error("Teachers can only approve or publish their own created lessons.");
 	const nextVisibility = params.publishToShared && (params.nextStatus === "approved" || params.nextStatus === "published") ? "approved_shared" : existing.visibility;
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const rec = memLessons.get(params.lessonId);
 		rec.status = params.nextStatus;
 		rec.visibility = nextVisibility;
@@ -62903,7 +62904,7 @@ async function updateLessonStatusAndPublish(params) {
 }
 async function getChildMultilingualProgress(childId) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const out = [];
 		for (const p of memProgress.values()) {
 			if (p.studentId !== childId) continue;
@@ -62944,7 +62945,7 @@ async function getChildMultilingualProgress(childId) {
 }
 async function getStorageMonitoringReport() {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const lessons = Array.from(memLessons.values());
 		const versions = Array.from(memVersions.values());
 		const attachments = Array.from(memAttachments.values());
@@ -63041,7 +63042,7 @@ async function getUserLanguagePreferences(userId) {
 		voicePersona: "friendly_teacher",
 		updatedAt: nowIso()
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		const existing = memUserLangPrefs.get(userId);
 		if (!existing) return fallbackDefault;
 		const preferredLanguages = normalizePreferredLanguageCodes(existing.preferredLanguages, validCodes);
@@ -63093,7 +63094,7 @@ async function updateUserLanguagePreferences(userId, patch) {
 		voicePersona,
 		updatedAt: nowIso()
 	};
-	if (!useLiveDb$1()) {
+	if (!useLiveDb$2()) {
 		memUserLangPrefs.set(userId, record);
 		return record;
 	}
@@ -63281,10 +63282,10 @@ var simGenLocks = /* @__PURE__ */ new Set();
 var memSimSettings = { ...DEFAULT_SIMULATION_SETTINGS };
 var memSimulations = /* @__PURE__ */ new Map();
 var memOutputs = /* @__PURE__ */ new Map();
-function useLiveDb() {
+function useLiveDb$1() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId(prefix) {
+function makeId$1(prefix) {
 	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 function inferVisualType(subject, topic) {
@@ -63305,7 +63306,7 @@ function recommendSimulationStyle(subject, topic) {
 	return "process_flow";
 }
 async function ensureSimulationTables() {
-	if (simTablesReady || !useLiveDb()) {
+	if (simTablesReady || !useLiveDb$1()) {
 		simTablesReady = true;
 		return;
 	}
@@ -63474,7 +63475,7 @@ async function ensureSimulationTables() {
 }
 async function getSimulationSettings() {
 	await ensureSimulationTables();
-	if (!useLiveDb()) return { ...memSimSettings };
+	if (!useLiveDb$1()) return { ...memSimSettings };
 	try {
 		const rows = await getSql()`SELECT config_json FROM mlc_simulation_settings WHERE id = 'default' LIMIT 1`;
 		if (rows?.[0]?.config_json) {
@@ -63519,7 +63520,7 @@ async function updateSimulationSettings(patch, actorId) {
 		defaultDimension,
 		r2StorageCeilingGb: Math.min(9.5, Math.max(1, Number(patch.r2StorageCeilingGb ?? current.r2StorageCeilingGb ?? 8)))
 	};
-	if (!useLiveDb()) {
+	if (!useLiveDb$1()) {
 		memSimSettings = next;
 		return next;
 	}
@@ -63566,7 +63567,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "قائمہ زاویہ مثلث کا تعارف" : isAr ? "مقدمة المثلث قائم الزاوية" : "Right-Angled Triangle Foundation",
@@ -63593,7 +63594,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "اضلاع پر مربعات کی تعمیر" : isAr ? "بناء المربعات على الأضلاع" : "Constructing Squares on Each Side",
@@ -63615,7 +63616,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "رقبوں کا توازن: a² + b² = c²" : isAr ? "تساوي المساحات: a² + b² = c²" : "Area Proof & Interactive Exploration",
@@ -63696,7 +63697,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "نیوٹن کا پہلا قانون: قانونِ جمود (Law of Inertia)" : isAr ? "القانون الأول لنيوتن: القصور الذاتي (Inertia)" : "Newton's First Law: Law of Inertia",
@@ -63718,7 +63719,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "نیوٹن کا دوسرا قانون: قوت، کمیت اور اسراع (F = m × a)" : isAr ? "القانون الثاني لنيوتن: القوة والكتلة والتسارع (F = m × a)" : "Newton's Second Law: Force, Mass & Acceleration (F = m × a)",
@@ -63740,7 +63741,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "نیوٹن کا تیسرا قانون: عمل اور مساوی مخالف ردِعمل" : isAr ? "القانون الثالث لنيوتن: الفعل ورد الفعل" : "Newton's Third Law: Action & Equal Opposite Reaction",
@@ -63762,7 +63763,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 4,
 					sceneTitle: isUr ? "خلاصہ: تینوں قوانینِ حرکت کا ایک ساتھ جائزہ" : isAr ? "ملخص: القوانين الثلاثة للحركة معاً" : "Summary: Applying All Three Newton's Laws Together",
@@ -63844,7 +63845,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "مرحلہ 1: عملِ تبخیر (Evaporation)" : isAr ? "المرحلة 1: التبخر" : "Stage 1: Evaporation",
@@ -63866,7 +63867,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "مرحلہ 2: عملِ تکثیف (Condensation)" : isAr ? "المرحلة 2: التكثف" : "Stage 2: Condensation",
@@ -63888,7 +63889,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "مرحلہ 3 و 4: بارش اور اجتماع (Precipitation & Collection)" : isAr ? "الهطول والتجمع" : "Stages 3 & 4: Precipitation & Collection",
@@ -63961,7 +63962,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "دل کے چار خانے (Chambers)" : isAr ? "حجرات القلب الأربع" : "Four Chambers of the Human Heart",
@@ -63984,7 +63985,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "خون کی گردش کا تسلسل" : isAr ? "مسار الدورة الدموية" : "Blood Circulation Sequence",
@@ -64006,7 +64007,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId("scn"),
+					id: makeId$1("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "والوز اور ورزش کے دوران دل کی رفتار" : isAr ? "الصمامات ومعدل النبض أثناء النشاط" : "One-Way Valves & Exercise Heart Rate",
@@ -64058,7 +64059,7 @@ function buildSubjectSimulationBlueprint(params) {
 	if (visualType === "language_sentence") return {
 		scenes: [
 			{
-				id: makeId("scn"),
+				id: makeId$1("scn"),
 				simulationId,
 				sceneNumber: 1,
 				sceneTitle: isUr ? "جملے کی ساخت: فاعل، فعل اور مفعول" : isAr ? "بناء الجملة: الفاعل والفعل والمفعول" : "Sentence Building Blocks: Subject + Verb + Object",
@@ -64099,7 +64100,7 @@ function buildSubjectSimulationBlueprint(params) {
 				processingStatus: "ready"
 			},
 			{
-				id: makeId("scn"),
+				id: makeId$1("scn"),
 				simulationId,
 				sceneNumber: 2,
 				sceneTitle: isUr ? "متعدد مثالوں کی مشق" : isAr ? "تطبيق على أمثلة متعددة" : "Animated Example Variations",
@@ -64132,7 +64133,7 @@ function buildSubjectSimulationBlueprint(params) {
 				processingStatus: "ready"
 			},
 			{
-				id: makeId("scn"),
+				id: makeId$1("scn"),
 				simulationId,
 				sceneNumber: 3,
 				sceneTitle: isUr ? "خلاصہ اور جملہ سازی کا جائزہ" : isAr ? "ملخص ومراجعة بناء الجملة" : "Mastery Check & Sentence Clarity",
@@ -64199,7 +64200,7 @@ function buildSubjectSimulationBlueprint(params) {
 	if (cleanMain.length > 40) {
 		const overviewText = cleanMain.slice(0, 420);
 		builtScenes.push({
-			id: makeId("scn"),
+			id: makeId$1("scn"),
 			simulationId,
 			sceneNumber: sceneNo++,
 			sceneTitle: `${isUr ? "تعارف اور تفصیلی وضاحت" : isAr ? "المقدمة والشرح التفصيلي" : "Core Concept & Detailed Overview"}: ${topic}`,
@@ -64238,7 +64239,7 @@ function buildSubjectSimulationBlueprint(params) {
 		const exampleHint = lessonExamples[idx] ? String(lessonExamples[idx]).replace(/\s+/g, " ").trim() : "";
 		const fullTeacherText = exampleHint && cleanStep.length < 220 ? `${cleanStep} ${exampleHint}` : cleanStep;
 		builtScenes.push({
-			id: makeId("scn"),
+			id: makeId$1("scn"),
 			simulationId,
 			sceneNumber: sceneNo++,
 			sceneTitle: `${isUr ? "تفصیلی مرحلہ" : isAr ? "الخطوة التفصيلية" : "Detailed Step"} ${idx + 1}: ${topic}`,
@@ -64270,7 +64271,7 @@ function buildSubjectSimulationBlueprint(params) {
 	});
 	const recapText = cleanSummary || lessonExamples[0] || `Summary of ${topic} in ${subject}.`;
 	builtScenes.push({
-		id: makeId("scn"),
+		id: makeId$1("scn"),
 		simulationId,
 		sceneNumber: sceneNo++,
 		sceneTitle: `${isUr ? "خلاصہ اور عملی مثالیں" : isAr ? "الملخص والأمثلة العملية" : "Summary & Key Takeaways"}: ${topic}`,
@@ -64321,7 +64322,7 @@ async function generateSimulationFromSavedLesson(params) {
 	if (simGenLocks.has(lockKey)) throw new Error("A simulation for this lesson is already being generated.");
 	simGenLocks.add(lockKey);
 	try {
-		const simulationId = makeId("mlcsim");
+		const simulationId = makeId$1("mlcsim");
 		const visualType = inferVisualType(lesson.subject, lesson.topic);
 		const chosenStyle = params.simulationStyle || recommendSimulationStyle(lesson.subject, lesson.topic);
 		if (!settings.enabledStyles.includes(chosenStyle)) throw new Error(`Simulation style '${chosenStyle}' is disabled by Admin.`);
@@ -64346,7 +64347,7 @@ async function generateSimulationFromSavedLesson(params) {
 			const isAr = targetLang === "ar";
 			const vocabChips = (lesson.activeVersion.content.importantVocabulary || []).slice(0, 4).map((v) => v.term).filter(Boolean);
 			blueprint.scenes = [{
-				id: makeId("scn"),
+				id: makeId$1("scn"),
 				simulationId,
 				sceneNumber: 1,
 				sceneTitle: isUr ? `تفصیلی وضاحت: ${lesson.topic}` : isAr ? `الشرح التفصيلي: ${lesson.topic}` : `Detailed Explanation: ${lesson.topic}`,
@@ -64421,7 +64422,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
 		const totalDurationSec = Math.min(maxSecs, rawTotalDurationSec);
 		const now = (/* @__PURE__ */ new Date()).toISOString();
 		const initialOutput = {
-			id: makeId("simout"),
+			id: makeId$1("simout"),
 			simulationId,
 			outputType: "browser_simulation",
 			storageProvider: "browser_local",
@@ -64463,7 +64464,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
 			createdAt: now,
 			updatedAt: now
 		};
-		if (!useLiveDb()) {
+		if (!useLiveDb$1()) {
 			memSimulations.set(simulationId, record);
 			memOutputs.set(simulationId, [initialOutput]);
 		} else {
@@ -64511,7 +64512,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
       `;
 			await sql`
         INSERT INTO mlc_simulation_usage (id, simulation_id, source_lesson_id, user_id, ai_provider, model_name, operation, tokens_used, status)
-        VALUES (${makeId("simusg")}, ${record.id}, ${record.sourceLessonId}, ${record.userId}, ${record.aiProviderUsed}, ${record.aiModelUsed}, 'generate_simulation', ${tokensUsed}, 'success')
+        VALUES (${makeId$1("simusg")}, ${record.id}, ${record.sourceLessonId}, ${record.userId}, ${record.aiProviderUsed}, ${record.aiModelUsed}, 'generate_simulation', ${tokensUsed}, 'success')
       `;
 		}
 		return record;
@@ -64521,7 +64522,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
 }
 async function listSimulationsForLesson(lessonId, userId, userRole) {
 	await ensureSimulationTables();
-	if (!useLiveDb()) return Array.from(memSimulations.values()).filter((s) => s.sourceLessonId === lessonId && (userRole === "admin" || s.userId === userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+	if (!useLiveDb$1()) return Array.from(memSimulations.values()).filter((s) => s.sourceLessonId === lessonId && (userRole === "admin" || s.userId === userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 	const sql = getSql();
 	const rows = userRole === "admin" ? await sql`SELECT * FROM mlc_lesson_simulations WHERE source_lesson_id = ${lessonId} ORDER BY created_at DESC LIMIT 20` : await sql`SELECT * FROM mlc_lesson_simulations WHERE source_lesson_id = ${lessonId} AND user_id = ${userId} ORDER BY created_at DESC LIMIT 20`;
 	const out = [];
@@ -64597,7 +64598,7 @@ async function listSimulationsForLesson(lessonId, userId, userRole) {
 async function recordSimulationVideoOutput(params) {
 	await ensureSimulationTables();
 	const output = {
-		id: makeId("simout"),
+		id: makeId$1("simout"),
 		simulationId: params.simulationId,
 		outputType: params.outputType,
 		storageProvider: "browser_local",
@@ -64610,7 +64611,7 @@ async function recordSimulationVideoOutput(params) {
 		status: "ready",
 		createdAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
-	if (!useLiveDb()) {
+	if (!useLiveDb$1()) {
 		const prev = memOutputs.get(params.simulationId) || [];
 		memOutputs.set(params.simulationId, [output, ...prev]);
 		const sim = memSimulations.get(params.simulationId);
@@ -64631,7 +64632,7 @@ async function recordSimulationVideoOutput(params) {
 async function getSimulationMonitoringSummary() {
 	await ensureSimulationTables();
 	const settings = await getSimulationSettings();
-	if (!useLiveDb()) {
+	if (!useLiveDb$1()) {
 		const all = Array.from(memSimulations.values());
 		const videoOutputs = Array.from(memOutputs.values()).flat().filter((o) => o.outputType !== "browser_simulation");
 		const totalExportBytes = videoOutputs.reduce((s, o) => s + o.fileSizeBytes, 0);
@@ -64687,6 +64688,1721 @@ async function getSimulationMonitoringSummary() {
 			language: String(r.language),
 			count: Number(r.c || 0)
 		}))
+	};
+}
+// server/mathValidationEngine.ts
+/**
+* EduBridge Deterministic Mathematics Validation Engine (Phase 1 — Highest Priority)
+*
+* Principle 1: Independently verifies arithmetic, fractions, percentages, linear algebra
+* equations (by substitution), geometry formulas, coordinate graphs, MCQ option integrity,
+* and step-by-step reasoning WITHOUT executing arbitrary JS or trusting AI self-verification.
+*/
+var MATH_VALIDATION_ENGINE_NAME = "EduBridge-Deterministic-Math-Validator";
+var MATH_VALIDATION_ENGINE_VERSION = "1.0.0";
+function gcd(a, b) {
+	let x = Math.abs(Math.round(a));
+	let y = Math.abs(Math.round(b));
+	while (y !== 0) {
+		const t = y;
+		y = x % y;
+		x = t;
+	}
+	return x || 1;
+}
+function simplifyFraction(num, den) {
+	if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) throw new Error("Division by zero in fraction.");
+	const n = Math.round(num) * (den < 0 ? -1 : 1);
+	const d = Math.abs(Math.round(den));
+	const g = gcd(n, d);
+	return {
+		num: n / g,
+		den: d / g
+	};
+}
+function formatFraction(r) {
+	const s = simplifyFraction(r.num, r.den);
+	if (s.den === 1) return String(s.num);
+	return `${s.num}/${s.den}`;
+}
+function parseFractionString(raw) {
+	const m = String(raw || "").trim().replace(/\s+/g, "").match(/^(-?\d+)\/(-?\d+)$/);
+	if (!m) return null;
+	const num = Number(m[1]);
+	const den = Number(m[2]);
+	if (den === 0) throw new Error("Division by zero in fraction expression.");
+	return simplifyFraction(num, den);
+}
+function evaluateFractionOperation(n1, d1, op, n2, d2) {
+	if (d1 === 0 || d2 === 0) throw new Error("Denominator cannot be zero.");
+	if (op === "+") return simplifyFraction(n1 * d2 + n2 * d1, d1 * d2);
+	if (op === "-") return simplifyFraction(n1 * d2 - n2 * d1, d1 * d2);
+	if (op === "*") return simplifyFraction(n1 * n2, d1 * d2);
+	if (op === "/") {
+		if (n2 === 0) throw new Error("Division by zero in fraction division.");
+		return simplifyFraction(n1 * d2, d1 * n2);
+	}
+	throw new Error(`Unsupported fraction operation: ${op}`);
+}
+/**
+* Safe recursive-descent arithmetic expression evaluator (NO eval / NO Function).
+* Supports +, -, *, /, ×, ÷, ^, parentheses, unary minus, decimals.
+*/
+function evaluateSafeArithmeticExpression(expr) {
+	const normalized = String(expr || "").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/\s+/g, "");
+	if (!normalized || !/^[0-9+\-*/().^]+$/.test(normalized)) throw new Error(`Unsupported or unsafe characters in expression: "${expr}"`);
+	let pos = 0;
+	const peek = () => normalized[pos];
+	const consume = () => normalized[pos++];
+	const parseExpr = () => {
+		let val = parseTerm();
+		while (peek() === "+" || peek() === "-") {
+			const op = consume();
+			const rhs = parseTerm();
+			val = op === "+" ? val + rhs : val - rhs;
+		}
+		return val;
+	};
+	const parseTerm = () => {
+		let val = parsePower();
+		while (peek() === "*" || peek() === "/") {
+			const op = consume();
+			const rhs = parsePower();
+			if (op === "/") {
+				if (Math.abs(rhs) < 1e-12) throw new Error("Division by zero detected.");
+				val = val / rhs;
+			} else val = val * rhs;
+		}
+		return val;
+	};
+	const parsePower = () => {
+		let base = parseUnary();
+		if (peek() === "^") {
+			consume();
+			const exp = parsePower();
+			base = Math.pow(base, exp);
+		}
+		return base;
+	};
+	const parseUnary = () => {
+		if (peek() === "-") {
+			consume();
+			return -parseUnary();
+		}
+		if (peek() === "+") {
+			consume();
+			return parseUnary();
+		}
+		return parsePrimary();
+	};
+	const parsePrimary = () => {
+		if (peek() === "(") {
+			consume();
+			const val = parseExpr();
+			if (peek() !== ")") throw new Error("Unclosed parenthesis in expression.");
+			consume();
+			return val;
+		}
+		const start = pos;
+		let hasDot = false;
+		while (pos < normalized.length && (/[0-9]/.test(normalized[pos]) || normalized[pos] === "." && !hasDot)) {
+			if (normalized[pos] === ".") hasDot = true;
+			pos++;
+		}
+		if (start === pos) throw new Error(`Unexpected token at position ${pos} in "${expr}".`);
+		const num = Number(normalized.slice(start, pos));
+		if (!Number.isFinite(num)) throw new Error("Expression evaluated to a non-finite value.");
+		return num;
+	};
+	const result = parseExpr();
+	if (pos !== normalized.length) throw new Error(`Unexpected trailing input "${normalized.slice(pos)}" in expression.`);
+	if (!Number.isFinite(result)) throw new Error("Expression resulted in NaN or Infinity.");
+	return result;
+}
+function solveAndVerifyLinearEquation(equationRaw) {
+	const clean = String(equationRaw || "").replace(/−/g, "-").replace(/\s+/g, "");
+	const parenMatch = clean.match(/^(-?\d*\.?\d+)\(([a-zA-Z])([+-]\d+\.?\d*)\)=(-?\d+\.?\d*)$/);
+	if (parenMatch) {
+		const outer = Number(parenMatch[1]);
+		const variable = parenMatch[2];
+		const innerConst = Number(parenMatch[3]);
+		const rhs = Number(parenMatch[4]);
+		if (outer === 0) throw new Error("Coefficient of x cannot be zero.");
+		const a = outer;
+		const b = outer * innerConst;
+		const c = rhs;
+		const xValue = (c - b) / a;
+		const lhsCheck = outer * (xValue + innerConst);
+		if (Math.abs(lhsCheck - rhs) > 1e-9) throw new Error("Equation substitution check failed.");
+		return {
+			a,
+			b,
+			c,
+			variable,
+			xValue,
+			verifiedSteps: [
+				`Start with ${outer}(${variable} ${innerConst >= 0 ? "+" : "-"} ${Math.abs(innerConst)}) = ${rhs}`,
+				`Divide both sides by ${outer}: ${variable} ${innerConst >= 0 ? "+" : "-"} ${Math.abs(innerConst)} = ${rhs / outer}`,
+				`${innerConst >= 0 ? "Subtract" : "Add"} ${Math.abs(innerConst)} on both sides: ${variable} = ${xValue}`,
+				`Verify by substitution: ${outer}(${xValue} ${innerConst >= 0 ? "+" : "-"} ${Math.abs(innerConst)}) = ${lhsCheck} = ${rhs} ✓`
+			]
+		};
+	}
+	const linMatch = clean.match(/^(-?\d*\.?\d*)([a-zA-Z])([+-]\d+\.?\d*)?=(-?\d+\.?\d*)$/);
+	if (linMatch) {
+		const aStr = linMatch[1];
+		const a = aStr === "" || aStr === "+" ? 1 : aStr === "-" ? -1 : Number(aStr);
+		const variable = linMatch[2];
+		const b = linMatch[3] ? Number(linMatch[3]) : 0;
+		const c = Number(linMatch[4]);
+		if (a === 0) throw new Error("Coefficient of x cannot be zero.");
+		const xValue = (c - b) / a;
+		const lhsCheck = a * xValue + b;
+		if (Math.abs(lhsCheck - c) > 1e-9) throw new Error("Linear equation substitution check failed.");
+		const bSign = b >= 0 ? "+" : "-";
+		const steps = [`Start with balanced equation: ${a}${variable} ${b !== 0 ? `${bSign} ${Math.abs(b)} ` : ""}= ${c}`];
+		if (b !== 0) steps.push(`${b > 0 ? "Subtract" : "Add"} ${Math.abs(b)} on both sides: ${a}${variable} = ${c - b}`);
+		if (a !== 1) steps.push(`Divide both sides by ${a}: ${variable} = ${xValue}`);
+		steps.push(`Substitute ${variable} = ${xValue} back: ${a}(${xValue}) ${b !== 0 ? `${bSign} ${Math.abs(b)} ` : ""}= ${lhsCheck} = ${c} ✓`);
+		return {
+			a,
+			b,
+			c,
+			variable,
+			xValue,
+			verifiedSteps: steps
+		};
+	}
+	return null;
+}
+function evaluatePercentageCalculation(params) {
+	const { mode, percent, base } = params;
+	if (!Number.isFinite(percent) || !Number.isFinite(base)) throw new Error("Invalid percentage inputs.");
+	const part = percent / 100 * base;
+	if (mode === "of") return Number(part.toFixed(6));
+	if (mode === "increase") return Number((base + part).toFixed(6));
+	return Number((base - part).toFixed(6));
+}
+function evaluateGeometryFormula(params) {
+	const { shape, metric, length = 0, width = 0, base = 0, height = 0, radius = 0 } = params;
+	if (shape === "rectangle") {
+		if (length <= 0 || width <= 0) throw new Error("Rectangle dimensions must be strictly positive.");
+		return metric === "perimeter" ? 2 * (length + width) : length * width;
+	}
+	if (shape === "triangle") {
+		if (base <= 0 || height <= 0) throw new Error("Triangle base and height must be strictly positive.");
+		return .5 * base * height;
+	}
+	if (shape === "circle") {
+		if (radius <= 0) throw new Error("Circle radius must be strictly positive.");
+		return metric === "circumference" || metric === "perimeter" ? Number((2 * Math.PI * radius).toFixed(2)) : Number((Math.PI * radius * radius).toFixed(2));
+	}
+	throw new Error(`Unsupported geometry shape: ${shape}`);
+}
+function evaluateGraphPoint(params) {
+	const { graphType, m = 1, b = 0, a = 1, c = 0, x } = params;
+	if (graphType === "linear") return Number((m * x + b).toFixed(4));
+	return Number((a * x * x + b * x + c).toFixed(4));
+}
+function parseAnswerToNumber(raw) {
+	const cleaned = String(raw || "").trim().replace(/^[a-zA-Z]\s*=\s*/, "").replace(/,/g, "").replace(/\s*(cm²|cm|m²|m|units²|units|square units|%|°|degrees)$/i, "").trim();
+	if (!cleaned) return null;
+	if (/^-?\d+\/-?\d+$/.test(cleaned)) {
+		const f = parseFractionString(cleaned);
+		return f ? f.num / f.den : null;
+	}
+	if (/^-?\d+(\.\d+)?$/.test(cleaned)) {
+		const n = Number(cleaned);
+		return Number.isFinite(n) ? n : null;
+	}
+	try {
+		return evaluateSafeArithmeticExpression(cleaned);
+	} catch {
+		return null;
+	}
+}
+function answersAreEquivalent(a, b, tolerance = .05) {
+	if (String(a || "").trim().toLowerCase().replace(/\s+/g, "") === String(b || "").trim().toLowerCase().replace(/\s+/g, "")) return true;
+	try {
+		const numA = parseAnswerToNumber(a);
+		const numB = parseAnswerToNumber(b);
+		if (numA !== null && numB !== null) return Math.abs(numA - numB) <= tolerance;
+	} catch {
+		return false;
+	}
+	return false;
+}
+function validateMathQuestionDeterministically(input) {
+	const checks = [];
+	const errors = [];
+	let computedAnswerStr = "";
+	let computedNumeric = null;
+	const hasStatement = Boolean(input.questionStatement && input.questionStatement.trim().length >= 4);
+	const hasAnswer = Boolean(input.claimedAnswer && input.claimedAnswer.trim().length > 0);
+	const hasSteps = Array.isArray(input.solutionSteps) && input.solutionSteps.filter((s) => s.trim().length > 2).length > 0;
+	checks.push({
+		checkName: "completeness_check",
+		passed: hasStatement && hasAnswer && hasSteps,
+		detail: hasStatement && hasAnswer && hasSteps ? "Question statement, claimed answer, and solution steps are present." : "Missing question statement, answer, or solution steps."
+	});
+	if (!hasStatement) errors.push("Question statement is empty or incomplete.");
+	if (!hasAnswer) errors.push("Missing claimed answer.");
+	if (!hasSteps) errors.push("Incomplete solution: at least one verified solution step is required.");
+	const p = input.simulationParams || {};
+	try {
+		if (p.kind === "fraction" || p.n1 !== void 0 && p.d1 !== void 0 && p.op && p.n2 !== void 0 && p.d2 !== void 0) {
+			const r = evaluateFractionOperation(Number(p.n1), Number(p.d1), p.op, Number(p.n2), Number(p.d2));
+			computedAnswerStr = formatFraction(r);
+			computedNumeric = r.num / r.den;
+			checks.push({
+				checkName: "fraction_exact_math",
+				passed: true,
+				detail: `Verified exact fraction result = ${computedAnswerStr}.`
+			});
+		} else if (p.kind === "percentage" || p.percent !== void 0 && p.base !== void 0 && p.mode) {
+			const val = evaluatePercentageCalculation({
+				mode: p.mode,
+				percent: Number(p.percent),
+				base: Number(p.base)
+			});
+			computedAnswerStr = String(val);
+			computedNumeric = val;
+			checks.push({
+				checkName: "percentage_formula",
+				passed: true,
+				detail: `Verified percentage result = ${val}.`
+			});
+		} else if (p.kind === "geometry" || p.shape && p.metric) {
+			const val = evaluateGeometryFormula({
+				shape: p.shape,
+				metric: p.metric,
+				length: p.length,
+				width: p.width,
+				base: p.base,
+				height: p.height,
+				radius: p.radius
+			});
+			computedAnswerStr = String(val);
+			computedNumeric = val;
+			checks.push({
+				checkName: "geometry_formula_and_domain",
+				passed: true,
+				detail: `Verified ${p.shape} ${p.metric} = ${val}.`
+			});
+		} else if (p.kind === "coordinate_graph" || p.graphType && p.testX !== void 0) {
+			const yVal = evaluateGraphPoint({
+				graphType: p.graphType,
+				m: p.m,
+				b: p.b,
+				a: p.a,
+				c: p.c,
+				x: Number(p.testX)
+			});
+			computedAnswerStr = String(yVal);
+			computedNumeric = yVal;
+			checks.push({
+				checkName: "coordinate_graph_evaluation",
+				passed: true,
+				detail: `Verified y(${p.testX}) = ${yVal}.`
+			});
+		} else if (input.mathExpression && input.mathExpression.includes("=")) {
+			const eqSol = solveAndVerifyLinearEquation(input.mathExpression);
+			if (eqSol) {
+				computedAnswerStr = `${eqSol.variable} = ${eqSol.xValue}`;
+				computedNumeric = eqSol.xValue;
+				checks.push({
+					checkName: "algebra_substitution_check",
+					passed: true,
+					detail: `Verified ${input.mathExpression} by substitution: ${eqSol.variable} = ${eqSol.xValue}.`
+				});
+			} else throw new Error(`Could not deterministically solve equation "${input.mathExpression}".`);
+		} else if (input.mathExpression) {
+			const val = evaluateSafeArithmeticExpression(input.mathExpression);
+			computedAnswerStr = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(4)));
+			computedNumeric = val;
+			checks.push({
+				checkName: "arithmetic_expression_eval",
+				passed: true,
+				detail: `Evaluated "${input.mathExpression}" = ${computedAnswerStr}.`
+			});
+		}
+	} catch (err) {
+		const msg = err?.message || "Deterministic calculation failed.";
+		checks.push({
+			checkName: "deterministic_calculation",
+			passed: false,
+			detail: msg
+		});
+		errors.push(msg);
+	}
+	if (computedAnswerStr && hasAnswer) {
+		const matches = answersAreEquivalent(input.claimedAnswer, computedAnswerStr, .08);
+		checks.push({
+			checkName: "claimed_vs_computed_answer",
+			passed: matches,
+			detail: matches ? `Claimed answer "${input.claimedAnswer}" matches verified value "${computedAnswerStr}".` : `Mismatch: claimed "${input.claimedAnswer}", but deterministic engine computed "${computedAnswerStr}".`
+		});
+		if (!matches) errors.push(`Incorrect claimed answer "${input.claimedAnswer}" (expected "${computedAnswerStr}").`);
+	}
+	if (input.questionType === "mcq" && Array.isArray(input.options) && input.options.length > 0 && computedAnswerStr) {
+		const matchingOpts = input.options.filter((opt) => answersAreEquivalent(opt, computedAnswerStr, .08));
+		const exactOne = matchingOpts.length === 1;
+		checks.push({
+			checkName: "mcq_single_correct_option",
+			passed: exactOne,
+			detail: exactOne ? "MCQ contains exactly one mathematically correct option." : matchingOpts.length === 0 ? `MCQ options do not include verified answer "${computedAnswerStr}".` : `Ambiguous MCQ: ${matchingOpts.length} equivalent correct options detected.`
+		});
+		if (!exactOne) errors.push(matchingOpts.length === 0 ? `None of the MCQ options match verified answer "${computedAnswerStr}".` : `Ambiguous MCQ contains ${matchingOpts.length} equivalent correct options.`);
+	}
+	if (hasSteps && computedAnswerStr) {
+		const joinedSteps = input.solutionSteps.join(" ");
+		const numStr = computedNumeric !== null ? String(Number(computedNumeric.toFixed(2))).replace(/\.00$/, "") : "";
+		const mentionsAnswer = joinedSteps.includes(computedAnswerStr) || numStr && joinedSteps.includes(numStr) || computedAnswerStr.includes("/") && joinedSteps.includes(computedAnswerStr);
+		checks.push({
+			checkName: "solution_steps_lead_to_answer",
+			passed: Boolean(mentionsAnswer),
+			detail: mentionsAnswer ? "Solution steps consistently lead to the verified final answer." : `Solution steps do not reflect the verified answer "${computedAnswerStr}".`
+		});
+		if (!mentionsAnswer) errors.push(`Solution steps do not lead to verified answer "${computedAnswerStr}".`);
+	}
+	const allPassed = errors.length === 0 && checks.every((c) => c.passed);
+	return {
+		id: `mval_${crypto$1.randomBytes(6).toString("hex")}`,
+		questionId: input.questionId,
+		questionVersion: input.questionVersion || 1,
+		engineName: MATH_VALIDATION_ENGINE_NAME,
+		engineVersion: MATH_VALIDATION_ENGINE_VERSION,
+		validationStatus: allPassed ? "verified" : "validation_failed",
+		checksPerformed: checks,
+		validationErrors: errors,
+		validatedAnswer: computedAnswerStr || input.claimedAnswer,
+		validatedNumericValue: computedNumeric,
+		validatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+}
+// server/mathLessonEngineService.ts
+/**
+* EduBridge Interactive Mathematics Question, Validation & Reusable Simulation Engine
+*
+* Enforces the 3 Mandatory Architectural Principles:
+* 1. Validate deterministically BEFORE simulation or publication (Generate -> Validate -> Approve -> Simulate -> Save -> Publish).
+* 2. Reusable database-driven simulation templates (5 initial templates serving hundreds of questions via JSON params).
+* 3. Zero AI tokens consumed during normal student interaction, replay, sliders, hints, or deterministic variations.
+*/
+var SEED_MATH_TOPICS = [
+	{
+		id: "mtop_arithmetic",
+		category: "Basic Arithmetic",
+		topicName: "Basic Arithmetic & Number Operations",
+		subtopics: [
+			"Counting",
+			"Addition",
+			"Subtraction",
+			"Multiplication",
+			"Division",
+			"Number sequences",
+			"Place value",
+			"Rounding",
+			"Factors and multiples",
+			"Prime numbers"
+		],
+		gradeLevels: [
+			"Grade 1",
+			"Grade 2",
+			"Grade 3",
+			"Grade 4",
+			"Grade 5"
+		],
+		ageCohorts: ["early", "junior"],
+		recommendedTemplateId: "number_line_arithmetic",
+		active: true
+	},
+	{
+		id: "mtop_fractions",
+		category: "Fractions and Decimals",
+		topicName: "Fractions, Equivalent Parts & Decimals",
+		subtopics: [
+			"Proper and improper fractions",
+			"Mixed fractions",
+			"Equivalent fractions",
+			"Fraction addition and subtraction",
+			"Fraction multiplication and division",
+			"Decimal operations",
+			"Fraction-to-decimal conversion",
+			"Decimal-to-percentage conversion"
+		],
+		gradeLevels: [
+			"Grade 3",
+			"Grade 4",
+			"Grade 5",
+			"Grade 6",
+			"Grade 7"
+		],
+		ageCohorts: [
+			"early",
+			"junior",
+			"academy"
+		],
+		recommendedTemplateId: "fraction_visualizer",
+		active: true
+	},
+	{
+		id: "mtop_percentages",
+		category: "Percentages and Ratios",
+		topicName: "Percentages, Ratios & Proportions",
+		subtopics: [
+			"Percentage calculation",
+			"Percentage increase and decrease",
+			"Ratios",
+			"Proportions",
+			"Direct and inverse proportion",
+			"Discounts",
+			"Profit and loss"
+		],
+		gradeLevels: [
+			"Grade 5",
+			"Grade 6",
+			"Grade 7",
+			"Grade 8",
+			"Grade 9"
+		],
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		recommendedTemplateId: "fraction_visualizer",
+		active: true
+	},
+	{
+		id: "mtop_algebra",
+		category: "Algebra",
+		topicName: "Algebraic Expressions & Linear Equations",
+		subtopics: [
+			"Variables and expressions",
+			"Simplification",
+			"Linear equations",
+			"Simultaneous equations",
+			"Inequalities",
+			"Factorization",
+			"Polynomials",
+			"Quadratic equations",
+			"Algebraic identities"
+		],
+		gradeLevels: [
+			"Grade 6",
+			"Grade 7",
+			"Grade 8",
+			"Grade 9",
+			"Grade 10"
+		],
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		recommendedTemplateId: "algebra_balance_scale",
+		active: true
+	},
+	{
+		id: "mtop_geometry",
+		category: "Geometry and Measurement",
+		topicName: "Geometry, Area, Perimeter & Shapes",
+		subtopics: [
+			"Points, lines and angles",
+			"Triangles",
+			"Quadrilaterals",
+			"Circles",
+			"Perimeter",
+			"Area",
+			"Surface area",
+			"Volume",
+			"Coordinate geometry",
+			"Geometric transformations"
+		],
+		gradeLevels: [
+			"Grade 4",
+			"Grade 5",
+			"Grade 6",
+			"Grade 7",
+			"Grade 8",
+			"Grade 9"
+		],
+		ageCohorts: [
+			"early",
+			"junior",
+			"academy",
+			"pro"
+		],
+		recommendedTemplateId: "geometry_measurement",
+		active: true
+	},
+	{
+		id: "mtop_graphs",
+		category: "Graphs and Functions",
+		topicName: "Cartesian Coordinates, Slope & Functions",
+		subtopics: [
+			"Number lines",
+			"Cartesian coordinates",
+			"Linear functions",
+			"Quadratic functions",
+			"Graph interpretation",
+			"Slope and intercept",
+			"Function transformations"
+		],
+		gradeLevels: [
+			"Grade 7",
+			"Grade 8",
+			"Grade 9",
+			"Grade 10",
+			"Grade 11"
+		],
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro"
+		],
+		recommendedTemplateId: "coordinate_graph",
+		active: true
+	},
+	{
+		id: "mtop_trig",
+		category: "Trigonometry",
+		topicName: "Trigonometry & Right-Angled Triangles",
+		subtopics: [
+			"Sine",
+			"Cosine",
+			"Tangent",
+			"Right-angled triangles",
+			"Unit circle",
+			"Trigonometric identities"
+		],
+		gradeLevels: [
+			"Grade 9",
+			"Grade 10",
+			"Grade 11",
+			"Grade 12"
+		],
+		ageCohorts: ["academy", "pro"],
+		recommendedTemplateId: "geometry_measurement",
+		active: true
+	},
+	{
+		id: "mtop_stats",
+		category: "Statistics and Probability",
+		topicName: "Statistics, Mean/Median & Probability",
+		subtopics: [
+			"Mean",
+			"Median",
+			"Mode",
+			"Range",
+			"Data interpretation",
+			"Bar charts",
+			"Pie charts",
+			"Histograms",
+			"Theoretical probability",
+			"Experimental probability"
+		],
+		gradeLevels: [
+			"Grade 5",
+			"Grade 6",
+			"Grade 7",
+			"Grade 8",
+			"Grade 9",
+			"Grade 10"
+		],
+		ageCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		recommendedTemplateId: "number_line_arithmetic",
+		active: true
+	},
+	{
+		id: "mtop_reallife",
+		category: "Real-Life Mathematics",
+		topicName: "Real-Life Math, Money & Speed/Distance",
+		subtopics: [
+			"Money and shopping",
+			"Time and calendar calculations",
+			"Speed, distance and time",
+			"Measurement and unit conversion",
+			"Simple and compound interest",
+			"Budgeting",
+			"Practical problem-solving"
+		],
+		gradeLevels: [
+			"Grade 4",
+			"Grade 5",
+			"Grade 6",
+			"Grade 7",
+			"Grade 8",
+			"Grade 9"
+		],
+		ageCohorts: [
+			"early",
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		recommendedTemplateId: "number_line_arithmetic",
+		active: true
+	}
+];
+var SEED_MATH_TEMPLATES = [
+	{
+		id: "number_line_arithmetic",
+		name: "Number Line & Arithmetic Simulator",
+		version: "1.0.0",
+		description: "Interactive number line with animated forward/backward jumps, negative numbers, and arithmetic verification.",
+		supportedTopics: [
+			"Basic Arithmetic",
+			"Real-Life Mathematics",
+			"Statistics and Probability"
+		],
+		supportedQuestionTypes: [
+			"numerical",
+			"mcq",
+			"word_problem",
+			"multi_step"
+		],
+		supportedAgeCohorts: [
+			"early",
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredParams: [
+			"start",
+			"delta",
+			"op"
+		],
+		enabled: true
+	},
+	{
+		id: "fraction_visualizer",
+		name: "Fraction & Percentage Visualizer",
+		version: "1.0.0",
+		description: "Interactive fraction circles and bars showing equivalent subdivisions, fraction operations, and percentages.",
+		supportedTopics: ["Fractions and Decimals", "Percentages and Ratios"],
+		supportedQuestionTypes: [
+			"mcq",
+			"numerical",
+			"word_problem"
+		],
+		supportedAgeCohorts: [
+			"early",
+			"junior",
+			"academy",
+			"pro"
+		],
+		requiredParams: [
+			"n1",
+			"d1",
+			"op",
+			"n2",
+			"d2"
+		],
+		enabled: true
+	},
+	{
+		id: "algebra_balance_scale",
+		name: "Algebra Balance Scale Simulator",
+		version: "1.0.0",
+		description: "Interactive balanced beam demonstrating equal operations on both sides of linear equations and substitution proof.",
+		supportedTopics: ["Algebra"],
+		supportedQuestionTypes: [
+			"equation_solving",
+			"numerical",
+			"mcq",
+			"multi_step"
+		],
+		supportedAgeCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredParams: [
+			"a",
+			"b",
+			"c",
+			"variable"
+		],
+		enabled: true
+	},
+	{
+		id: "geometry_measurement",
+		name: "Geometry & Measurement Simulator",
+		version: "1.0.0",
+		description: "Interactive Rectangle, Triangle, and Circle canvas with adjustable dimensions, animated unit grids, and live formulas.",
+		supportedTopics: ["Geometry and Measurement", "Trigonometry"],
+		supportedQuestionTypes: [
+			"geometry_measurement",
+			"numerical",
+			"mcq",
+			"word_problem"
+		],
+		supportedAgeCohorts: [
+			"early",
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredParams: ["shape", "metric"],
+		enabled: true
+	},
+	{
+		id: "coordinate_graph",
+		name: "Interactive Coordinate Graph Simulator",
+		version: "1.0.0",
+		description: "Interactive Cartesian X/Y axes with live slope, intercept, quadratic curve sliders, and point plotting.",
+		supportedTopics: ["Graphs and Functions", "Algebra"],
+		supportedQuestionTypes: [
+			"graph_interpretation",
+			"numerical",
+			"mcq"
+		],
+		supportedAgeCohorts: [
+			"junior",
+			"academy",
+			"pro",
+			"senior"
+		],
+		requiredParams: ["graphType"],
+		enabled: true
+	}
+];
+var DEFAULT_MATH_ADMIN_SETTINGS = {
+	mathematicsEnabled: true,
+	requireTeacherApproval: false,
+	studentSimulationEnabled: true,
+	teacherSimulationEnabled: true,
+	videoExportEnabled: true,
+	enabledQuestionTypes: [
+		"mcq",
+		"true_false",
+		"numerical",
+		"equation_solving",
+		"word_problem",
+		"geometry_measurement",
+		"graph_interpretation",
+		"multi_step"
+	],
+	enabledDifficulties: [
+		"Beginner",
+		"Easy",
+		"Intermediate",
+		"Advanced",
+		"Expert"
+	],
+	enabledTemplates: SEED_MATH_TEMPLATES.map((t) => t.id),
+	defaultCurriculum: "International STEM Core"
+};
+var mathTablesReady = false;
+var memMathSettings = { ...DEFAULT_MATH_ADMIN_SETTINGS };
+var memMathTopics = new Map(SEED_MATH_TOPICS.map((t) => [t.id, { ...t }]));
+var memMathTemplates = new Map(SEED_MATH_TEMPLATES.map((t) => [t.id, { ...t }]));
+var memMathQuestions = /* @__PURE__ */ new Map();
+var memMathValidations = /* @__PURE__ */ new Map();
+var memMathSimulations = /* @__PURE__ */ new Map();
+var memMathAttempts = /* @__PURE__ */ new Map();
+function useLiveDb() {
+	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function makeId(prefix) {
+	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
+}
+async function ensureMathEngineTables() {
+	if (mathTablesReady || !useLiveDb()) {
+		mathTablesReady = true;
+		return;
+	}
+	const sql = getSql();
+	const mysql = isMysql();
+	if (mysql) {
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json LONGTEXT NOT NULL,
+      updated_by VARCHAR(128) DEFAULT 'system',
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_topics (
+      id VARCHAR(64) PRIMARY KEY,
+      category VARCHAR(100) NOT NULL,
+      topic_name VARCHAR(150) NOT NULL,
+      subtopics_json TEXT NOT NULL,
+      grade_levels_json TEXT NOT NULL,
+      age_cohorts_json TEXT NOT NULL,
+      recommended_template_id VARCHAR(64) NOT NULL,
+      active TINYINT(1) NOT NULL DEFAULT 1,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_simulation_templates (
+      id VARCHAR(64) PRIMARY KEY,
+      name VARCHAR(150) NOT NULL,
+      version VARCHAR(32) NOT NULL DEFAULT '1.0.0',
+      description TEXT NOT NULL,
+      supported_topics_json TEXT NOT NULL,
+      supported_question_types_json TEXT NOT NULL,
+      supported_age_cohorts_json TEXT NOT NULL,
+      required_params_json TEXT NOT NULL,
+      enabled TINYINT(1) NOT NULL DEFAULT 1,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_questions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      lesson_version INT NOT NULL DEFAULT 1,
+      subject VARCHAR(64) NOT NULL DEFAULT 'Mathematics',
+      topic_id VARCHAR(64) NOT NULL,
+      topic_name VARCHAR(150) NOT NULL,
+      subtopic VARCHAR(150) NOT NULL DEFAULT '',
+      grade_level VARCHAR(64) NOT NULL DEFAULT 'Grade 6',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Intermediate',
+      question_type VARCHAR(48) NOT NULL DEFAULT 'numerical',
+      question_statement TEXT NOT NULL,
+      math_expression VARCHAR(255) NOT NULL DEFAULT '',
+      options_json TEXT,
+      correct_answer VARCHAR(255) NOT NULL,
+      detailed_solution LONGTEXT NOT NULL,
+      solution_steps_json LONGTEXT NOT NULL,
+      concept_explanation TEXT,
+      common_mistakes_json TEXT,
+      hint_text TEXT,
+      simulation_eligible TINYINT(1) NOT NULL DEFAULT 1,
+      recommended_template_id VARCHAR(64) NOT NULL,
+      simulation_params_json LONGTEXT NOT NULL,
+      validation_status VARCHAR(32) NOT NULL DEFAULT 'pending_validation',
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'pending',
+      publication_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      created_by VARCHAR(128) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_math_q_lesson (lesson_id, lesson_version)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_validation_records (
+      id VARCHAR(64) PRIMARY KEY,
+      question_id VARCHAR(64) NOT NULL,
+      question_version INT NOT NULL DEFAULT 1,
+      engine_name VARCHAR(128) NOT NULL,
+      engine_version VARCHAR(32) NOT NULL,
+      validation_status VARCHAR(32) NOT NULL,
+      checks_performed_json LONGTEXT NOT NULL,
+      validation_errors_json LONGTEXT NOT NULL,
+      validated_answer VARCHAR(255) NOT NULL,
+      validated_numeric_value DOUBLE NULL,
+      validated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_math_val_q (question_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_simulations (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      lesson_version INT NOT NULL DEFAULT 1,
+      question_id VARCHAR(64) NOT NULL,
+      template_id VARCHAR(64) NOT NULL,
+      template_version VARCHAR(32) NOT NULL DEFAULT '1.0.0',
+      title VARCHAR(255) NOT NULL,
+      language VARCHAR(16) NOT NULL DEFAULT 'en',
+      parameters_json LONGTEXT NOT NULL,
+      validated_answer VARCHAR(255) NOT NULL,
+      solution_steps_json LONGTEXT NOT NULL,
+      hint_text TEXT,
+      mistake_guidance TEXT,
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'approved',
+      publication_status VARCHAR(32) NOT NULL DEFAULT 'published',
+      created_by VARCHAR(128) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_math_sim_lesson (lesson_id, lesson_version)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_simulation_attempts (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(128) NOT NULL,
+      simulation_id VARCHAR(64) NOT NULL,
+      question_id VARCHAR(64) NOT NULL,
+      learning_mode VARCHAR(32) NOT NULL DEFAULT 'practice',
+      submitted_answer VARCHAR(255) NOT NULL,
+      is_correct TINYINT(1) NOT NULL DEFAULT 0,
+      hints_used INT NOT NULL DEFAULT 0,
+      interactions_count INT NOT NULL DEFAULT 0,
+      time_spent_sec INT NOT NULL DEFAULT 0,
+      score INT NOT NULL DEFAULT 0,
+      completion_status VARCHAR(32) NOT NULL DEFAULT 'completed',
+      started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      completed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_math_att_student (student_id, simulation_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+	} else {
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_settings (id VARCHAR(64) PRIMARY KEY, config_json TEXT NOT NULL, updated_by VARCHAR(128) DEFAULT 'system', updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_topics (id VARCHAR(64) PRIMARY KEY, category VARCHAR(100) NOT NULL, topic_name VARCHAR(150) NOT NULL, subtopics_json TEXT NOT NULL, grade_levels_json TEXT NOT NULL, age_cohorts_json TEXT NOT NULL, recommended_template_id VARCHAR(64) NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_simulation_templates (id VARCHAR(64) PRIMARY KEY, name VARCHAR(150) NOT NULL, version VARCHAR(32) NOT NULL DEFAULT '1.0.0', description TEXT NOT NULL, supported_topics_json TEXT NOT NULL, supported_question_types_json TEXT NOT NULL, supported_age_cohorts_json TEXT NOT NULL, required_params_json TEXT NOT NULL, enabled BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_questions (id VARCHAR(64) PRIMARY KEY, lesson_id VARCHAR(64) NOT NULL, lesson_version INT NOT NULL DEFAULT 1, subject VARCHAR(64) NOT NULL DEFAULT 'Mathematics', topic_id VARCHAR(64) NOT NULL, topic_name VARCHAR(150) NOT NULL, subtopic VARCHAR(150) NOT NULL DEFAULT '', grade_level VARCHAR(64) NOT NULL DEFAULT 'Grade 6', age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior', difficulty VARCHAR(32) NOT NULL DEFAULT 'Intermediate', question_type VARCHAR(48) NOT NULL DEFAULT 'numerical', question_statement TEXT NOT NULL, math_expression VARCHAR(255) NOT NULL DEFAULT '', options_json TEXT, correct_answer VARCHAR(255) NOT NULL, detailed_solution TEXT NOT NULL, solution_steps_json TEXT NOT NULL, concept_explanation TEXT, common_mistakes_json TEXT, hint_text TEXT, simulation_eligible BOOLEAN NOT NULL DEFAULT TRUE, recommended_template_id VARCHAR(64) NOT NULL, simulation_params_json TEXT NOT NULL, validation_status VARCHAR(32) NOT NULL DEFAULT 'pending_validation', approval_status VARCHAR(32) NOT NULL DEFAULT 'pending', publication_status VARCHAR(32) NOT NULL DEFAULT 'draft', created_by VARCHAR(128) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_validation_records (id VARCHAR(64) PRIMARY KEY, question_id VARCHAR(64) NOT NULL, question_version INT NOT NULL DEFAULT 1, engine_name VARCHAR(128) NOT NULL, engine_version VARCHAR(32) NOT NULL, validation_status VARCHAR(32) NOT NULL, checks_performed_json TEXT NOT NULL, validation_errors_json TEXT NOT NULL, validated_answer VARCHAR(255) NOT NULL, validated_numeric_value DOUBLE PRECISION NULL, validated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_simulations (id VARCHAR(64) PRIMARY KEY, lesson_id VARCHAR(64) NOT NULL, lesson_version INT NOT NULL DEFAULT 1, question_id VARCHAR(64) NOT NULL, template_id VARCHAR(64) NOT NULL, template_version VARCHAR(32) NOT NULL DEFAULT '1.0.0', title VARCHAR(255) NOT NULL, language VARCHAR(16) NOT NULL DEFAULT 'en', parameters_json TEXT NOT NULL, validated_answer VARCHAR(255) NOT NULL, solution_steps_json TEXT NOT NULL, hint_text TEXT, mistake_guidance TEXT, approval_status VARCHAR(32) NOT NULL DEFAULT 'approved', publication_status VARCHAR(32) NOT NULL DEFAULT 'published', created_by VARCHAR(128) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_math_simulation_attempts (id VARCHAR(64) PRIMARY KEY, student_id VARCHAR(128) NOT NULL, simulation_id VARCHAR(64) NOT NULL, question_id VARCHAR(64) NOT NULL, learning_mode VARCHAR(32) NOT NULL DEFAULT 'practice', submitted_answer VARCHAR(255) NOT NULL, is_correct BOOLEAN NOT NULL DEFAULT FALSE, hints_used INT NOT NULL DEFAULT 0, interactions_count INT NOT NULL DEFAULT 0, time_spent_sec INT NOT NULL DEFAULT 0, score INT NOT NULL DEFAULT 0, completion_status VARCHAR(32) NOT NULL DEFAULT 'completed', started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+	}
+	const existingSet = await sql`SELECT id FROM mlc_math_settings WHERE id = 'default' LIMIT 1`;
+	if (!existingSet || existingSet.length === 0) await sql`INSERT INTO mlc_math_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(DEFAULT_MATH_ADMIN_SETTINGS)}, 'system')`;
+	for (const t of SEED_MATH_TOPICS) try {
+		if (mysql) await sql`INSERT IGNORE INTO mlc_math_topics (id, category, topic_name, subtopics_json, grade_levels_json, age_cohorts_json, recommended_template_id, active) VALUES (${t.id}, ${t.category}, ${t.topicName}, ${JSON.stringify(t.subtopics)}, ${JSON.stringify(t.gradeLevels)}, ${JSON.stringify(t.ageCohorts)}, ${t.recommendedTemplateId}, 1)`;
+		else await sql`INSERT INTO mlc_math_topics (id, category, topic_name, subtopics_json, grade_levels_json, age_cohorts_json, recommended_template_id, active) VALUES (${t.id}, ${t.category}, ${t.topicName}, ${JSON.stringify(t.subtopics)}, ${JSON.stringify(t.gradeLevels)}, ${JSON.stringify(t.ageCohorts)}, ${t.recommendedTemplateId}, TRUE) ON CONFLICT (id) DO NOTHING`;
+	} catch {}
+	for (const tpl of SEED_MATH_TEMPLATES) try {
+		if (mysql) await sql`INSERT IGNORE INTO mlc_math_simulation_templates (id, name, version, description, supported_topics_json, supported_question_types_json, supported_age_cohorts_json, required_params_json, enabled) VALUES (${tpl.id}, ${tpl.name}, ${tpl.version}, ${tpl.description}, ${JSON.stringify(tpl.supportedTopics)}, ${JSON.stringify(tpl.supportedQuestionTypes)}, ${JSON.stringify(tpl.supportedAgeCohorts)}, ${JSON.stringify(tpl.requiredParams)}, 1)`;
+		else await sql`INSERT INTO mlc_math_simulation_templates (id, name, version, description, supported_topics_json, supported_question_types_json, supported_age_cohorts_json, required_params_json, enabled) VALUES (${tpl.id}, ${tpl.name}, ${tpl.version}, ${tpl.description}, ${JSON.stringify(tpl.supportedTopics)}, ${JSON.stringify(tpl.supportedQuestionTypes)}, ${JSON.stringify(tpl.supportedAgeCohorts)}, ${JSON.stringify(tpl.requiredParams)}, TRUE) ON CONFLICT (id) DO NOTHING`;
+	} catch {}
+	mathTablesReady = true;
+}
+async function getMathAdminSettings() {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) return { ...memMathSettings };
+	try {
+		const rows = await getSql()`SELECT config_json FROM mlc_math_settings WHERE id = 'default' LIMIT 1`;
+		if (rows?.[0]?.config_json) return {
+			...DEFAULT_MATH_ADMIN_SETTINGS,
+			...JSON.parse(rows[0].config_json)
+		};
+	} catch {}
+	return { ...DEFAULT_MATH_ADMIN_SETTINGS };
+}
+async function updateMathAdminSettings(patch, actorId) {
+	await ensureMathEngineTables();
+	const next = {
+		...await getMathAdminSettings(),
+		...patch
+	};
+	if (!useLiveDb()) {
+		memMathSettings = next;
+		return next;
+	}
+	const sql = getSql();
+	if (isMysql()) await sql`INSERT INTO mlc_math_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(next)}, ${actorId}) ON DUPLICATE KEY UPDATE config_json = VALUES(config_json), updated_by = VALUES(updated_by)`;
+	else await sql`INSERT INTO mlc_math_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(next)}, ${actorId}) ON CONFLICT (id) DO UPDATE SET config_json = EXCLUDED.config_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()`;
+	return next;
+}
+async function listMathTopics(onlyActive = true) {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) {
+		const all = Array.from(memMathTopics.values());
+		return onlyActive ? all.filter((t) => t.active) : all;
+	}
+	const sql = getSql();
+	return ((onlyActive ? await sql`SELECT * FROM mlc_math_topics WHERE active = ${isMysql() ? 1 : true} ORDER BY category ASC` : await sql`SELECT * FROM mlc_math_topics ORDER BY category ASC`) || []).map((r) => ({
+		id: String(r.id),
+		category: String(r.category),
+		topicName: String(r.topic_name),
+		subtopics: JSON.parse(r.subtopics_json || "[]"),
+		gradeLevels: JSON.parse(r.grade_levels_json || "[]"),
+		ageCohorts: JSON.parse(r.age_cohorts_json || "[]"),
+		recommendedTemplateId: r.recommended_template_id,
+		active: Boolean(r.active)
+	}));
+}
+async function listMathTemplates(onlyEnabled = false) {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) {
+		const all = Array.from(memMathTemplates.values());
+		return onlyEnabled ? all.filter((t) => t.enabled) : all;
+	}
+	const sql = getSql();
+	return ((onlyEnabled ? await sql`SELECT * FROM mlc_math_simulation_templates WHERE enabled = ${isMysql() ? 1 : true}` : await sql`SELECT * FROM mlc_math_simulation_templates`) || []).map((r) => ({
+		id: r.id,
+		name: String(r.name),
+		version: String(r.version || "1.0.0"),
+		description: String(r.description),
+		supportedTopics: JSON.parse(r.supported_topics_json || "[]"),
+		supportedQuestionTypes: JSON.parse(r.supported_question_types_json || "[]"),
+		supportedAgeCohorts: JSON.parse(r.supported_age_cohorts_json || "[]"),
+		requiredParams: JSON.parse(r.required_params_json || "[]"),
+		enabled: Boolean(r.enabled)
+	}));
+}
+async function toggleMathTopicActive(topicId, active) {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) {
+		const t = memMathTopics.get(topicId);
+		if (t) t.active = active;
+		return;
+	}
+	await getSql()`UPDATE mlc_math_topics SET active = ${isMysql() ? active ? 1 : 0 : active} WHERE id = ${topicId}`;
+}
+async function toggleMathTemplateEnabled(templateId, enabled) {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) {
+		const t = memMathTemplates.get(templateId);
+		if (t) t.enabled = enabled;
+		return;
+	}
+	await getSql()`UPDATE mlc_math_simulation_templates SET enabled = ${isMysql() ? enabled ? 1 : 0 : enabled} WHERE id = ${templateId}`;
+}
+function recommendMathTemplate(topicOrText) {
+	const s = String(topicOrText || "").toLowerCase();
+	if (s.includes("fraction") || s.includes("decimal") || s.includes("percent") || s.includes("ratio") || s.includes("discount")) return "fraction_visualizer";
+	if (s.includes("algebra") || s.includes("equation") || s.includes("linear") || s.includes("variable") || s.includes("solve")) return "algebra_balance_scale";
+	if (s.includes("geometry") || s.includes("area") || s.includes("perimeter") || s.includes("triangle") || s.includes("circle") || s.includes("rectangle") || s.includes("trig")) return "geometry_measurement";
+	if (s.includes("graph") || s.includes("coordinate") || s.includes("slope") || s.includes("function") || s.includes("quadratic") || s.includes("parabola")) return "coordinate_graph";
+	return "number_line_arithmetic";
+}
+function buildDeterministicMathQuestions(templateId, difficulty, count, seedOffset = 0) {
+	const out = [];
+	const scale = difficulty === "Beginner" ? 1 : difficulty === "Easy" ? 2 : difficulty === "Intermediate" ? 3 : 4;
+	for (let i = 0; i < count; i++) {
+		const idx = i + seedOffset;
+		if (templateId === "algebra_balance_scale") {
+			const a = 2 + idx % 4;
+			const x = 3 + (idx * 2 + scale) % 7;
+			const isSub = idx % 2 === 1;
+			const bAbs = 2 + (idx * 3 + 2) % 8;
+			const b = isSub ? -bAbs : bAbs;
+			const c = a * x + b;
+			const expr = `${a}x ${b >= 0 ? "+" : "-"} ${Math.abs(b)} = ${c}`;
+			const sol = solveAndVerifyLinearEquation(expr);
+			const ans = `x = ${sol.xValue}`;
+			out.push({
+				questionType: "equation_solving",
+				questionStatement: `Solve the linear equation ${expr} for x.`,
+				mathExpression: expr,
+				options: [
+					ans,
+					`x = ${sol.xValue + 2}`,
+					`x = ${Math.max(1, sol.xValue - 1)}`,
+					`x = ${sol.xValue + a}`
+				],
+				correctAnswer: ans,
+				solutionSteps: sol.verifiedSteps,
+				conceptExplanation: "Perform the exact same inverse operation on both sides of the equation to keep the balance scale level and isolate x.",
+				commonMistakes: ["Forgetting to apply the operation to both sides", "Adding instead of subtracting the constant term"],
+				hintText: `First ${b > 0 ? "subtract" : "add"} ${Math.abs(b)} on both sides, then divide both sides by ${a}.`,
+				recommendedTemplateId: "algebra_balance_scale",
+				simulationParams: {
+					kind: "algebra",
+					a,
+					b,
+					c,
+					variable: "x",
+					expectedX: sol.xValue
+				}
+			});
+		} else if (templateId === "fraction_visualizer") {
+			const presets = [
+				{
+					n1: 1,
+					d1: 2,
+					op: "+",
+					n2: 1,
+					d2: 4
+				},
+				{
+					n1: 3,
+					d1: 4,
+					op: "-",
+					n2: 1,
+					d2: 4
+				},
+				{
+					n1: 2,
+					d1: 3,
+					op: "*",
+					n2: 3,
+					d2: 5
+				},
+				{
+					n1: 1,
+					d1: 3,
+					op: "+",
+					n2: 1,
+					d2: 6
+				},
+				{
+					n1: 5,
+					d1: 6,
+					op: "-",
+					n2: 1,
+					d2: 3
+				}
+			];
+			const p = presets[idx % presets.length];
+			const r = evaluateFractionOperation(p.n1, p.d1, p.op, p.n2, p.d2);
+			const ans = formatFraction(r);
+			const opSym = p.op === "*" ? "×" : p.op;
+			const expr = `${p.n1}/${p.d1} ${opSym} ${p.n2}/${p.d2}`;
+			const steps = p.op === "*" ? [
+				`Multiply numerators: ${p.n1} × ${p.n2} = ${p.n1 * p.n2}`,
+				`Multiply denominators: ${p.d1} × ${p.d2} = ${p.d1 * p.d2}`,
+				`Simplify ${p.n1 * p.n2}/${p.d1 * p.d2} = ${ans}`
+			] : [
+				`Find common denominator for ${p.d1} and ${p.d2}: ${p.d1 * p.d2}`,
+				`Rewrite as equivalent parts: ${p.n1 * p.d2}/${p.d1 * p.d2} ${opSym} ${p.n2 * p.d1}/${p.d1 * p.d2}`,
+				`Combine numerators and simplify to ${ans}`
+			];
+			out.push({
+				questionType: "mcq",
+				questionStatement: `Calculate and simplify ${expr}.`,
+				mathExpression: expr,
+				options: Array.from(/* @__PURE__ */ new Set([
+					ans,
+					`${r.num + 1}/${r.den + 1}`,
+					`${Math.max(1, r.num)}/${r.den + 2}`,
+					`${r.num + 2}/${r.den + 3}`
+				])).slice(0, 4),
+				correctAnswer: ans,
+				solutionSteps: steps,
+				conceptExplanation: "Fractions represent equal parts of a whole. For addition/subtraction, express both fractions with the same denominator before combining.",
+				commonMistakes: ["Adding denominators together directly", "Forgetting to simplify the final fraction"],
+				hintText: p.op === "*" ? "Multiply numerator × numerator and denominator × denominator." : "Convert both fractions to equal-sized parts (common denominator) first.",
+				recommendedTemplateId: "fraction_visualizer",
+				simulationParams: {
+					kind: "fraction",
+					...p,
+					expectedResult: ans
+				}
+			});
+		} else if (templateId === "geometry_measurement") {
+			const shapes = [
+				{
+					shape: "rectangle",
+					metric: "area",
+					length: 8 + idx % 4,
+					width: 5 + idx % 3
+				},
+				{
+					shape: "triangle",
+					metric: "area",
+					base: 10 + idx % 3 * 2,
+					height: 6 + idx % 3 * 2
+				},
+				{
+					shape: "circle",
+					metric: "area",
+					radius: 7 + idx % 3
+				},
+				{
+					shape: "rectangle",
+					metric: "perimeter",
+					length: 9 + idx % 4,
+					width: 4 + idx % 3
+				}
+			];
+			const g = shapes[idx % shapes.length];
+			const val = evaluateGeometryFormula(g);
+			const ans = String(val);
+			const stmt = g.shape === "rectangle" ? `Calculate the ${g.metric} of a rectangle with length ${g.length} cm and width ${g.width} cm.` : g.shape === "triangle" ? `Calculate the area of a triangle with base ${g.base} cm and height ${g.height} cm.` : `Calculate the area of a circle with radius ${g.radius} cm (rounded to 2 decimal places).`;
+			const steps = g.shape === "rectangle" && g.metric === "area" ? ["Formula: Area = Length × Width", `Substitute: Area = ${g.length} × ${g.width} = ${val} cm²`] : g.shape === "rectangle" ? ["Formula: Perimeter = 2 × (Length + Width)", `Substitute: 2 × (${g.length} + ${g.width}) = ${val} cm`] : g.shape === "triangle" ? ["Formula: Area = ½ × Base × Height", `Substitute: 0.5 × ${g.base} × ${g.height} = ${val} cm²`] : ["Formula: Area = π × r²", `Substitute: π × ${g.radius}² ≈ ${val} cm²`];
+			out.push({
+				questionType: "geometry_measurement",
+				questionStatement: stmt,
+				mathExpression: g.shape === "rectangle" && g.metric === "area" ? `${g.length} * ${g.width}` : g.shape === "rectangle" ? `2 * (${g.length} + ${g.width})` : g.shape === "triangle" ? `0.5 * ${g.base} * ${g.height}` : `3.14159 * ${g.radius}^2`,
+				options: [
+					ans,
+					String(Number((val + 6).toFixed(2))),
+					String(Number((val * 2).toFixed(2))),
+					String(Number(Math.max(1, val - 5).toFixed(2)))
+				],
+				correctAnswer: ans,
+				solutionSteps: steps,
+				conceptExplanation: "Geometry formulas connect linear dimensions (length, width, base, height, radius) to enclosed area or boundary perimeter.",
+				commonMistakes: ["Confusing area with perimeter", "Forgetting the ½ factor for triangles or squaring radius for circles"],
+				hintText: steps[0],
+				recommendedTemplateId: "geometry_measurement",
+				simulationParams: {
+					kind: "geometry",
+					...g,
+					expectedResult: val
+				}
+			});
+		} else if (templateId === "coordinate_graph") {
+			const isQuad = idx % 3 === 2;
+			const m = 2 + idx % 3;
+			const b = 1 + idx % 4;
+			const testX = 2 + idx % 3;
+			const yVal = isQuad ? evaluateGraphPoint({
+				graphType: "quadratic",
+				a: 1,
+				b: 0,
+				c: 0,
+				x: testX
+			}) : evaluateGraphPoint({
+				graphType: "linear",
+				m,
+				b,
+				x: testX
+			});
+			const ans = String(yVal);
+			const eqLabel = isQuad ? "y = x²" : `y = ${m}x + ${b}`;
+			out.push({
+				questionType: "graph_interpretation",
+				questionStatement: `On the graph of ${eqLabel}, find the y-coordinate when x = ${testX}.`,
+				mathExpression: isQuad ? `${testX}^2` : `${m} * ${testX} + ${b}`,
+				options: [
+					ans,
+					String(yVal + 2),
+					String(yVal - 1),
+					String(yVal + m)
+				],
+				correctAnswer: ans,
+				solutionSteps: isQuad ? [`Start with ${eqLabel}`, `Substitute x = ${testX}: y = (${testX})² = ${yVal}`] : [`Start with ${eqLabel} (slope m = ${m}, y-intercept b = ${b})`, `Substitute x = ${testX}: y = ${m}(${testX}) + ${b} = ${yVal}`],
+				conceptExplanation: "Every point (x, y) on a function graph satisfies its equation. Changing slope m tilts the line; changing b shifts it vertically.",
+				commonMistakes: ["Swapping x and y coordinates", "Adding slope and intercept before multiplying by x"],
+				hintText: `Replace x with ${testX} in ${eqLabel} and evaluate carefully.`,
+				recommendedTemplateId: "coordinate_graph",
+				simulationParams: isQuad ? {
+					kind: "coordinate_graph",
+					graphType: "quadratic",
+					a: 1,
+					b: 0,
+					c: 0,
+					testX,
+					expectedY: yVal
+				} : {
+					kind: "coordinate_graph",
+					graphType: "linear",
+					m,
+					b,
+					testX,
+					expectedY: yVal
+				}
+			});
+		} else {
+			const isSub = idx % 2 === 1;
+			const start = 5 + (idx * 3 + scale * 2) % 12;
+			const delta = 3 + (idx * 2 + scale) % 8;
+			const expr = isSub ? `${start} - ${delta}` : `${start} + ${delta}`;
+			const val = evaluateSafeArithmeticExpression(expr);
+			const ans = String(val);
+			out.push({
+				questionType: "numerical",
+				questionStatement: `Use the number line to calculate ${expr}.`,
+				mathExpression: expr,
+				options: [
+					ans,
+					String(val + 2),
+					String(val - 1),
+					String(val + 3)
+				],
+				correctAnswer: ans,
+				solutionSteps: [
+					`Start at ${start} on the number line.`,
+					`Move ${delta} units to the ${isSub ? "left (subtract)" : "right (add)"}.`,
+					`Land on ${val}. Therefore, ${expr} = ${val}.`
+				],
+				conceptExplanation: "Addition moves rightward on a number line while subtraction moves leftward, including across zero into negative integers.",
+				commonMistakes: ["Counting the starting position as the first jump", "Moving in the wrong direction for subtraction"],
+				hintText: `Begin at ${start} and count ${delta} steps ${isSub ? "backward" : "forward"}.`,
+				recommendedTemplateId: "number_line_arithmetic",
+				simulationParams: {
+					kind: "number_line",
+					start,
+					delta,
+					op: isSub ? "-" : "+",
+					expectedResult: val
+				}
+			});
+		}
+	}
+	return out;
+}
+async function persistMathQuestionAndValidation(q, valRec) {
+	if (!useLiveDb()) {
+		memMathQuestions.set(q.id, q);
+		const prev = memMathValidations.get(q.id) || [];
+		memMathValidations.set(q.id, [valRec, ...prev]);
+		return;
+	}
+	const sql = getSql();
+	const mysql = isMysql();
+	await sql`
+    INSERT INTO mlc_math_questions (
+      id, lesson_id, lesson_version, subject, topic_id, topic_name, subtopic, grade_level, age_cohort,
+      difficulty, question_type, question_statement, math_expression, options_json, correct_answer,
+      detailed_solution, solution_steps_json, concept_explanation, common_mistakes_json, hint_text,
+      simulation_eligible, recommended_template_id, simulation_params_json, validation_status,
+      approval_status, publication_status, created_by
+    ) VALUES (
+      ${q.id}, ${q.lessonId}, ${q.lessonVersion}, 'Mathematics', ${q.topicId}, ${q.topicName}, ${q.subtopic},
+      ${q.gradeLevel}, ${q.ageCohort}, ${q.difficulty}, ${q.questionType}, ${q.questionStatement},
+      ${q.mathExpression}, ${JSON.stringify(q.options)}, ${q.correctAnswer}, ${q.detailedSolution},
+      ${JSON.stringify(q.solutionSteps)}, ${q.conceptExplanation}, ${JSON.stringify(q.commonMistakes)},
+      ${q.hintText}, ${mysql ? q.simulationEligible ? 1 : 0 : q.simulationEligible},
+      ${q.recommendedTemplateId}, ${JSON.stringify(q.simulationParams)}, ${q.validationStatus},
+      ${q.approvalStatus}, ${q.publicationStatus}, ${q.createdBy}
+    )
+  `;
+	await sql`
+    INSERT INTO mlc_math_validation_records (
+      id, question_id, question_version, engine_name, engine_version, validation_status,
+      checks_performed_json, validation_errors_json, validated_answer, validated_numeric_value
+    ) VALUES (
+      ${valRec.id}, ${valRec.questionId}, ${valRec.questionVersion}, ${valRec.engineName},
+      ${valRec.engineVersion}, ${valRec.validationStatus}, ${JSON.stringify(valRec.checksPerformed)},
+      ${JSON.stringify(valRec.validationErrors)}, ${valRec.validatedAnswer}, ${valRec.validatedNumericValue}
+    )
+  `;
+}
+async function generateValidatedMathQuestions(params) {
+	await ensureMathEngineTables();
+	const settings = await getMathAdminSettings();
+	if (!settings.mathematicsEnabled) throw new Error("Mathematics Engine is currently disabled by Admin.");
+	const templateId = params.templateOverride || recommendMathTemplate(`${params.topicName} ${params.subtopic || ""}`);
+	const difficulty = params.difficulty || "Intermediate";
+	const rawList = buildDeterministicMathQuestions(templateId, difficulty, Math.max(1, Math.min(8, Number(params.count || 3))), Math.floor(Math.random() * 5));
+	const saved = [];
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	for (const raw of rawList) {
+		const qId = makeId("mq");
+		const valRec = validateMathQuestionDeterministically({
+			questionId: qId,
+			questionVersion: 1,
+			questionType: raw.questionType,
+			questionStatement: raw.questionStatement,
+			mathExpression: raw.mathExpression,
+			options: raw.options,
+			claimedAnswer: raw.correctAnswer,
+			solutionSteps: raw.solutionSteps,
+			templateId: raw.recommendedTemplateId,
+			simulationParams: raw.simulationParams
+		});
+		const isVerified = valRec.validationStatus === "verified";
+		const autoPublish = isVerified && !settings.requireTeacherApproval;
+		const record = {
+			id: qId,
+			lessonId: params.lessonId,
+			lessonVersion: params.lessonVersion || 1,
+			subject: "Mathematics",
+			topicId: params.topicId || "mtop_arithmetic",
+			topicName: params.topicName,
+			subtopic: params.subtopic || "",
+			gradeLevel: params.gradeLevel || "Grade 6",
+			ageCohort: params.ageCohort || "junior",
+			difficulty,
+			questionType: raw.questionType,
+			questionStatement: raw.questionStatement,
+			mathExpression: raw.mathExpression,
+			options: raw.options,
+			correctAnswer: raw.correctAnswer,
+			detailedSolution: raw.solutionSteps.join(" → "),
+			solutionSteps: raw.solutionSteps,
+			conceptExplanation: raw.conceptExplanation,
+			commonMistakes: raw.commonMistakes,
+			hintText: raw.hintText,
+			simulationEligible: isVerified,
+			recommendedTemplateId: raw.recommendedTemplateId,
+			simulationParams: raw.simulationParams,
+			validationStatus: valRec.validationStatus,
+			approvalStatus: autoPublish ? "approved" : "pending",
+			publicationStatus: autoPublish ? "published" : "draft",
+			validationRecord: valRec,
+			createdBy: params.userId,
+			createdAt: now,
+			updatedAt: now
+		};
+		await persistMathQuestionAndValidation(record, valRec);
+		saved.push(record);
+	}
+	return saved;
+}
+async function generateMathQuestionVariation(sourceQuestionId, userId) {
+	await ensureMathEngineTables();
+	const existing = await getMathQuestionById(sourceQuestionId);
+	if (!existing) throw new Error("Source mathematics question not found.");
+	const raw = buildDeterministicMathQuestions(existing.recommendedTemplateId, existing.difficulty, 1, Math.floor(Math.random() * 50) + 3)[0];
+	const qId = makeId("mqvar");
+	const valRec = validateMathQuestionDeterministically({
+		questionId: qId,
+		questionVersion: 1,
+		questionType: raw.questionType,
+		questionStatement: raw.questionStatement,
+		mathExpression: raw.mathExpression,
+		options: raw.options,
+		claimedAnswer: raw.correctAnswer,
+		solutionSteps: raw.solutionSteps,
+		templateId: raw.recommendedTemplateId,
+		simulationParams: raw.simulationParams
+	});
+	const isVerified = valRec.validationStatus === "verified";
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const record = {
+		...existing,
+		id: qId,
+		questionStatement: raw.questionStatement,
+		mathExpression: raw.mathExpression,
+		options: raw.options,
+		correctAnswer: raw.correctAnswer,
+		detailedSolution: raw.solutionSteps.join(" → "),
+		solutionSteps: raw.solutionSteps,
+		hintText: raw.hintText,
+		simulationEligible: isVerified,
+		simulationParams: raw.simulationParams,
+		validationStatus: valRec.validationStatus,
+		approvalStatus: isVerified ? "approved" : "pending",
+		publicationStatus: isVerified ? "published" : "draft",
+		validationRecord: valRec,
+		createdBy: userId,
+		createdAt: now,
+		updatedAt: now
+	};
+	await persistMathQuestionAndValidation(record, valRec);
+	return record;
+}
+async function getMathQuestionById(questionId) {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) return memMathQuestions.get(questionId) || null;
+	const rows = await getSql()`SELECT * FROM mlc_math_questions WHERE id = ${questionId} LIMIT 1`;
+	if (!rows?.[0]) return null;
+	const r = rows[0];
+	return {
+		id: String(r.id),
+		lessonId: String(r.lesson_id),
+		lessonVersion: Number(r.lesson_version || 1),
+		subject: "Mathematics",
+		topicId: String(r.topic_id),
+		topicName: String(r.topic_name),
+		subtopic: String(r.subtopic || ""),
+		gradeLevel: String(r.grade_level || "Grade 6"),
+		ageCohort: String(r.age_cohort || "junior"),
+		difficulty: r.difficulty,
+		questionType: r.question_type,
+		questionStatement: String(r.question_statement),
+		mathExpression: String(r.math_expression || ""),
+		options: JSON.parse(r.options_json || "[]"),
+		correctAnswer: String(r.correct_answer),
+		detailedSolution: String(r.detailed_solution || ""),
+		solutionSteps: JSON.parse(r.solution_steps_json || "[]"),
+		conceptExplanation: String(r.concept_explanation || ""),
+		commonMistakes: JSON.parse(r.common_mistakes_json || "[]"),
+		hintText: String(r.hint_text || ""),
+		simulationEligible: Boolean(r.simulation_eligible),
+		recommendedTemplateId: r.recommended_template_id,
+		simulationParams: JSON.parse(r.simulation_params_json || "{}"),
+		validationStatus: r.validation_status,
+		approvalStatus: r.approval_status,
+		publicationStatus: r.publication_status,
+		createdBy: String(r.created_by),
+		createdAt: new Date(r.created_at).toISOString(),
+		updatedAt: new Date(r.updated_at).toISOString()
+	};
+}
+async function listMathQuestionsForLesson(lessonId) {
+	await ensureMathEngineTables();
+	if (!useLiveDb()) return Array.from(memMathQuestions.values()).filter((q) => q.lessonId === lessonId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+	return (await getSql()`SELECT * FROM mlc_math_questions WHERE lesson_id = ${lessonId} ORDER BY created_at DESC LIMIT 30` || []).map((r) => ({
+		id: String(r.id),
+		lessonId: String(r.lesson_id),
+		lessonVersion: Number(r.lesson_version || 1),
+		subject: "Mathematics",
+		topicId: String(r.topic_id),
+		topicName: String(r.topic_name),
+		subtopic: String(r.subtopic || ""),
+		gradeLevel: String(r.grade_level || "Grade 6"),
+		ageCohort: String(r.age_cohort || "junior"),
+		difficulty: r.difficulty,
+		questionType: r.question_type,
+		questionStatement: String(r.question_statement),
+		mathExpression: String(r.math_expression || ""),
+		options: JSON.parse(r.options_json || "[]"),
+		correctAnswer: String(r.correct_answer),
+		detailedSolution: String(r.detailed_solution || ""),
+		solutionSteps: JSON.parse(r.solution_steps_json || "[]"),
+		conceptExplanation: String(r.concept_explanation || ""),
+		commonMistakes: JSON.parse(r.common_mistakes_json || "[]"),
+		hintText: String(r.hint_text || ""),
+		simulationEligible: Boolean(r.simulation_eligible),
+		recommendedTemplateId: r.recommended_template_id,
+		simulationParams: JSON.parse(r.simulation_params_json || "{}"),
+		validationStatus: r.validation_status,
+		approvalStatus: r.approval_status,
+		publicationStatus: r.publication_status,
+		createdBy: String(r.created_by),
+		createdAt: new Date(r.created_at).toISOString(),
+		updatedAt: new Date(r.updated_at).toISOString()
+	}));
+}
+/**
+* Principle 2 & 3: Create or reuse a saved DB simulation config for a mathematically VERIFIED question.
+* Consumes 0 AI tokens!
+*/
+async function createOrReuseMathSimulation(params) {
+	await ensureMathEngineTables();
+	const settings = await getMathAdminSettings();
+	if (!settings.mathematicsEnabled) throw new Error("Mathematics Engine is disabled by Admin.");
+	const q = await getMathQuestionById(params.questionId);
+	if (!q) throw new Error("Mathematics question not found.");
+	if (q.validationStatus !== "verified") throw new Error(`Cannot generate simulation: question is "${q.validationStatus}". Only deterministically verified math questions are eligible for simulation.`);
+	const chosenTemplate = params.templateId || q.recommendedTemplateId;
+	const tplConfig = (await listMathTemplates(true)).find((t) => t.id === chosenTemplate);
+	if (!tplConfig) throw new Error(`Simulation template "${chosenTemplate}" is disabled by Admin.`);
+	const lang = (params.language || "en").toLowerCase();
+	if (!useLiveDb()) {
+		const existing = Array.from(memMathSimulations.values()).find((s) => s.questionId === q.id && s.templateId === chosenTemplate && s.language === lang);
+		if (existing) return {
+			simulation: existing,
+			reused: true,
+			aiTokensUsed: 0
+		};
+	} else {
+		const rows = await getSql()`
+      SELECT * FROM mlc_math_simulations
+      WHERE question_id = ${q.id} AND template_id = ${chosenTemplate} AND language = ${lang}
+      LIMIT 1
+    `;
+		if (rows?.[0]) {
+			const r = rows[0];
+			return {
+				simulation: {
+					id: String(r.id),
+					lessonId: String(r.lesson_id),
+					lessonVersion: Number(r.lesson_version || 1),
+					questionId: String(r.question_id),
+					templateId: r.template_id,
+					templateVersion: String(r.template_version || "1.0.0"),
+					title: String(r.title),
+					language: String(r.language || "en"),
+					parameters: JSON.parse(r.parameters_json || "{}"),
+					validatedAnswer: String(r.validated_answer),
+					solutionSteps: JSON.parse(r.solution_steps_json || "[]"),
+					hintText: String(r.hint_text || ""),
+					mistakeGuidance: String(r.mistake_guidance || ""),
+					approvalStatus: r.approval_status,
+					publicationStatus: r.publication_status,
+					createdBy: String(r.created_by),
+					createdAt: new Date(r.created_at).toISOString(),
+					updatedAt: new Date(r.updated_at).toISOString()
+				},
+				reused: true,
+				aiTokensUsed: 0
+			};
+		}
+	}
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const sim = {
+		id: makeId("msim"),
+		lessonId: q.lessonId,
+		lessonVersion: q.lessonVersion,
+		questionId: q.id,
+		templateId: chosenTemplate,
+		templateVersion: tplConfig.version,
+		title: `${tplConfig.name}: ${q.mathExpression || q.topicName}`,
+		language: lang,
+		parameters: q.simulationParams,
+		validatedAnswer: q.correctAnswer,
+		solutionSteps: q.solutionSteps,
+		hintText: q.hintText,
+		mistakeGuidance: q.commonMistakes.join(" • ") || "Check each step carefully and verify your arithmetic.",
+		approvalStatus: settings.requireTeacherApproval && params.userRole === "student" ? "pending" : "approved",
+		publicationStatus: settings.requireTeacherApproval && params.userRole === "student" ? "draft" : "published",
+		createdBy: params.userId,
+		createdAt: now,
+		updatedAt: now
+	};
+	if (!useLiveDb()) memMathSimulations.set(sim.id, sim);
+	else await getSql()`
+      INSERT INTO mlc_math_simulations (
+        id, lesson_id, lesson_version, question_id, template_id, template_version, title, language,
+        parameters_json, validated_answer, solution_steps_json, hint_text, mistake_guidance,
+        approval_status, publication_status, created_by
+      ) VALUES (
+        ${sim.id}, ${sim.lessonId}, ${sim.lessonVersion}, ${sim.questionId}, ${sim.templateId},
+        ${sim.templateVersion}, ${sim.title}, ${sim.language}, ${JSON.stringify(sim.parameters)},
+        ${sim.validatedAnswer}, ${JSON.stringify(sim.solutionSteps)}, ${sim.hintText},
+        ${sim.mistakeGuidance}, ${sim.approvalStatus}, ${sim.publicationStatus}, ${sim.createdBy}
+      )
+    `;
+	return {
+		simulation: sim,
+		reused: false,
+		aiTokensUsed: 0
+	};
+}
+async function recordMathSimulationAttempt(params) {
+	await ensureMathEngineTables();
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const score = params.isCorrect ? Math.max(50, 100 - params.hintsUsed * 10) : 0;
+	const rec = {
+		id: makeId("matt"),
+		studentId: params.studentId,
+		simulationId: params.simulationId,
+		questionId: params.questionId,
+		learningMode: params.learningMode,
+		submittedAnswer: params.submittedAnswer,
+		isCorrect: params.isCorrect,
+		hintsUsed: Math.max(0, params.hintsUsed),
+		interactionsCount: Math.max(0, params.interactionsCount),
+		timeSpentSec: Math.max(1, params.timeSpentSec),
+		score,
+		completionStatus: "completed",
+		startedAt: now,
+		completedAt: now
+	};
+	if (!useLiveDb()) {
+		const prev = memMathAttempts.get(params.studentId) || [];
+		memMathAttempts.set(params.studentId, [rec, ...prev]);
+		return rec;
+	}
+	const sql = getSql();
+	const mysql = isMysql();
+	await sql`
+    INSERT INTO mlc_math_simulation_attempts (
+      id, student_id, simulation_id, question_id, learning_mode, submitted_answer,
+      is_correct, hints_used, interactions_count, time_spent_sec, score, completion_status
+    ) VALUES (
+      ${rec.id}, ${rec.studentId}, ${rec.simulationId}, ${rec.questionId}, ${rec.learningMode},
+      ${rec.submittedAnswer}, ${mysql ? rec.isCorrect ? 1 : 0 : rec.isCorrect},
+      ${rec.hintsUsed}, ${rec.interactionsCount}, ${rec.timeSpentSec}, ${rec.score}, 'completed'
+    )
+  `;
+	return rec;
+}
+async function getMathEngineAdminOverview() {
+	await ensureMathEngineTables();
+	const [settings, topics, templates] = await Promise.all([
+		getMathAdminSettings(),
+		listMathTopics(false),
+		listMathTemplates(false)
+	]);
+	if (!useLiveDb()) {
+		const qs = Array.from(memMathQuestions.values());
+		const sims = Array.from(memMathSimulations.values());
+		const attempts = Array.from(memMathAttempts.values()).flat();
+		return {
+			settings,
+			topics,
+			templates,
+			metrics: {
+				totalQuestions: qs.length,
+				verifiedQuestions: qs.filter((q) => q.validationStatus === "verified").length,
+				failedValidations: qs.filter((q) => q.validationStatus === "validation_failed").length,
+				totalSimulations: sims.length,
+				totalStudentAttempts: attempts.length,
+				avgAccuracyPct: attempts.length ? Math.round(attempts.filter((a) => a.isCorrect).length / attempts.length * 100) : 0
+			}
+		};
+	}
+	const sql = getSql();
+	const [qRows, sRows, aRows] = await Promise.all([
+		sql`SELECT COUNT(*) AS total, SUM(CASE WHEN validation_status = 'verified' THEN 1 ELSE 0 END) AS verified, SUM(CASE WHEN validation_status = 'validation_failed' THEN 1 ELSE 0 END) AS failed FROM mlc_math_questions`,
+		sql`SELECT COUNT(*) AS total FROM mlc_math_simulations`,
+		sql`SELECT COUNT(*) AS total, SUM(CASE WHEN is_correct = ${isMysql() ? 1 : true} THEN 1 ELSE 0 END) AS correct FROM mlc_math_simulation_attempts`
+	]);
+	const totalAtt = Number(aRows?.[0]?.total || 0);
+	const correctAtt = Number(aRows?.[0]?.correct || 0);
+	return {
+		settings,
+		topics,
+		templates,
+		metrics: {
+			totalQuestions: Number(qRows?.[0]?.total || 0),
+			verifiedQuestions: Number(qRows?.[0]?.verified || 0),
+			failedValidations: Number(qRows?.[0]?.failed || 0),
+			totalSimulations: Number(sRows?.[0]?.total || 0),
+			totalStudentAttempts: totalAtt,
+			avgAccuracyPct: totalAtt > 0 ? Math.round(correctAtt / totalAtt * 100) : 0
+		}
 	};
 }
 // server/app.ts
@@ -72377,6 +74093,177 @@ serverApp.put("/api/admin/simulations/settings", authenticateToken, requireAdmin
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to update simulation settings."
+		});
+	}
+});
+serverApp.get("/api/math-engine/meta", authenticateToken, async (_req, res) => {
+	try {
+		const [settings, topics, templates] = await Promise.all([
+			getMathAdminSettings(),
+			listMathTopics(true),
+			listMathTemplates(true)
+		]);
+		res.json({
+			success: true,
+			settings,
+			topics,
+			templates
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Mathematics Engine metadata."
+		});
+	}
+});
+serverApp.get("/api/math-engine/lessons/:lessonId/questions", authenticateToken, async (req, res) => {
+	try {
+		const questions = await listMathQuestionsForLesson(String(req.params.lessonId));
+		res.json({
+			success: true,
+			questions
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load math questions."
+		});
+	}
+});
+serverApp.post("/api/math-engine/lessons/:lessonId/questions/generate", authenticateToken, async (req, res) => {
+	try {
+		const questions = await generateValidatedMathQuestions({
+			lessonId: String(req.params.lessonId),
+			lessonVersion: Number(req.body?.lessonVersion || 1),
+			topicId: req.body?.topicId ? String(req.body.topicId) : void 0,
+			topicName: String(req.body?.topicName || "Mathematics"),
+			subtopic: req.body?.subtopic ? String(req.body.subtopic) : "",
+			gradeLevel: req.body?.gradeLevel ? String(req.body.gradeLevel) : "Grade 6",
+			ageCohort: req.body?.ageCohort ? String(req.body.ageCohort) : "junior",
+			difficulty: req.body?.difficulty || "Intermediate",
+			count: Number(req.body?.count || 3),
+			templateOverride: req.body?.templateId || void 0,
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student")
+		});
+		res.json({
+			success: true,
+			questions
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to generate validated math questions."
+		});
+	}
+});
+serverApp.post("/api/math-engine/questions/:questionId/variation", authenticateToken, async (req, res) => {
+	try {
+		const question = await generateMathQuestionVariation(String(req.params.questionId), String(req.user.id));
+		res.json({
+			success: true,
+			question,
+			aiTokensUsed: 0
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to generate math variation."
+		});
+	}
+});
+serverApp.post("/api/math-engine/simulations/create", authenticateToken, async (req, res) => {
+	try {
+		const out = await createOrReuseMathSimulation({
+			questionId: String(req.body?.questionId || ""),
+			templateId: req.body?.templateId || void 0,
+			language: req.body?.language ? String(req.body.language) : "en",
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student")
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to open/create math simulation."
+		});
+	}
+});
+serverApp.post("/api/math-engine/simulations/:simulationId/attempt", authenticateToken, async (req, res) => {
+	try {
+		const attempt = await recordMathSimulationAttempt({
+			studentId: String(req.user.id),
+			simulationId: String(req.params.simulationId),
+			questionId: String(req.body?.questionId || ""),
+			learningMode: req.body?.learningMode || "practice",
+			submittedAnswer: String(req.body?.submittedAnswer || ""),
+			isCorrect: Boolean(req.body?.isCorrect),
+			hintsUsed: Number(req.body?.hintsUsed || 0),
+			interactionsCount: Number(req.body?.interactionsCount || 0),
+			timeSpentSec: Number(req.body?.timeSpentSec || 10)
+		});
+		res.json({
+			success: true,
+			attempt,
+			aiTokensUsed: 0
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to record simulation attempt."
+		});
+	}
+});
+serverApp.get("/api/admin/math-engine/overview", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const overview = await getMathEngineAdminOverview();
+		res.json({
+			success: true,
+			...overview
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Math Engine Admin overview."
+		});
+	}
+});
+serverApp.put("/api/admin/math-engine/settings", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const settings = await updateMathAdminSettings(req.body || {}, String(req.user.id));
+		res.json({
+			success: true,
+			settings
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update Math Engine settings."
+		});
+	}
+});
+serverApp.put("/api/admin/math-engine/topics/:topicId", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		await toggleMathTopicActive(String(req.params.topicId), Boolean(req.body?.active));
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update math topic."
+		});
+	}
+});
+serverApp.put("/api/admin/math-engine/templates/:templateId", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		await toggleMathTemplateEnabled(req.params.templateId, Boolean(req.body?.enabled));
+		res.json({ success: true });
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update simulation template."
 		});
 	}
 });

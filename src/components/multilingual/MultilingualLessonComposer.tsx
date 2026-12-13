@@ -33,6 +33,7 @@ import type {
   SimulationStyleId
 } from '../../types/lessonSimulations';
 import { LessonSimulationPlayer } from './LessonSimulationPlayer';
+import { MathLessonStudioPanel } from './MathLessonStudioPanel';
 import { sound } from '../../utils/audio';
 
 interface MultilingualLessonComposerProps {
@@ -1414,6 +1415,18 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                   </div>
                 )}
               </section>
+            )}
+
+            {/* ======================== INTERACTIVE MATHEMATICS ENGINE STUDIO ======================== */}
+            {activeLesson.subject.toLowerCase().includes('math') && (
+              <MathLessonStudioPanel
+                lessonId={activeLesson.id}
+                lessonVersion={activeLesson.activeVersion.versionNumber}
+                topicName={activeLesson.topic}
+                language={activeLangCode}
+                ageCohort={ageCohort}
+                authHeaders={authHeaders()}
+              />
             )}
 
             {/* Structured Lesson Content (Scoped RTL for Urdu/Arabic) */}

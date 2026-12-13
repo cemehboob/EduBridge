@@ -68,6 +68,7 @@ import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
 import { AdminStandardizedExamsPanel } from './AdminStandardizedExamsPanel';
 import { AdminMultilingualLessonsPanel } from './AdminMultilingualLessonsPanel';
 import { AdminSimulationsPanel } from './AdminSimulationsPanel';
+import { AdminMathEnginePanel } from './AdminMathEnginePanel';
 import { AdminFreeAiTesterPanel } from './AdminFreeAiTesterPanel';
 import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { AdminDevelopmentalFrameworkPanel } from './AdminDevelopmentalFrameworkPanel';
@@ -3573,6 +3574,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div className="space-y-6">
           <AdminMultilingualLessonsPanel adminUserId="admin" />
           <AdminSimulationsPanel />
+          <AdminMathEnginePanel />
           <AdminStandardizedExamsPanel />
           <AdminDailyLearningPanel />
         </div>

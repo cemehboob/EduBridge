@@ -220,6 +220,20 @@ import {
   getSimulationMonitoringSummary,
   recommendSimulationStyle
 } from './lessonSimulationService';
+import {
+  getMathAdminSettings,
+  updateMathAdminSettings,
+  listMathTopics,
+  listMathTemplates,
+  toggleMathTopicActive,
+  toggleMathTemplateEnabled,
+  generateValidatedMathQuestions,
+  generateMathQuestionVariation,
+  listMathQuestionsForLesson,
+  createOrReuseMathSimulation,
+  recordMathSimulationAttempt,
+  getMathEngineAdminOverview
+} from './mathLessonEngineService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -7147,6 +7161,133 @@ serverApp.put('/api/admin/simulations/settings', authenticateToken, requireAdmin
     res.json({ success: true, settings });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to update simulation settings.' });
+  }
+});
+
+// ============================================================================
+// INTERACTIVE MATHEMATICS QUESTION, VALIDATION & REUSABLE SIMULATION ENGINE
+// ============================================================================
+
+serverApp.get('/api/math-engine/meta', authenticateToken, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [settings, topics, templates] = await Promise.all([
+      getMathAdminSettings(),
+      listMathTopics(true),
+      listMathTemplates(true)
+    ]);
+    res.json({ success: true, settings, topics, templates });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Mathematics Engine metadata.' });
+  }
+});
+
+serverApp.get('/api/math-engine/lessons/:lessonId/questions', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const questions = await listMathQuestionsForLesson(String(req.params.lessonId));
+    res.json({ success: true, questions });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load math questions.' });
+  }
+});
+
+serverApp.post('/api/math-engine/lessons/:lessonId/questions/generate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const questions = await generateValidatedMathQuestions({
+      lessonId: String(req.params.lessonId),
+      lessonVersion: Number(req.body?.lessonVersion || 1),
+      topicId: req.body?.topicId ? String(req.body.topicId) : undefined,
+      topicName: String(req.body?.topicName || 'Mathematics'),
+      subtopic: req.body?.subtopic ? String(req.body.subtopic) : '',
+      gradeLevel: req.body?.gradeLevel ? String(req.body.gradeLevel) : 'Grade 6',
+      ageCohort: req.body?.ageCohort ? String(req.body.ageCohort) : 'junior',
+      difficulty: req.body?.difficulty || 'Intermediate',
+      count: Number(req.body?.count || 3),
+      templateOverride: req.body?.templateId || undefined,
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student')
+    });
+    res.json({ success: true, questions });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to generate validated math questions.' });
+  }
+});
+
+serverApp.post('/api/math-engine/questions/:questionId/variation', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const question = await generateMathQuestionVariation(String(req.params.questionId), String(req.user!.id));
+    res.json({ success: true, question, aiTokensUsed: 0 });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to generate math variation.' });
+  }
+});
+
+serverApp.post('/api/math-engine/simulations/create', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const out = await createOrReuseMathSimulation({
+      questionId: String(req.body?.questionId || ''),
+      templateId: req.body?.templateId || undefined,
+      language: req.body?.language ? String(req.body.language) : 'en',
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student')
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to open/create math simulation.' });
+  }
+});
+
+serverApp.post('/api/math-engine/simulations/:simulationId/attempt', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const attempt = await recordMathSimulationAttempt({
+      studentId: String(req.user!.id),
+      simulationId: String(req.params.simulationId),
+      questionId: String(req.body?.questionId || ''),
+      learningMode: req.body?.learningMode || 'practice',
+      submittedAnswer: String(req.body?.submittedAnswer || ''),
+      isCorrect: Boolean(req.body?.isCorrect),
+      hintsUsed: Number(req.body?.hintsUsed || 0),
+      interactionsCount: Number(req.body?.interactionsCount || 0),
+      timeSpentSec: Number(req.body?.timeSpentSec || 10)
+    });
+    res.json({ success: true, attempt, aiTokensUsed: 0 });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to record simulation attempt.' });
+  }
+});
+
+serverApp.get('/api/admin/math-engine/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const overview = await getMathEngineAdminOverview();
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load Math Engine Admin overview.' });
+  }
+});
+
+serverApp.put('/api/admin/math-engine/settings', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await updateMathAdminSettings(req.body || {}, String(req.user!.id));
+    res.json({ success: true, settings });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update Math Engine settings.' });
+  }
+});
+
+serverApp.put('/api/admin/math-engine/topics/:topicId', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await toggleMathTopicActive(String(req.params.topicId), Boolean(req.body?.active));
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update math topic.' });
+  }
+});
+
+serverApp.put('/api/admin/math-engine/templates/:templateId', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    await toggleMathTemplateEnabled(req.params.templateId as any, Boolean(req.body?.enabled));
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update simulation template.' });
   }
 });
 
