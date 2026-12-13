@@ -131,7 +131,7 @@ export const MathInteractiveSimulators: React.FC<MathInteractiveSimulatorsProps>
       ctx.fillStyle = '#38bdf8';
       ctx.font = '700 12px system-ui, sans-serif';
       ctx.fillText(
-        `REUSABLE TEMPLATE v${simulation.templateVersion}  •  ${simulation.templateId.replace(/_/g, ' ').toUpperCase()}  •  0 AI TOKENS`,
+        `REUSABLE TEMPLATE v${simulation.templateVersion}  •  ${simulation.templateId.replace(/_/g, ' ').toUpperCase()}`,
         20,
         21
       );
@@ -835,7 +835,7 @@ export const MathInteractiveSimulators: React.FC<MathInteractiveSimulatorsProps>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5" /> Mathematically Verified · 0 AI Tokens
+            <ShieldCheck className="w-3.5 h-3.5" /> Mathematically Verified
           </span>
           <button
             type="button"
