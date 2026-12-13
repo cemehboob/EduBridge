@@ -265,7 +265,48 @@ async function runTests() {
     passed += 1;
   }
 
-  console.log(`\n🎉 ALL ${passed}/6 EDUCATIONAL SIMULATION ACCEPTANCE TESTS PASSED!`);
+  // TEST 7: Physics — Newton's Laws of Motion (Authentic Detailed Lesson + Dedicated 4-Scene Physics Simulation)
+  {
+    const { lesson } = await composeAndSaveLesson({
+      userId,
+      userRole: 'student',
+      ageCohort: 'junior',
+      learningMode: 'ai_generated',
+      subject: 'Physics',
+      topic: 'Newton Laws of Motion',
+      sourceLanguage: 'en',
+      learningLanguage: 'en',
+      difficulty: 'Beginner'
+    });
+    const stepsText = (lesson.activeVersion?.content.stepByStepExplanation || []).join(' ');
+    assert.ok(stepsText.includes('First Law') && stepsText.includes('F = m'), 'Expected real Newton Laws step-by-step details');
+    assert.ok(!stepsText.includes('Identify the core components and definitions'), 'Must NOT contain generic template placeholders');
+
+    const pq = await generatePracticeQuestionsForLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      languageCode: 'en'
+    });
+    assert.ok(pq.practiceQuestions.some((q) => q.question.toLowerCase().includes('force') || q.question.toLowerCase().includes('rocket')));
+
+    const sim = await generateSimulationFromSavedLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      language: 'en',
+      dimensionMode: '2.5d'
+    });
+    assert.equal(sim.visualType, 'physics_newton_laws');
+    assert.equal(sim.scenes.length, 4);
+    const vars = sim.scenes.flatMap((s) => s.interactiveVariables);
+    assert.ok(vars.some((v) => v.key === 'appliedForce'), 'Expected appliedForce slider');
+    assert.ok(vars.some((v) => v.key === 'objectMass'), 'Expected objectMass slider');
+    console.log('✅ Test 7 PASS: Physics (Newton Laws of Motion) authentic detailed lesson + 4-scene interactive simulation verified.');
+    passed += 1;
+  }
+
+  console.log(`\n🎉 ALL ${passed}/7 EDUCATIONAL SIMULATION ACCEPTANCE TESTS PASSED!`);
 }
 
 runTests().catch((err) => {

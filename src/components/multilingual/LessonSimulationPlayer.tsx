@@ -578,6 +578,265 @@ function renderSimulationFrame(
     ctx.fillStyle = '#34d399';
     ctx.font = '600 13px system-ui, sans-serif';
     ctx.fillText('Adjust sliders below to test any triangle!', 652, 300);
+  } else if (visualType === 'physics_newton_laws') {
+    const forceN = Number(vars.appliedForce ?? 12);
+    const massKg = Math.max(1, Number(vars.objectMass ?? 3));
+    const accel = forceN / massKg;
+    const stage = scene.animationStage || 'newton_law_2';
+
+    if (stage === 'newton_law_3') {
+      // Scene 3: Rocket Launch (Action ↓ vs Reaction ↑)
+      const launchT = (timeSec * 0.35) % 1;
+      const rocketX = 330;
+      const rocketY = 335 - launchT * 145;
+
+      // Launchpad
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(240, 370, 180, 16);
+
+      // Exhaust Flame
+      const flameLen = 38 + Math.sin(timeSec * 28) * 10;
+      ctx.beginPath();
+      ctx.moveTo(rocketX - 18, rocketY + 35);
+      ctx.lineTo(rocketX + 18, rocketY + 35);
+      ctx.lineTo(rocketX, rocketY + 35 + flameLen);
+      ctx.closePath();
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+
+      // Rocket Body
+      drawRoundedRect(ctx, rocketX - 24, rocketY - 45, 48, 80, 14);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Nose Cone
+      ctx.beginPath();
+      ctx.moveTo(rocketX - 24, rocketY - 42);
+      ctx.lineTo(rocketX + 24, rocketY - 42);
+      ctx.lineTo(rocketX, rocketY - 78);
+      ctx.closePath();
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+
+      // Reaction Force Arrow (UP - Cyan)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(rocketX + 75, rocketY + 10);
+      ctx.lineTo(rocketX + 75, rocketY - 65);
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(rocketX + 65, rocketY - 58);
+      ctx.lineTo(rocketX + 85, rocketY - 58);
+      ctx.lineTo(rocketX + 75, rocketY - 78);
+      ctx.closePath();
+      ctx.fill();
+
+      // Action Force Arrow (DOWN - Red/Orange)
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(rocketX - 75, rocketY - 10);
+      ctx.lineTo(rocketX - 75, rocketY + 65);
+      ctx.stroke();
+      ctx.fillStyle = '#f87171';
+      ctx.beginPath();
+      ctx.moveTo(rocketX - 85, rocketY + 58);
+      ctx.lineTo(rocketX - 65, rocketY + 58);
+      ctx.lineTo(rocketX - 75, rocketY + 78);
+      ctx.closePath();
+      ctx.fill();
+
+      if (showLabels) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 13px system-ui, sans-serif';
+        ctx.fillText('REACTION ↑', rocketX + 75, rocketY - 88);
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillText('ACTION ↓', rocketX - 75, rocketY + 95);
+      }
+
+      // Law 3 Explanation Card
+      drawRoundedRect(ctx, 565, 130, 355, 220, 16);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '700 14px system-ui, sans-serif';
+      ctx.fillText("NEWTON'S 3RD LAW", 588, 164);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText('F_action = −F_reaction', 588, 202);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText('↓ Exhaust gas pushed downward', 588, 242);
+      ctx.fillText('↑ Rocket pushed upward equally', 588, 272);
+      ctx.fillStyle = '#34d399';
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillText('Forces act on TWO different objects!', 588, 316);
+    } else if (stage === 'newton_summary') {
+      // Scene 4: 3-Law Visual Summary Cards
+      const cards = [
+        { num: '1ST LAW', title: 'Inertia', eq: 'F_net = 0 ⇒ a = 0', desc: 'Rest stays at rest; steady motion continues.', color: '#0284c7' },
+        { num: '2ND LAW', title: 'Acceleration', eq: `a = ${forceN}/${massKg} = ${accel.toFixed(1)} m/s²`, desc: 'F = m × a connects force, mass & motion.', color: '#059669' },
+        { num: '3RD LAW', title: 'Action–Reaction', eq: 'F_AB = −F_BA', desc: 'Every push creates an equal opposite push.', color: '#dc2626' }
+      ];
+      cards.forEach((c, idx) => {
+        const cx = 56 + idx * 292;
+        const cy = 148 + Math.sin(timeSec * 2 + idx) * 5;
+        drawRoundedRect(ctx, cx, cy, 268, 210, 18);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = c.color;
+        ctx.font = '800 13px system-ui, sans-serif';
+        ctx.fillText(c.num, cx + 134, cy + 36);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 22px system-ui, sans-serif';
+        ctx.fillText(c.title, cx + 134, cy + 72);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '700 16px system-ui, sans-serif';
+        ctx.fillText(c.eq, cx + 134, cy + 114);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 13px system-ui, sans-serif';
+        wrapCanvasText(ctx, c.desc, 230).forEach((ln, lIdx) => {
+          ctx.fillText(ln, cx + 134, cy + 152 + lIdx * 20);
+        });
+      });
+    } else {
+      // Scene 1 (Inertia) & Scene 2 (F = m * a Interactive Physics Track)
+      const isLaw1 = stage === 'newton_law_1';
+      const trackY = 345;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(50, trackY, 540, 12);
+      // Track distance ticks
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (let m = 0; m <= 5; m++) {
+        const tx = 80 + m * 95;
+        ctx.fillRect(tx, trackY + 12, 2, 8);
+        ctx.fillText(`${m * 2}m`, tx, trackY + 34);
+      }
+
+      // Compute cart horizontal motion
+      const loopT = (timeSec * (isLaw1 ? 0.28 : 0.22 + Math.min(0.65, accel * 0.06))) % 1;
+      const distNorm = isLaw1 ? loopT : loopT * loopT; // constant velocity vs accelerating x = 1/2 a t^2
+      const cartX = 90 + distNorm * 365;
+      const cartW = 92 + massKg * 4;
+      const cartH = 44 + massKg * 3;
+      const cartY = trackY - cartH - 14;
+
+      // Cart Body & Mass Block
+      drawRoundedRect(ctx, cartX, cartY, cartW, cartH, 10);
+      ctx.fillStyle = isLaw1 ? '#0284c7' : '#059669';
+      ctx.fill();
+      ctx.strokeStyle = isLaw1 ? '#38bdf8' : '#34d399';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Wheels
+      [cartX + 20, cartX + cartW - 20].forEach((wx) => {
+        ctx.beginPath();
+        ctx.arc(wx, trackY - 7, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      });
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 16px system-ui, sans-serif';
+      ctx.fillText(`m = ${massKg} kg`, cartX + cartW / 2, cartY + cartH / 2 + 6);
+
+      if (isLaw1) {
+        // Balanced Normal ↑ & Gravity ↓ arrows
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cartX + cartW / 2, cartY - 4);
+        ctx.lineTo(cartX + cartW / 2, cartY - 46);
+        ctx.stroke();
+        if (showLabels) {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.font = '700 12px system-ui, sans-serif';
+          ctx.fillText('Normal Force ↑ (Balanced)', cartX + cartW / 2, cartY - 54);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText('Constant Velocity (F_net = 0 N)', 320, 150);
+        }
+      } else if (forceN > 0) {
+        // Applied Force Vector Arrow →
+        const arrowLen = 28 + forceN * 2.4;
+        const ay = cartY + cartH / 2;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(cartX + cartW + 6, ay);
+        ctx.lineTo(cartX + cartW + 6 + arrowLen, ay);
+        ctx.stroke();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.moveTo(cartX + cartW + arrowLen, ay - 9);
+        ctx.lineTo(cartX + cartW + arrowLen, ay + 9);
+        ctx.lineTo(cartX + cartW + arrowLen + 16, ay);
+        ctx.closePath();
+        ctx.fill();
+        if (showLabels) {
+          ctx.fillStyle = '#fde047';
+          ctx.font = '700 13px system-ui, sans-serif';
+          ctx.fillText(`F = ${forceN} N →`, cartX + cartW + arrowLen / 2 + 12, ay - 16);
+        }
+      }
+
+      // Live Physics Metrics Card on Right
+      drawRoundedRect(ctx, 622, 118, 306, 232, 16);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = isLaw1 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(52, 211, 153, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = isLaw1 ? '#38bdf8' : '#34d399';
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.fillText(isLaw1 ? "NEWTON'S 1ST LAW (INERTIA)" : "NEWTON'S 2ND LAW LIVE LAB", 644, 150);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 22px system-ui, sans-serif';
+      ctx.fillText(isLaw1 ? 'F_net = 0 N' : 'F = m × a', 644, 186);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 15px system-ui, sans-serif';
+      if (isLaw1) {
+        ctx.fillText('Acceleration: a = 0.0 m/s²', 644, 224);
+        ctx.fillText('Motion: Constant straight speed', 644, 254);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '600 13px system-ui, sans-serif';
+        ctx.fillText('Inertia resists change in velocity.', 644, 306);
+      } else {
+        ctx.fillText(`Force (F) = ${forceN} N`, 644, 222);
+        ctx.fillText(`Mass (m) = ${massKg} kg`, 644, 248);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '700 17px system-ui, sans-serif';
+        ctx.fillText(`a = ${forceN} ÷ ${massKg} = ${accel.toFixed(2)} m/s²`, 644, 286);
+        ctx.fillStyle = '#34d399';
+        ctx.font = '600 12px system-ui, sans-serif';
+        ctx.fillText('Move Force & Mass sliders below!', 644, 324);
+      }
+    }
   } else if (visualType === 'science_water_cycle') {
     const heat = Number(vars.sunHeat ?? 70);
     const speedFactor = 0.4 + (heat / 100) * 1.4;

@@ -79,6 +79,9 @@ export function inferVisualType(subject: string, topic: string): SimulationVisua
   if (s.includes('pythagor') || s.includes('triangle') || s.includes('geometry') || s.includes('مثلث') || s.includes('فیثاغورث')) {
     return 'math_pythagoras';
   }
+  if (s.includes('newton') || s.includes('laws of motion') || s.includes('inertia') || s.includes('f = ma') || s.includes('force and motion') || s.includes('نیوٹن') || s.includes('قوانين نيوتن')) {
+    return 'physics_newton_laws';
+  }
   if (s.includes('water cycle') || s.includes('evaporat') || s.includes('precipit') || s.includes('آبی چکر') || s.includes('دورة المياه')) {
     return 'science_water_cycle';
   }
@@ -110,7 +113,7 @@ export function inferVisualType(subject: string, topic: string): SimulationVisua
 export function recommendSimulationStyle(subject: string, topic: string): SimulationStyleId {
   const vt = inferVisualType(subject, topic);
   if (vt === 'math_pythagoras') return 'math_visualization';
-  if (vt === 'science_water_cycle' || vt === 'science_photosynthesis' || vt === 'biology_heart') return 'scientific_demo';
+  if (vt === 'physics_newton_laws' || vt === 'science_water_cycle' || vt === 'science_photosynthesis' || vt === 'biology_heart') return 'scientific_demo';
   if (vt === 'language_sentence') return 'classroom_teacher';
   return 'process_flow';
 }
@@ -492,6 +495,183 @@ function buildSubjectSimulationBlueprint(params: {
           options: ['True', 'False'],
           correctAnswer: 'True',
           explanation: 'Geometrically, Area(a²) + Area(b²) = Area(c²).'
+        }
+      ]
+    };
+  }
+
+  if (visualType === 'physics_newton_laws') {
+    const vars = [
+      {
+        key: 'appliedForce',
+        label: isUr ? 'لگائی گئی قوت F (نیوٹن)' : isAr ? 'القوة المؤثرة F (نيوتن)' : 'Applied Force F',
+        unit: 'N',
+        min: 0,
+        max: 40,
+        step: 2,
+        defaultValue: 12
+      },
+      {
+        key: 'objectMass',
+        label: isUr ? 'جسم کی کمیت m (کلوگرام)' : isAr ? 'كتلة الجسم m (كغ)' : 'Object Mass m',
+        unit: 'kg',
+        min: 1,
+        max: 10,
+        step: 1,
+        defaultValue: 3
+      }
+    ];
+    return {
+      scenes: [
+        {
+          id: makeId('scn'),
+          simulationId,
+          sceneNumber: 1,
+          sceneTitle: isUr
+            ? 'نیوٹن کا پہلا قانون: قانونِ جمود (Law of Inertia)'
+            : isAr
+              ? 'القانون الأول لنيوتن: القصور الذاتي (Inertia)'
+              : "Newton's First Law: Law of Inertia",
+          learningObjective:
+            'Observe that an object at rest stays at rest and a moving object keeps constant velocity when net force is 0 N.',
+          narration: isUr
+            ? 'نیوٹن کے پہلے قانون کو قانونِ جمود کہا جاتا ہے۔ اسکرین پر دیکھیں: جب گاڑی پر کوئی بیرونی قوت عمل نہیں کر رہی یعنی خالص قوت صفر نیوٹن ہے، تو رکی ہوئی گاڑی رکی رہتی ہے اور چلتی ہوئی گاڑی سیدھے راستے پر یکساں رفتار سے چلتی رہتی ہے۔'
+            : isAr
+              ? 'يُعرف القانون الأول لنيوتن بقانون القصور الذاتي. عندما تكون القوة المحصلة صفراً نيوتن، يبقى الجسم الساكن ساكناً ويستمر الجسم المتحرك بسرعة ثابتة في خط مستقيم.'
+              : "Newton's First Law is the Law of Inertia. Watch the physics cart on the track: when the net force is zero Newtons, an object at rest stays at rest, and a moving object keeps gliding at a steady speed in a straight line until an unbalanced force acts on it.",
+          subtitleText: isUr
+            ? 'پہلا قانون (جمود): اگر خالص قوت صفر ہو تو جسم اپنی سکون یا حرکت کی حالت برقرار رکھتا ہے۔'
+            : isAr
+              ? 'القانون الأول: عند تساوي القوى (F = 0) لا تتغير حالة السكون أو الحركة.'
+              : '1st Law (Inertia): When Net Force = 0 N, objects stay at rest or keep constant velocity.',
+          visualType,
+          visualDescription: 'Physics cart on a low-friction track demonstrating balanced forces (F_net = 0) and inertia.',
+          onScreenText: ['1st Law: Law of Inertia', 'If F_net = 0 N → Velocity stays constant'],
+          mathematicalFormulas: ['F_net = 0 N  ⇒  a = 0 m/s²'],
+          keyLabels: ['Inertia', 'Balanced Forces', 'Constant Velocity'],
+          animationStage: 'newton_law_1',
+          durationSec: 15,
+          interactiveVariables: vars,
+          processingStatus: 'ready'
+        },
+        {
+          id: makeId('scn'),
+          simulationId,
+          sceneNumber: 2,
+          sceneTitle: isUr
+            ? 'نیوٹن کا دوسرا قانون: قوت، کمیت اور اسراع (F = m × a)'
+            : isAr
+              ? 'القانون الثاني لنيوتن: القوة والكتلة والتسارع (F = m × a)'
+              : "Newton's Second Law: Force, Mass & Acceleration (F = m × a)",
+          learningObjective:
+            'Experiment with Force (N) and Mass (kg) sliders to observe live acceleration changes via a = F / m.',
+          narration: isUr
+            ? 'نیوٹن کے دوسرے قانون کے مطابق قوت کمیت اور اسراع کے حاصلِ ضرب کے برابر ہوتی ہے: ایف برابر ایم ضرب اے۔ نیچے موجود قوت اور کمیت کے سلائیڈرز کو بدلیں: قوت بڑھانے سے گاڑی زیادہ تیزی سے اسراع پکڑتی ہے، جبکہ کمیت بڑھانے سے اسراع کم ہو جاتا ہے۔'
+            : isAr
+              ? 'ينص القانون الثاني لنيوتن على أن القوة تساوي الكتلة مضروبة في التسارع: F = m × a. حرّك شريط القوة والكتلة في الأسفل لتشاهد كيف يزداد التسارع بزيادة القوة ويقل بزيادة الكتلة.'
+              : "Newton's Second Law connects Force, Mass, and Acceleration with the equation F equals m times a. Try moving the Force and Mass sliders below! Increasing the pushing force accelerates the cart faster, while adding more mass slows its acceleration down because a equals F divided by m.",
+          subtitleText: isUr
+            ? 'دوسرا قانون: F = m × a (یا a = F / m) — زیادہ قوت = زیادہ اسراع، زیادہ کمیت = کم اسراع۔'
+            : isAr
+              ? 'القانون الثاني: F = m × a — زيادة القوة تزيد التسارع وزيادة الكتلة تقلله.'
+              : '2nd Law: F = m × a (a = F ÷ m). Adjust Force (N) and Mass (kg) live!',
+          visualType,
+          visualDescription: 'Live animated cart with force vector arrow, mass blocks, and real-time a = F/m speedometer.',
+          onScreenText: ['2nd Law: F = m × a', 'Live Acceleration: a = F ÷ m'],
+          mathematicalFormulas: ['F = m × a', 'a = F / m'],
+          keyLabels: ['Applied Force (N)', 'Mass (kg)', 'Acceleration (m/s²)'],
+          animationStage: 'newton_law_2',
+          durationSec: 18,
+          interactiveVariables: vars,
+          processingStatus: 'ready'
+        },
+        {
+          id: makeId('scn'),
+          simulationId,
+          sceneNumber: 3,
+          sceneTitle: isUr
+            ? 'نیوٹن کا تیسرا قانون: عمل اور مساوی مخالف ردِعمل'
+            : isAr
+              ? 'القانون الثالث لنيوتن: الفعل ورد الفعل'
+              : "Newton's Third Law: Action & Equal Opposite Reaction",
+          learningObjective:
+            'Visualize equal-magnitude, opposite-direction force vectors in a rocket launch.',
+          narration: isUr
+            ? 'نیوٹن کا تیسرا قانون کہتا ہے کہ ہر عمل کا مساوی مگر مخالف سمت میں ردِعمل ہوتا ہے۔ راکٹ کی حرکت دیکھیں: انجن گرم گیسوں کو نیچے کی طرف دھکیلتا ہے جو عمل ہے، اور بدلے میں گیسیں اتنی ہی قوت سے راکٹ کو اوپر خلا کی طرف دھکیلتی ہیں جو ردِعمل ہے۔'
+            : isAr
+              ? 'ينص القانون الثالث لنيوتن على أن لكل فعل رد فعل مساوٍ له في المقدار ومعاكس له في الاتجاه. يدفع الصاروخ الغازات لأسفل (الفعل)، فتدفع الغازات الصاروخ للأعلى بنفس القوة (رد الفعل).'
+              : "Newton's Third Law states that for every action, there is an equal and opposite reaction. Watch the rocket launch: the engine pushes hot exhaust gases downward as the action force, and the gases simultaneously push the rocket upward with an equal and opposite reaction thrust.",
+          subtitleText: isUr
+            ? 'تیسرا قانون: راکٹ گیس کو نیچے دھکیلتا ہے (عمل) ← گیس راکٹ کو اوپر دھکیلتی ہے (ردِعمل)۔'
+            : isAr
+              ? 'القانون الثالث: دفع الغازات لأسفل (فعل) يقابله اندفاع الصاروخ لأعلى (رد فعل).'
+              : '3rd Law: Exhaust pushes DOWN (Action) ⇄ Thrust lifts Rocket UP (Reaction).',
+          visualType,
+          visualDescription: 'Animated rocket launch showing opposing red Action and cyan Reaction force vectors.',
+          onScreenText: ['3rd Law: F_action = -F_reaction', 'Equal Magnitude · Opposite Direction'],
+          mathematicalFormulas: ['F_AB = −F_BA'],
+          keyLabels: ['Action Force ↓', 'Reaction Thrust ↑', 'Two Different Objects'],
+          animationStage: 'newton_law_3',
+          durationSec: 16,
+          interactiveVariables: vars,
+          processingStatus: 'ready'
+        },
+        {
+          id: makeId('scn'),
+          simulationId,
+          sceneNumber: 4,
+          sceneTitle: isUr
+            ? 'خلاصہ: تینوں قوانینِ حرکت کا ایک ساتھ جائزہ'
+            : isAr
+              ? 'ملخص: القوانين الثلاثة للحركة معاً'
+              : "Summary: Applying All Three Newton's Laws Together",
+          learningObjective:
+            'Synthesize Inertia, F = m × a, and Action–Reaction to explain real-world motion.',
+          narration: isUr
+            ? 'آئیے تینوں قوانین کا خلاصہ کریں: پہلا قانون جمود بتاتا ہے، دوسرا قانون ایف برابر ایم اے سے اسراع ناپتا ہے، اور تیسرا قانون عمل اور ردِعمل کے جوڑے بیان کرتا ہے۔ اب نیچے دیے گئے کوئز سے اپنی سمجھ کی جانچ کریں!'
+            : isAr
+              ? 'لنلخص القوانين الثلاثة: القانون الأول يفسر القصور الذاتي، والثاني يحسب التسارع عبر F = m × a، والثالث يوضح أزواج الفعل ورد الفعل. اختبر فهمك الآن في الأسئلة بالأسفل!'
+              : "Let's recap all three laws together: Law 1 explains inertia when forces are balanced, Law 2 calculates acceleration using F equals m times a, and Law 3 explains action and reaction pairs. Test your mastery with the checkpoint quiz below!",
+          subtitleText: isUr
+            ? 'خلاصہ: پہلا (جمود) · دوسرا (F = ma) · تیسرا (عمل اور ردِعمل)۔'
+            : isAr
+              ? 'الملخص: 1- القصور الذاتي · 2- F = ma · 3- الفعل ورد الفعل.'
+              : 'Recap: Law 1 (Inertia) • Law 2 (F = m × a) • Law 3 (Action ⇄ Reaction).',
+          visualType,
+          visualDescription: 'Unified summary dashboard comparing all three laws of motion with live force-mass readout.',
+          onScreenText: ['1st: Inertia', '2nd: F = m × a', '3rd: Action = −Reaction'],
+          mathematicalFormulas: ['F = m × a', 'F_AB = −F_BA'],
+          keyLabels: ['1st Law: Inertia', '2nd Law: F = ma', '3rd Law: Action–Reaction'],
+          animationStage: 'newton_summary',
+          durationSec: 14,
+          interactiveVariables: vars,
+          processingStatus: 'ready'
+        }
+      ],
+      checkpoints: [
+        {
+          id: 'cp_nw_1',
+          question: 'Which Newton Law explains why passengers move forward when a car stops suddenly?',
+          type: 'mcq',
+          options: ['1st Law (Law of Inertia)', '2nd Law (F = m × a)', '3rd Law (Action–Reaction)', 'Law of Refraction'],
+          correctAnswer: '1st Law (Law of Inertia)',
+          explanation: "By Newton's 1st Law, objects in motion tend to keep moving forward until an unbalanced force stops them."
+        },
+        {
+          id: 'cp_nw_2',
+          question: 'If a net force of 20 N pushes a 4 kg cart, what is its acceleration (a = F / m)?',
+          type: 'mcq',
+          options: ['5 m/s²', '80 m/s²', '16 m/s²', '24 m/s²'],
+          correctAnswer: '5 m/s²',
+          explanation: "Using Newton's 2nd Law, a = F / m = 20 N ÷ 4 kg = 5 m/s²."
+        },
+        {
+          id: 'cp_nw_3',
+          question: 'A rocket pushes exhaust gas downward and rises upward. Which law is this?',
+          type: 'mcq',
+          options: ['3rd Law (Action–Reaction)', '1st Law only', '2nd Law only', "Boyle's Law"],
+          correctAnswer: '3rd Law (Action–Reaction)',
+          explanation: 'Every action force (exhaust downward) produces an equal and opposite reaction force (rocket upward).'
         }
       ]
     };

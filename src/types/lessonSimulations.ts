@@ -12,6 +12,7 @@ export type SimulationStyleId =
 
 export type SimulationVisualType =
   | 'math_pythagoras'
+  | 'physics_newton_laws'
   | 'science_water_cycle'
   | 'science_photosynthesis'
   | 'biology_heart'
