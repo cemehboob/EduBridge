@@ -17,7 +17,9 @@ import {
   Sparkles,
   AlertCircle,
   Loader2,
-  Layers
+  Layers,
+  Mic,
+  UserCircle2
 } from 'lucide-react';
 import type {
   LessonSimulationRecord,
@@ -137,6 +139,67 @@ function isRtlLanguage(lang: string): boolean {
   return code === 'ur' || code === 'ar' || code === 'fa' || code === 'he';
 }
 
+type VoicePersonaId =
+  | 'friendly_teacher'
+  | 'warm_storyteller'
+  | 'energetic_coach'
+  | 'calm_mentor'
+  | 'bridgie_guide';
+
+interface VoicePersonaConfig {
+  id: VoicePersonaId;
+  label: string;
+  description: string;
+  rateMultiplier: number;
+  pitch: number;
+  preferredGenderHint: 'female' | 'male' | 'any';
+}
+
+const VOICE_PERSONAS: VoicePersonaConfig[] = [
+  {
+    id: 'friendly_teacher',
+    label: 'Friendly Teacher',
+    description: 'Clear, warm classroom explanation',
+    rateMultiplier: 0.95,
+    pitch: 1.04,
+    preferredGenderHint: 'female'
+  },
+  {
+    id: 'warm_storyteller',
+    label: 'Warm Storyteller',
+    description: 'Gentle, expressive narrative pace',
+    rateMultiplier: 0.9,
+    pitch: 0.96,
+    preferredGenderHint: 'female'
+  },
+  {
+    id: 'energetic_coach',
+    label: 'Energetic Coach',
+    description: 'Upbeat, motivating study coach',
+    rateMultiplier: 1.06,
+    pitch: 1.12,
+    preferredGenderHint: 'any'
+  },
+  {
+    id: 'calm_mentor',
+    label: 'Calm Mentor',
+    description: 'Steady, deep academic mentor',
+    rateMultiplier: 0.88,
+    pitch: 0.86,
+    preferredGenderHint: 'male'
+  },
+  {
+    id: 'bridgie_guide',
+    label: 'Bridgie Playful Guide',
+    description: 'Cheerful, kid-friendly companion',
+    rateMultiplier: 1.02,
+    pitch: 1.22,
+    preferredGenderHint: 'female'
+  }
+];
+
+const VOICE_PERSONA_STORAGE_KEY = 'edubridge_sim_voice_persona';
+
 function getSpeechLangTag(lang: string): string {
   const map: Record<string, string> = {
     en: 'en-US',
@@ -149,6 +212,78 @@ function getSpeechLangTag(lang: string): string {
     tr: 'tr-TR'
   };
   return map[(lang || 'en').toLowerCase()] || 'en-US';
+}
+
+function selectBestVoiceForLanguageAndPersona(
+  voices: SpeechSynthesisVoice[],
+  langCode: string,
+  persona: VoicePersonaConfig,
+  explicitVoiceUri?: string
+): { voice: SpeechSynthesisVoice | null; exactLanguageMatch: boolean } {
+  if (!voices.length) return { voice: null, exactLanguageMatch: false };
+
+  if (explicitVoiceUri && explicitVoiceUri !== 'auto') {
+    const manual = voices.find((v) => v.voiceURI === explicitVoiceUri);
+    if (manual) {
+      const prefix = (langCode || 'en').toLowerCase().slice(0, 2);
+      return {
+        voice: manual,
+        exactLanguageMatch: manual.lang.toLowerCase().startsWith(prefix)
+      };
+    }
+  }
+
+  const targetTag = getSpeechLangTag(langCode).toLowerCase();
+  const baseLang = (langCode || 'en').toLowerCase().slice(0, 2);
+
+  // Filter voices matching the simulation's selected language
+  const exactTagMatches = voices.filter((v) => v.lang.toLowerCase() === targetTag);
+  const baseLangMatches = voices.filter((v) => v.lang.toLowerCase().startsWith(baseLang));
+  const pool = exactTagMatches.length > 0 ? exactTagMatches : baseLangMatches;
+
+  if (pool.length === 0) {
+    return { voice: null, exactLanguageMatch: false };
+  }
+
+  const femaleHints = ['samantha', 'victoria', 'karen', 'moira', 'tessa', 'zira', 'google', 'female', 'woman', 'salma', 'mariam', 'uzma', 'aisha', 'fatima', 'heera', 'swara'];
+  const maleHints = ['daniel', 'alex', 'alex', 'fred', 'david', 'mark', 'male', 'man', 'asad', 'maged', 'tarik', 'hamza', 'madhur'];
+
+  const scoreVoice = (v: SpeechSynthesisVoice) => {
+    const name = `${v.name} ${v.voiceURI}`.toLowerCase();
+    let score = 0;
+    if (v.lang.toLowerCase() === targetTag) score += 20;
+    if (name.includes('natural') || name.includes('neural') || name.includes('google') || name.includes('enhanced')) score += 12;
+    if (persona.preferredGenderHint === 'female' && femaleHints.some((h) => name.includes(h))) score += 10;
+    if (persona.preferredGenderHint === 'male' && maleHints.some((h) => name.includes(h))) score += 10;
+    return score;
+  };
+
+  const sorted = [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+  return { voice: sorted[0] || pool[0], exactLanguageMatch: true };
+}
+
+function buildFullStepNarrationText(scene: SimulationSceneSpec, totalScenes: number, langCode: string): string {
+  const clean = (t: string) => String(t || '').replace(/[*#_`]/g, '').trim();
+  const title = clean(scene.sceneTitle);
+  const narration = clean(scene.narration || scene.subtitleText);
+  const objective = clean(scene.learningObjective);
+  const isUr = langCode === 'ur';
+  const isAr = langCode === 'ar';
+
+  const stepIntro = isUr
+    ? `مرحلہ ${scene.sceneNumber} از ${totalScenes}: ${title}۔`
+    : isAr
+      ? `الخطوة ${scene.sceneNumber} من ${totalScenes}: ${title}.`
+      : `Step ${scene.sceneNumber} of ${totalScenes}: ${title}.`;
+
+  // Combine step intro + full narration (avoid duplicating if narration already includes objective)
+  if (narration.length >= 60) {
+    return `${stepIntro} ${narration}`;
+  }
+  if (objective && !isUr && !isAr && !narration.toLowerCase().includes(objective.toLowerCase().slice(0, 20))) {
+    return `${stepIntro} ${narration} ${objective}`;
+  }
+  return `${stepIntro} ${narration}`;
 }
 
 function drawRoundedRect(
@@ -782,6 +917,50 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
   const [narrationOn, setNarrationOn] = useState(simulation.narrationEnabled);
   const [sceneElapsedSec, setSceneElapsedSec] = useState(0);
 
+  // Voice Persona & Multilingual TTS state
+  const [voicePersonaId, setVoicePersonaId] = useState<VoicePersonaId>(() => {
+    try {
+      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(VOICE_PERSONA_STORAGE_KEY) : null;
+      if (saved && VOICE_PERSONAS.some((p) => p.id === saved)) return saved as VoicePersonaId;
+    } catch {}
+    return 'friendly_teacher';
+  });
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceUri, setSelectedVoiceUri] = useState<string>('auto');
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const isSpeakingRef = useRef(false);
+  const [speakNonce, setSpeakNonce] = useState(0);
+  const [voiceMatchNote, setVoiceMatchNote] = useState<string | null>(null);
+
+  const activePersona = useMemo(
+    () => VOICE_PERSONAS.find((p) => p.id === voicePersonaId) || VOICE_PERSONAS[0],
+    [voicePersonaId]
+  );
+
+  // Load installed browser TTS voices (including async Chrome/Safari voiceschanged event)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const loadVoices = () => {
+      try {
+        const list = window.speechSynthesis.getVoices() || [];
+        if (list.length > 0) setAvailableVoices(list);
+      } catch {}
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
+
+  const handlePersonaChange = (nextId: VoicePersonaId) => {
+    setVoicePersonaId(nextId);
+    try {
+      localStorage.setItem(VOICE_PERSONA_STORAGE_KEY, nextId);
+    } catch {}
+    setSpeakNonce((n) => n + 1);
+  };
+
   // Interactive variables state initialized from all scenes
   const [varValues, setVarValues] = useState<Record<string, number>>(() => {
     const init: Record<string, number> = {};
@@ -829,29 +1008,96 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
     setVarValues(init);
   }, [simulation.id]);
 
-  // Free Browser Speech Narration (auto-cleaned up on unmount / pause)
+  // Full Step-by-Step Multilingual Voice-Over with User-Selectable Persona
   useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setVoiceMatchNote('Browser speech synthesis is unavailable on this device. Synchronized subtitles remain active.');
+      return;
+    }
     window.speechSynthesis.cancel();
+    isSpeakingRef.current = false;
+    setIsSpeaking(false);
+
     if (!narrationOn || !isPlaying || exporting || !activeScene) return;
+
+    const fullScript = buildFullStepNarrationText(
+      activeScene,
+      simulation.scenes.length,
+      simulation.language
+    );
+    const { voice, exactLanguageMatch } = selectBestVoiceForLanguageAndPersona(
+      availableVoices,
+      simulation.language,
+      activePersona,
+      selectedVoiceUri
+    );
+
+    if (availableVoices.length > 0 && !exactLanguageMatch) {
+      setVoiceMatchNote(
+        `No native "${simulation.language.toUpperCase()}" TTS voice pack detected on this device; speaking with default browser voice while showing full ${simulation.language.toUpperCase()} subtitles & script.`
+      );
+    } else {
+      setVoiceMatchNote(null);
+    }
+
+    let cancelled = false;
     try {
-      const utter = new SpeechSynthesisUtterance(activeScene.narration || activeScene.subtitleText);
-      utter.lang = getSpeechLangTag(simulation.language);
-      utter.rate = Math.max(0.75, Math.min(1.5, speed));
+      const utter = new SpeechSynthesisUtterance(fullScript);
+      utter.lang = voice?.lang || getSpeechLangTag(simulation.language);
+      if (voice) utter.voice = voice;
+      utter.rate = Math.max(0.65, Math.min(1.6, speed * activePersona.rateMultiplier));
+      utter.pitch = Math.max(0.5, Math.min(1.8, activePersona.pitch));
+      utter.volume = 1;
+
+      utter.onstart = () => {
+        if (cancelled) return;
+        isSpeakingRef.current = true;
+        setIsSpeaking(true);
+      };
+      utter.onend = () => {
+        if (cancelled) return;
+        isSpeakingRef.current = false;
+        setIsSpeaking(false);
+      };
+      utter.onerror = () => {
+        if (cancelled) return;
+        isSpeakingRef.current = false;
+        setIsSpeaking(false);
+      };
+
+      isSpeakingRef.current = true;
+      setIsSpeaking(true);
       window.speechSynthesis.speak(utter);
     } catch {
-      // Speech synthesis optional
+      isSpeakingRef.current = false;
+      setIsSpeaking(false);
     }
+
     return () => {
+      cancelled = true;
+      isSpeakingRef.current = false;
+      setIsSpeaking(false);
       try {
         window.speechSynthesis.cancel();
       } catch {
         // ignore
       }
     };
-  }, [sceneIdx, narrationOn, isPlaying, exporting, simulation.id, simulation.language]);
+  }, [
+    sceneIdx,
+    narrationOn,
+    isPlaying,
+    exporting,
+    simulation.id,
+    simulation.language,
+    activePersona,
+    selectedVoiceUri,
+    availableVoices,
+    speed,
+    speakNonce
+  ]);
 
-  // Animation loop
+  // Animation loop (waits for full step voice-over to finish before advancing to next scene)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
@@ -865,7 +1111,8 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
 
       if (isPlaying && !exporting && activeScene) {
         localElapsed += dt * speed;
-        if (localElapsed >= activeScene.durationSec) {
+        const speechStillGoing = narrationOn && isSpeakingRef.current;
+        if (localElapsed >= activeScene.durationSec && !speechStillGoing) {
           if (sceneIdx < simulation.scenes.length - 1) {
             localElapsed = 0;
             setSceneIdx((prev) => prev + 1);
@@ -875,7 +1122,7 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
             setIsPlaying(false);
           }
         } else {
-          setSceneElapsedSec(localElapsed);
+          setSceneElapsedSec(Math.min(localElapsed, activeScene.durationSec));
         }
       }
 
@@ -1204,6 +1451,102 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
               </button>
             )}
           </div>
+        </div>
+
+        {/* Voice-Over Persona & Step Explanation Bar */}
+        <div className="px-4 py-3 bg-slate-900/95 border-t border-slate-800 space-y-2.5 text-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1">
+                <UserCircle2 className="w-4 h-4" />
+                Voice Persona:
+              </span>
+              <select
+                value={voicePersonaId}
+                onChange={(e) => handlePersonaChange(e.target.value as VoicePersonaId)}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-100"
+                aria-label="Voice Persona"
+              >
+                {VOICE_PERSONAS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label} — {p.description}
+                  </option>
+                ))}
+              </select>
+
+              {availableVoices.length > 0 && (
+                <select
+                  value={selectedVoiceUri}
+                  onChange={(e) => {
+                    setSelectedVoiceUri(e.target.value);
+                    setSpeakNonce((n) => n + 1);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 max-w-[220px]"
+                  aria-label="Browser Voice"
+                >
+                  <option value="auto">
+                    Auto Match ({simulation.language.toUpperCase()})
+                  </option>
+                  {availableVoices
+                    .filter((v) => v.lang.toLowerCase().startsWith(simulation.language.toLowerCase().slice(0, 2)))
+                    .map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        ★ {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  {availableVoices
+                    .filter((v) => !v.lang.toLowerCase().startsWith(simulation.language.toLowerCase().slice(0, 2)))
+                    .slice(0, 15)
+                    .map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {isSpeaking && (
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 animate-pulse">
+                  <Mic className="w-3.5 h-3.5" />
+                  Speaking Step {activeScene.sceneNumber}...
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setNarrationOn(true);
+                  setIsPlaying(true);
+                  setSpeakNonce((n) => n + 1);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 flex items-center gap-1"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                Replay Step Voice
+              </button>
+            </div>
+          </div>
+
+          {/* Full Spoken Step Explanation Box (Read-Along in Selected Language) */}
+          <div
+            dir={rtl ? 'rtl' : 'ltr'}
+            className={`p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs text-slate-100 leading-relaxed ${
+              rtl ? 'text-right font-medium text-sm' : 'text-left'
+            }`}
+          >
+            <div dir="ltr" className="text-[10px] font-bold uppercase tracking-wider text-sky-400 mb-1">
+              Step {activeScene.sceneNumber} Full Voice-Over ({simulation.language.toUpperCase()} · {activePersona.label})
+            </div>
+            {buildFullStepNarrationText(activeScene, simulation.scenes.length, simulation.language)}
+          </div>
+
+          {voiceMatchNote && (
+            <div className="text-[11px] text-amber-300/90 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{voiceMatchNote}</span>
+            </div>
+          )}
         </div>
       </div>
 

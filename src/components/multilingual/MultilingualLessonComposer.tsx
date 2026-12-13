@@ -98,6 +98,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [savingProgress, setSavingProgress] = useState(false);
+  const [generatingPractice, setGeneratingPractice] = useState(false);
 
   // AI Lesson Tutor state
   const [tutorQuestion, setTutorQuestion] = useState('');
@@ -273,6 +274,34 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       cancelled = true;
     };
   }, [activeLesson?.id]);
+
+  const handleGeneratePracticeQuestions = async () => {
+    if (!activeLesson?.id || !activeLesson.activeVersion) return;
+    setGeneratingPractice(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/multilingual-lessons/${activeLesson.id}/practice-questions`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          languageCode: activeLesson.activeVersion.languageCode
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.lesson) {
+        throw new Error(data.error || 'Could not generate practice questions.');
+      }
+      setActiveLesson(data.lesson);
+      setSelectedAnswers({});
+      setQuizSubmitted(false);
+      setStatusBanner(`Generated ${data.practiceQuestions?.length || 0} unique Practice Questions & Explanations and saved them to this lesson.`);
+      sound.playSuccess();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to generate practice questions.');
+    } finally {
+      setGeneratingPractice(false);
+    }
+  };
 
   const handleGenerateSimulation = async () => {
     if (!activeLesson?.id) return;
@@ -1250,82 +1279,116 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 <p className="text-sm text-[#181C1D]">{activeLesson.activeVersion.content.summary}</p>
               </section>
 
-              {/* Practice Questions */}
+              {/* Practice Questions (On-Demand Generation) */}
               <section className="space-y-3 pt-2 border-t border-[#BEC8CB]/50">
-                <h3 className="text-base font-bold text-[#00535E]">Practice Questions &amp; Explanations</h3>
-                {activeLesson.activeVersion.content.practiceQuestions.map((q, idx) => {
-                  const chosen = selectedAnswers[q.id];
-                  const isCorrect = chosen === q.correctAnswer;
-                  return (
-                    <div key={q.id} className="p-4 rounded-xl bg-[#F7FAFA] border border-[#BEC8CB]/70 space-y-2.5">
-                      <p className="text-sm font-bold text-[#181C1D]">
-                        {idx + 1}. {q.question}
-                      </p>
-                      <div className="space-y-1.5">
-                        {q.options.map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            disabled={quizSubmitted}
-                            onClick={() => {
-                              if (quizSubmitted) return;
-                              setSelectedAnswers((prev) => ({ ...prev, [q.id]: opt }));
-                            }}
-                            className={`w-full p-2.5 min-h-[44px] rounded-xl border text-xs font-semibold transition-colors ${
-                              isRtl ? 'text-right' : 'text-left'
-                            } ${
-                              quizSubmitted ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
-                            } ${
-                              chosen === opt
-                                ? 'bg-[#00535E] text-white border-[#00535E]'
-                                : 'bg-white text-[#181C1D] border-[#BEC8CB] hover:bg-[#ECEEEF]'
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        ))}
-                      </div>
-                      {quizSubmitted && (
-                        <div
-                          className={`p-3 rounded-xl text-xs font-semibold ${
-                            isCorrect ? 'bg-[#D2F4E8] text-[#064030]' : 'bg-[#FFDAD6] text-[#93000A]'
-                          }`}
-                        >
-                          <p>{isCorrect ? '✓ Correct!' : `✗ Correct Answer: ${q.correctAnswer}`}</p>
-                          <p className="mt-1 font-normal">{q.explanation}</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
                 <div dir="ltr" className="flex flex-wrap items-center justify-between gap-2">
-                  {quizSubmitted ? (
-                    <div className="ml-auto px-4 py-2.5 rounded-xl bg-[#D2F4E8] border border-[#0D7A5F]/30 text-[#064030] text-xs font-bold flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Practice Submitted &amp; Locked (Answers Cannot Be Modified)</span>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="text-xs font-semibold text-[#3F484A]">
-                        Selected:{' '}
-                        <strong>
-                          {activeLesson.activeVersion.content.practiceQuestions.filter((q) => Boolean(selectedAnswers[q.id])).length} /{' '}
-                          {activeLesson.activeVersion.content.practiceQuestions.length}
-                        </strong>{' '}
-                        (all questions required before saving)
-                      </span>
-                      <button
-                        type="button"
-                        disabled={savingProgress}
-                        onClick={handleSubmitPractice}
-                        className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{savingProgress ? 'Saving Progress...' : 'Check Answers & Save Progress'}</span>
-                      </button>
-                    </>
+                  <h3 className="text-base font-bold text-[#00535E]">Practice Questions &amp; Explanations</h3>
+                  {activeLesson.activeVersion.content.practiceQuestions.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={generatingPractice}
+                      onClick={handleGeneratePracticeQuestions}
+                      className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                    >
+                      {generatingPractice ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Generating Practice Questions...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          <span>Generate Practice Questions &amp; Explanations</span>
+                        </>
+                      )}
+                    </button>
                   )}
                 </div>
+
+                {activeLesson.activeVersion.content.practiceQuestions.length === 0 ? (
+                  <div dir="ltr" className="p-4 rounded-xl bg-[#F7FAFA] border border-dashed border-[#BEC8CB] text-xs text-[#3F484A] flex flex-wrap items-center justify-between gap-3">
+                    <span>
+                      Lesson generated up to <strong>Lesson Summary</strong>. Ready to test your understanding? Click{' '}
+                      <strong>Generate Practice Questions &amp; Explanations</strong> to create unique practice questions in this language.
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    {activeLesson.activeVersion.content.practiceQuestions.map((q, idx) => {
+                      const chosen = selectedAnswers[q.id];
+                      const isCorrect = chosen === q.correctAnswer;
+                      return (
+                        <div key={q.id} className="p-4 rounded-xl bg-[#F7FAFA] border border-[#BEC8CB]/70 space-y-2.5">
+                          <p className="text-sm font-bold text-[#181C1D]">
+                            {idx + 1}. {q.question}
+                          </p>
+                          <div className="space-y-1.5">
+                            {q.options.map((opt) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                disabled={quizSubmitted}
+                                onClick={() => {
+                                  if (quizSubmitted) return;
+                                  setSelectedAnswers((prev) => ({ ...prev, [q.id]: opt }));
+                                }}
+                                className={`w-full p-2.5 min-h-[44px] rounded-xl border text-xs font-semibold transition-colors ${
+                                  isRtl ? 'text-right' : 'text-left'
+                                } ${
+                                  quizSubmitted ? 'cursor-not-allowed opacity-90' : 'cursor-pointer'
+                                } ${
+                                  chosen === opt
+                                    ? 'bg-[#00535E] text-white border-[#00535E]'
+                                    : 'bg-white text-[#181C1D] border-[#BEC8CB] hover:bg-[#ECEEEF]'
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                          </div>
+                          {quizSubmitted && (
+                            <div
+                              className={`p-3 rounded-xl text-xs font-semibold ${
+                                isCorrect ? 'bg-[#D2F4E8] text-[#064030]' : 'bg-[#FFDAD6] text-[#93000A]'
+                              }`}
+                            >
+                              <p>{isCorrect ? '✓ Correct!' : `✗ Correct Answer: ${q.correctAnswer}`}</p>
+                              <p className="mt-1 font-normal">{q.explanation}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <div dir="ltr" className="flex flex-wrap items-center justify-between gap-2">
+                      {quizSubmitted ? (
+                        <div className="ml-auto px-4 py-2.5 rounded-xl bg-[#D2F4E8] border border-[#0D7A5F]/30 text-[#064030] text-xs font-bold flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Practice Submitted &amp; Locked (Answers Cannot Be Modified)</span>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="text-xs font-semibold text-[#3F484A]">
+                            Selected:{' '}
+                            <strong>
+                              {activeLesson.activeVersion.content.practiceQuestions.filter((q) => Boolean(selectedAnswers[q.id])).length} /{' '}
+                              {activeLesson.activeVersion.content.practiceQuestions.length}
+                            </strong>{' '}
+                            (all questions required before saving)
+                          </span>
+                          <button
+                            type="button"
+                            disabled={savingProgress}
+                            onClick={handleSubmitPractice}
+                            className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>{savingProgress ? 'Saving Progress...' : 'Check Answers & Save Progress'}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </>
+                )}
               </section>
 
               {activeLesson.activeVersion.content.sourceAttributionNote && (

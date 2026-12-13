@@ -61378,13 +61378,14 @@ function buildFallbackStructuredLesson(params) {
 		sourceAttributionNote: srcSnippet ? "Generated strictly from the supplied source material with clearly separated AI explanatory aids." : "AI-generated educational practice lesson via EduBridge Free AI models — not an official textbook substitute."
 	};
 }
-function tryParseJsonLesson(rawText) {
+function tryParseJsonLesson(rawText, allowEmptyQuestions = true) {
 	try {
 		const start = rawText.indexOf("{");
 		const end = rawText.lastIndexOf("}");
 		if (start === -1 || end === -1 || end <= start) return null;
 		const parsed = JSON.parse(rawText.slice(start, end + 1));
-		if (parsed && typeof parsed.title === "string" && typeof parsed.introduction === "string" && typeof parsed.mainExplanation === "string" && Array.isArray(parsed.practiceQuestions) && parsed.practiceQuestions.length > 0) return {
+		const hasQuestions = Array.isArray(parsed?.practiceQuestions) && parsed.practiceQuestions.length > 0;
+		if (parsed && typeof parsed.title === "string" && typeof parsed.introduction === "string" && typeof parsed.mainExplanation === "string" && (allowEmptyQuestions || hasQuestions)) return {
 			title: parsed.title,
 			introduction: parsed.introduction,
 			learningObjectives: Array.isArray(parsed.learningObjectives) ? parsed.learningObjectives : [],
@@ -61394,7 +61395,7 @@ function tryParseJsonLesson(rawText) {
 			importantVocabulary: Array.isArray(parsed.importantVocabulary) ? parsed.importantVocabulary : [],
 			keyLearningPoints: Array.isArray(parsed.keyLearningPoints) ? parsed.keyLearningPoints : [],
 			summary: typeof parsed.summary === "string" ? parsed.summary : "",
-			practiceQuestions: deduplicatePracticeQuestions(parsed.practiceQuestions.map((q, idx) => ({
+			practiceQuestions: hasQuestions ? deduplicatePracticeQuestions(parsed.practiceQuestions.map((q, idx) => ({
 				id: q.id || `q_${idx + 1}`,
 				question: String(q.question || ""),
 				options: Array.isArray(q.options) && q.options.length >= 2 ? q.options.map(String) : [
@@ -61405,7 +61406,7 @@ function tryParseJsonLesson(rawText) {
 				],
 				correctAnswer: String(q.correctAnswer || (Array.isArray(q.options) ? q.options[0] : "Option A")),
 				explanation: String(q.explanation || "Review the lesson explanation above.")
-			}))),
+			}))) : [],
 			furtherLearningSuggestions: Array.isArray(parsed.furtherLearningSuggestions) ? parsed.furtherLearningSuggestions : [],
 			bilingualSummary: parsed.bilingualSummary,
 			sourceAttributionNote: parsed.sourceAttributionNote
@@ -61414,9 +61415,9 @@ function tryParseJsonLesson(rawText) {
 	return null;
 }
 async function generateLessonContentWithFreeAi(params) {
-	const { subject, topic, language, difficulty, ageCohort, questionCount, sourceText } = params;
-	if (process.env.MLC_IN_MEMORY_TEST === "1") return {
-		content: buildFallbackStructuredLesson({
+	const { subject, topic, language, difficulty, ageCohort, questionCount, sourceText, includePracticeQuestions = false } = params;
+	if (process.env.MLC_IN_MEMORY_TEST === "1") {
+		const content = buildFallbackStructuredLesson({
 			subject,
 			topic,
 			languageCode: language.code,
@@ -61424,12 +61425,17 @@ async function generateLessonContentWithFreeAi(params) {
 			ageCohort,
 			questionCount,
 			sourceText
-		}),
-		provider: "free_deterministic",
-		model: "edubridge-multilingual-v1"
-	};
+		});
+		if (!includePracticeQuestions) content.practiceQuestions = [];
+		return {
+			content,
+			provider: "free_deterministic",
+			model: "edubridge-multilingual-v1"
+		};
+	}
 	const systemInstruction = `You are EduBridge AI Multilingual Lesson Composer.
 Compose a complete, age-appropriate, factually accurate educational lesson strictly in ${language.name} (${language.nativeName}).
+Generate the lesson up to the Lesson Summary ONLY — do NOT generate practice questions unless requested.
 Return ONLY valid JSON matching this exact schema:
 {
   "title": "string",
@@ -61441,7 +61447,7 @@ Return ONLY valid JSON matching this exact schema:
   "importantVocabulary": [{"term": "string", "meaning": "string", "englishGloss": "string"}],
   "keyLearningPoints": ["string"],
   "summary": "string",
-  "practiceQuestions": [{"id": "q1", "question": "string", "options": ["A","B","C","D"], "correctAnswer": "exact option string", "explanation": "string"}],
+  "practiceQuestions": [],
   "furtherLearningSuggestions": ["string"],
   "bilingualSummary": {"englishIntro": "string", "englishMainPoints": ["string"]},
   "sourceAttributionNote": "string"
@@ -61450,31 +61456,156 @@ Rules:
 - Never fabricate scientific/historical facts or literary quotes.
 - If source material is provided, base explanations faithfully on it and clearly separate AI elaboration.
 - Use natural, grammatically accurate ${language.name} script.
-- Include exactly ${questionCount} unique multiple-choice practice questions with verified correctAnswer and explanation.`;
-	const prompt = sourceText ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4e3)}\n\nCompose the complete JSON lesson in ${language.name} grounded in this source material.` : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a complete JSON educational lesson in ${language.name}.`;
+- Keep "practiceQuestions" as an empty array [] because practice questions are generated separately on user request.`;
+	const prompt = sourceText ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4e3)}\n\nCompose the JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.` : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a JSON educational lesson up to Lesson Summary in ${language.name}.`;
 	try {
 		const res = await invokeFreeAiText(prompt, systemInstruction);
 		if (res.ok && res.data) {
-			const parsed = tryParseJsonLesson(res.data);
-			if (parsed) return {
-				content: parsed,
-				provider: res.providerUsed || "free_ai",
-				model: res.modelUsed || "free-model"
-			};
+			const parsed = tryParseJsonLesson(res.data, !includePracticeQuestions);
+			if (parsed) {
+				if (!includePracticeQuestions) parsed.practiceQuestions = [];
+				return {
+					content: parsed,
+					provider: res.providerUsed || "free_ai",
+					model: res.modelUsed || "free-model"
+				};
+			}
 		}
 	} catch {}
+	const fallback = buildFallbackStructuredLesson({
+		subject,
+		topic,
+		languageCode: language.code,
+		difficulty,
+		ageCohort,
+		questionCount,
+		sourceText
+	});
+	if (!includePracticeQuestions) fallback.practiceQuestions = [];
 	return {
-		content: buildFallbackStructuredLesson({
-			subject,
-			topic,
-			languageCode: language.code,
-			difficulty,
-			ageCohort,
-			questionCount,
-			sourceText
-		}),
+		content: fallback,
 		provider: "free_fallback",
 		model: "edubridge-multilingual-v1"
+	};
+}
+/**
+* On-demand generator for Practice Questions & Explanations on a saved lesson.
+* Persists generated questions permanently onto the active language version in MySQL/PG/memory.
+*/
+async function generatePracticeQuestionsForLesson(params) {
+	await ensureMultilingualLessonTables();
+	const settings = await getMlcSettings();
+	const lesson = await getLessonById(params.lessonId, params.userId, params.userRole, params.languageCode);
+	if (!lesson || !lesson.activeVersion) throw new Error("Saved lesson not found or access denied.");
+	const activeVersion = lesson.activeVersion;
+	const targetLangCode = activeVersion.languageCode || lesson.defaultLanguage || "en";
+	const langs = await getMlcLanguages(false);
+	const targetLang = langs.find((l) => l.code === targetLangCode) || langs[0] || {
+		code: "en",
+		name: "English",
+		nativeName: "English",
+		direction: "ltr",
+		enabled: true,
+		isDefault: true,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	};
+	const count = Math.max(2, Math.min(8, Number(params.questionCount || settings.defaultPracticeQuestions || 4)));
+	let generatedQuestions = [];
+	let provider = "free_fallback";
+	let model = "edubridge-multilingual-v1";
+	if (process.env.MLC_IN_MEMORY_TEST !== "1") try {
+		const systemInstruction = `You are EduBridge Practice Assessment Generator.
+Generate exactly ${count} UNIQUE, non-repeating multiple-choice practice questions with clear explanations strictly in ${targetLang.name} (${targetLang.nativeName}).
+Return ONLY valid JSON:
+{"practiceQuestions": [{"id": "q1", "question": "string", "options": ["Option 1", "Option 2", "Option 3", "Option 4"], "correctAnswer": "exact string from options", "explanation": "clear explanation in ${targetLang.name}"}]}
+Rules:
+- Every question must test a DIFFERENT aspect of the lesson (never repeat the same question stem or identical options).
+- "correctAnswer" must match one of the 4 "options" verbatim.
+- Write naturally in ${targetLang.name}.`;
+		const aiRes = await invokeFreeAiText(`Subject: ${lesson.subject}
+Topic: ${lesson.topic}
+Difficulty: ${lesson.difficulty}
+Language: ${targetLang.name} (${targetLang.code})
+Lesson Title: ${activeVersion.content.title}
+Lesson Explanation: ${activeVersion.content.mainExplanation.slice(0, 1800)}
+Lesson Summary: ${activeVersion.content.summary}
+
+Generate ${count} unique practice questions and explanations in ${targetLang.name}.`, systemInstruction);
+		if (aiRes.ok && aiRes.data) {
+			const sIdx = aiRes.data.indexOf("{");
+			const eIdx = aiRes.data.lastIndexOf("}");
+			if (sIdx !== -1 && eIdx > sIdx) {
+				const parsed = JSON.parse(aiRes.data.slice(sIdx, eIdx + 1));
+				if (Array.isArray(parsed?.practiceQuestions) && parsed.practiceQuestions.length > 0) {
+					generatedQuestions = deduplicatePracticeQuestions(parsed.practiceQuestions.map((q, idx) => {
+						const opts = Array.isArray(q.options) && q.options.length >= 2 ? q.options.map((o) => String(o || "").trim()).filter(Boolean) : [
+							"Option A",
+							"Option B",
+							"Option C",
+							"Option D"
+						];
+						const ans = opts.includes(String(q.correctAnswer || "").trim()) ? String(q.correctAnswer).trim() : opts[0];
+						return {
+							id: String(q.id || `q_${idx + 1}`),
+							question: String(q.question || "").trim(),
+							options: opts,
+							correctAnswer: ans,
+							explanation: String(q.explanation || "Review the lesson summary above.").trim()
+						};
+					}).filter((q) => q.question.length > 0));
+					provider = aiRes.providerUsed || "free_ai";
+					model = aiRes.modelUsed || "free-model";
+				}
+			}
+		}
+	} catch {}
+	if (generatedQuestions.length === 0) {
+		if (targetLangCode === "ur") generatedQuestions = buildDistinctUrduQuestions(lesson.subject, lesson.topic, count);
+		else if (targetLangCode === "ar") generatedQuestions = buildDistinctArabicQuestions(lesson.subject, lesson.topic, count);
+		else generatedQuestions = buildDistinctEnglishQuestions(lesson.subject, lesson.topic, targetLangCode, count);
+	}
+	const updatedContent = {
+		...activeVersion.content,
+		practiceQuestions: generatedQuestions
+	};
+	const updatedJson = JSON.stringify(updatedContent);
+	const contentBytes = Buffer.byteLength(updatedJson, "utf8");
+	const now = nowIso();
+	if (!useLiveDb$1()) {
+		const v = memVersions.get(activeVersion.id);
+		if (v) {
+			v.content = updatedContent;
+			v.updatedAt = now;
+		}
+	} else {
+		const sql = getSql();
+		if (isMysql()) await sql`
+        UPDATE mlc_lesson_versions
+        SET content_json = ${updatedJson}, content_bytes = ${contentBytes}, updated_at = NOW()
+        WHERE id = ${activeVersion.id}
+      `;
+		else await sql`
+        UPDATE mlc_lesson_versions
+        SET content_json = ${updatedJson}, content_bytes = ${contentBytes}, updated_at = NOW()
+        WHERE id = ${activeVersion.id}
+      `;
+	}
+	return {
+		lesson: await getLessonById(lesson.id, params.userId, params.userRole, targetLangCode) || {
+			...lesson,
+			activeVersion: {
+				...activeVersion,
+				content: updatedContent,
+				updatedAt: now
+			}
+		},
+		practiceQuestions: generatedQuestions,
+		provider,
+		model
 	};
 }
 async function composeAndSaveLesson(input) {
@@ -63108,13 +63239,20 @@ async function generateSimulationFromSavedLesson(params) {
 		const maxSecs = maxMins * 60;
 		const perSceneBudgetSec = Math.max(5, Math.floor(maxSecs / Math.max(1, blueprint.scenes.length)));
 		if (process.env.MLC_IN_MEMORY_TEST !== "1") try {
-			const aiRes = await invokeFreeAiFromRegistry(`You are the EduBridge AI Educational Film Director.
-Enhance the narration and subtitles for this saved lesson simulation strictly in language code "${targetLang}".
-STRICT DURATION CONSTRAINT: Keep the complete animation and video strictly under ${maxMins} minute${maxMins === 1 ? "" : "s"} (maximum ${maxSecs} seconds total across all ${blueprint.scenes.length} scenes; keep each scene's narration concise so it fits cleanly within ${perSceneBudgetSec} seconds).
+			const sceneListSummary = blueprint.scenes.map((s) => `Scene ${s.sceneNumber}: "${s.sceneTitle}" — Objective: ${s.learningObjective}`).join("\n");
+			const aiRes = await invokeFreeAiFromRegistry(`You are the EduBridge AI Educational Film Director and Voice-Over Scriptwriter.
+Write FULL, clear, natural, step-by-step teacher voice-over narrations and synchronized subtitles for EVERY scene strictly in language code "${targetLang}".
+STRICT DURATION CONSTRAINT: Keep the complete animation and video strictly under ${maxMins} minute${maxMins === 1 ? "" : "s"} (maximum ${maxSecs} seconds total across all ${blueprint.scenes.length} scenes; keep each scene's spoken voice-over clear and well-paced within ${perSceneBudgetSec} seconds).
+VOICE-OVER REQUIREMENTS:
+- Explain EVERY step fully in "${targetLang}" (2–3 natural spoken sentences per scene: introduce what is shown on screen, explain how/why it works, and state the key takeaway).
+- Do NOT mix English into Urdu/Arabic/other-language narration unless citing a standard scientific symbol/formula.
+- Write clean spoken sentences (avoid markdown symbols like ** or #).
 Lesson Title: ${lesson.activeVersion.content.title}
 Subject: ${lesson.subject} | Topic: ${lesson.topic} | Cohort: ${lesson.ageCohort}
 Summary: ${lesson.activeVersion.content.summary}
-Return ONLY valid JSON: {"sceneNarrations": ["string"], "sceneSubtitles": ["string"]} with exactly ${blueprint.scenes.length} items.`, "Return strictly valid JSON with educational narrations and subtitles matching the lesson.");
+Scenes to narrate:
+${sceneListSummary}
+Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1", ...], "sceneSubtitles": ["concise subtitle for scene 1", ...]} with exactly ${blueprint.scenes.length} items.`, "Return strictly valid JSON with educational narrations and subtitles matching the lesson.");
 			if (aiRes.ok && aiRes.data) {
 				const sIdx = aiRes.data.indexOf("{");
 				const eIdx = aiRes.data.lastIndexOf("}");
@@ -70801,6 +70939,26 @@ serverApp.post("/api/multilingual-lessons/:lessonId/language", authenticateToken
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to load/create language version."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/:lessonId/practice-questions", authenticateToken, async (req, res) => {
+	try {
+		const out = await generatePracticeQuestionsForLesson({
+			lessonId: String(req.params.lessonId),
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student"),
+			languageCode: req.body?.languageCode ? String(req.body.languageCode) : void 0,
+			questionCount: req.body?.questionCount ? Number(req.body.questionCount) : void 0
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to generate practice questions."
 		});
 	}
 });

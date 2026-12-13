@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { composeAndSaveLesson } from './multilingualLessonService';
+import { composeAndSaveLesson, generatePracticeQuestionsForLesson } from './multilingualLessonService';
 import {
   generateSimulationFromSavedLesson,
   listSimulationsForLesson,
@@ -31,6 +31,18 @@ async function runTests() {
       learningLanguage: 'en',
       difficulty: 'Intermediate'
     });
+    assert.equal(
+      lesson.activeVersion?.content.practiceQuestions.length,
+      0,
+      'Initial lesson generation must stop at Lesson Summary with 0 practice questions until requested'
+    );
+    const pqResult = await generatePracticeQuestionsForLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      languageCode: 'en'
+    });
+    assert.ok(pqResult.practiceQuestions.length >= 3, 'On-demand practice questions must generate unique questions');
     const sim = await generateSimulationFromSavedLesson({
       lessonId: lesson.id,
       userId,
@@ -61,6 +73,18 @@ async function runTests() {
       learningLanguage: 'en',
       difficulty: 'Beginner'
     });
+    assert.equal(
+      lesson.activeVersion?.content.practiceQuestions.length,
+      0,
+      'Initial lesson generation must stop at Lesson Summary with 0 practice questions until requested'
+    );
+    const pqResult = await generatePracticeQuestionsForLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      languageCode: 'en'
+    });
+    assert.ok(pqResult.practiceQuestions.length >= 3, 'On-demand practice questions must generate unique questions');
     const sim = await generateSimulationFromSavedLesson({
       lessonId: lesson.id,
       userId,
@@ -88,6 +112,18 @@ async function runTests() {
       learningLanguage: 'en',
       difficulty: 'Intermediate'
     });
+    assert.equal(
+      lesson.activeVersion?.content.practiceQuestions.length,
+      0,
+      'Initial lesson generation must stop at Lesson Summary with 0 practice questions until requested'
+    );
+    const pqResult = await generatePracticeQuestionsForLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      languageCode: 'en'
+    });
+    assert.ok(pqResult.practiceQuestions.length >= 3, 'On-demand practice questions must generate unique questions');
     const sim = await generateSimulationFromSavedLesson({
       lessonId: lesson.id,
       userId,
@@ -117,6 +153,18 @@ async function runTests() {
       difficulty: 'Beginner'
     });
     englishLessonId = lesson.id;
+    assert.equal(
+      lesson.activeVersion?.content.practiceQuestions.length,
+      0,
+      'Initial lesson generation must stop at Lesson Summary with 0 practice questions until requested'
+    );
+    const pqResult = await generatePracticeQuestionsForLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      languageCode: 'en'
+    });
+    assert.ok(pqResult.practiceQuestions.length >= 3, 'On-demand practice questions must generate unique questions');
     const sim = await generateSimulationFromSavedLesson({
       lessonId: lesson.id,
       userId,

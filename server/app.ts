@@ -197,7 +197,8 @@ import {
   getChildMultilingualProgress,
   getStorageMonitoringReport,
   getLanguageLinkedCatalog,
-  addUserSubjectTopic
+  addUserSubjectTopic,
+  generatePracticeQuestionsForLesson
 } from './multilingualLessonService';
 import {
   listAiModels,
@@ -6922,6 +6923,21 @@ serverApp.post('/api/multilingual-lessons/:lessonId/language', authenticateToken
     res.json({ success: true, ...out });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to load/create language version.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/:lessonId/practice-questions', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const out = await generatePracticeQuestionsForLesson({
+      lessonId: String(req.params.lessonId),
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student'),
+      languageCode: req.body?.languageCode ? String(req.body.languageCode) : undefined,
+      questionCount: req.body?.questionCount ? Number(req.body.questionCount) : undefined
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to generate practice questions.' });
   }
 });
 

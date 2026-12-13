@@ -860,13 +860,22 @@ export async function generateSimulationFromSavedLesson(params: {
     // Optional Free AI Director enhancement (uses DB-configured Gemini/Groq/HF free models only)
     if (process.env.MLC_IN_MEMORY_TEST !== '1') {
       try {
-        const directorPrompt = `You are the EduBridge AI Educational Film Director.
-Enhance the narration and subtitles for this saved lesson simulation strictly in language code "${targetLang}".
-STRICT DURATION CONSTRAINT: Keep the complete animation and video strictly under ${maxMins} minute${maxMins === 1 ? '' : 's'} (maximum ${maxSecs} seconds total across all ${blueprint.scenes.length} scenes; keep each scene's narration concise so it fits cleanly within ${perSceneBudgetSec} seconds).
+        const sceneListSummary = blueprint.scenes
+          .map((s) => `Scene ${s.sceneNumber}: "${s.sceneTitle}" — Objective: ${s.learningObjective}`)
+          .join('\n');
+        const directorPrompt = `You are the EduBridge AI Educational Film Director and Voice-Over Scriptwriter.
+Write FULL, clear, natural, step-by-step teacher voice-over narrations and synchronized subtitles for EVERY scene strictly in language code "${targetLang}".
+STRICT DURATION CONSTRAINT: Keep the complete animation and video strictly under ${maxMins} minute${maxMins === 1 ? '' : 's'} (maximum ${maxSecs} seconds total across all ${blueprint.scenes.length} scenes; keep each scene's spoken voice-over clear and well-paced within ${perSceneBudgetSec} seconds).
+VOICE-OVER REQUIREMENTS:
+- Explain EVERY step fully in "${targetLang}" (2–3 natural spoken sentences per scene: introduce what is shown on screen, explain how/why it works, and state the key takeaway).
+- Do NOT mix English into Urdu/Arabic/other-language narration unless citing a standard scientific symbol/formula.
+- Write clean spoken sentences (avoid markdown symbols like ** or #).
 Lesson Title: ${lesson.activeVersion.content.title}
 Subject: ${lesson.subject} | Topic: ${lesson.topic} | Cohort: ${lesson.ageCohort}
 Summary: ${lesson.activeVersion.content.summary}
-Return ONLY valid JSON: {"sceneNarrations": ["string"], "sceneSubtitles": ["string"]} with exactly ${blueprint.scenes.length} items.`;
+Scenes to narrate:
+${sceneListSummary}
+Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1", ...], "sceneSubtitles": ["concise subtitle for scene 1", ...]} with exactly ${blueprint.scenes.length} items.`;
         const aiRes = await invokeFreeAiFromRegistry(
           directorPrompt,
           'Return strictly valid JSON with educational narrations and subtitles matching the lesson.'
