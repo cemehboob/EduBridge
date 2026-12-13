@@ -472,6 +472,8 @@ function renderSimulationFrame(
   const stageTop = 80;
   const stageHeight = 345;
   const visualType = scene.visualType || sim.visualType;
+  const isDetailedExplanationScene =
+    scene.animationStage === 'detailed_explanation' || scene.animationStage === 'teacher_overview';
 
   ctx.save();
   if (dimensionMode === '2.5d') {
@@ -497,7 +499,7 @@ function renderSimulationFrame(
     ctx.translate(-width / 2, -255);
   }
 
-  if (visualType === 'math_pythagoras') {
+  if (!isDetailedExplanationScene && visualType === 'math_pythagoras') {
     const a = Number(vars.sideA ?? 3);
     const b = Number(vars.sideB ?? 4);
     const c = Math.sqrt(a * a + b * b);
@@ -588,7 +590,7 @@ function renderSimulationFrame(
     ctx.fillStyle = '#34d399';
     ctx.font = '600 13px system-ui, sans-serif';
     ctx.fillText('Adjust sliders below to test any triangle!', 652, 300);
-  } else if (visualType === 'physics_newton_laws') {
+  } else if (!isDetailedExplanationScene && visualType === 'physics_newton_laws') {
     const forceN = Number(vars.appliedForce ?? 12);
     const massKg = Math.max(1, Number(vars.objectMass ?? 3));
     const accel = forceN / massKg;
@@ -847,7 +849,7 @@ function renderSimulationFrame(
         ctx.fillText('Move Force & Mass sliders below!', 644, 324);
       }
     }
-  } else if (visualType === 'science_water_cycle') {
+  } else if (!isDetailedExplanationScene && visualType === 'science_water_cycle') {
     const heat = Number(vars.sunHeat ?? 70);
     const speedFactor = 0.4 + (heat / 100) * 1.4;
 
@@ -955,7 +957,7 @@ function renderSimulationFrame(
       ctx.fillStyle = '#34d399';
       ctx.fillText('4. COLLECTION / RUNOFF', 565, 385);
     }
-  } else if (visualType === 'science_photosynthesis') {
+  } else if (!isDetailedExplanationScene && visualType === 'science_photosynthesis') {
     const sunlight = Number(vars.sunlight ?? 75);
 
     // Sun
@@ -1016,7 +1018,7 @@ function renderSimulationFrame(
       ctx.fillStyle = '#38bdf8';
       ctx.fillText('O₂ Released + Glucose (C₆H₁₂O₆)', 745, 145);
     }
-  } else if (visualType === 'biology_heart') {
+  } else if (!isDetailedExplanationScene && visualType === 'biology_heart') {
     const bpm = Number(vars.bpm ?? 72);
     const beatPhase = (timeSec * (bpm / 60)) % 1;
     const beatScale = 1 + Math.sin(beatPhase * Math.PI * 2) * 0.055;
@@ -1097,7 +1099,7 @@ function renderSimulationFrame(
     ctx.fillStyle = '#94a3b8';
     ctx.font = '500 12px system-ui, sans-serif';
     ctx.fillText('Valves enforce one-way blood flow', 665, 312);
-  } else if (visualType === 'language_sentence') {
+  } else if (!isDetailedExplanationScene && visualType === 'language_sentence') {
     const exIdx = Math.max(0, Math.min(2, Math.round(Number(vars.exampleIndex ?? 1)) - 1));
     const examples =
       sim.language === 'ur'
@@ -1232,7 +1234,9 @@ function renderSimulationFrame(
     ctx.fillStyle = '#38bdf8';
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.fillText(
-      `TEACHER EXPLANATION  •  STEP ${currentStepNum} OF ${totalSteps}`,
+      isDetailedExplanationScene
+        ? `DETAILED EXPLANATION  •  STEP ${currentStepNum} OF ${totalSteps}`
+        : `TEACHER EXPLANATION  •  STEP ${currentStepNum} OF ${totalSteps}`,
       116,
       170
     );

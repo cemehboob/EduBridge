@@ -304,7 +304,9 @@ async function runTests() {
       dimensionMode: '2.5d'
     });
     assert.equal(sim.visualType, 'physics_newton_laws');
-    assert.equal(sim.scenes.length, 4);
+    assert.equal(sim.scenes.length, 5, 'Expected Detailed Explanation Scene 1 + 4 Newton Laws interactive scenes');
+    assert.equal(sim.scenes[0].animationStage, 'detailed_explanation', 'Scene 1 must always be Detailed Explanation');
+    assert.ok(sim.scenes[0].narration.includes('First Law') && sim.scenes[0].narration.includes('Second Law'));
     const vars = sim.scenes.flatMap((s) => s.interactiveVariables);
     assert.ok(vars.some((v) => v.key === 'appliedForce'), 'Expected appliedForce slider');
     assert.ok(vars.some((v) => v.key === 'objectMass'), 'Expected objectMass slider');

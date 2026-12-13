@@ -64340,6 +64340,37 @@ async function generateSimulationFromSavedLesson(params) {
 			lessonExamples: lesson.activeVersion.content.practicalExamples || [],
 			lessonVocabulary: lesson.activeVersion.content.importantVocabulary || []
 		});
+		const fullDetailedExplanation = String(lesson.activeVersion.content.mainExplanation || lesson.activeVersion.content.introduction || lesson.activeVersion.content.summary || "").replace(/\s+/g, " ").trim();
+		if (fullDetailedExplanation.length > 0 && !blueprint.scenes.some((s) => s.animationStage === "detailed_explanation" || s.animationStage === "teacher_overview")) {
+			const isUr = targetLang === "ur";
+			const isAr = targetLang === "ar";
+			const vocabChips = (lesson.activeVersion.content.importantVocabulary || []).slice(0, 4).map((v) => v.term).filter(Boolean);
+			blueprint.scenes = [{
+				id: makeId("scn"),
+				simulationId,
+				sceneNumber: 1,
+				sceneTitle: isUr ? `تفصیلی وضاحت: ${lesson.topic}` : isAr ? `الشرح التفصيلي: ${lesson.topic}` : `Detailed Explanation: ${lesson.topic}`,
+				learningObjective: lesson.activeVersion.content.learningObjectives?.[0] || `Understand the detailed explanation of ${lesson.topic} in ${lesson.subject}.`,
+				narration: `${lesson.activeVersion.content.title}. ${fullDetailedExplanation}`,
+				subtitleText: fullDetailedExplanation.slice(0, 185),
+				visualType,
+				visualDescription: fullDetailedExplanation,
+				onScreenText: [fullDetailedExplanation],
+				mathematicalFormulas: [],
+				keyLabels: vocabChips.length > 0 ? vocabChips : [
+					lesson.subject,
+					lesson.topic,
+					"Detailed Explanation"
+				],
+				animationStage: "detailed_explanation",
+				durationSec: 16,
+				interactiveVariables: [],
+				processingStatus: "ready"
+			}, ...blueprint.scenes].map((sc, idx) => ({
+				...sc,
+				sceneNumber: idx + 1
+			}));
+		}
 		let aiProviderUsed = "free_director_blueprint";
 		let aiModelUsed = "edubridge-sim-director-v1";
 		let tokensUsed = 0;
