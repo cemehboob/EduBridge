@@ -276,24 +276,58 @@ const WordGuessEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, onEx
 // ======================================================
 // GAME 2: WORD SCRAMBLE / ANAGRAM
 // ======================================================
+function scrambleWordProperly(word: string): Array<{ id: string; ch: string }> {
+  const upper = word.toUpperCase();
+  const reversed = upper.split('').reverse().join('');
+  const shiftRight = upper.length > 1 ? upper[upper.length - 1] + upper.slice(0, -1) : upper;
+  const shiftLeft = upper.length > 1 ? upper.slice(1) + upper[0] : upper;
+
+  const isBadScramble = (candidate: string) => {
+    if (candidate === upper) return true;
+    if (upper.length >= 4 && candidate === reversed) return true;
+    if (upper.length >= 4 && (candidate === shiftRight || candidate === shiftLeft)) return true;
+    return false;
+  };
+
+  let best = upper.split('').map((ch, i) => ({ id: `${upper}_${i}`, ch }));
+
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const arr = upper.split('').map((ch, i) => ({ id: `${upper}_${i}`, ch }));
+    // Genuine Fisher-Yates random shuffle
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    const candidate = arr.map((a) => a.ch).join('');
+    best = arr;
+    if (!isBadScramble(candidate)) {
+      return arr;
+    }
+  }
+
+  // Deterministic fallback derangement (interleave even/odd indices — never identical or reversed)
+  if (isBadScramble(best.map((a) => a.ch).join('')) && best.length >= 3) {
+    const evens = best.filter((_, i) => i % 2 === 0);
+    const odds = best.filter((_, i) => i % 2 === 1);
+    const interleaved = [...odds, ...evens];
+    if (interleaved.map((a) => a.ch).join('') !== upper) {
+      return interleaved;
+    }
+    [interleaved[0], interleaved[interleaved.length - 1]] = [
+      interleaved[interleaved.length - 1],
+      interleaved[0]
+    ];
+    return interleaved;
+  }
+  return best;
+}
+
 const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, onExit, onFinish }) => {
   const bank = WORD_SCRAMBLE_BANK[cohort] || WORD_SCRAMBLE_BANK.junior;
   const [idx, setIdx] = useState(0);
   const current = bank[idx];
 
-  const makeShuffled = (w: string) => {
-    const arr = w.split('').map((ch, i) => ({ id: `${w}_${i}`, ch }));
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = (i * 3 + 1) % (i + 1);
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    if (arr.map((a) => a.ch).join('') === w && arr.length > 1) {
-      [arr[0], arr[1]] = [arr[1], arr[0]];
-    }
-    return arr;
-  };
-
-  const [pool, setPool] = useState(() => makeShuffled(current.word));
+  const [pool, setPool] = useState(() => scrambleWordProperly(current.word));
   const [picked, setPicked] = useState<Array<{ id: string; ch: string }>>([]);
   const [status, setStatus] = useState<'playing' | 'correct' | 'wrong'>('playing');
   const [correctCount, setCorrectCount] = useState(0);
@@ -302,19 +336,21 @@ const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, o
   const startRef = useRef(Date.now());
 
   useEffect(() => {
-    setPool(makeShuffled(bank[idx].word));
+    setPool(scrambleWordProperly(bank[idx].word));
     setPicked([]);
     setStatus('playing');
   }, [idx, cohort]);
 
   const handlePickTile = (tile: { id: string; ch: string }) => {
-    if (status !== 'playing') return;
+    if (status === 'correct') return;
+    if (status === 'wrong') setStatus('playing');
     setPool((p) => p.filter((t) => t.id !== tile.id));
     setPicked((p) => [...p, tile]);
   };
 
   const handleRemoveTile = (tile: { id: string; ch: string }) => {
-    if (status !== 'playing') return;
+    if (status === 'correct') return;
+    if (status === 'wrong') setStatus('playing');
     setPicked((p) => p.filter((t) => t.id !== tile.id));
     setPool((p) => [...p, tile]);
   };
@@ -322,7 +358,7 @@ const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, o
   const handleCheck = () => {
     const formed = picked.map((t) => t.ch).join('');
     setAttempts((a) => a + 1);
-    if (formed === current.word) {
+    if (formed === current.word.toUpperCase()) {
       setStatus('correct');
       setCorrectCount((c) => c + 1);
       earlyYearsAudio.speak(`Correct! ${current.word}!`);
@@ -331,6 +367,38 @@ const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, o
       setIncorrectCount((i) => i + 1);
     }
   };
+
+  // Support keyboard typing (A-Z, Backspace, Enter) matching game instructions
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (status === 'correct') return;
+      if (e.key === 'Backspace') {
+        if (picked.length > 0) {
+          e.preventDefault();
+          const last = picked[picked.length - 1];
+          handleRemoveTile(last);
+        }
+        return;
+      }
+      if (e.key === 'Enter') {
+        if (picked.length === current.word.length) {
+          e.preventDefault();
+          handleCheck();
+        }
+        return;
+      }
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        const ch = e.key.toUpperCase();
+        const match = pool.find((t) => t.ch === ch);
+        if (match) {
+          e.preventDefault();
+          handlePickTile(match);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pool, picked, status, current.word]);
 
   const handleNext = () => {
     if (idx + 1 < bank.length) {
@@ -360,10 +428,15 @@ const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, o
           <p className="text-sm font-black text-indigo-950">{current.clue}</p>
         </div>
 
-        {/* Answer Slots */}
-        <div className="flex flex-wrap justify-center gap-2 min-h-[56px] p-3 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 w-full max-w-md">
+        {/* Answer Slots (Explicit LTR so English letters never reverse) */}
+        <div
+          dir="ltr"
+          className="flex flex-wrap justify-center gap-2 min-h-[56px] p-3 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-300 w-full max-w-md"
+        >
           {picked.length === 0 ? (
-            <span className="text-xs font-bold text-slate-400 self-center">Tap letters below to build the word</span>
+            <span className="text-xs font-bold text-slate-400 self-center">
+              Tap letters below (or type on keyboard) to build the word
+            </span>
           ) : (
             picked.map((t) => (
               <button
@@ -378,8 +451,8 @@ const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, o
           )}
         </div>
 
-        {/* Letter Pool */}
-        <div className="flex flex-wrap justify-center gap-2">
+        {/* Letter Pool (Explicit LTR, properly Fisher-Yates scrambled — never reversed) */}
+        <div dir="ltr" className="flex flex-wrap justify-center gap-2">
           {pool.map((t) => (
             <button
               key={t.id}
@@ -402,13 +475,13 @@ const WordScrambleEngine: React.FC<NineNewGamesEngineProps> = ({ game, cohort, o
               <button
                 type="button"
                 onClick={() => {
-                  setPool(makeShuffled(current.word));
+                  setPool(scrambleWordProperly(current.word));
                   setPicked([]);
                   setStatus('playing');
                 }}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black flex items-center gap-1 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" /> Reset
+                <RotateCcw className="w-3.5 h-3.5" /> Reset &amp; Reshuffle
               </button>
               <button
                 type="button"
