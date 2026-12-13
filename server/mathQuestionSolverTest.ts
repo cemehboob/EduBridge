@@ -22,7 +22,7 @@ async function runSolverTests() {
   assert.equal(alg.aiTokensUsed, 0);
   console.log('✅ Solver [1/8] PASS: Solve 2x + 4 = 12 -> x = 4 (Algebra Balance Scale).');
 
-  // 2. Fractions -> Fraction & Percentage Visualizer
+  // 2. Fractions -> Fraction & Percentage Visualizer (including user's uploaded 3/5 + 2/3 = 19/15)
   const frac = await parseAndValidateFreeformMathQuestion({
     rawQuestion: 'Calculate 1/2 + 1/4',
     inputMethod: 'manual',
@@ -32,7 +32,18 @@ async function runSolverTests() {
   assert.equal(frac.status, 'verified');
   assert.equal(frac.finalAnswer, '3/4');
   assert.equal(frac.recommendedTemplateId, 'fraction_visualizer');
-  console.log('✅ Solver [2/8] PASS: Calculate 1/2 + 1/4 -> 3/4 (Fraction & Percentage Visualizer).');
+
+  const frac2 = await parseAndValidateFreeformMathQuestion({
+    rawQuestion: '3/5 + 2/3',
+    inputMethod: 'file_upload',
+    confirmOcrReviewed: true,
+    userId,
+    userRole: 'student'
+  });
+  assert.equal(frac2.status, 'verified');
+  assert.equal(frac2.finalAnswer, '19/15');
+  assert.equal(frac2.recommendedTemplateId, 'fraction_visualizer');
+  console.log('✅ Solver [2/8] PASS: 1/2 + 1/4 -> 3/4 and 3/5 + 2/3 -> 19/15 (Fraction & Percentage Visualizer).');
 
   // 3. Percentages -> Fraction & Percentage Visualizer (10x10 Percentage Grid)
   const pct = await parseAndValidateFreeformMathQuestion({

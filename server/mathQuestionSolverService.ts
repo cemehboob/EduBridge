@@ -766,3 +766,126 @@ export async function parseAndValidateFreeformMathQuestion(params: {
     aiTokensUsed: 0
   };
 }
+
+/**
+ * Zero-cost Hybrid Math Vision OCR Extractor (Gemini Free Tier Vision -> graceful client OCR fallback).
+ * Reads handwritten stacked fractions (e.g., 3/5 + 2/3), powers (x²), roots (√), and diagrams
+ * from the user's cropped focus frame. Never guesses silently: returns confidence & uncertainNotes.
+ */
+export async function extractMathFromCroppedImageWithFreeVision(params: {
+  imageBase64: string;
+  mimeType?: string;
+}): Promise<{
+  usedVisionAi: boolean;
+  fallbackToClientOcr: boolean;
+  extractedQuestions: string[];
+  confidence: number;
+  uncertainNotes: string[];
+  providerNote: string;
+}> {
+  const rawBase64 = String(params.imageBase64 || '').replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').trim();
+  const mimeType = String(params.mimeType || 'image/png');
+  if (!rawBase64 || rawBase64.length > 6_500_000) {
+    return {
+      usedVisionAi: false,
+      fallbackToClientOcr: true,
+      extractedQuestions: [],
+      confidence: 0,
+      uncertainNotes: ['Cropped image is empty or exceeds size limit.'],
+      providerNote: 'Falling back to local on-device OCR.'
+    };
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  if (!apiKey || !apiKey.startsWith('AIza')) {
+    return {
+      usedVisionAi: false,
+      fallbackToClientOcr: true,
+      extractedQuestions: [],
+      confidence: 0,
+      uncertainNotes: [],
+      providerNote: 'Google AI Studio Vision key (AIza...) not configured; using on-device OCR on the cleaned crop.'
+    };
+  }
+
+  const model = (process.env.GEMINI_VISION_MODEL || 'gemini-2.5-flash').trim();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const prompt = `You are a precision Mathematics OCR engine.
+Carefully read the cropped image of a handwritten or printed math question.
+RULES:
+1. Convert vertically stacked fractions into inline slash notation (example: 3 over 5 plus 2 over 3 -> "3/5 + 2/3").
+2. Preserve exponents (e.g. x²), roots (√), equations (=), signs (+, -, ×, ÷), and word-problem text accurately.
+3. If multiple distinct questions appear in the cropped area, return each as a separate item in "extractedQuestions".
+4. If any digit or symbol is blurry or ambiguous (e.g. 5 vs S, x² vs x³, + vs -), lower "confidence" below 65 and explain in "uncertainNotes". Do NOT invent numbers.
+Return ONLY valid JSON:
+{"extractedQuestions": ["string"], "confidence": 92, "uncertainNotes": []}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 14000);
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType, data: rawBase64 } }
+            ]
+          }
+        ],
+        generationConfig: { temperature: 0.1 }
+      }),
+      signal: controller.signal
+    });
+    if (!resp.ok) {
+      return {
+        usedVisionAi: false,
+        fallbackToClientOcr: true,
+        extractedQuestions: [],
+        confidence: 0,
+        uncertainNotes: [],
+        providerNote: `Vision AI unavailable (HTTP ${resp.status}); using on-device OCR.`
+      };
+    }
+    const data: any = await resp.json();
+    const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    const sIdx = text.indexOf('{');
+    const eIdx = text.lastIndexOf('}');
+    if (sIdx !== -1 && eIdx > sIdx) {
+      const parsed = JSON.parse(text.slice(sIdx, eIdx + 1));
+      const qs = Array.isArray(parsed.extractedQuestions)
+        ? parsed.extractedQuestions.map((x: any) => String(x || '').trim()).filter(Boolean)
+        : [];
+      if (qs.length > 0) {
+        return {
+          usedVisionAi: true,
+          fallbackToClientOcr: false,
+          extractedQuestions: qs,
+          confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 88,
+          uncertainNotes: Array.isArray(parsed.uncertainNotes) ? parsed.uncertainNotes.map(String) : [],
+          providerNote: `Extracted via Free Gemini Vision (${model}).`
+        };
+      }
+    }
+  } catch {
+    // Graceful fallback to on-device OCR
+  } finally {
+    clearTimeout(timer);
+  }
+
+  return {
+    usedVisionAi: false,
+    fallbackToClientOcr: true,
+    extractedQuestions: [],
+    confidence: 0,
+    uncertainNotes: [],
+    providerNote: 'Vision AI could not parse response; using on-device OCR.'
+  };
+}

@@ -234,7 +234,10 @@ import {
   recordMathSimulationAttempt,
   getMathEngineAdminOverview
 } from './mathLessonEngineService';
-import { parseAndValidateFreeformMathQuestion } from './mathQuestionSolverService';
+import {
+  parseAndValidateFreeformMathQuestion,
+  extractMathFromCroppedImageWithFreeVision
+} from './mathQuestionSolverService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -7252,6 +7255,18 @@ serverApp.post('/api/math-engine/solver/validate-and-solve', authenticateToken, 
     res.json({ success: true, result });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to validate and solve mathematical question.' });
+  }
+});
+
+serverApp.post('/api/math-engine/solver/extract-vision', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const out = await extractMathFromCroppedImageWithFreeVision({
+      imageBase64: String(req.body?.imageBase64 || ''),
+      mimeType: req.body?.mimeType ? String(req.body.mimeType) : 'image/png'
+    });
+    res.json({ success: true, ...out });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Vision extraction failed.' });
   }
 });
 

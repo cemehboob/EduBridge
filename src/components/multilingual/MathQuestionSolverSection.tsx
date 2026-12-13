@@ -10,11 +10,11 @@ import {
   Sparkles,
   ShieldCheck,
   X,
-  RotateCcw,
   FileText
 } from 'lucide-react';
 import type { MathSimulationRecord, MathSimulationTemplateId } from '../../types/mathEngine';
 import { MathInteractiveSimulators } from './MathInteractiveSimulators';
+import { ImageQuestionCropper } from './ImageQuestionCropper';
 
 interface SolvedMathResult {
   status: 'verified' | 'requires_user_correction' | 'validation_failed';
@@ -88,9 +88,11 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
   const [extractStatus, setExtractStatus] = useState<string | null>(null);
   const [extractError, setExtractError] = useState<string | null>(null);
 
-  // Camera state (permission requested ONLY when user clicks Scan Question Using Camera)
+  // Camera & Focus Frame Cropper state
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [capturedPreview, setCapturedPreview] = useState<string | null>(null);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
+  const [cropSourceLabel, setCropSourceLabel] = useState<string>('uploaded sheet');
+  const [croppedThumbUrl, setCroppedThumbUrl] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -132,30 +134,67 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
     return () => stopCameraStream();
   }, []);
 
-  const runClientImageOcr = async (imageSource: File | string, sourceLabel: string) => {
+  const runHybridExtractionOnCrop = async (payload: {
+    colorCropDataUrl: string;
+    cleanedCropDataUrl: string;
+    sourceLabel: string;
+  }) => {
     setExtracting(true);
     setExtractError(null);
-    setExtractStatus(`Running on-device OCR on ${sourceLabel}...`);
+    setCroppedThumbUrl(payload.colorCropDataUrl);
     setOcrConfirmed(false);
+    setExtractStatus(`Analyzing focused question area from ${payload.sourceLabel}...`);
+
+    // 1. Try Free Vision AI first (handles handwritten stacked fractions like 3/5 + 2/3 accurately)
+    try {
+      const vRes = await fetch('/api/math-engine/solver/extract-vision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({
+          imageBase64: payload.colorCropDataUrl,
+          mimeType: 'image/png'
+        })
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (vRes.ok && vData?.success && vData.usedVisionAi && Array.isArray(vData.extractedQuestions) && vData.extractedQuestions.length > 0) {
+        setExtractedCandidates(vData.extractedQuestions);
+        setQuestionText(vData.extractedQuestions[0]);
+        setOcrConfidence(typeof vData.confidence === 'number' ? vData.confidence : 90);
+        setCropSourceUrl(null);
+        setExtractStatus(
+          `${vData.providerNote} Extracted ${vData.extractedQuestions.length} question(s) (confidence: ${Math.round(vData.confidence || 90)}%). Review below and click Validate & Solve Question.`
+        );
+        setExtracting(false);
+        return;
+      }
+    } catch {
+      // Fall through cleanly to on-device Tesseract OCR
+    }
+
+    // 2. Fallback: On-device Tesseract OCR on the contrast-cleaned, notebook-line-removed crop
+    setExtractStatus(`Running on-device OCR on cleaned crop from ${payload.sourceLabel}...`);
     try {
       const Tesseract: any = await import('tesseract.js');
-      const workerRes = await Tesseract.recognize(imageSource, 'eng');
+      const workerRes = await Tesseract.recognize(payload.cleanedCropDataUrl, 'eng');
       const rawText = String(workerRes?.data?.text || '').trim();
-      const conf = typeof workerRes?.data?.confidence === 'number' ? workerRes.data.confidence : 75;
+      const conf = typeof workerRes?.data?.confidence === 'number' ? workerRes.data.confidence : 60;
       setOcrConfidence(conf);
 
       if (!rawText) {
-        setExtractError('OCR could not detect readable mathematical text. Please retake with better lighting or type the question manually.');
+        setExtractError(
+          'On-device OCR could not read handwriting/stacked fractions clearly from this crop. Adjust the focus frame tighter around the question, or type/correct the expression in the box below (e.g. 3/5 + 2/3).'
+        );
         return;
       }
       const candidates = splitMultiQuestions(rawText);
       setExtractedCandidates(candidates);
       setQuestionText(candidates[0] || rawText);
+      setCropSourceUrl(null);
       setExtractStatus(
-        `Extracted ${candidates.length} question(s) (OCR confidence: ${Math.round(conf)}%). Please review and edit below before validating.`
+        `Extracted via on-device OCR (confidence: ${Math.round(conf)}%). For handwritten stacked fractions (like 3/5 + 2/3), please verify or adjust the text below before validating.`
       );
     } catch (e: any) {
-      setExtractError(e?.message || 'OCR extraction failed. You can edit or enter the question manually below.');
+      setExtractError(e?.message || 'OCR extraction failed. Please edit or enter the question manually below.');
     } finally {
       setExtracting(false);
     }
@@ -225,7 +264,9 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
           if (ctx) {
             await page1.render({ canvasContext: ctx, viewport }).promise;
             const dataUrl = canvas.toDataURL('image/png');
-            await runClientImageOcr(dataUrl, `scanned PDF (${file.name})`);
+            setCropSourceUrl(dataUrl);
+            setCropSourceLabel(`scanned PDF (${file.name})`);
+            setExtractStatus('Adjust the Focus Frame around the specific question you want to solve, then click Extract Framed Question.');
           } else {
             setExtractError('Could not render scanned PDF page. Please upload a clear image or type the question.');
           }
@@ -238,14 +279,25 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
       return;
     }
 
-    // Image upload (PNG / JPG / JPEG / WebP)
-    await runClientImageOcr(file, file.name);
+    // Image upload (PNG / JPG / JPEG / WebP) -> Open Interactive Focus Frame Cropper first!
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (dataUrl) {
+        setCropSourceUrl(dataUrl);
+        setCropSourceLabel(file.name);
+        setCroppedThumbUrl(null);
+        setExtractStatus('Drag or resize the Focus Frame around your math question, then click Extract Framed Question.');
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleOpenCamera = async () => {
     setInputMode('camera');
     setExtractError(null);
-    setCapturedPreview(null);
+    setCropSourceUrl(null);
+    setCroppedThumbUrl(null);
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setExtractError('Camera access is not supported in this browser. Please use File Upload or Manual Entry.');
       return;
@@ -279,8 +331,9 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
     const dataUrl = canvas.toDataURL('image/png');
     stopCameraStream();
     setCameraOpen(false);
-    setCapturedPreview(dataUrl);
-    await runClientImageOcr(dataUrl, 'captured camera photo');
+    setCropSourceUrl(dataUrl);
+    setCropSourceLabel('captured camera photo');
+    setExtractStatus('Frame the exact question on the captured photo, then click Extract Framed Question.');
   };
 
   const handleValidateAndSolve = async (overrideConfirm = false) => {
@@ -403,7 +456,7 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
       )}
 
       {/* Method C: Camera Capture */}
-      {inputMode === 'camera' && (
+      {inputMode === 'camera' && !cropSourceUrl && (
         <div className="p-4 rounded-xl bg-slate-950 text-white space-y-3">
           {cameraOpen ? (
             <>
@@ -428,17 +481,6 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
                 </button>
               </div>
             </>
-          ) : capturedPreview ? (
-            <div className="space-y-2 text-center">
-              <img src={capturedPreview} alt="Captured math question" className="max-h-48 mx-auto rounded-lg border border-slate-700" />
-              <button
-                type="button"
-                onClick={handleOpenCamera}
-                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> Retake Photo
-              </button>
-            </div>
           ) : (
             <div className="text-center py-3">
               <button
@@ -450,6 +492,35 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Interactive Focus Frame Cropper (for Uploaded Images, Scanned PDFs & Camera Captures) */}
+      {cropSourceUrl && (
+        <ImageQuestionCropper
+          imageDataUrl={cropSourceUrl}
+          sourceLabel={cropSourceLabel}
+          extracting={extracting}
+          onExtractCropped={runHybridExtractionOnCrop}
+          onCancel={() => setCropSourceUrl(null)}
+        />
+      )}
+
+      {/* Cropped Focus Area Thumbnail Preview */}
+      {!cropSourceUrl && croppedThumbUrl && (
+        <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <img src={croppedThumbUrl} alt="Focused math crop" className="h-16 rounded-lg border border-slate-300 object-contain bg-white" />
+          <div className="text-xs text-slate-600 flex-1">
+            <div className="font-bold text-slate-800">Focused Question Area Extracted</div>
+            <div>Review or edit the recognized math expression below, then click <strong>Validate &amp; Solve Question</strong>.</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCroppedThumbUrl(null)}
+            className="text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-1"
+          >
+            Clear
+          </button>
         </div>
       )}
 
