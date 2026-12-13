@@ -15,7 +15,8 @@ import {
   Sparkles,
   Upload,
   AlertCircle,
-  Plus
+  Plus,
+  Film
 } from 'lucide-react';
 import type {
   MlcDifficulty,
@@ -25,6 +26,12 @@ import type {
   MlcLearningMode,
   MlcLessonRecord
 } from '../../types/multilingualLessons';
+import type {
+  LessonSimulationRecord,
+  SimulationAdminSettings,
+  SimulationStyleId
+} from '../../types/lessonSimulations';
+import { LessonSimulationPlayer } from './LessonSimulationPlayer';
 import { sound } from '../../utils/audio';
 
 interface MultilingualLessonComposerProps {
@@ -95,6 +102,19 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   // AI Lesson Tutor state
   const [tutorQuestion, setTutorQuestion] = useState('');
   const [askingTutor, setAskingTutor] = useState(false);
+
+  // Educational Simulation Studio state (3-Record Separation: Lesson -> Simulation -> Video Output)
+  const [simPanelOpen, setSimPanelOpen] = useState(false);
+  const [simSettings, setSimSettings] = useState<SimulationAdminSettings | null>(null);
+  const [simStyles, setSimStyles] = useState<Array<{ id: SimulationStyleId; label: string; description: string; enabled: boolean }>>([]);
+  const [simStyle, setSimStyle] = useState<SimulationStyleId>('animated_demo');
+  const [simLang, setSimLang] = useState<string>('en');
+  const [simNarration, setSimNarration] = useState<boolean>(true);
+  const [simSubtitles, setSimSubtitles] = useState<boolean>(true);
+  const [savedSimulations, setSavedSimulations] = useState<LessonSimulationRecord[]>([]);
+  const [activeSimulation, setActiveSimulation] = useState<LessonSimulationRecord | null>(null);
+  const [generatingSim, setGeneratingSim] = useState(false);
+  const [simError, setSimError] = useState<string | null>(null);
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
@@ -206,6 +226,84 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   useEffect(() => {
     loadMetaAndLibrary();
   }, [userId]);
+
+  // Load saved simulations & recommended style whenever a saved lesson is opened
+  useEffect(() => {
+    if (!activeLesson?.id) {
+      setSavedSimulations([]);
+      setActiveSimulation(null);
+      setSimPanelOpen(false);
+      return;
+    }
+    const lessonLang = activeLesson.activeVersion?.languageCode || activeLesson.defaultLanguage || 'en';
+    setSimLang(lessonLang);
+    setSimError(null);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const [metaRes, listRes] = await Promise.all([
+          fetch(
+            `/api/multilingual-lessons/simulations/meta?subject=${encodeURIComponent(activeLesson.subject)}&topic=${encodeURIComponent(activeLesson.topic)}`,
+            { headers: authHeaders(), cache: 'no-store' }
+          ),
+          fetch(`/api/multilingual-lessons/${activeLesson.id}/simulations`, {
+            headers: authHeaders(),
+            cache: 'no-store'
+          })
+        ]);
+        if (cancelled) return;
+        const metaData = await metaRes.json().catch(() => ({}));
+        const listData = await listRes.json().catch(() => ({}));
+        if (metaRes.ok && metaData.success) {
+          setSimSettings(metaData.settings || null);
+          if (Array.isArray(metaData.styles)) setSimStyles(metaData.styles);
+          if (metaData.recommendedStyle) setSimStyle(metaData.recommendedStyle);
+        }
+        if (listRes.ok && listData.success && Array.isArray(listData.simulations)) {
+          setSavedSimulations(listData.simulations);
+          setActiveSimulation(listData.simulations[0] || null);
+        }
+      } catch {
+        // Non-fatal: lesson reader stays fully usable
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLesson?.id]);
+
+  const handleGenerateSimulation = async () => {
+    if (!activeLesson?.id) return;
+    setGeneratingSim(true);
+    setSimError(null);
+    try {
+      const res = await fetch(`/api/multilingual-lessons/${activeLesson.id}/simulations/generate`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          language: simLang,
+          simulationStyle: simStyle,
+          narrationEnabled: simNarration,
+          subtitlesEnabled: simSubtitles
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.simulation) {
+        throw new Error(data.error || 'Could not generate educational simulation.');
+      }
+      const created: LessonSimulationRecord = data.simulation;
+      setSavedSimulations((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
+      setActiveSimulation(created);
+      setSimPanelOpen(true);
+      sound.playSuccess();
+    } catch (err: any) {
+      setSimError(err?.message || 'Simulation generation failed.');
+    } finally {
+      setGeneratingSim(false);
+    }
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -856,6 +954,26 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                   </button>
                 )}
 
+                {(!simSettings || simSettings.enabled) && (
+                  <button
+                    type="button"
+                    onClick={() => setSimPanelOpen((o) => !o)}
+                    className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-bold flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                      simPanelOpen
+                        ? 'bg-[#00535E] text-white border-[#00535E]'
+                        : 'bg-gradient-to-r from-[#0284C7] to-[#0D9488] text-white border-transparent hover:opacity-95'
+                    }`}
+                    title="Convert this saved lesson into an animated interactive educational simulation"
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    <span>
+                      {savedSimulations.length > 0
+                        ? `Educational Simulation (${savedSimulations.length})`
+                        : 'Generate Simulation'}
+                    </span>
+                  </button>
+                )}
+
                 {['teacher', 'admin'].includes(userRole) && (
                   <button
                     type="button"
@@ -868,6 +986,164 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 )}
               </div>
             </div>
+
+            {/* ======================== EDUCATIONAL SIMULATION STUDIO ======================== */}
+            {simPanelOpen && (!simSettings || simSettings.enabled) && (
+              <section className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-[#0D9488]/30 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#00535E] flex items-center gap-2">
+                      <Film className="w-5 h-5 text-[#0D9488]" />
+                      <span>Educational Simulation Studio</span>
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Interactive animated demonstration generated from your saved lesson ({activeLesson.subject} · {activeLesson.topic}).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSimPanelOpen(false)}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg border border-slate-200"
+                  >
+                    Hide Studio
+                  </button>
+                </div>
+
+                {/* Simulation Generator Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Simulation Style
+                    </label>
+                    <select
+                      value={simStyle}
+                      onChange={(e) => setSimStyle(e.target.value as SimulationStyleId)}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    >
+                      {(simStyles.length > 0
+                        ? simStyles.filter((s) => s.enabled)
+                        : [
+                            { id: 'animated_demo' as SimulationStyleId, label: 'Animated Concept Demonstration', enabled: true },
+                            { id: 'math_visualization' as SimulationStyleId, label: 'Mathematics Visual Proof', enabled: true },
+                            { id: 'scientific_demo' as SimulationStyleId, label: 'Scientific Process Simulation', enabled: true },
+                            { id: 'step_by_step_visual' as SimulationStyleId, label: 'Step-by-Step Visual Breakdown', enabled: true }
+                          ]
+                      ).map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Simulation Language
+                    </label>
+                    <select
+                      value={simLang}
+                      onChange={(e) => setSimLang(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    >
+                      {languages.map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.name} ({l.nativeName})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col justify-center gap-1.5 pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={simNarration}
+                        onChange={(e) => setSimNarration(e.target.checked)}
+                        className="accent-teal-600"
+                      />
+                      Voice Narration (Browser TTS)
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={simSubtitles}
+                        onChange={(e) => setSimSubtitles(e.target.checked)}
+                        className="accent-teal-600"
+                      />
+                      Synchronized Subtitles
+                    </label>
+                  </div>
+
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      disabled={generatingSim}
+                      onClick={handleGenerateSimulation}
+                      className="w-full py-2.5 px-3 rounded-xl bg-[#00535E] hover:bg-[#00424B] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {generatingSim ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Directing Simulation...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4" />
+                          <span>Generate Simulation</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {simError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{simError}</span>
+                  </div>
+                )}
+
+                {/* Saved Simulations Selector */}
+                {savedSimulations.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-slate-600">Saved Simulations:</span>
+                    {savedSimulations.map((sim, idx) => (
+                      <button
+                        key={sim.id}
+                        type="button"
+                        onClick={() => setActiveSimulation(sim)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                          activeSimulation?.id === sim.id
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        #{savedSimulations.length - idx} · {sim.language.toUpperCase()} · {sim.simulationStyle.replace(/_/g, ' ')}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Interactive Simulation Player */}
+                {activeSimulation ? (
+                  <LessonSimulationPlayer
+                    simulation={activeSimulation}
+                    mp4ExportEnabled={simSettings?.mp4ExportEnabled !== false}
+                    assessmentsEnabled={simSettings?.assessmentsEnabled !== false}
+                    authHeaders={authHeaders()}
+                    onOutputRecorded={(out) => {
+                      setActiveSimulation((prev) =>
+                        prev ? { ...prev, outputs: [out, ...(prev.outputs || [])] } : prev
+                      );
+                    }}
+                  />
+                ) : (
+                  <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-600">
+                    Click <strong>Generate Simulation</strong> above to create an interactive visual demonstration from this saved lesson.
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Structured Lesson Content (Scoped RTL for Urdu/Arabic) */}
             <article

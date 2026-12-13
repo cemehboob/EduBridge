@@ -205,6 +205,16 @@ import {
   deleteAiModel,
   callSingleRegisteredModel
 } from './aiModelRegistryService';
+import {
+  SIMULATION_STYLES_CATALOG,
+  getSimulationSettings,
+  updateSimulationSettings,
+  generateSimulationFromSavedLesson,
+  listSimulationsForLesson,
+  recordSimulationVideoOutput,
+  getSimulationMonitoringSummary,
+  recommendSimulationStyle
+} from './lessonSimulationService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -6785,6 +6795,45 @@ serverApp.get('/api/multilingual-lessons/catalog', authenticateToken, async (req
   }
 });
 
+// ============================================================================
+// EDUCATIONAL SIMULATION & ZERO-COST VIDEO GENERATION (3-Record Architecture)
+// ============================================================================
+
+serverApp.get('/api/multilingual-lessons/simulations/meta', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await getSimulationSettings();
+    const subject = String(req.query.subject || '');
+    const topic = String(req.query.topic || '');
+    const recommendedStyle = subject || topic ? recommendSimulationStyle(subject, topic) : 'animated_demo';
+    const styles = SIMULATION_STYLES_CATALOG.map((s) => ({
+      ...s,
+      enabled: settings.enabledStyles.includes(s.id)
+    }));
+    res.json({ success: true, settings, styles, recommendedStyle });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load simulation metadata.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/simulations/:simulationId/outputs', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const outputType = req.body?.outputType === 'mp4_video' ? 'mp4_video' : 'webm_video';
+    const output = await recordSimulationVideoOutput({
+      simulationId: String(req.params.simulationId),
+      userId: String(req.user!.id),
+      outputType,
+      fileFormat: String(req.body?.fileFormat || (outputType === 'mp4_video' ? 'video/mp4' : 'video/webm')),
+      fileSizeBytes: Math.max(0, Number(req.body?.fileSizeBytes || 0)),
+      durationSec: Math.max(1, Number(req.body?.durationSec || 30)),
+      resolution: String(req.body?.resolution || '960x540'),
+      renderDurationMs: Math.max(0, Number(req.body?.renderDurationMs || 0))
+    });
+    res.json({ success: true, output });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to record simulation video output.' });
+  }
+});
+
 serverApp.post('/api/multilingual-lessons/catalog', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const languageCode = String(req.body?.languageCode || 'en');
@@ -6972,6 +7021,62 @@ serverApp.put('/api/multilingual-lessons/admin/languages/:code', authenticateTok
     res.json({ success: true, language });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to update language.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/:lessonId/simulations', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const simulations = await listSimulationsForLesson(
+      String(req.params.lessonId),
+      String(req.user!.id),
+      String(req.user!.role || 'student')
+    );
+    res.json({ success: true, simulations });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load simulations for lesson.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/:lessonId/simulations/generate', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const simulation = await generateSimulationFromSavedLesson({
+      lessonId: String(req.params.lessonId),
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student'),
+      language: req.body?.language ? String(req.body.language) : undefined,
+      simulationStyle: req.body?.simulationStyle,
+      narrationEnabled: req.body?.narrationEnabled !== false,
+      subtitlesEnabled: req.body?.subtitlesEnabled !== false
+    });
+    res.json({ success: true, simulation });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to generate educational simulation.' });
+  }
+});
+
+serverApp.get('/api/admin/simulations/overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [settings, monitoring] = await Promise.all([
+      getSimulationSettings(),
+      getSimulationMonitoringSummary()
+    ]);
+    res.json({
+      success: true,
+      settings,
+      styles: SIMULATION_STYLES_CATALOG,
+      monitoring
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load simulation admin overview.' });
+  }
+});
+
+serverApp.put('/api/admin/simulations/settings', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await updateSimulationSettings(req.body || {}, String(req.user!.id));
+    res.json({ success: true, settings });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to update simulation settings.' });
   }
 });
 

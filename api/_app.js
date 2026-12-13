@@ -2140,6 +2140,77 @@ var initialUserGuideArticles = [
 				"Open Admin → Jobs (00:00) to verify Hostinger nightly cron timestamps and accumulated generated items."
 			]
 		}]
+	},
+	{
+		id: "guide_mobile_app_view_switcher",
+		title: "Mobile App View & Automatic Device Switcher (All 6 Portals)",
+		category: "Getting Started",
+		icon: "Smartphone",
+		minRole: "student",
+		summary: "Use EduBridge naturally on phones, tablets, and laptops with automatic Mobile/Web View detection and a one-click top-bar View Switcher across Student, Parent, Teacher, Classrooms, Play & Learn, and Adventure & Pet World.",
+		keywords: [
+			"mobile view",
+			"web view",
+			"tablet",
+			"smartphone",
+			"responsive",
+			"bottom navigation",
+			"stitch",
+			"switcher"
+		],
+		screenshotUrl: "/assets/guide/mobile_view_header_toggle.png",
+		screenshotCaption: "Top navigation bar with mutually exclusive active portal highlighting and the one-click Mobile View / Web View switcher.",
+		imagePlaceholder: {
+			title: "Unified Mobile App & Web View Switcher",
+			caption: "Automatic device-aware presentation with 100% feature parity across all 6 portals.",
+			badge: "All Portals",
+			accentColor: "from-teal-700 to-cyan-600"
+		},
+		contentSections: [{
+			heading: "1. Automatic Device Detection & One-Click Switching",
+			text: "EduBridge automatically detects your screen size: smartphones and tablets (< 1024px) open directly in the Material-3 Mobile App View with a sticky header, 5-tab fixed bottom navigation bar, and a More bottom-sheet menu. Laptops and desktops (>= 1024px) open in the full-width Web View.",
+			steps: [
+				"Look at the top-right header next to your profile badge and click Mobile View or Web View anytime to switch presentation modes.",
+				"In Mobile App View, use the 5-tab bottom bar for primary navigation and tap the grid (More) icon for secondary tools.",
+				"All existing features, forms, assessments, games, and permissions remain 100% identical in both views."
+			],
+			tip: "Your preferred view mode is remembered automatically in your browser, while first-time visits adapt automatically to your device."
+		}]
+	},
+	{
+		id: "guide_notifications_and_draggable_bridgie",
+		title: "Notifications Bell Popover, Tooltips & Draggable Bridgie Assistant",
+		category: "Getting Started",
+		icon: "Bell",
+		minRole: "student",
+		summary: "Inspect pending daily tasks and alerts directly from the header Bell icon popover, hover for guidance tooltips, and drag Bridgie anywhere on your screen.",
+		keywords: [
+			"bell",
+			"notifications",
+			"pending tasks",
+			"tooltip",
+			"bridgie",
+			"draggable",
+			"moveable",
+			"chatbot"
+		],
+		screenshotUrl: "/assets/guide/stitch_student_notifications_bar.png",
+		screenshotCaption: "Portal header displaying the learning streak pill, interactive Bell notifications popover with pending count badge, and More menu trigger.",
+		imagePlaceholder: {
+			title: "Notifications Popover & Draggable Bridgie",
+			caption: "Instant task/evaluation alerts and freely movable AI assistant on mobile and desktop.",
+			badge: "New UX",
+			accentColor: "from-amber-600 to-teal-700"
+		},
+		contentSections: [{
+			heading: "1. Reading Notifications & Pending Alerts",
+			text: "The red badge on the Bell icon shows your live count of pending items: daily study tasks for Students, family task alerts for Parents, and ungraded assignments for Teachers. Hover over any header icon to see a guiding tooltip.",
+			steps: [
+				"Click the Bell icon to open the Notifications popover showing each pending item (title, module, schedule, and priority).",
+				"Click any notification item or the action button at the bottom of the popover to jump straight to your Tasks or Evaluation queue.",
+				"To move Bridgie (the floating owl assistant), press and drag Bridgie to any comfortable area on your screen — your placement is saved automatically and never blocks the mobile bottom navigation bar."
+			]
+		}]
 	}
 ];
 // src/data/activityData.ts
@@ -29787,6 +29858,570 @@ var SmartBuilderStorage = {
 		};
 	}
 };
+// server/aiModelRegistryService.ts
+var SEED_AI_MODELS = [
+	{
+		id: "aim_gemini_free",
+		providerCode: "gemini_free",
+		displayName: "Google Gemini Free Tier",
+		apiProtocol: "gemini",
+		modelName: "gemini-2.5-flash",
+		endpointUrl: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+		apiKeyEnvVar: "GEMINI_API_KEY",
+		fallbackEnvVar: "GOOGLE_API_KEY",
+		temperature: .35,
+		topP: .9,
+		maxTokens: 2048,
+		timeoutMs: 2e4,
+		maxRetries: 1,
+		priorityOrder: 1,
+		isDefault: true,
+		enabled: true,
+		isFreeOnly: true,
+		customParams: {
+			topK: 40,
+			safetyMode: "educational"
+		},
+		updatedBy: "system"
+	},
+	{
+		id: "aim_huggingface_free",
+		providerCode: "huggingface_free",
+		displayName: "Hugging Face Free Inference Router",
+		apiProtocol: "openai_compat",
+		modelName: "Qwen/Qwen2.5-7B-Instruct",
+		endpointUrl: "https://router.huggingface.co/v1/chat/completions",
+		apiKeyEnvVar: "HF_TOKEN",
+		fallbackEnvVar: "HUGGINGFACE_API_KEY",
+		temperature: .35,
+		topP: .9,
+		maxTokens: 1800,
+		timeoutMs: 25e3,
+		maxRetries: 1,
+		priorityOrder: 2,
+		isDefault: false,
+		enabled: true,
+		isFreeOnly: true,
+		customParams: {
+			frequency_penalty: 0,
+			presence_penalty: 0
+		},
+		updatedBy: "system"
+	},
+	{
+		id: "aim_groq_free",
+		providerCode: "groq_free",
+		displayName: "Groq Free Tier (Optional)",
+		apiProtocol: "openai_compat",
+		modelName: "llama-3.3-70b-versatile",
+		endpointUrl: "https://api.groq.com/openai/v1/chat/completions",
+		apiKeyEnvVar: "GROQ_API_KEY",
+		fallbackEnvVar: null,
+		temperature: .35,
+		topP: .9,
+		maxTokens: 1800,
+		timeoutMs: 18e3,
+		maxRetries: 1,
+		priorityOrder: 3,
+		isDefault: false,
+		enabled: false,
+		isFreeOnly: true,
+		customParams: {},
+		updatedBy: "system"
+	},
+	{
+		id: "aim_openrouter_free",
+		providerCode: "openrouter_free",
+		displayName: "OpenRouter Free Tier (Optional)",
+		apiProtocol: "openai_compat",
+		modelName: "google/gemma-3-27b-it:free",
+		endpointUrl: "https://openrouter.ai/api/v1/chat/completions",
+		apiKeyEnvVar: "OPENROUTER_API_KEY",
+		fallbackEnvVar: null,
+		temperature: .35,
+		topP: .9,
+		maxTokens: 1800,
+		timeoutMs: 22e3,
+		maxRetries: 1,
+		priorityOrder: 4,
+		isDefault: false,
+		enabled: false,
+		isFreeOnly: true,
+		customParams: { httpReferer: "https://helpandeducate.com" },
+		updatedBy: "system"
+	},
+	{
+		id: "aim_ollama_local",
+		providerCode: "ollama_local",
+		displayName: "Local Ollama (Self-Hosted Free)",
+		apiProtocol: "ollama",
+		modelName: "llama3.2",
+		endpointUrl: "http://localhost:11434/api/chat",
+		apiKeyEnvVar: "OLLAMA_BASE_URL",
+		fallbackEnvVar: null,
+		temperature: .35,
+		topP: .9,
+		maxTokens: 1800,
+		timeoutMs: 3e4,
+		maxRetries: 1,
+		priorityOrder: 5,
+		isDefault: false,
+		enabled: false,
+		isFreeOnly: true,
+		customParams: {},
+		updatedBy: "system"
+	}
+];
+var registryReady = false;
+var memModels = new Map(SEED_AI_MODELS.map((m) => [m.providerCode, {
+	...m,
+	updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+}]));
+function maskSecret$1(raw) {
+	const s = String(raw || "").trim();
+	if (!s) return null;
+	if (s.length <= 8) return `${s.slice(0, 2)}***`;
+	return `${s.slice(0, 4)}...${s.slice(-4)} (${s.length} chars)`;
+}
+function resolveEnvKey(entry) {
+	const primaryName = String(entry.apiKeyEnvVar || "").trim();
+	const fallbackName = String(entry.fallbackEnvVar || "").trim();
+	if (primaryName && process.env[primaryName]?.trim()) return {
+		value: process.env[primaryName].trim(),
+		resolvedVar: primaryName
+	};
+	if (fallbackName && process.env[fallbackName]?.trim()) return {
+		value: process.env[fallbackName].trim(),
+		resolvedVar: fallbackName
+	};
+	return {
+		value: "",
+		resolvedVar: null
+	};
+}
+function enrichWithEnvStatus(entry) {
+	const { value, resolvedVar } = resolveEnvKey(entry);
+	return {
+		...entry,
+		envConfigured: Boolean(value),
+		envResolvedVar: resolvedVar,
+		envMaskedValue: entry.apiProtocol === "ollama" ? value || null : maskSecret$1(value)
+	};
+}
+function mapRow(r) {
+	let customParams = {};
+	try {
+		if (r.custom_params_json) customParams = JSON.parse(r.custom_params_json);
+	} catch {}
+	return enrichWithEnvStatus({
+		id: String(r.id),
+		providerCode: String(r.provider_code),
+		displayName: String(r.display_name),
+		apiProtocol: r.api_protocol === "gemini" || r.api_protocol === "ollama" ? r.api_protocol : "openai_compat",
+		modelName: String(r.model_name),
+		endpointUrl: String(r.endpoint_url),
+		apiKeyEnvVar: String(r.api_key_env_var),
+		fallbackEnvVar: r.fallback_env_var ? String(r.fallback_env_var) : null,
+		temperature: Number(r.temperature ?? .35),
+		topP: Number(r.top_p ?? .9),
+		maxTokens: Number(r.max_tokens ?? 1800),
+		timeoutMs: Number(r.timeout_ms ?? 2e4),
+		maxRetries: Number(r.max_retries ?? 1),
+		priorityOrder: Number(r.priority_order ?? 10),
+		isDefault: Boolean(r.is_default),
+		enabled: Boolean(r.enabled),
+		isFreeOnly: r.is_free_only !== 0 && r.is_free_only !== false,
+		customParams,
+		updatedBy: String(r.updated_by || "system"),
+		updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
+	});
+}
+async function ensureAiModelRegistryTable() {
+	if (registryReady || !isDbConfigured()) {
+		registryReady = true;
+		return;
+	}
+	const sql = getSql();
+	const mysql = isMysql();
+	if (mysql) await sql`CREATE TABLE IF NOT EXISTS ai_provider_models (
+      id VARCHAR(64) PRIMARY KEY,
+      provider_code VARCHAR(64) NOT NULL UNIQUE,
+      display_name VARCHAR(128) NOT NULL,
+      api_protocol VARCHAR(32) NOT NULL DEFAULT 'openai_compat',
+      model_name VARCHAR(160) NOT NULL,
+      endpoint_url VARCHAR(512) NOT NULL,
+      api_key_env_var VARCHAR(64) NOT NULL,
+      fallback_env_var VARCHAR(64) NULL,
+      temperature DECIMAL(4,2) NOT NULL DEFAULT 0.35,
+      top_p DECIMAL(4,2) NOT NULL DEFAULT 0.90,
+      max_tokens INT NOT NULL DEFAULT 1800,
+      timeout_ms INT NOT NULL DEFAULT 20000,
+      max_retries INT NOT NULL DEFAULT 1,
+      priority_order INT NOT NULL DEFAULT 10,
+      is_default TINYINT(1) NOT NULL DEFAULT 0,
+      enabled TINYINT(1) NOT NULL DEFAULT 1,
+      is_free_only TINYINT(1) NOT NULL DEFAULT 1,
+      custom_params_json LONGTEXT NULL,
+      updated_by VARCHAR(128) DEFAULT 'system',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_ai_models_enabled_prio (enabled, priority_order)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+	else await sql`CREATE TABLE IF NOT EXISTS ai_provider_models (
+      id VARCHAR(64) PRIMARY KEY,
+      provider_code VARCHAR(64) NOT NULL UNIQUE,
+      display_name VARCHAR(128) NOT NULL,
+      api_protocol VARCHAR(32) NOT NULL DEFAULT 'openai_compat',
+      model_name VARCHAR(160) NOT NULL,
+      endpoint_url VARCHAR(512) NOT NULL,
+      api_key_env_var VARCHAR(64) NOT NULL,
+      fallback_env_var VARCHAR(64) NULL,
+      temperature DOUBLE PRECISION NOT NULL DEFAULT 0.35,
+      top_p DOUBLE PRECISION NOT NULL DEFAULT 0.90,
+      max_tokens INTEGER NOT NULL DEFAULT 1800,
+      timeout_ms INTEGER NOT NULL DEFAULT 20000,
+      max_retries INTEGER NOT NULL DEFAULT 1,
+      priority_order INTEGER NOT NULL DEFAULT 10,
+      is_default BOOLEAN NOT NULL DEFAULT FALSE,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      is_free_only BOOLEAN NOT NULL DEFAULT TRUE,
+      custom_params_json TEXT NULL,
+      updated_by VARCHAR(128) DEFAULT 'system',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+	const existing = await sql`SELECT id FROM ai_provider_models LIMIT 1`;
+	if (!existing || existing.length === 0) for (const m of SEED_AI_MODELS) await sql`
+        INSERT INTO ai_provider_models (
+          id, provider_code, display_name, api_protocol, model_name, endpoint_url,
+          api_key_env_var, fallback_env_var, temperature, top_p, max_tokens, timeout_ms,
+          max_retries, priority_order, is_default, enabled, is_free_only, custom_params_json, updated_by
+        ) VALUES (
+          ${m.id}, ${m.providerCode}, ${m.displayName}, ${m.apiProtocol}, ${m.modelName}, ${m.endpointUrl},
+          ${m.apiKeyEnvVar}, ${m.fallbackEnvVar}, ${m.temperature}, ${m.topP}, ${m.maxTokens}, ${m.timeoutMs},
+          ${m.maxRetries}, ${m.priorityOrder}, ${mysql ? m.isDefault ? 1 : 0 : m.isDefault},
+          ${mysql ? m.enabled ? 1 : 0 : m.enabled}, ${mysql ? 1 : true}, ${JSON.stringify(m.customParams)}, 'system'
+        )
+      `;
+	registryReady = true;
+}
+async function listAiModels(onlyEnabled = false) {
+	await ensureAiModelRegistryTable();
+	let list;
+	if (!isDbConfigured()) list = Array.from(memModels.values()).map(enrichWithEnvStatus);
+	else list = (await getSql()`
+      SELECT * FROM ai_provider_models
+      ORDER BY is_default DESC, priority_order ASC, display_name ASC
+    ` || []).map(mapRow);
+	list.sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.priorityOrder - b.priorityOrder);
+	return onlyEnabled ? list.filter((m) => m.enabled && m.isFreeOnly) : list;
+}
+function validateEnvVarName(name, required) {
+	const clean = String(name || "").trim();
+	if (!clean) {
+		if (required) throw new Error("API Key Environment Variable Name (e.g. GEMINI_API_KEY) is required.");
+		return null;
+	}
+	if (!/^[A-Z][A-Z0-9_]{1,62}$/.test(clean)) throw new Error(`Invalid env variable name "${clean}". Store ONLY the variable NAME (e.g. GEMINI_API_KEY, HF_TOKEN), never the secret key value.`);
+	return clean;
+}
+async function upsertAiModel(payload, actorId) {
+	await ensureAiModelRegistryTable();
+	const providerCode = String(payload.providerCode || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+	if (!providerCode) throw new Error("providerCode is required.");
+	const all = await listAiModels(false);
+	const existing = all.find((m) => m.providerCode === providerCode);
+	const apiKeyEnvVar = validateEnvVarName(payload.apiKeyEnvVar ?? existing?.apiKeyEnvVar, true);
+	const fallbackEnvVar = validateEnvVarName(payload.fallbackEnvVar !== void 0 ? payload.fallbackEnvVar : existing?.fallbackEnvVar, false);
+	const next = {
+		id: existing?.id || `aim_${crypto.randomBytes(6).toString("hex")}`,
+		providerCode,
+		displayName: String(payload.displayName ?? existing?.displayName ?? providerCode).trim(),
+		apiProtocol: payload.apiProtocol ?? existing?.apiProtocol ?? "openai_compat",
+		modelName: String(payload.modelName ?? existing?.modelName ?? "").trim(),
+		endpointUrl: String(payload.endpointUrl ?? existing?.endpointUrl ?? "").trim(),
+		apiKeyEnvVar,
+		fallbackEnvVar,
+		temperature: Math.min(2, Math.max(0, Number(payload.temperature ?? existing?.temperature ?? .35))),
+		topP: Math.min(1, Math.max(.05, Number(payload.topP ?? existing?.topP ?? .9))),
+		maxTokens: Math.min(8192, Math.max(64, Math.round(Number(payload.maxTokens ?? existing?.maxTokens ?? 1800)))),
+		timeoutMs: Math.min(6e4, Math.max(3e3, Math.round(Number(payload.timeoutMs ?? existing?.timeoutMs ?? 2e4)))),
+		maxRetries: Math.min(3, Math.max(0, Math.round(Number(payload.maxRetries ?? existing?.maxRetries ?? 1)))),
+		priorityOrder: Math.max(1, Math.round(Number(payload.priorityOrder ?? existing?.priorityOrder ?? all.length + 1))),
+		isDefault: Boolean(payload.isDefault ?? existing?.isDefault ?? false),
+		enabled: Boolean(payload.enabled ?? existing?.enabled ?? true),
+		isFreeOnly: true,
+		customParams: payload.customParams && typeof payload.customParams === "object" ? payload.customParams : existing?.customParams || {},
+		updatedBy: actorId,
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (!next.modelName) throw new Error("modelName is required.");
+	if (!next.endpointUrl) throw new Error("endpointUrl is required.");
+	if (!isDbConfigured()) {
+		if (next.isDefault) for (const m of memModels.values()) m.isDefault = false;
+		memModels.set(providerCode, next);
+		return enrichWithEnvStatus(next);
+	}
+	const sql = getSql();
+	const mysql = isMysql();
+	if (next.isDefault) await sql`UPDATE ai_provider_models SET is_default = ${mysql ? 0 : false}`;
+	if (existing) await sql`
+      UPDATE ai_provider_models
+      SET display_name = ${next.displayName},
+          api_protocol = ${next.apiProtocol},
+          model_name = ${next.modelName},
+          endpoint_url = ${next.endpointUrl},
+          api_key_env_var = ${next.apiKeyEnvVar},
+          fallback_env_var = ${next.fallbackEnvVar},
+          temperature = ${next.temperature},
+          top_p = ${next.topP},
+          max_tokens = ${next.maxTokens},
+          timeout_ms = ${next.timeoutMs},
+          max_retries = ${next.maxRetries},
+          priority_order = ${next.priorityOrder},
+          is_default = ${mysql ? next.isDefault ? 1 : 0 : next.isDefault},
+          enabled = ${mysql ? next.enabled ? 1 : 0 : next.enabled},
+          custom_params_json = ${JSON.stringify(next.customParams)},
+          updated_by = ${actorId}
+      WHERE provider_code = ${providerCode}
+    `;
+	else await sql`
+      INSERT INTO ai_provider_models (
+        id, provider_code, display_name, api_protocol, model_name, endpoint_url,
+        api_key_env_var, fallback_env_var, temperature, top_p, max_tokens, timeout_ms,
+        max_retries, priority_order, is_default, enabled, is_free_only, custom_params_json, updated_by
+      ) VALUES (
+        ${next.id}, ${next.providerCode}, ${next.displayName}, ${next.apiProtocol}, ${next.modelName}, ${next.endpointUrl},
+        ${next.apiKeyEnvVar}, ${next.fallbackEnvVar}, ${next.temperature}, ${next.topP}, ${next.maxTokens}, ${next.timeoutMs},
+        ${next.maxRetries}, ${next.priorityOrder}, ${mysql ? next.isDefault ? 1 : 0 : next.isDefault},
+        ${mysql ? next.enabled ? 1 : 0 : next.enabled}, ${mysql ? 1 : true}, ${JSON.stringify(next.customParams)}, ${actorId}
+      )
+    `;
+	return enrichWithEnvStatus(next);
+}
+async function deleteAiModel(providerCode) {
+	await ensureAiModelRegistryTable();
+	if (!isDbConfigured()) {
+		memModels.delete(providerCode);
+		return;
+	}
+	await getSql()`DELETE FROM ai_provider_models WHERE provider_code = ${providerCode}`;
+}
+async function callSingleRegisteredModel(model, prompt, systemInstruction) {
+	const start = Date.now();
+	const { value: secretOrUrl } = resolveEnvKey(model);
+	if (model.apiProtocol !== "ollama" && !secretOrUrl) return {
+		providerCode: model.providerCode,
+		displayName: model.displayName,
+		modelName: model.modelName,
+		apiKeyEnvVar: model.apiKeyEnvVar,
+		ok: false,
+		latencyMs: 0,
+		error: `Environment variable '${model.apiKeyEnvVar}'${model.fallbackEnvVar ? ` (or '${model.fallbackEnvVar}')` : ""} is not defined on this server.`
+	};
+	try {
+		if (model.apiProtocol === "gemini") {
+			const isInteractionsApi = model.endpointUrl.includes("/interactions");
+			const url = isInteractionsApi ? model.endpointUrl.trim() : model.endpointUrl.replace("{model}", encodeURIComponent(model.modelName));
+			const bodyPayload = isInteractionsApi ? {
+				model: model.modelName,
+				input: `${systemInstruction}\n\n${prompt}`.trim()
+			} : {
+				contents: [{ parts: [{ text: `${systemInstruction}\n\n${prompt}`.trim() }] }],
+				generationConfig: {
+					temperature: model.temperature,
+					topP: model.topP,
+					maxOutputTokens: model.maxTokens,
+					...typeof model.customParams?.topK === "number" ? { topK: model.customParams.topK } : {}
+				}
+			};
+			const resp = await fetch(url, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"x-goog-api-key": secretOrUrl
+				},
+				body: JSON.stringify(bodyPayload),
+				signal: AbortSignal.timeout(model.timeoutMs)
+			});
+			const data = await resp.json().catch(() => ({}));
+			const text = isInteractionsApi ? String(data?.outputs?.[data.outputs.length - 1]?.text || data?.output?.[0]?.content?.[0]?.text || data?.text || "").trim() : String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+			if (resp.ok && text) return {
+				providerCode: model.providerCode,
+				displayName: model.displayName,
+				modelName: model.modelName,
+				apiKeyEnvVar: model.apiKeyEnvVar,
+				ok: true,
+				latencyMs: Date.now() - start,
+				httpStatus: resp.status,
+				preview: text.slice(0, 320),
+				fullText: text,
+				tokensUsed: Number(data?.usageMetadata?.totalTokenCount || Math.ceil((prompt.length + text.length) / 4))
+			};
+			const keyFormatHint = !secretOrUrl.startsWith("AIza") && resp.status === 400 ? " (Note: Key does not start with \"AIza\". Google AI Studio Gemini keys start with \"AIza...\"; \"AQ.A...\" keys are Vertex AI keys.)" : "";
+			return {
+				providerCode: model.providerCode,
+				displayName: model.displayName,
+				modelName: model.modelName,
+				apiKeyEnvVar: model.apiKeyEnvVar,
+				ok: false,
+				latencyMs: Date.now() - start,
+				httpStatus: resp.status,
+				error: `${data?.error?.message || `HTTP ${resp.status}`}${keyFormatHint}`
+			};
+		}
+		if (model.apiProtocol === "ollama") {
+			const ep = secretOrUrl ? `${secretOrUrl.replace(/\/$/, "")}/api/chat` : model.endpointUrl;
+			const resp = await fetch(ep, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					model: model.modelName,
+					stream: false,
+					options: {
+						temperature: model.temperature,
+						top_p: model.topP,
+						num_predict: model.maxTokens
+					},
+					messages: [{
+						role: "system",
+						content: systemInstruction
+					}, {
+						role: "user",
+						content: prompt
+					}]
+				}),
+				signal: AbortSignal.timeout(model.timeoutMs)
+			});
+			const data = await resp.json().catch(() => ({}));
+			const text = String(data?.message?.content || "").trim();
+			if (resp.ok && text) return {
+				providerCode: model.providerCode,
+				displayName: model.displayName,
+				modelName: model.modelName,
+				apiKeyEnvVar: model.apiKeyEnvVar,
+				ok: true,
+				latencyMs: Date.now() - start,
+				httpStatus: resp.status,
+				preview: text.slice(0, 320),
+				fullText: text,
+				tokensUsed: Math.ceil((prompt.length + text.length) / 4)
+			};
+			return {
+				providerCode: model.providerCode,
+				displayName: model.displayName,
+				modelName: model.modelName,
+				apiKeyEnvVar: model.apiKeyEnvVar,
+				ok: false,
+				latencyMs: Date.now() - start,
+				httpStatus: resp.status,
+				error: data?.error || `HTTP ${resp.status}`
+			};
+		}
+		const headers = {
+			"Content-Type": "application/json",
+			Authorization: `Bearer ${secretOrUrl}`
+		};
+		if (model.customParams?.httpReferer) {
+			headers["HTTP-Referer"] = String(model.customParams.httpReferer);
+			headers["X-Title"] = "EduBridge";
+		}
+		const resp = await fetch(model.endpointUrl, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({
+				model: model.modelName,
+				temperature: model.temperature,
+				top_p: model.topP,
+				max_tokens: model.maxTokens,
+				messages: [{
+					role: "system",
+					content: systemInstruction
+				}, {
+					role: "user",
+					content: prompt
+				}]
+			}),
+			signal: AbortSignal.timeout(model.timeoutMs)
+		});
+		const data = await resp.json().catch(() => ({}));
+		const text = String(data?.choices?.[0]?.message?.content || "").trim();
+		if (resp.ok && text) return {
+			providerCode: model.providerCode,
+			displayName: model.displayName,
+			modelName: model.modelName,
+			apiKeyEnvVar: model.apiKeyEnvVar,
+			ok: true,
+			latencyMs: Date.now() - start,
+			httpStatus: resp.status,
+			preview: text.slice(0, 320),
+			fullText: text,
+			tokensUsed: Number(data?.usage?.total_tokens || Math.ceil((prompt.length + text.length) / 4))
+		};
+		const hint = resp.status === 403 && model.apiKeyEnvVar.includes("HF") ? " (Ensure HF_TOKEN is a Fine-grained token with \"Make calls to Inference Providers\" enabled.)" : "";
+		return {
+			providerCode: model.providerCode,
+			displayName: model.displayName,
+			modelName: model.modelName,
+			apiKeyEnvVar: model.apiKeyEnvVar,
+			ok: false,
+			latencyMs: Date.now() - start,
+			httpStatus: resp.status,
+			error: `${data?.error?.message || data?.error || `HTTP ${resp.status}`}${hint}`
+		};
+	} catch (err) {
+		return {
+			providerCode: model.providerCode,
+			displayName: model.displayName,
+			modelName: model.modelName,
+			apiKeyEnvVar: model.apiKeyEnvVar,
+			ok: false,
+			latencyMs: Date.now() - start,
+			error: err?.message || "Connection timed out or failed."
+		};
+	}
+}
+/**
+* Executes enabled free AI models in DB priority order (default first, then failover).
+*/
+async function invokeFreeAiFromRegistry(prompt, systemInstruction) {
+	const started = Date.now();
+	const enabledModels = await listAiModels(true);
+	if (enabledModels.length === 0) return {
+		ok: false,
+		unavailable: true,
+		providerUsed: "none",
+		modelUsed: "none",
+		tokensUsed: 0,
+		durationMs: Date.now() - started,
+		error: "No free AI models are enabled in the database registry (ai_provider_models)."
+	};
+	let lastError = "All enabled free AI models failed to respond.";
+	for (const model of enabledModels) {
+		const attempts = Math.min(2, Math.max(1, model.maxRetries + 1));
+		for (let i = 0; i < attempts; i++) {
+			const res = await callSingleRegisteredModel(model, prompt, systemInstruction);
+			if (res.ok && res.fullText) return {
+				ok: true,
+				data: res.fullText,
+				providerUsed: model.providerCode,
+				modelUsed: model.modelName,
+				tokensUsed: res.tokensUsed || Math.ceil((prompt.length + res.fullText.length) / 4),
+				durationMs: Date.now() - started
+			};
+			lastError = `${model.displayName}: ${res.error || "failed"}`;
+		}
+	}
+	return {
+		ok: false,
+		unavailable: true,
+		providerUsed: enabledModels[0].providerCode,
+		modelUsed: enabledModels[0].modelName,
+		tokensUsed: 0,
+		durationMs: Date.now() - started,
+		error: lastError
+	};
+}
 // server/aiProviderAdapter.ts
 var DEFAULT_PROVIDERS_CONFIG = {
 	aiEnabled: true,
@@ -29932,6 +30567,8 @@ async function invokeFreeAiText(prompt, systemInstruction) {
 		durationMs: Date.now() - started,
 		error: "AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel."
 	};
+	const dbRegistryResult = await invokeFreeAiFromRegistry(prompt, systemInstruction);
+	if (dbRegistryResult.ok && dbRegistryResult.data) return dbRegistryResult;
 	const providerName = cfg.defaultAiProvider === "huggingface" ? "gemini_free" : cfg.defaultAiProvider;
 	const pCfg = cfg.providers[providerName];
 	if (!pCfg || !pCfg.enabled) return {
@@ -30116,6 +30753,8 @@ async function invokeAiSolverText(prompt, systemInstruction) {
 		durationMs: Date.now() - started,
 		error: "AI generation is currently disabled by the administrator. You can continue manually or import CSV/Excel."
 	};
+	const dbRegistryResult = await invokeFreeAiFromRegistry(prompt, systemInstruction);
+	if (dbRegistryResult.ok && dbRegistryResult.data) return dbRegistryResult;
 	const gCfg = cfg.providers.gemini_free;
 	const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
 	if (!apiKey || apiKey === "MY_GEMINI_API_KEY") return {
@@ -38036,7 +38675,7 @@ function createELearningRouter(deps) {
 * Centralized AI Usage Quota Recovery Through Learning Tasks Service
 * Supports PostgreSQL & MySQL via server/db.ts (with safe in-memory fallback).
 */
-var nowIso$4 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+var nowIso$5 = () => (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
 var uid$6 = (prefix) => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 var memConfigs = /* @__PURE__ */ new Map();
 var memAssignments = /* @__PURE__ */ new Map();
@@ -38096,9 +38735,9 @@ function rowToConfig(r) {
 		reusable: r.reusable !== void 0 ? Boolean(r.reusable) : true,
 		expiresAt: r.expires_at || null,
 		createdBy: String(r.created_by || "admin"),
-		createdAt: String(r.created_at || nowIso$4()),
+		createdAt: String(r.created_at || nowIso$5()),
 		updatedBy: r.updated_by || null,
-		updatedAt: String(r.updated_at || nowIso$4())
+		updatedAt: String(r.updated_at || nowIso$5())
 	};
 }
 function rowToAssignment(r) {
@@ -38130,10 +38769,10 @@ function rowToAssignment(r) {
 		attemptsUsed: Math.max(0, parseInt(String(r.attempts_used ?? 0), 10) || 0),
 		status: r.status || "pending",
 		assignedBy: String(r.assigned_by || "system"),
-		assignedAt: String(r.assigned_at || nowIso$4()),
+		assignedAt: String(r.assigned_at || nowIso$5()),
 		completedAt: r.completed_at || null,
 		awardedTransactionId: r.awarded_transaction_id || null,
-		updatedAt: String(r.updated_at || nowIso$4())
+		updatedAt: String(r.updated_at || nowIso$5())
 	};
 }
 function rowToAttempt(r) {
@@ -38150,8 +38789,8 @@ function rowToAttempt(r) {
 		percentage: Number(r.percentage ?? 0),
 		passed: Boolean(r.passed),
 		validationStatus: r.validation_status || "valid",
-		submittedAt: String(r.submitted_at || nowIso$4()),
-		evaluatedAt: String(r.evaluated_at || nowIso$4()),
+		submittedAt: String(r.submitted_at || nowIso$5()),
+		evaluatedAt: String(r.evaluated_at || nowIso$5()),
 		idempotencyKey: String(r.idempotency_key || "")
 	};
 }
@@ -38175,7 +38814,7 @@ function rowToTransaction(r) {
 		initiatedBy: String(r.initiated_by || "system"),
 		correlationId: String(r.correlation_id || ""),
 		description: String(r.description || ""),
-		createdAt: String(r.created_at || nowIso$4())
+		createdAt: String(r.created_at || nowIso$5())
 	};
 }
 function rowToAudit(r) {
@@ -38191,7 +38830,7 @@ function rowToAudit(r) {
 		previousValueJson: r.previous_value_json || null,
 		newValueJson: r.new_value_json || null,
 		details: String(r.details || ""),
-		createdAt: String(r.created_at || nowIso$4())
+		createdAt: String(r.created_at || nowIso$5())
 	};
 }
 async function ensureQuotaRecoveryTables() {
@@ -38464,7 +39103,7 @@ async function ensureQuotaRecoveryTables() {
 		} catch {}
 		const existing = await sql`SELECT COUNT(*) AS cnt FROM ai_quota_recovery_configs`;
 		if (parseInt(String(existing[0]?.cnt || 0), 10) === 0) {
-			const ts = nowIso$4();
+			const ts = nowIso$5();
 			await sql`
         INSERT INTO ai_quota_recovery_configs (
           id, name, enabled, trigger_mode, target_roles_json, target_modules_json,
@@ -38517,7 +39156,7 @@ async function ensureQuotaRecoveryTables() {
 }
 function ensureDefaultMemoryConfig() {
 	if (memConfigs.size > 0) return;
-	const ts = nowIso$4();
+	const ts = nowIso$5();
 	memConfigs.set("qrc_default_academy", {
 		id: "qrc_default_academy",
 		name: "Academic Knowledge Booster (AI Credit Recovery)",
@@ -38567,7 +39206,7 @@ var QuotaRecoveryService = {
 		const record = {
 			id: uid$6("qaud"),
 			...entry,
-			createdAt: nowIso$4()
+			createdAt: nowIso$5()
 		};
 		if (!isDbConfigured()) {
 			memAuditLogs.unshift(record);
@@ -38642,7 +39281,7 @@ var QuotaRecoveryService = {
 		const record = {
 			id: uid$6("qtx"),
 			...tx,
-			createdAt: nowIso$4()
+			createdAt: nowIso$5()
 		};
 		if (!isDbConfigured()) {
 			for (const existing of memTransactions.values()) if (existing.correlationId === record.correlationId) return {
@@ -38728,7 +39367,7 @@ var QuotaRecoveryService = {
 	saveConfig: async (input, actor) => {
 		await ensureQuotaRecoveryTables();
 		const existing = input.id ? await QuotaRecoveryService.getConfigById(input.id) : null;
-		const ts = nowIso$4();
+		const ts = nowIso$5();
 		const cfg = {
 			id: existing?.id || input.id || uid$6("qrc"),
 			name: String(input.name || existing?.name || input.taskTitle || "AI Quota Recovery Task").trim(),
@@ -39059,7 +39698,7 @@ var QuotaRecoveryService = {
 		const role = (await DbStorage.getUserById(targetUserId))?.role || "student";
 		const config = configId ? await QuotaRecoveryService.getConfigById(configId) : await QuotaRecoveryService.getEligibleConfigForUser(role);
 		if (!config) throw new Error("No recovery configuration found.");
-		const ts = nowIso$4();
+		const ts = nowIso$5();
 		const assignment = {
 			id: uid$6("qasg"),
 			userId: targetUserId,
@@ -39164,7 +39803,7 @@ var QuotaRecoveryService = {
 			config,
 			created: false
 		};
-		const ts = nowIso$4();
+		const ts = nowIso$5();
 		const assignment = {
 			id: uid$6("qasg"),
 			userId: user.id,
@@ -39233,7 +39872,7 @@ var QuotaRecoveryService = {
 		if (assignment.userId !== user.id) throw new Error("Forbidden: You can only start your own quota recovery task.");
 		if (assignment.status === "passed") throw new Error("This recovery task has already been completed and rewarded.");
 		if (assignment.status === "exhausted" || assignment.attemptsUsed >= assignment.maxAttemptsSnapshot) throw new Error("All permitted attempts for this quota recovery task have been exhausted.");
-		const ts = nowIso$4();
+		const ts = nowIso$5();
 		assignment.status = "in_progress";
 		assignment.updatedAt = ts;
 		if (!isDbConfigured()) memAssignments.set(assignment.id, assignment);
@@ -39290,7 +39929,7 @@ var QuotaRecoveryService = {
 		const percentage = totalMarks > 0 ? Math.round(scoreObtained / totalMarks * 1e3) / 10 : 0;
 		const passed = percentage >= assignment.passingPercentageSnapshot;
 		const nextAttemptNumber = assignment.attemptsUsed + 1;
-		const ts = nowIso$4();
+		const ts = nowIso$5();
 		const idempotencyKey = clientRequestId ? `qr_req_${assignment.id}_${clientRequestId}` : `qr_att_${assignment.id}_${nextAttemptNumber}`;
 		const dupAttempt = (await QuotaRecoveryService.getAssignmentAttempts(assignment.id)).find((a) => a.idempotencyKey === idempotencyKey);
 		if (dupAttempt) return {
@@ -39447,7 +40086,7 @@ var QuotaRecoveryService = {
 		const assignment = await QuotaRecoveryService.getAssignmentById(assignmentId);
 		if (!assignment) throw new Error("Assignment not found.");
 		const prev = { ...assignment };
-		const ts = nowIso$4();
+		const ts = nowIso$5();
 		if (resetToZero) assignment.attemptsUsed = 0;
 		if (extraAttempts && extraAttempts > 0) assignment.maxAttemptsSnapshot += Math.min(extraAttempts, 10);
 		if (assignment.status === "exhausted") {
@@ -40161,7 +40800,7 @@ function getStorageProviderPlugin(providerCode) {
 * - Dual-engine MySQL & PostgreSQL support via server/db.ts
 */
 var ALL_PROVIDERS_UNAVAILABLE_MSG = "Animation generation is temporarily unavailable. Please try again tomorrow or contact admin.";
-function nowIso$3() {
+function nowIso$4() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayAppDate() {
@@ -40179,7 +40818,7 @@ function safeJsonParse(raw, fallback) {
 }
 function buildDefaultVideoProviders() {
 	const today = todayAppDate();
-	const now = nowIso$3();
+	const now = nowIso$4();
 	return [
 		{
 			id: "avp_google_flow",
@@ -40289,7 +40928,7 @@ function buildDefaultVideoProviders() {
 	];
 }
 function buildDefaultStorageProviders() {
-	const now = nowIso$3();
+	const now = nowIso$4();
 	return [{
 		id: "sp_cloudinary",
 		providerCode: "cloudinary",
@@ -40331,7 +40970,7 @@ var memTablesReady = false;
 var memVideoProviders = new Map(buildDefaultVideoProviders().map((p) => [p.providerCode, p]));
 var memStorageProviders = new Map(buildDefaultStorageProviders().map((s) => [s.providerCode, s]));
 var memUsageLogs = /* @__PURE__ */ new Map();
-var memSettings = {
+var memSettings$1 = {
 	enabled: true,
 	dailyLimitPerUser: 1,
 	maxRetries: 1,
@@ -40464,7 +41103,7 @@ async function ensureAiVideoTables() {
 }
 async function getAiVideoSettings() {
 	await ensureAiVideoTables();
-	if (!isDbConfigured()) return { ...memSettings };
+	if (!isDbConfigured()) return { ...memSettings$1 };
 	try {
 		const [en, lim, ret, sp] = await Promise.all([
 			DbStorage.getConfiguration("ai_video_generation_enabled"),
@@ -40479,7 +41118,7 @@ async function getAiVideoSettings() {
 			storageProvider: String(sp || "cloudinary").trim() || "cloudinary"
 		};
 	} catch {
-		return { ...memSettings };
+		return { ...memSettings$1 };
 	}
 }
 async function updateAiVideoSettings(patch) {
@@ -40490,7 +41129,7 @@ async function updateAiVideoSettings(patch) {
 		maxRetries: patch.maxRetries !== void 0 ? Math.max(0, Math.min(3, parseInt(String(patch.maxRetries), 10) || 1)) : current.maxRetries,
 		storageProvider: patch.storageProvider !== void 0 ? String(patch.storageProvider).trim() || "cloudinary" : current.storageProvider
 	};
-	memSettings = next;
+	memSettings$1 = next;
 	if (isDbConfigured()) await Promise.all([
 		DbStorage.setConfiguration("ai_video_generation_enabled", next.enabled),
 		DbStorage.setConfiguration("ai_video_daily_limit_per_user", next.dailyLimitPerUser),
@@ -40516,8 +41155,8 @@ function rowToVideoProvider(r) {
 		quotaUsedToday,
 		quotaResetDate: today,
 		lastUsedAt: r.last_used_at ? String(r.last_used_at) : null,
-		createdAt: String(r.created_at || nowIso$3()),
-		updatedAt: String(r.updated_at || nowIso$3())
+		createdAt: String(r.created_at || nowIso$4()),
+		updatedAt: String(r.updated_at || nowIso$4())
 	};
 }
 async function upsertVideoProviderRow(p) {
@@ -40588,7 +41227,7 @@ async function saveVideoProvider(input) {
 	if (!code) throw new Error("providerCode is required.");
 	const all = await listVideoProviders();
 	const existing = all.find((p) => p.providerCode === code);
-	const now = nowIso$3();
+	const now = nowIso$4();
 	const today = todayAppDate();
 	let encryptedKey = existing?.apiKeyEncrypted || null;
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encryptedKey = encryptSecret(input.apiKey);
@@ -40618,7 +41257,7 @@ async function resetVideoProviderQuota(providerCode) {
 	if (!target) return;
 	target.quotaUsedToday = 0;
 	target.quotaResetDate = todayAppDate();
-	target.updatedAt = nowIso$3();
+	target.updatedAt = nowIso$4();
 	await upsertVideoProviderRow(target);
 }
 function rowToStorageProvider(r) {
@@ -40634,8 +41273,8 @@ function rowToStorageProvider(r) {
 		isEnabled: Boolean(r.is_enabled),
 		priority: Number(r.priority || 1),
 		configJson: safeJsonParse(r.config_json, {}),
-		createdAt: String(r.created_at || nowIso$3()),
-		updatedAt: String(r.updated_at || nowIso$3())
+		createdAt: String(r.created_at || nowIso$4()),
+		updatedAt: String(r.updated_at || nowIso$4())
 	};
 }
 async function upsertStorageProviderRow(s) {
@@ -40691,7 +41330,7 @@ async function saveStorageProvider(input) {
 	if (!code) throw new Error("providerCode is required.");
 	const all = await listStorageProviders();
 	const existing = all.find((s) => s.providerCode === code);
-	const now = nowIso$3();
+	const now = nowIso$4();
 	let encKey = existing?.apiKeyEncrypted || null;
 	if (input.apiKey !== void 0 && input.apiKey !== "••••••••") encKey = encryptSecret(input.apiKey);
 	let encSecret = existing?.apiSecretEncrypted || null;
@@ -40728,8 +41367,8 @@ function rowToLog(r) {
 		status: String(r.status || "queued"),
 		errorCode: r.error_code ? String(r.error_code) : null,
 		errorMessage: r.error_message ? String(r.error_message) : null,
-		createdAt: String(r.created_at || nowIso$3()),
-		updatedAt: String(r.updated_at || nowIso$3())
+		createdAt: String(r.created_at || nowIso$4()),
+		updatedAt: String(r.updated_at || nowIso$4())
 	};
 }
 async function saveUsageLog(log) {
@@ -40825,7 +41464,7 @@ async function listVideoUsageLogs(limit = 100) {
 }
 async function executeVideoGenerationJob(params) {
 	const settings = await getAiVideoSettings();
-	const now = nowIso$3();
+	const now = nowIso$4();
 	const job = await getVideoJobById(params.jobId) || {
 		id: params.jobId,
 		userId: params.userId,
@@ -40842,7 +41481,7 @@ async function executeVideoGenerationJob(params) {
 		updatedAt: now
 	};
 	job.status = "generating";
-	job.updatedAt = nowIso$3();
+	job.updatedAt = nowIso$4();
 	await saveUsageLog(job);
 	let generatedSourceUrl = params.manualSourceUrl ? String(params.manualSourceUrl).trim() : null;
 	let winningProvider = null;
@@ -40869,8 +41508,8 @@ async function executeVideoGenerationJob(params) {
 					status: "quota_exhausted",
 					errorCode: "QUOTA_EXHAUSTED",
 					errorMessage: `${provider.displayName} daily quota (${provider.quotaUsedToday}/${provider.dailyQuotaLimit}) exhausted.`,
-					createdAt: nowIso$3(),
-					updatedAt: nowIso$3()
+					createdAt: nowIso$4(),
+					updatedAt: nowIso$4()
 				});
 				continue;
 			}
@@ -40886,8 +41525,8 @@ async function executeVideoGenerationJob(params) {
 				generatedSourceUrl = genRes.videoUrl;
 				winningProvider = provider;
 				provider.quotaUsedToday += 1;
-				provider.lastUsedAt = nowIso$3();
-				provider.updatedAt = nowIso$3();
+				provider.lastUsedAt = nowIso$4();
+				provider.updatedAt = nowIso$4();
 				await upsertVideoProviderRow(provider);
 				break;
 			}
@@ -40906,8 +41545,8 @@ async function executeVideoGenerationJob(params) {
 				status: code === "QUOTA_EXHAUSTED" ? "quota_exhausted" : "failed",
 				errorCode: code,
 				errorMessage: String(genRes.errorMessage || `Provider failed (${code})`).slice(0, 300),
-				createdAt: nowIso$3(),
-				updatedAt: nowIso$3()
+				createdAt: nowIso$4(),
+				updatedAt: nowIso$4()
 			});
 		}
 	}
@@ -40915,13 +41554,13 @@ async function executeVideoGenerationJob(params) {
 		job.status = sawQuotaExhausted ? "quota_exhausted" : "failed";
 		job.errorCode = lastErrorCode;
 		job.errorMessage = ALL_PROVIDERS_UNAVAILABLE_MSG;
-		job.updatedAt = nowIso$3();
+		job.updatedAt = nowIso$4();
 		await saveUsageLog(job);
 		return job;
 	}
 	job.status = "uploading";
 	job.providerCode = winningProvider ? winningProvider.providerCode : "manual_upload";
-	job.updatedAt = nowIso$3();
+	job.updatedAt = nowIso$4();
 	await saveUsageLog(job);
 	const storageList = await listStorageProviders();
 	const activeStorage = storageList.find((s) => s.providerCode === settings.storageProvider && s.isEnabled) || storageList.find((s) => s.isEnabled);
@@ -40953,7 +41592,7 @@ async function executeVideoGenerationJob(params) {
 		job.status = "upload_failed";
 		job.errorCode = "UPLOAD_FAILED";
 		job.errorMessage = `Video was generated but cloud upload failed: ${uploadErrorMsg}`;
-		job.updatedAt = nowIso$3();
+		job.updatedAt = nowIso$4();
 		await saveUsageLog(job);
 		await notifyTeacherOfVideoJob(job);
 		return job;
@@ -40962,7 +41601,7 @@ async function executeVideoGenerationJob(params) {
 	job.videoUrl = uploadedCloudUrl;
 	job.errorCode = null;
 	job.errorMessage = null;
-	job.updatedAt = nowIso$3();
+	job.updatedAt = nowIso$4();
 	await saveUsageLog(job);
 	await notifyTeacherOfVideoJob(job);
 	return job;
@@ -40977,7 +41616,7 @@ async function notifyTeacherOfVideoJob(job) {
 			type: "admin_action",
 			category: "AI Video Generation",
 			title: job.status === "success" ? `Animated Video Ready: ${job.topic}` : `Animated Video Upload Failed: ${job.topic}`,
-			timestamp: nowIso$3().replace("T", " ").slice(0, 19),
+			timestamp: nowIso$4().replace("T", " ").slice(0, 19),
 			status: job.status === "success" ? "completed" : "in_progress",
 			score: job.status === "success" ? "Ready" : "Upload Failed",
 			details: job.status === "success" ? `Topic video stored on ${job.storageProviderCode} via ${job.providerCode}. Ready for students.` : job.errorMessage || "Cloud storage upload failed after retry.",
@@ -41017,7 +41656,7 @@ async function requestAnimatedVideoGeneration(params) {
 		error: `Daily animation limit reached (${settings.dailyLimitPerUser} per day). Try again tomorrow.`
 	};
 	const jobId = uid$5("vjob");
-	const now = nowIso$3();
+	const now = nowIso$4();
 	const initialJob = {
 		id: jobId,
 		userId: params.userId,
@@ -41093,7 +41732,7 @@ async function getAdminAiVideoOverview() {
 var UNANSWERED_FALLBACK_MESSAGE = "Sorry, I could not answer this question at this time. Please share your feedback through the Feedback section so we can improve EduBridge.";
 var CONFIG_ID = "default_va_config";
 var DOCS_DIR = path.resolve(process.cwd(), "docs/virtual-assistant");
-function nowIso$2() {
+function nowIso$3() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayUtc() {
@@ -41200,7 +41839,7 @@ var DEFAULT_FREE_MODELS = [
 	}
 ];
 function buildDefaultConfig() {
-	const now = nowIso$2();
+	const now = nowIso$3();
 	return {
 		id: CONFIG_ID,
 		displayName: "Bridgie",
@@ -41602,7 +42241,7 @@ var memConvs = /* @__PURE__ */ new Map();
 var memMsgs = /* @__PURE__ */ new Map();
 var memFeedback = [];
 var memUnanswered = [];
-var memAudit = [];
+var memAudit$1 = [];
 var tablesReady$2 = false;
 var kbAutoIndexed = false;
 var cachedVaConfig = null;
@@ -42332,7 +42971,7 @@ async function updateVirtualAssistantConfig(patch, actor) {
 		allowPaidFallback: false,
 		freeModels: patch.freeModels !== void 0 ? sanitizeFreeModels(patch.freeModels) : existing.freeModels,
 		updatedBy: actor.name || actor.id || "admin",
-		updatedAt: nowIso$2()
+		updatedAt: nowIso$3()
 	};
 	await saveConfigRow(next);
 	await logAuditEvent(actor, "VA_CONFIG_UPDATED", `Updated Virtual Assistant configuration (name: ${next.displayName})`, {
@@ -42355,10 +42994,10 @@ async function logAuditEvent(actor, eventType, summary, details) {
 		eventType,
 		summary: summary.slice(0, 255),
 		detailsJson: details ? JSON.stringify(details) : null,
-		createdAt: nowIso$2()
+		createdAt: nowIso$3()
 	};
-	memAudit.unshift(entry);
-	if (memAudit.length > 200) memAudit.pop();
+	memAudit$1.unshift(entry);
+	if (memAudit$1.length > 200) memAudit$1.pop();
 	if (!isDbConfigured()) return;
 	try {
 		await getSql()`
@@ -42478,7 +43117,7 @@ async function upsertSupplementaryDocument(input, actor) {
 }
 async function toggleKnowledgeDocument(docId, enabled, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const mem = memDocs.get(docId);
 	if (mem) {
 		mem.enabled = enabled;
@@ -42497,7 +43136,7 @@ async function toggleKnowledgeDocument(docId, enabled, actor) {
 }
 async function upsertDocumentAndChunks(doc) {
 	invalidateVirtualAssistantCaches();
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const chunkRecords = chunkMarkdownDocument(doc.docName, doc.rawContent).map((sec, idx) => ({
 		id: `${doc.id}_ch_${idx}`,
 		documentId: doc.id,
@@ -42940,7 +43579,7 @@ async function generateWithFreeModelFailover(cfg, systemPrompt, userPrompt, fall
 		const res = await callSingleFreeModel(m, systemPrompt, userPrompt);
 		if (res.ok && res.text) {
 			m.usedToday += 1;
-			m.lastUsedAt = nowIso$2();
+			m.lastUsedAt = nowIso$3();
 			m.lastError = null;
 			configDirty = true;
 			if (configDirty) {
@@ -43055,7 +43694,7 @@ async function processAssistantChat(params) {
 	const effectiveQuery = params.explainPage ? `Explain this page: ${params.pageContext?.pageTitle || params.pageContext?.moduleName || "Current EduBridge workspace"}` : rawMessage;
 	if (!effectiveQuery) throw new Error("Message cannot be empty.");
 	const convId = params.conversationId || uid$4("vac");
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const shouldLog = Boolean(cfg.loggingEnabled);
 	if (shouldLog) await ensureConversationRecord(convId, params.userId || null, role, effectiveQuery.slice(0, 90), now);
 	const userMsgId = uid$4("vam");
@@ -43078,7 +43717,7 @@ async function processAssistantChat(params) {
 			modelUsed: "security-policy-guard",
 			providerUsed: "local_guard",
 			confidenceScore: 1,
-			createdAt: nowIso$2()
+			createdAt: nowIso$3()
 		});
 		return {
 			conversationId: convId,
@@ -43212,7 +43851,7 @@ async function processAssistantChat(params) {
 		modelUsed,
 		providerUsed,
 		confidenceScore: topScore,
-		createdAt: nowIso$2()
+		createdAt: nowIso$3()
 	});
 	return {
 		conversationId: convId,
@@ -43329,7 +43968,7 @@ async function getConversationMessages(conversationId, limit = 40, enforceOwnerU
 async function recordUnansweredQuestion(input) {
 	await ensureVirtualAssistantTables();
 	const id = uid$4("vau");
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const record = {
 		id,
 		userId: input.userId || null,
@@ -43368,7 +44007,7 @@ async function recordUnansweredQuestion(input) {
 async function submitAssistantFeedback(input) {
 	await ensureVirtualAssistantTables();
 	const id = uid$4("vaf");
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const effScore = input.appEffectivenessScore != null && !Number.isNaN(Number(input.appEffectivenessScore)) ? Math.max(0, Math.min(10, Math.round(Number(input.appEffectivenessScore)))) : null;
 	const effStars = input.appEffectivenessStars != null && !Number.isNaN(Number(input.appEffectivenessStars)) ? Math.max(1, Math.min(5, Math.round(Number(input.appEffectivenessStars)))) : null;
 	const botStars = input.chatbotStarRating != null && !Number.isNaN(Number(input.chatbotStarRating)) ? Math.max(1, Math.min(5, Math.round(Number(input.chatbotStarRating)))) : null;
@@ -43446,7 +44085,7 @@ async function submitAssistantFeedback(input) {
 }
 async function reviewAssistantFeedback(feedbackId, update, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const status = [
 		"pending",
 		"reviewed",
@@ -43473,7 +44112,7 @@ async function reviewAssistantFeedback(feedbackId, update, actor) {
 }
 async function resolveUnansweredQuestion(questionId, update, actor) {
 	await ensureVirtualAssistantTables();
-	const now = nowIso$2();
+	const now = nowIso$3();
 	const status = [
 		"open",
 		"reviewed",
@@ -43518,7 +44157,7 @@ async function getAdminVirtualAssistantOverview() {
 		feedbackRows = [...memFeedback];
 		unansweredRows = [...memUnanswered];
 		convRows = Array.from(memConvs.values()).slice(0, 50);
-		auditRows = [...memAudit].slice(0, 60);
+		auditRows = [...memAudit$1].slice(0, 60);
 		for (const m of memMsgs.values()) totalMessages += m.length;
 	} else {
 		const sql = getSql();
@@ -43664,7 +44303,7 @@ var AGE_COHORT_LABELS = {
 function uid$3(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
-function nowIso$1() {
+function nowIso$2() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 function todayDateStr() {
@@ -45194,7 +45833,7 @@ async function consumeSeparateQuota(params) {
 		error: `${bucket.categoryName} exhausted (${bucket.usedToday}/${bucket.dailyLimit} used today). Complete a recovery task or try again tomorrow.`
 	};
 	const txId = uid$3("dlq");
-	const now = nowIso$1();
+	const now = nowIso$2();
 	if (!isDbConfigured()) {
 		memIdempotencyKeys.add(params.idempotencyKey);
 		if (memIdempotencyKeys.size > 500) {
@@ -45394,7 +46033,7 @@ async function generateIntelligentAssessment(params) {
 			quotaExhausted: quotaRes.quotaExhausted
 		};
 		txId = quotaRes.txId || null;
-		const now = nowIso$1();
+		const now = nowIso$2();
 		if (!isDbConfigured()) {
 			const existing = memStudentHistory.find((h) => h.userId === params.userId && h.topicId === selectedTopic.id && h.pathway === pathway);
 			if (existing) {
@@ -45526,7 +46165,7 @@ async function saveDailySchedule(schedule) {
 	const merged = {
 		...existing,
 		...schedule,
-		updatedAt: nowIso$1()
+		updatedAt: nowIso$2()
 	};
 	if (!isDbConfigured()) {
 		memSchedules.set(merged.id, merged);
@@ -45550,7 +46189,7 @@ async function saveDailySchedule(schedule) {
 }
 async function upsertTopic(topic) {
 	await ensureDailyLearningTables();
-	const now = nowIso$1();
+	const now = nowIso$2();
 	const id = topic.id || uid$3("top");
 	const record = {
 		id,
@@ -45592,7 +46231,7 @@ async function updateQuotaCategoryConfig(id, patch, actorName) {
 		...patch,
 		id,
 		updatedBy: actorName,
-		updatedAt: nowIso$1()
+		updatedAt: nowIso$2()
 	};
 	if (!isDbConfigured()) {
 		memQuotaConfigs.set(id, updated);
@@ -45615,7 +46254,7 @@ async function saveScheduleOverride(input) {
 	const rec = {
 		...input,
 		id: uid$3("dlovr"),
-		createdAt: nowIso$1()
+		createdAt: nowIso$2()
 	};
 	if (!isDbConfigured()) {
 		memOverrides.set(rec.id, rec);
@@ -46419,7 +47058,7 @@ var famReady = false;
 function uid(prefix) {
 	return `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 }
-function nowIso() {
+function nowIso$1() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
 async function ensureFamilyLearningTables() {
@@ -46687,7 +47326,7 @@ async function createFamilyChallenge(parentId, input) {
 	const verifiedParticipants = (input.participantIds || []).map((id) => authMap.get(String(id))).filter(Boolean);
 	if (verifiedParticipants.length === 0) throw new Error("Unauthorized or empty participant list: you can only include children linked to your account.");
 	const id = uid("fch");
-	const now = nowIso();
+	const now = nowIso$1();
 	const today = now.slice(0, 10);
 	const nextWeek = new Date(Date.now() + 6048e5).toISOString().slice(0, 10);
 	const rec = {
@@ -46752,7 +47391,7 @@ async function recordChallengeContribution(parentId, challengeId, input) {
 			duplicateBlocked: true,
 			unlockedAchievement: null
 		};
-		const now = nowIso();
+		const now = nowIso$1();
 		await sql`
       INSERT INTO family_challenge_contributions (id, challenge_id, student_id, activity_ref, contribution_value, family_xp_awarded, idempotency_key, note, created_at)
       VALUES (${uid("fcc")}, ${challengeId}, ${input.studentId}, ${input.activityRef || null}, ${val}, ${xpAward}, ${idempKey}, ${String(input.note || "").slice(0, 250)}, ${now})
@@ -46802,7 +47441,7 @@ async function recordChallengeContribution(parentId, challengeId, input) {
 		const first = memContributionKeys.values().next().value;
 		if (first) memContributionKeys.delete(first);
 	}
-	const now = nowIso();
+	const now = nowIso$1();
 	memContributions.unshift({
 		id: uid("fcc"),
 		challengeId,
@@ -59156,7 +59795,7 @@ function mapItemRow(r) {
 		updatedAt: String(r.updated_at)
 	};
 }
-async function logAudit(customizationId, userId, action, prevStatus, newStatus, details) {
+async function logAudit$1(customizationId, userId, action, prevStatus, newStatus, details) {
 	if (!isDbConfigured()) return;
 	await getSql().unsafe(`INSERT INTO pc_audit_logs (id, customization_id, user_id, action, previous_status, new_status, details, created_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [
@@ -59246,7 +59885,7 @@ async function saveParentCustomizationDraft(input) {
 			custId
 		]);
 		await sql.unsafe(`DELETE FROM pc_customization_items WHERE customization_id = $1 AND version_number = $2`, [custId, nextVersion]);
-		await logAudit(custId, input.parentUserId, "SAVE_DRAFT", row.status, "draft", `Version ${nextVersion} saved (${deduped.length} items)`);
+		await logAudit$1(custId, input.parentUserId, "SAVE_DRAFT", row.status, "draft", `Version ${nextVersion} saved (${deduped.length} items)`);
 	} else {
 		custId = `pccust_${crypto.randomBytes(6).toString("hex")}`;
 		await sql.unsafe(`INSERT INTO pc_activity_customizations (id, original_activity_id, parent_user_id, target_student_id, age_group, name, description, status, version_number, published_version_number, created_at, updated_at)
@@ -59264,7 +59903,7 @@ async function saveParentCustomizationDraft(input) {
 			now,
 			now
 		]);
-		await logAudit(custId, input.parentUserId, "CREATE_DRAFT", null, "draft", `Created draft v1 (${deduped.length} items)`);
+		await logAudit$1(custId, input.parentUserId, "CREATE_DRAFT", null, "draft", `Created draft v1 (${deduped.length} items)`);
 	}
 	const savedItems = [];
 	for (let i = 0; i < deduped.length; i++) {
@@ -59346,7 +59985,7 @@ async function approveAndPublishCustomization(parentUserId, customizationId, isA
 		now,
 		customizationId
 	]);
-	await logAudit(customizationId, parentUserId, "APPROVE_AND_PUBLISH", row.status, "published", `Published version ${ver}`);
+	await logAudit$1(customizationId, parentUserId, "APPROVE_AND_PUBLISH", row.status, "published", `Published version ${ver}`);
 	return {
 		id: customizationId,
 		status: "published",
@@ -59364,7 +60003,7 @@ async function setCustomizationStatus(parentUserId, customizationId, nextStatus,
 		(/* @__PURE__ */ new Date()).toISOString(),
 		customizationId
 	]);
-	await logAudit(customizationId, parentUserId, "STATUS_CHANGE", row.status, nextStatus);
+	await logAudit$1(customizationId, parentUserId, "STATUS_CHANGE", row.status, nextStatus);
 	return true;
 }
 /**
@@ -59593,6 +60232,3156 @@ async function copyCustomizationToAnotherChild(input) {
 			distractors: it.distractors
 		}))
 	});
+}
+// server/multilingualLessonService.ts
+var DEFAULT_MLC_SETTINGS = {
+	enabled: true,
+	studentAccessEnabled: true,
+	teacherAccessEnabled: true,
+	parentVisibilityEnabled: true,
+	bilingualModeEnabled: true,
+	customTopicsAllowed: true,
+	studentsCanChangeDifficulty: true,
+	sharedLibraryEnabled: true,
+	requireTeacherApproval: true,
+	maxLessonLengthWords: 900,
+	defaultPracticeQuestions: 4,
+	maxAttachmentMb: 5,
+	historyRetentionDays: 365,
+	allowedDocumentTypes: [
+		"txt",
+		"md",
+		"pdf",
+		"doc",
+		"docx"
+	],
+	supportedSubjects: [
+		"Mathematics",
+		"Science",
+		"Physics",
+		"Chemistry",
+		"Biology",
+		"Computer Science",
+		"English",
+		"Urdu",
+		"Arabic",
+		"History",
+		"Geography",
+		"General Knowledge"
+	]
+};
+var SEED_MLC_LANGUAGES = [
+	{
+		code: "en",
+		name: "English",
+		nativeName: "English",
+		direction: "ltr",
+		enabled: true,
+		isDefault: true,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "ur",
+		name: "Urdu",
+		nativeName: "اردو",
+		direction: "rtl",
+		enabled: true,
+		isDefault: false,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "ar",
+		name: "Arabic",
+		nativeName: "العربية",
+		direction: "rtl",
+		enabled: true,
+		isDefault: false,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "hi",
+		name: "Hindi",
+		nativeName: "हिन्दी",
+		direction: "ltr",
+		enabled: true,
+		isDefault: false,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "fr",
+		name: "French",
+		nativeName: "Français",
+		direction: "ltr",
+		enabled: true,
+		isDefault: false,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "es",
+		name: "Spanish",
+		nativeName: "Español",
+		direction: "ltr",
+		enabled: true,
+		isDefault: false,
+		testedApproved: true,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "de",
+		name: "German",
+		nativeName: "Deutsch",
+		direction: "ltr",
+		enabled: false,
+		isDefault: false,
+		testedApproved: false,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	},
+	{
+		code: "zh",
+		name: "Chinese",
+		nativeName: "中文",
+		direction: "ltr",
+		enabled: false,
+		isDefault: false,
+		testedApproved: false,
+		lessonGenEnabled: true,
+		translationEnabled: true,
+		responseEnabled: true,
+		ttsEnabled: true
+	}
+];
+var SUBJECT_SUGGESTED_TOPICS = {
+	Science: [
+		"Photosynthesis",
+		"Human Digestive System",
+		"Water Cycle",
+		"Solar System",
+		"Electricity"
+	],
+	Mathematics: [
+		"Fractions",
+		"Algebra",
+		"Geometry",
+		"Percentage",
+		"Multiplication"
+	],
+	Physics: [
+		"Newton Laws of Motion",
+		"Light & Reflection",
+		"Electricity & Circuits",
+		"Sound Waves"
+	],
+	Chemistry: [
+		"States of Matter",
+		"Acids and Bases",
+		"Periodic Table Basics",
+		"Chemical Reactions"
+	],
+	Biology: [
+		"Cell Structure",
+		"Ecosystems & Food Chains",
+		"Plant Reproduction",
+		"Human Nervous System"
+	],
+	"Computer Science": [
+		"Algorithms & Flowcharts",
+		"Binary Numbers",
+		"Internet Safety",
+		"Introduction to Programming"
+	],
+	English: [
+		"Grammar",
+		"Tenses",
+		"Vocabulary",
+		"Sentence Formation",
+		"Reading Comprehension"
+	],
+	Urdu: [
+		"حروف تہجی",
+		"اسم، فعل اور حرف",
+		"واحد اور جمع",
+		"مذکر اور مؤنث",
+		"مضمون نویسی"
+	],
+	Arabic: [
+		"الحروف الهجائية",
+		"الجملة الاسمية والفعلية",
+		"المفرد والمثنى والجمع",
+		"قواعد النحو الأساسية"
+	],
+	History: [
+		"Ancient Civilizations",
+		"Silk Road Trade",
+		"Industrial Revolution",
+		"Modern World History"
+	],
+	Geography: [
+		"Continents & Oceans",
+		"Climate Zones",
+		"Rivers & Mountains",
+		"Maps & Coordinates"
+	],
+	"General Knowledge": [
+		"World Capitals",
+		"Environmental Conservation",
+		"Renewable Energy",
+		"Space Exploration"
+	]
+};
+var mlcTablesReady = false;
+var activeGenLocks = /* @__PURE__ */ new Set();
+var memSettings = { ...DEFAULT_MLC_SETTINGS };
+var memLanguages = new Map(SEED_MLC_LANGUAGES.map((l) => [l.code, { ...l }]));
+var memAttachments = /* @__PURE__ */ new Map();
+var memMaterials = /* @__PURE__ */ new Map();
+var memLessons = /* @__PURE__ */ new Map();
+var memVersions = /* @__PURE__ */ new Map();
+var memInteractions = /* @__PURE__ */ new Map();
+var memProgress = /* @__PURE__ */ new Map();
+var memAudit = [];
+var memSubjectTopics = [];
+var memFailedSaves = 0;
+function seedMemorySubjectTopics() {
+	if (memSubjectTopics.length > 0) return;
+	for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) for (const tp of topics) {
+		const lang = subj === "Urdu" ? "ur" : subj === "Arabic" ? "ar" : "en";
+		memSubjectTopics.push({
+			id: makeId$1("mlcst"),
+			languageCode: lang,
+			subject: subj,
+			topic: tp,
+			createdBy: "system",
+			isSystemSeed: true
+		});
+	}
+}
+function useLiveDb$1() {
+	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function nowIso() {
+	return (/* @__PURE__ */ new Date()).toISOString();
+}
+function makeId$1(prefix) {
+	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
+}
+async function ensureMultilingualLessonTables() {
+	if (mlcTablesReady || !useLiveDb$1()) {
+		mlcTablesReady = true;
+		return;
+	}
+	const sql = getSql();
+	const mysql = isMysql();
+	if (mysql) {
+		await sql`CREATE TABLE IF NOT EXISTS mlc_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json LONGTEXT NOT NULL,
+      updated_by VARCHAR(128),
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_languages (
+      code VARCHAR(16) PRIMARY KEY,
+      name VARCHAR(64) NOT NULL,
+      native_name VARCHAR(64) NOT NULL,
+      direction VARCHAR(8) NOT NULL DEFAULT 'ltr',
+      enabled TINYINT(1) NOT NULL DEFAULT 1,
+      is_default TINYINT(1) NOT NULL DEFAULT 0,
+      tested_approved TINYINT(1) NOT NULL DEFAULT 1,
+      lesson_gen_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      translation_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      response_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      tts_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_material_attachments (
+      id VARCHAR(64) PRIMARY KEY,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(128) NOT NULL,
+      size_bytes INT NOT NULL DEFAULT 0,
+      sha256_hash VARCHAR(64) NOT NULL,
+      binary_data MEDIUMBLOB,
+      creator_id VARCHAR(128) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_att_creator (creator_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_learning_materials (
+      id VARCHAR(64) PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      source_type VARCHAR(32) NOT NULL DEFAULT 'pasted_text',
+      original_text LONGTEXT NOT NULL,
+      content_version INT NOT NULL DEFAULT 1,
+      creator_id VARCHAR(128) NOT NULL,
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      attachment_id VARCHAR(64) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_mlc_mat_creator (creator_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lessons (
+      id VARCHAR(64) PRIMARY KEY,
+      material_id VARCHAR(64) NULL,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      learning_mode VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      default_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      creator_id VARCHAR(128) NOT NULL,
+      creator_role VARCHAR(32) NOT NULL DEFAULT 'student',
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      current_version INT NOT NULL DEFAULT 1,
+      idempotency_key VARCHAR(128) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mlc_lesson_idempotency (creator_id, idempotency_key),
+      INDEX idx_mlc_lessons_creator (creator_id),
+      INDEX idx_mlc_lessons_vis_status (visibility, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_versions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL,
+      version_number INT NOT NULL DEFAULT 1,
+      source_version INT NOT NULL DEFAULT 1,
+      content_json LONGTEXT NOT NULL,
+      content_bytes INT NOT NULL DEFAULT 0,
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      is_outdated TINYINT(1) NOT NULL DEFAULT 0,
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      ai_model_used VARCHAR(128) NOT NULL DEFAULT 'deterministic-free',
+      is_ai_generated TINYINT(1) NOT NULL DEFAULT 1,
+      created_by VARCHAR(128) NOT NULL,
+      approved_by VARCHAR(128) NULL,
+      approved_at DATETIME NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mlc_ver (lesson_id, language_code, version_number),
+      INDEX idx_mlc_ver_lesson_lang (lesson_id, language_code)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_interactions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      version_number INT NOT NULL DEFAULT 1,
+      student_id VARCHAR(128) NOT NULL,
+      question TEXT NOT NULL,
+      question_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      response LONGTEXT NOT NULL,
+      response_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_int_lesson_student (lesson_id, student_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_student_progress (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(128) NOT NULL,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      lesson_version INT NOT NULL DEFAULT 1,
+      completion_status VARCHAR(32) NOT NULL DEFAULT 'in_progress',
+      practice_attempts INT NOT NULL DEFAULT 0,
+      correct_answers INT NOT NULL DEFAULT 0,
+      incorrect_answers INT NOT NULL DEFAULT 0,
+      saved_answers_json LONGTEXT,
+      started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      last_accessed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      completed_at DATETIME NULL,
+      UNIQUE KEY uq_mlc_progress (student_id, lesson_id, language_code)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_approval_audit (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NULL,
+      version_id VARCHAR(64) NULL,
+      actor_id VARCHAR(128) NOT NULL,
+      actor_role VARCHAR(32) NOT NULL,
+      action VARCHAR(64) NOT NULL,
+      details_json LONGTEXT,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_audit_lesson (lesson_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_subject_topics (
+      id VARCHAR(64) PRIMARY KEY,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      created_by VARCHAR(128) NOT NULL DEFAULT 'system',
+      is_system_seed TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_mlc_lang_subj_topic (language_code, subject, topic(150)),
+      INDEX idx_mlc_st_lang_subj (language_code, subject)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+	} else {
+		await sql`CREATE TABLE IF NOT EXISTS mlc_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      updated_by VARCHAR(128),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_languages (
+      code VARCHAR(16) PRIMARY KEY,
+      name VARCHAR(64) NOT NULL,
+      native_name VARCHAR(64) NOT NULL,
+      direction VARCHAR(8) NOT NULL DEFAULT 'ltr',
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      is_default BOOLEAN NOT NULL DEFAULT FALSE,
+      tested_approved BOOLEAN NOT NULL DEFAULT TRUE,
+      lesson_gen_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      translation_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      response_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      tts_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_material_attachments (
+      id VARCHAR(64) PRIMARY KEY,
+      file_name VARCHAR(255) NOT NULL,
+      mime_type VARCHAR(128) NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      sha256_hash VARCHAR(64) NOT NULL,
+      binary_data BYTEA,
+      creator_id VARCHAR(128) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_learning_materials (
+      id VARCHAR(64) PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      source_type VARCHAR(32) NOT NULL DEFAULT 'pasted_text',
+      original_text TEXT NOT NULL,
+      content_version INTEGER NOT NULL DEFAULT 1,
+      creator_id VARCHAR(128) NOT NULL,
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      attachment_id VARCHAR(64) NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lessons (
+      id VARCHAR(64) PRIMARY KEY,
+      material_id VARCHAR(64) NULL,
+      title VARCHAR(255) NOT NULL,
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      learning_mode VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      source_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      default_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      creator_id VARCHAR(128) NOT NULL,
+      creator_role VARCHAR(32) NOT NULL DEFAULT 'student',
+      visibility VARCHAR(32) NOT NULL DEFAULT 'private_student',
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      current_version INTEGER NOT NULL DEFAULT 1,
+      idempotency_key VARCHAR(128) NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (creator_id, idempotency_key)
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_versions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      source_version INTEGER NOT NULL DEFAULT 1,
+      content_json TEXT NOT NULL,
+      content_bytes INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(32) NOT NULL DEFAULT 'ai_generated',
+      is_outdated BOOLEAN NOT NULL DEFAULT FALSE,
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      ai_model_used VARCHAR(128) NOT NULL DEFAULT 'deterministic-free',
+      is_ai_generated BOOLEAN NOT NULL DEFAULT TRUE,
+      created_by VARCHAR(128) NOT NULL,
+      approved_by VARCHAR(128) NULL,
+      approved_at TIMESTAMPTZ NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (lesson_id, language_code, version_number)
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_interactions (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NOT NULL,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      student_id VARCHAR(128) NOT NULL,
+      question TEXT NOT NULL,
+      question_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      response TEXT NOT NULL,
+      response_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_student_progress (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(128) NOT NULL,
+      lesson_id VARCHAR(64) NOT NULL,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      lesson_version INTEGER NOT NULL DEFAULT 1,
+      completion_status VARCHAR(32) NOT NULL DEFAULT 'in_progress',
+      practice_attempts INTEGER NOT NULL DEFAULT 0,
+      correct_answers INTEGER NOT NULL DEFAULT 0,
+      incorrect_answers INTEGER NOT NULL DEFAULT 0,
+      saved_answers_json TEXT,
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_accessed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      completed_at TIMESTAMPTZ NULL,
+      UNIQUE (student_id, lesson_id, language_code)
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_approval_audit (
+      id VARCHAR(64) PRIMARY KEY,
+      lesson_id VARCHAR(64) NULL,
+      version_id VARCHAR(64) NULL,
+      actor_id VARCHAR(128) NOT NULL,
+      actor_role VARCHAR(32) NOT NULL,
+      action VARCHAR(64) NOT NULL,
+      details_json TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_subject_topics (
+      id VARCHAR(64) PRIMARY KEY,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      created_by VARCHAR(128) NOT NULL DEFAULT 'system',
+      is_system_seed BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (language_code, subject, topic)
+    )`;
+	}
+	const existingSettings = await sql`SELECT id FROM mlc_settings WHERE id = 'default' LIMIT 1`;
+	if (!existingSettings || existingSettings.length === 0) await sql`INSERT INTO mlc_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(DEFAULT_MLC_SETTINGS)}, 'system')`;
+	const existingLangs = await sql`SELECT code FROM mlc_languages LIMIT 1`;
+	if (!existingLangs || existingLangs.length === 0) for (const l of SEED_MLC_LANGUAGES) await sql`
+        INSERT INTO mlc_languages (code, name, native_name, direction, enabled, is_default, tested_approved, lesson_gen_enabled, translation_enabled, response_enabled, tts_enabled)
+        VALUES (${l.code}, ${l.name}, ${l.nativeName}, ${l.direction}, ${l.enabled ? 1 : 0}, ${l.isDefault ? 1 : 0}, ${l.testedApproved ? 1 : 0}, ${l.lessonGenEnabled ? 1 : 0}, ${l.translationEnabled ? 1 : 0}, ${l.responseEnabled ? 1 : 0}, ${l.ttsEnabled ? 1 : 0})
+      `;
+	const existingTopics = await sql`SELECT id FROM mlc_subject_topics LIMIT 1`;
+	if (!existingTopics || existingTopics.length === 0) for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) {
+		const lang = subj === "Urdu" ? "ur" : subj === "Arabic" ? "ar" : "en";
+		for (const tp of topics) try {
+			await sql`
+            INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
+            VALUES (${makeId$1("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
+          `;
+		} catch {}
+	}
+	mlcTablesReady = true;
+}
+async function getLanguageLinkedCatalog(languageCode) {
+	await ensureMultilingualLessonTables();
+	const settings = await getMlcSettings();
+	const lang = (languageCode || "en").trim().toLowerCase();
+	const subjectSet = new Set(settings.supportedSubjects || DEFAULT_MLC_SETTINGS.supportedSubjects);
+	const topicsBySubject = {};
+	const pushTopic = (s, t) => {
+		const cleanS = s.trim();
+		const cleanT = t.trim();
+		if (!cleanS) return;
+		subjectSet.add(cleanS);
+		if (!topicsBySubject[cleanS]) topicsBySubject[cleanS] = [];
+		if (cleanT && !topicsBySubject[cleanS].includes(cleanT)) topicsBySubject[cleanS].push(cleanT);
+	};
+	if (!useLiveDb$1()) {
+		seedMemorySubjectTopics();
+		for (const row of memSubjectTopics) if (row.languageCode === lang) pushTopic(row.subject, row.topic);
+		if (lang !== "en") {
+			for (const row of memSubjectTopics) if (row.languageCode === "en") pushTopic(row.subject, row.topic);
+		}
+	} else {
+		const rows = await getSql()`
+      SELECT language_code, subject, topic FROM mlc_subject_topics
+      WHERE language_code = ${lang} OR language_code = 'en'
+      ORDER BY CASE WHEN language_code = ${lang} THEN 0 ELSE 1 END, is_system_seed ASC, created_at DESC
+    `;
+		for (const r of rows || []) pushTopic(String(r.subject), String(r.topic));
+	}
+	return {
+		languageCode: lang,
+		subjects: Array.from(subjectSet),
+		topicsBySubject
+	};
+}
+async function addUserSubjectTopic(params) {
+	await ensureMultilingualLessonTables();
+	const languageCode = (params.languageCode || "en").trim().toLowerCase();
+	const subject = String(params.subject || "").trim();
+	const topic = String(params.topic || "").trim();
+	if (!subject || !topic) throw new Error("Subject and Topic are required.");
+	if (!useLiveDb$1()) {
+		seedMemorySubjectTopics();
+		if (!memSubjectTopics.some((r) => r.languageCode === languageCode && r.subject.toLowerCase() === subject.toLowerCase() && r.topic.toLowerCase() === topic.toLowerCase())) memSubjectTopics.unshift({
+			id: makeId$1("mlcst"),
+			languageCode,
+			subject,
+			topic,
+			createdBy: params.userId,
+			isSystemSeed: false
+		});
+	} else {
+		const sql = getSql();
+		try {
+			await sql`
+        INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
+        VALUES (${makeId$1("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
+      `;
+		} catch {}
+	}
+	return {
+		added: true,
+		catalog: await getLanguageLinkedCatalog(languageCode)
+	};
+}
+async function getMlcSettings() {
+	await ensureMultilingualLessonTables();
+	if (!useLiveDb$1()) return { ...memSettings };
+	try {
+		const rows = await getSql()`SELECT config_json FROM mlc_settings WHERE id = 'default' LIMIT 1`;
+		if (rows?.[0]?.config_json) return {
+			...DEFAULT_MLC_SETTINGS,
+			...JSON.parse(rows[0].config_json)
+		};
+	} catch {}
+	return { ...DEFAULT_MLC_SETTINGS };
+}
+async function updateMlcSettings(patch, actorId) {
+	await ensureMultilingualLessonTables();
+	const merged = {
+		...await getMlcSettings(),
+		...patch
+	};
+	if (!useLiveDb$1()) {
+		memSettings = merged;
+		return merged;
+	}
+	const sql = getSql();
+	if (isMysql()) await sql`
+      INSERT INTO mlc_settings (id, config_json, updated_by)
+      VALUES ('default', ${JSON.stringify(merged)}, ${actorId})
+      ON DUPLICATE KEY UPDATE config_json = VALUES(config_json), updated_by = VALUES(updated_by)
+    `;
+	else await sql`
+      INSERT INTO mlc_settings (id, config_json, updated_by)
+      VALUES ('default', ${JSON.stringify(merged)}, ${actorId})
+      ON CONFLICT (id) DO UPDATE SET config_json = EXCLUDED.config_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+    `;
+	await logAudit(null, null, actorId, "admin", "UPDATE_SETTINGS", patch);
+	return merged;
+}
+async function getMlcLanguages(onlyApprovedEnabled = false) {
+	await ensureMultilingualLessonTables();
+	let list;
+	if (!useLiveDb$1()) list = Array.from(memLanguages.values());
+	else list = (await getSql()`SELECT * FROM mlc_languages ORDER BY is_default DESC, name ASC` || []).map((r) => ({
+		code: String(r.code),
+		name: String(r.name),
+		nativeName: String(r.native_name),
+		direction: r.direction === "rtl" ? "rtl" : "ltr",
+		enabled: Boolean(r.enabled),
+		isDefault: Boolean(r.is_default),
+		testedApproved: Boolean(r.tested_approved),
+		lessonGenEnabled: Boolean(r.lesson_gen_enabled),
+		translationEnabled: Boolean(r.translation_enabled),
+		responseEnabled: Boolean(r.response_enabled),
+		ttsEnabled: Boolean(r.tts_enabled)
+	}));
+	return onlyApprovedEnabled ? list.filter((l) => l.enabled && l.testedApproved) : list;
+}
+async function updateMlcLanguage(code, patch, actorId) {
+	await ensureMultilingualLessonTables();
+	const existing = (await getMlcLanguages(false)).find((l) => l.code === code);
+	if (!existing) throw new Error(`Language '${code}' not found.`);
+	const next = {
+		...existing,
+		...patch,
+		code
+	};
+	if (!useLiveDb$1()) {
+		memLanguages.set(code, next);
+		return next;
+	}
+	await getSql()`
+    UPDATE mlc_languages
+    SET name = ${next.name},
+        native_name = ${next.nativeName},
+        direction = ${next.direction},
+        enabled = ${next.enabled ? 1 : 0},
+        is_default = ${next.isDefault ? 1 : 0},
+        tested_approved = ${next.testedApproved ? 1 : 0},
+        lesson_gen_enabled = ${next.lessonGenEnabled ? 1 : 0},
+        translation_enabled = ${next.translationEnabled ? 1 : 0},
+        response_enabled = ${next.responseEnabled ? 1 : 0},
+        tts_enabled = ${next.ttsEnabled ? 1 : 0}
+    WHERE code = ${code}
+  `;
+	await logAudit(null, null, actorId, "admin", "UPDATE_LANGUAGE", {
+		code,
+		patch
+	});
+	return next;
+}
+async function logAudit(lessonId, versionId, actorId, actorRole, action, details) {
+	const id = makeId$1("mlcaud");
+	if (!useLiveDb$1()) {
+		memAudit.unshift({
+			id,
+			lessonId,
+			versionId,
+			actorId,
+			actorRole,
+			action,
+			details,
+			createdAt: nowIso()
+		});
+		return;
+	}
+	try {
+		await getSql()`
+      INSERT INTO mlc_approval_audit (id, lesson_id, version_id, actor_id, actor_role, action, details_json)
+      VALUES (${id}, ${lessonId}, ${versionId}, ${actorId}, ${actorRole}, ${action}, ${JSON.stringify(details || {})})
+    `;
+	} catch {}
+}
+function buildDistinctUrduQuestions(subject, topic, count) {
+	const pool = topic.includes("اسم") && topic.includes("فعل") ? [
+		{
+			id: "q_ur_1",
+			question: "اردو قواعد میں کسی شخص، جگہ یا چیز کے نام کو کیا کہا جاتا ہے؟",
+			options: [
+				"فعل",
+				"اسم",
+				"حرف",
+				"ضمیر"
+			],
+			correctAnswer: "اسم",
+			explanation: "کسی بھی شخص (احمد)، جگہ (لاہور) یا چیز (کتاب) کے نام کو \"اسم\" کہتے ہیں۔"
+		},
+		{
+			id: "q_ur_2",
+			question: "جملے \"علی کتاب پڑھتا ہے\" میں لفظ \"پڑھتا ہے\" قواعد کی رو سے کیا ہے؟",
+			options: [
+				"اسم",
+				"حرف",
+				"فعل",
+				"صفت"
+			],
+			correctAnswer: "فعل",
+			explanation: "\"پڑھتا ہے\" سے کسی کام کے کرنے کا پتا چلتا ہے، اس لیے یہ \"فعل\" ہے۔"
+		},
+		{
+			id: "q_ur_3",
+			question: "وہ کلمہ جو اکیلا کوئی پورا معنی نہ دے بلکہ اسم اور فعل کو آپس میں ملائے، کیا کہلاتا ہے؟",
+			options: [
+				"حرف",
+				"اسمِ معرفہ",
+				"فعلِ ماضی",
+				"مرکب"
+			],
+			correctAnswer: "حرف",
+			explanation: "\"نے، کو، سے، میں، پر\" جیسے الفاظ \"حرف\" کہلاتے ہیں جو جملے کے اجزاء کو جوڑتے ہیں۔"
+		},
+		{
+			id: "q_ur_4",
+			question: "مندرجہ ذیل میں سے کون سا گروپ ترتیب وار \"اسم، فعل، حرف\" کی درست مثال ہے؟",
+			options: [
+				"پر، دوڑنا، قلم",
+				"دوڑنا، قلم، میں",
+				"قلم، لکھنا، میں",
+				"میں، سے، کو"
+			],
+			correctAnswer: "قلم، لکھنا، میں",
+			explanation: "\"قلم\" اسم (چیز کا نام)، \"لکھنا\" فعل (کام) اور \"میں\" حرف ہے۔"
+		},
+		{
+			id: "q_ur_5",
+			question: "جملے \"بچے باغ میں کھیلتے ہیں\" میں \"باغ\" اور \"میں\" بالترتیب کیا ہیں؟",
+			options: [
+				"فعل اور اسم",
+				"اسم اور حرف",
+				"حرف اور فعل",
+				"دونوں فعل"
+			],
+			correctAnswer: "اسم اور حرف",
+			explanation: "\"باغ\" ایک جگہ کا نام (اسم) ہے جبکہ \"میں\" ربط پیدا کرنے والا لفظ (حرف) ہے۔"
+		}
+	] : [
+		{
+			id: "q_ur_1",
+			question: `${subject} میں "${topic}" کی بنیادی تعریف کس بات کی وضاحت کرتی ہے؟`,
+			options: [
+				"صرف مشکل الفاظ کی فہرست",
+				`"${topic}" کے مرکزی تصور اور اس کے بنیادی اجزاء کی`,
+				"بغیر مثال کے صرف عنوان کی",
+				"موضوع سے غیر متعلق معلومات کی"
+			],
+			correctAnswer: `"${topic}" کے مرکزی تصور اور اس کے بنیادی اجزاء کی`,
+			explanation: `کسی بھی موضوع کی تعریف اس کے مرکزی تصور اور بنیادی اجزاء کو واضح کرتی ہے۔`
+		},
+		{
+			id: "q_ur_2",
+			question: `"${topic}" کو مرحلہ وار سیکھنے کا پہلا درست قدم کیا ہے؟`,
+			options: [
+				"براہِ راست آخری نتیجہ یاد کر لینا",
+				"مشکل سوالات کو چھوڑ دینا",
+				"بنیادی اصطلاحات اور اجزاء کے نام پہچاننا",
+				"اصولوں کی ترتیب بدل دینا"
+			],
+			correctAnswer: "بنیادی اصطلاحات اور اجزاء کے نام پہچاننا",
+			explanation: "پہلے بنیادی اصطلاحات سمجھنے سے اگلے تمام مراحل آسان ہو جاتے ہیں۔"
+		},
+		{
+			id: "q_ur_3",
+			question: `روزمرہ زندگی کی عملی مثالیں "${topic}" سیکھنے میں کیسے مدد کرتی ہیں؟`,
+			options: [
+				"یہ نظریاتی تصور کو حقیقی مشاہدے سے جوڑ کر ذہن نشین کراتی ہیں",
+				"یہ سبق کو غیر ضروری طور پر طویل بناتی ہیں",
+				"ان کا موضوع کے اصولوں سے کوئی تعلق نہیں ہوتا",
+				"یہ صرف زبانی یادداشت کو کمزور کرتی ہیں"
+			],
+			correctAnswer: "یہ نظریاتی تصور کو حقیقی مشاہدے سے جوڑ کر ذہن نشین کراتی ہیں",
+			explanation: "عملی مثالیں طالب علم کو یہ سمجھاتی ہیں کہ سیکھا ہوا اصول حقیقی زندگی میں کیسے کام کرتا ہے۔"
+		},
+		{
+			id: "q_ur_4",
+			question: `"${topic}" کی مشق کرتے وقت کس غلطی سے بچنا سب سے زیادہ ضروری ہے؟`,
+			options: [
+				"اہم نکات کا خلاصہ بنانا",
+				"مرحلہ وار حل چیک کرنا",
+				"استاد یا AI ٹیوٹر سے سوال پوچھنا",
+				"غلط جواب کی وضاحت پڑھے بغیر آگے بڑھ جانا"
+			],
+			correctAnswer: "غلط جواب کی وضاحت پڑھے بغیر آگے بڑھ جانا",
+			explanation: "وضاحت پڑھنے سے تصور کی کمی دور ہوتی ہے اور آئندہ وہی غلطی دوبارہ نہیں ہوتی۔"
+		},
+		{
+			id: "q_ur_5",
+			question: `سبق کے آخر میں "${topic}" کے خلاصے کا اصل فائدہ کیا ہے؟`,
+			options: [
+				"اہم ترین نکات کو مختصر اور منظم انداز میں دہرانا",
+				"نئے غیر متعلق موضوعات شامل کرنا",
+				"مشقی سوالات کو حذف کرنا",
+				"صرف تاریخیں یاد کرنا"
+			],
+			correctAnswer: "اہم ترین نکات کو مختصر اور منظم انداز میں دہرانا",
+			explanation: "خلاصہ پورے سبق کے مرکزی نکات کو ایک نظر میں دہرانے اور یاد رکھنے میں مدد دیتا ہے۔"
+		}
+	];
+	return pool.slice(0, Math.max(2, Math.min(count, pool.length)));
+}
+function buildDistinctArabicQuestions(subject, topic, count) {
+	const pool = [
+		{
+			id: "q_ar_1",
+			question: `ما الذي يوضحه التعريف الأساسي لموضوع "${topic}" في مادة ${subject}؟`,
+			options: [
+				"مجرد عنوان بلا شرح",
+				`الفكرة الجوهرية والعناصر الرئيسية لموضوع "${topic}"`,
+				"معلومات غير مرتبطة بالدرس",
+				"قائمة أسماء عشوائية"
+			],
+			correctAnswer: `الفكرة الجوهرية والعناصر الرئيسية لموضوع "${topic}"`,
+			explanation: `التعريف العلمي الدقيق يوضح الفكرة الجوهرية والعناصر الأساسية لموضوع "${topic}".`
+		},
+		{
+			id: "q_ar_2",
+			question: `ما الخطوة الأولى الصحيحة عند دراسة "${topic}" بشكل متدرج؟`,
+			options: [
+				"الانتقال مباشرة إلى النتيجة دون فهم السبب",
+				"تخطي الأمثلة العملية",
+				"التعرف على المصطلحات والمفاهيم الأساسية أولاً",
+				"تجاهل التمارين التطبيقية"
+			],
+			correctAnswer: "التعرف على المصطلحات والمفاهيم الأساسية أولاً",
+			explanation: "إتقان المصطلحات الأساسية يمهد لفهم الخطوات التطبيقية بسهولة."
+		},
+		{
+			id: "q_ar_3",
+			question: `كيف تساعد الأمثلة الواقعية في ترسيخ فهم "${topic}"؟`,
+			options: [
+				"تربط القاعدة النظرية بمواقف حياتية ملموسة",
+				"تزيد صعوبة الدرس بلا فائدة",
+				"تغني عن قراءة الشرح الأساسي",
+				"تشتت الانتباه عن الهدف"
+			],
+			correctAnswer: "تربط القاعدة النظرية بمواقف حياتية ملموسة",
+			explanation: "ربط المفهوم بالواقع يجعل التعلم أعمق وأكثر ثباتاً."
+		},
+		{
+			id: "q_ar_4",
+			question: `ما الخطأ الذي ينبغي تجنبه أثناء حل تدريبات "${topic}"؟`,
+			options: [
+				"مراجعة الشرح عند الخطأ",
+				"تنظيم الخطوات بالترتيب",
+				"تلخيص النقاط المهمة",
+				"تجاهل تفسير الإجابة الصحيحة بعد الحل"
+			],
+			correctAnswer: "تجاهل تفسير الإجابة الصحيحة بعد الحل",
+			explanation: "قراءة التفسير تصحح الفهم وتمنع تكرار الخطأ."
+		}
+	];
+	return pool.slice(0, Math.max(2, Math.min(count, pool.length)));
+}
+function buildDistinctEnglishQuestions(subject, topic, languageCode, count) {
+	const pool = [
+		{
+			id: `q_${languageCode}_1`,
+			question: `What is the primary purpose of understanding the core definition of "${topic}" in ${subject}?`,
+			options: [
+				"To memorize the title without learning how it works",
+				`To identify the key components and governing rule behind "${topic}"`,
+				"To skip worked examples during practice",
+				"To avoid reviewing vocabulary terms"
+			],
+			correctAnswer: `To identify the key components and governing rule behind "${topic}"`,
+			explanation: `Knowing the core components and governing rule of "${topic}" forms the foundation for every example and problem.`
+		},
+		{
+			id: `q_${languageCode}_2`,
+			question: `When following a step-by-step approach to "${topic}", what should you do first?`,
+			options: [
+				"Jump straight to the final answer without checking inputs",
+				"Ignore the sequence of operations",
+				"Identify the essential terms, inputs, and starting conditions",
+				"Leave out intermediate reasoning steps"
+			],
+			correctAnswer: "Identify the essential terms, inputs, and starting conditions",
+			explanation: "Clarifying starting terms and inputs first prevents downstream errors."
+		},
+		{
+			id: `q_${languageCode}_3`,
+			question: `How do real-world examples strengthen your mastery of "${topic}"?`,
+			options: [
+				"They connect abstract rules to concrete situations you can observe and verify",
+				"They replace the need to understand key definitions",
+				"They remove the need for practice questions",
+				"They only apply to unrelated subjects"
+			],
+			correctAnswer: "They connect abstract rules to concrete situations you can observe and verify",
+			explanation: "Connecting concepts to concrete examples makes recall and transfer much stronger."
+		},
+		{
+			id: `q_${languageCode}_4`,
+			question: `Which study habit should you AVOID when practicing "${topic}"?`,
+			options: [
+				"Checking explanations after answering each question",
+				"Summarizing the key learning points in your own words",
+				"Asking follow-up questions when a step feels unclear",
+				"Moving on without reviewing why an answer was incorrect"
+			],
+			correctAnswer: "Moving on without reviewing why an answer was incorrect",
+			explanation: "Reviewing why an answer is right or wrong is the fastest way to close knowledge gaps."
+		}
+	];
+	return pool.slice(0, Math.max(2, Math.min(count, pool.length)));
+}
+function deduplicatePracticeQuestions(questions) {
+	const seenPrompts = /* @__PURE__ */ new Set();
+	const seenOptionSigs = /* @__PURE__ */ new Set();
+	const unique = [];
+	for (let i = 0; i < questions.length; i++) {
+		const q = questions[i];
+		const normPrompt = String(q.question || "").trim().toLowerCase().replace(/\s+/g, " ");
+		const normOpts = (q.options || []).map((o) => String(o).trim().toLowerCase()).sort().join("|");
+		if (!normPrompt || seenPrompts.has(normPrompt) || seenOptionSigs.has(normOpts)) continue;
+		seenPrompts.add(normPrompt);
+		seenOptionSigs.add(normOpts);
+		unique.push({
+			...q,
+			id: q.id || `q_${unique.length + 1}`
+		});
+	}
+	return unique;
+}
+/**
+* Deterministic multilingual fallback lesson builder (strictly free, zero external dependency)
+* Used whenever free AI providers are offline or rate-limited, ensuring 100% availability.
+*/
+function buildFallbackStructuredLesson(params) {
+	const { subject, topic, languageCode, difficulty, questionCount, sourceText } = params;
+	const srcSnippet = sourceText ? sourceText.trim().slice(0, 320) : "";
+	if (languageCode === "ur") return {
+		title: `${topic} — ${subject} (${difficulty})`,
+		introduction: srcSnippet ? `یہ سبق فراہم کردہ تعلیمی مواد کی بنیاد پر "${topic}" کے بنیادی تصورات کو آسان اردو میں سمجھاتا ہے۔ اصل مواد کا خلاصہ: "${srcSnippet}"` : `اس سبق میں ہم ${subject} کے اہم موضوع "${topic}" کو آسان اور واضح اردو میں سیکھیں گے تاکہ آپ اس کا عملی استعمال سمجھ سکیں۔`,
+		learningObjectives: [
+			`"${topic}" کی بنیادی تعریف اور اہمیت کو سمجھنا۔`,
+			`${subject} میں "${topic}" کے مرحلہ وار اصول سیکھنا۔`,
+			`روزمرہ زندگی کی مثالوں اور مشقی سوالات کے ذریعے مہارت حاصل کرنا۔`
+		],
+		mainExplanation: srcSnippet ? `فراہم کردہ اصل مواد کے مطابق "${topic}" کا مرکزی تصور یہ ہے کہ ہر جز ایک منظم ترتیب میں کام کرتا ہے۔ AI وضاحت (اضافی مدد): اس تصور کو سمجھنے کے لیے پہلے بنیادی اصطلاحات یاد رکھیں اور پھر ان کا تعلق عملی مثالوں سے جوڑیں۔` : `"${topic}" ${subject} کا ایک بنیادی تصور ہے۔ اس عمل یا اصول میں مختلف عناصر ایک دوسرے کے ساتھ مل کر نتیجہ پیدا کرتے ہیں۔ ${difficulty} سطح پر اسے سمجھنے کے لیے ضروری ہے کہ آپ ہر مرحلے کی وجہ اور اثر کو ذہن نشین کریں۔`,
+		stepByStepExplanation: [
+			`مرحلہ 1: "${topic}" کے بنیادی اجزاء اور ان کے نام پہچانیں۔`,
+			`مرحلہ 2: سمجھیں کہ یہ اجزاء کس ترتیب سے ایک دوسرے پر اثر انداز ہوتے ہیں۔`,
+			`مرحلہ 3: ایک سادہ مثال پر اس اصول کو لاگو کر کے نتیجہ چیک کریں۔`,
+			`مرحلہ 4: آخر میں خود سے ایک سوال حل کر کے اپنی سمجھ کی جانچ کریں۔`
+		],
+		practicalExamples: [`عملی مثال 1: روزمرہ مشاہدے میں "${topic}" کا کردار — غور کریں کہ ${subject} کا یہ اصول ہمارے اردگرد کیسے نظر آتا ہے۔`, `عملی مثال 2: کلاس روم کی سرگرمی — "${topic}" کے تین اہم نکات کاغذ پر لکھ کر ان کا آپس میں موازنہ کریں۔`],
+		importantVocabulary: [
+			{
+				term: topic,
+				meaning: `${subject} کا مرکزی موضوع جس کا اس سبق میں مطالعہ کیا جا رہا ہے۔`,
+				englishGloss: topic
+			},
+			{
+				term: "بنیادی اصول (Core Principle)",
+				meaning: "وہ قاعدہ جس پر پورا عمل یا حساب مبنی ہوتا ہے۔",
+				englishGloss: "Core Principle"
+			},
+			{
+				term: "عملی اطلاق (Application)",
+				meaning: "سیکھے ہوئے علم کو حقیقی زندگی میں استعمال کرنا۔",
+				englishGloss: "Practical Application"
+			}
+		],
+		keyLearningPoints: [
+			`"${topic}" کو مرحلہ وار سمجھنا یادداشت اور فہم دونوں کو مضبوط بناتا ہے۔`,
+			`ہر نئے تصور کو ایک عملی مثال سے جوڑنا سیکھنے کو آسان بناتا ہے۔`,
+			`مشقی سوالات حل کرنے سے غلطیوں کی اصلاح فوری طور پر ہو جاتی ہے۔`
+		],
+		summary: `خلاصہ: اس سبق میں ہم نے ${subject} کے موضوع "${topic}" کا تعارف، مرحلہ وار وضاحت، اہم الفاظ اور عملی مثالیں سیکھیں۔`,
+		practiceQuestions: buildDistinctUrduQuestions(subject, topic, questionCount),
+		furtherLearningSuggestions: [`"${topic}" کی مزید مشقی سرگرمیاں حل کریں۔`, `${subject} کے اگلے متعلقہ باب کا مطالعہ کریں۔`],
+		bilingualSummary: {
+			englishIntro: `This lesson explains "${topic}" in ${subject} at the ${difficulty} level with step-by-step examples and practice checks.`,
+			englishMainPoints: [
+				`Identify the core building blocks of ${topic}.`,
+				`Connect each step to a real-world ${subject} example.`,
+				`Verify mastery with the practice questions below.`
+			]
+		},
+		sourceAttributionNote: srcSnippet ? "یہ سبق صارف کے فراہم کردہ اصل تعلیمی مواد پر مبنی ہے۔ AI نے اضافی وضاحت اور مشقی سوالات شامل کیے ہیں۔" : "یہ سبق EduBridge AI Multilingual Lesson Composer (مفت AI ماڈل) کی مدد سے تیار کیا گیا ہے؛ یہ رسمی نصابی کتاب کا متبادل نہیں۔"
+	};
+	if (languageCode === "ar") return {
+		title: `${topic} — ${subject} (${difficulty})`,
+		introduction: srcSnippet ? `يشرح هذا الدرس موضوع "${topic}" باللغة العربية الواضحة اعتماداً على المادة التعليمية المقدمة.` : `في هذا الدرس سنتعلم موضوع "${topic}" في مادة ${subject} بطريقة مبسطة ومنظمة مع أمثلة عملية وتمارين.`,
+		learningObjectives: [
+			`فهم المفهوم الأساسي لموضوع "${topic}".`,
+			`تطبيق الخطوات العلمية الصحيحة في ${subject}.`,
+			`حل أسئلة تدريبية للتحقق من الفهم.`
+		],
+		mainExplanation: `يمثل "${topic}" مفهوماً أساسياً في ${subject}. لفهمه في مستوى ${difficulty}، نبدأ بالتعرف على العناصر الرئيسية ثم نربطها بأمثلة واقعية واضحة.`,
+		stepByStepExplanation: [
+			`الخطوة 1: التعرف على المصطلحات الأساسية المرتبطة بموضوع "${topic}".`,
+			`الخطوة 2: فهم العلاقة بين السبب والنتيجة في كل مرحلة.`,
+			`الخطوة 3: تطبيق القاعدة على مثال عملي مبسط.`,
+			`الخطوة 4: مراجعة الحل والتحقق من دقة النتيجة.`
+		],
+		practicalExamples: [`مثال عملي 1: كيف نلاحظ "${topic}" في حياتنا اليومية ضمن سياق ${subject}.`, `مثال عملي 2: نشاط تطبيقي لتلخيص أهم ثلاث أفكار حول "${topic}".`],
+		importantVocabulary: [
+			{
+				term: topic,
+				meaning: `الموضوع الرئيسي للدرس في مادة ${subject}.`,
+				englishGloss: topic
+			},
+			{
+				term: "المبدأ الأساسي",
+				meaning: "القاعدة التي يعتمد عليها المفهوم.",
+				englishGloss: "Core Principle"
+			},
+			{
+				term: "التطبيق العملي",
+				meaning: "استخدام المعرفة في مواقف حقيقية.",
+				englishGloss: "Practical Application"
+			}
+		],
+		keyLearningPoints: [`التدرج خطوة بخطوة يسهل استيعاب "${topic}".`, `ربط المفاهيم بالأمثلة الواقعية يرسخ التعلم.`],
+		summary: `الخلاصة: تعرّفنا في هذا الدرس على "${topic}" في ${subject} مع الشرح المتدرج والمفردات والأمثلة والتدريبات.`,
+		practiceQuestions: buildDistinctArabicQuestions(subject, topic, questionCount),
+		furtherLearningSuggestions: [`مراجعة المزيد من التمارين حول "${topic}"`, `استكشاف الدرس التالي في ${subject}`],
+		bilingualSummary: {
+			englishIntro: `This lesson covers "${topic}" in ${subject} (${difficulty}) with structured Arabic explanations and practice checks.`,
+			englishMainPoints: [`Master core vocabulary and principles of ${topic}.`, `Apply concepts through worked examples and self-check questions.`]
+		},
+		sourceAttributionNote: srcSnippet ? "تم إعداد هذا الشرح بناءً على المادة الأصلية المقدمة مع شروحات مساعدة من الذكاء الاصطناعي." : "تم إنشاء هذا الدرس بواسطة EduBridge AI Multilingual Lesson Composer لأغراض التعلم والممارسة."
+	};
+	const langLabel = {
+		en: "English",
+		hi: "हिन्दी (Hindi)",
+		fr: "Français (French)",
+		es: "Español (Spanish)",
+		de: "Deutsch (German)",
+		zh: "中文 (Chinese)"
+	}[languageCode] || languageCode.toUpperCase();
+	return {
+		title: `${topic} — ${subject} (${difficulty} · ${langLabel})`,
+		introduction: srcSnippet ? `This lesson builds directly on your supplied source material for "${topic}" in ${subject} (${langLabel}). Source excerpt: "${srcSnippet}"` : `Welcome to this structured ${difficulty}-level ${subject} lesson on "${topic}" (${langLabel}). You will explore core ideas, step-by-step reasoning, practical examples, vocabulary, and practice questions.`,
+		learningObjectives: [
+			`Define "${topic}" clearly and explain why it matters in ${subject}.`,
+			`Follow the step-by-step process behind "${topic}" accurately.`,
+			`Apply "${topic}" to real-world examples and verify mastery through practice questions.`
+		],
+		mainExplanation: srcSnippet ? `Based on the supplied source material, "${topic}" centers on clear relationships between key elements. Additional AI explanation: break "${topic}" into inputs, process, and outcome so every concept stays concrete and memorable.` : `"${topic}" is a foundational concept in ${subject}. At the ${difficulty} level, focus on understanding how each component contributes to the overall system or rule rather than memorizing isolated facts.`,
+		stepByStepExplanation: [
+			`Step 1 — Identify the core components and definitions of "${topic}".`,
+			`Step 2 — Trace how each component interacts in sequence.`,
+			`Step 3 — Work through a concrete ${subject} example step by step.`,
+			`Step 4 — Check your understanding using the practice questions and explanations below.`
+		],
+		practicalExamples: [`Example 1 (Everyday Context): Observe how "${topic}" appears in real-world ${subject} situations around you.`, `Example 2 (Guided Practice): Summarize "${topic}" in three bullet points and test it on a fresh scenario.`],
+		importantVocabulary: [
+			{
+				term: topic,
+				meaning: `The primary concept explored in this ${subject} lesson.`,
+				englishGloss: topic
+			},
+			{
+				term: "Core Principle",
+				meaning: "The underlying rule that explains how the concept works.",
+				englishGloss: "Core Principle"
+			},
+			{
+				term: "Worked Example",
+				meaning: "A guided step-by-step demonstration showing the concept in action.",
+				englishGloss: "Worked Example"
+			}
+		],
+		keyLearningPoints: [
+			`Always connect "${topic}" definitions to concrete examples.`,
+			`Verify each step sequentially to avoid common mistakes.`,
+			`Review wrong answers using the detailed explanations to strengthen retention.`
+		],
+		summary: `Summary: You explored "${topic}" in ${subject} (${difficulty}), covering core concepts, step-by-step reasoning, key vocabulary, practical examples, and practice questions.`,
+		practiceQuestions: buildDistinctEnglishQuestions(subject, topic, languageCode, questionCount),
+		furtherLearningSuggestions: [`Try switching the lesson language or enabling Bilingual Mode to compare terminology.`, `Ask the AI Lesson Tutor a follow-up question for another custom example of "${topic}".`],
+		bilingualSummary: {
+			englishIntro: `Structured ${difficulty} lesson on "${topic}" in ${subject}.`,
+			englishMainPoints: [`Core concept and terminology for ${topic}.`, `Step-by-step worked examples and practice questions.`]
+		},
+		sourceAttributionNote: srcSnippet ? "Generated strictly from the supplied source material with clearly separated AI explanatory aids." : "AI-generated educational practice lesson via EduBridge Free AI models — not an official textbook substitute."
+	};
+}
+function tryParseJsonLesson(rawText) {
+	try {
+		const start = rawText.indexOf("{");
+		const end = rawText.lastIndexOf("}");
+		if (start === -1 || end === -1 || end <= start) return null;
+		const parsed = JSON.parse(rawText.slice(start, end + 1));
+		if (parsed && typeof parsed.title === "string" && typeof parsed.introduction === "string" && typeof parsed.mainExplanation === "string" && Array.isArray(parsed.practiceQuestions) && parsed.practiceQuestions.length > 0) return {
+			title: parsed.title,
+			introduction: parsed.introduction,
+			learningObjectives: Array.isArray(parsed.learningObjectives) ? parsed.learningObjectives : [],
+			mainExplanation: parsed.mainExplanation,
+			stepByStepExplanation: Array.isArray(parsed.stepByStepExplanation) ? parsed.stepByStepExplanation : [],
+			practicalExamples: Array.isArray(parsed.practicalExamples) ? parsed.practicalExamples : [],
+			importantVocabulary: Array.isArray(parsed.importantVocabulary) ? parsed.importantVocabulary : [],
+			keyLearningPoints: Array.isArray(parsed.keyLearningPoints) ? parsed.keyLearningPoints : [],
+			summary: typeof parsed.summary === "string" ? parsed.summary : "",
+			practiceQuestions: deduplicatePracticeQuestions(parsed.practiceQuestions.map((q, idx) => ({
+				id: q.id || `q_${idx + 1}`,
+				question: String(q.question || ""),
+				options: Array.isArray(q.options) && q.options.length >= 2 ? q.options.map(String) : [
+					"Option A",
+					"Option B",
+					"Option C",
+					"Option D"
+				],
+				correctAnswer: String(q.correctAnswer || (Array.isArray(q.options) ? q.options[0] : "Option A")),
+				explanation: String(q.explanation || "Review the lesson explanation above.")
+			}))),
+			furtherLearningSuggestions: Array.isArray(parsed.furtherLearningSuggestions) ? parsed.furtherLearningSuggestions : [],
+			bilingualSummary: parsed.bilingualSummary,
+			sourceAttributionNote: parsed.sourceAttributionNote
+		};
+	} catch {}
+	return null;
+}
+async function generateLessonContentWithFreeAi(params) {
+	const { subject, topic, language, difficulty, ageCohort, questionCount, sourceText } = params;
+	if (process.env.MLC_IN_MEMORY_TEST === "1") return {
+		content: buildFallbackStructuredLesson({
+			subject,
+			topic,
+			languageCode: language.code,
+			difficulty,
+			ageCohort,
+			questionCount,
+			sourceText
+		}),
+		provider: "free_deterministic",
+		model: "edubridge-multilingual-v1"
+	};
+	const systemInstruction = `You are EduBridge AI Multilingual Lesson Composer.
+Compose a complete, age-appropriate, factually accurate educational lesson strictly in ${language.name} (${language.nativeName}).
+Return ONLY valid JSON matching this exact schema:
+{
+  "title": "string",
+  "introduction": "string",
+  "learningObjectives": ["string"],
+  "mainExplanation": "string",
+  "stepByStepExplanation": ["string"],
+  "practicalExamples": ["string"],
+  "importantVocabulary": [{"term": "string", "meaning": "string", "englishGloss": "string"}],
+  "keyLearningPoints": ["string"],
+  "summary": "string",
+  "practiceQuestions": [{"id": "q1", "question": "string", "options": ["A","B","C","D"], "correctAnswer": "exact option string", "explanation": "string"}],
+  "furtherLearningSuggestions": ["string"],
+  "bilingualSummary": {"englishIntro": "string", "englishMainPoints": ["string"]},
+  "sourceAttributionNote": "string"
+}
+Rules:
+- Never fabricate scientific/historical facts or literary quotes.
+- If source material is provided, base explanations faithfully on it and clearly separate AI elaboration.
+- Use natural, grammatically accurate ${language.name} script.
+- Include exactly ${questionCount} unique multiple-choice practice questions with verified correctAnswer and explanation.`;
+	const prompt = sourceText ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4e3)}\n\nCompose the complete JSON lesson in ${language.name} grounded in this source material.` : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a complete JSON educational lesson in ${language.name}.`;
+	try {
+		const res = await invokeFreeAiText(prompt, systemInstruction);
+		if (res.ok && res.data) {
+			const parsed = tryParseJsonLesson(res.data);
+			if (parsed) return {
+				content: parsed,
+				provider: res.providerUsed || "free_ai",
+				model: res.modelUsed || "free-model"
+			};
+		}
+	} catch {}
+	return {
+		content: buildFallbackStructuredLesson({
+			subject,
+			topic,
+			languageCode: language.code,
+			difficulty,
+			ageCohort,
+			questionCount,
+			sourceText
+		}),
+		provider: "free_fallback",
+		model: "edubridge-multilingual-v1"
+	};
+}
+async function composeAndSaveLesson(input) {
+	await ensureMultilingualLessonTables();
+	const settings = await getMlcSettings();
+	if (!settings.enabled) throw new Error("AI Multilingual Lesson Composer is currently disabled by Admin.");
+	if (input.userRole === "student" && !settings.studentAccessEnabled) throw new Error("Student access to AI Multilingual Lesson Composer is disabled by Admin.");
+	if (input.userRole === "teacher" && !settings.teacherAccessEnabled) throw new Error("Teacher access to AI Multilingual Lesson Composer is disabled by Admin.");
+	const subject = String(input.subject || "").trim();
+	const topic = String(input.topic || "").trim();
+	if (!subject || !topic) throw new Error("Both Subject and Topic are required.");
+	const targetLang = (await getMlcLanguages(true)).find((l) => l.code === input.learningLanguage);
+	if (!targetLang || !targetLang.lessonGenEnabled) throw new Error(`Language '${input.learningLanguage}' is not enabled or approved for lesson generation.`);
+	const idempotencyKey = (input.idempotencyKey || "").trim() || null;
+	const lockKey = `${input.userId}:${idempotencyKey || `${subject}:${topic}:${targetLang.code}`}`;
+	if (activeGenLocks.has(lockKey)) throw new Error("A lesson generation request for this topic is already in progress. Please wait.");
+	if (idempotencyKey) {
+		const existingByIdemp = await findLessonByIdempotency(input.userId, idempotencyKey);
+		if (existingByIdemp && existingByIdemp.activeVersion) return {
+			saved: true,
+			reusedExisting: true,
+			lesson: existingByIdemp,
+			version: existingByIdemp.activeVersion
+		};
+	}
+	activeGenLocks.add(lockKey);
+	try {
+		let attachmentId = null;
+		let attachmentMeta = null;
+		if (input.learningMode === "existing_material" && input.attachment?.base64Data) {
+			const ext = (input.attachment.fileName.split(".").pop() || "").toLowerCase();
+			if (!settings.allowedDocumentTypes.includes(ext)) throw new Error(`File type '.${ext}' is not allowed. Permitted: ${settings.allowedDocumentTypes.join(", ")}`);
+			const rawBuf = Buffer.from(input.attachment.base64Data, "base64");
+			const maxBytes = settings.maxAttachmentMb * 1024 * 1024;
+			if (rawBuf.length > maxBytes) throw new Error(`Uploaded file exceeds Admin limit of ${settings.maxAttachmentMb} MB.`);
+			attachmentId = makeId$1("mlcatt");
+			const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
+			attachmentMeta = {
+				fileName: input.attachment.fileName,
+				mimeType: input.attachment.mimeType || "application/octet-stream",
+				sizeBytes: rawBuf.length
+			};
+			if (!useLiveDb$1()) memAttachments.set(attachmentId, {
+				id: attachmentId,
+				fileName: attachmentMeta.fileName,
+				mimeType: attachmentMeta.mimeType,
+				sizeBytes: attachmentMeta.sizeBytes,
+				sha256Hash: sha256,
+				binaryData: rawBuf,
+				creatorId: input.userId,
+				createdAt: nowIso()
+			});
+			else await getSql()`
+          INSERT INTO mlc_material_attachments (id, file_name, mime_type, size_bytes, sha256_hash, binary_data, creator_id)
+          VALUES (${attachmentId}, ${attachmentMeta.fileName}, ${attachmentMeta.mimeType}, ${attachmentMeta.sizeBytes}, ${sha256}, ${rawBuf}, ${input.userId})
+        `;
+		}
+		const visibility = input.userRole === "teacher" || input.userRole === "admin" ? "teacher_draft" : "private_student";
+		const initialStatus = input.userRole === "teacher" && settings.requireTeacherApproval ? "draft" : "ai_generated";
+		let materialId = null;
+		let savedMaterial = null;
+		if (input.learningMode === "existing_material") {
+			const sourceText = String(input.sourceText || "").trim();
+			if (!sourceText && !attachmentId) throw new Error("Please paste lesson text or upload a supported document for Mode B.");
+			materialId = makeId$1("mlcmat");
+			const matTitle = (input.sourceTitle || `${topic} (Original Source)`).trim();
+			const now = nowIso();
+			savedMaterial = {
+				id: materialId,
+				title: matTitle,
+				subject,
+				topic,
+				sourceLanguage: input.sourceLanguage || "en",
+				sourceType: input.sourceType || (attachmentId ? "uploaded_document" : "pasted_text"),
+				originalText: sourceText || `[Uploaded document: ${attachmentMeta?.fileName}]`,
+				contentVersion: 1,
+				creatorId: input.userId,
+				visibility,
+				approvalStatus: initialStatus,
+				attachmentId,
+				attachmentFileName: attachmentMeta?.fileName || null,
+				attachmentMimeType: attachmentMeta?.mimeType || null,
+				attachmentSizeBytes: attachmentMeta?.sizeBytes || null,
+				createdAt: now,
+				updatedAt: now
+			};
+			if (!useLiveDb$1()) memMaterials.set(materialId, savedMaterial);
+			else await getSql()`
+          INSERT INTO mlc_learning_materials (id, title, subject, topic, source_language, source_type, original_text, content_version, creator_id, visibility, approval_status, attachment_id)
+          VALUES (${savedMaterial.id}, ${savedMaterial.title}, ${savedMaterial.subject}, ${savedMaterial.topic}, ${savedMaterial.sourceLanguage}, ${savedMaterial.sourceType}, ${savedMaterial.originalText}, 1, ${savedMaterial.creatorId}, ${savedMaterial.visibility}, ${savedMaterial.approvalStatus}, ${attachmentId})
+        `;
+		}
+		const generated = await generateLessonContentWithFreeAi({
+			subject,
+			topic,
+			language: targetLang,
+			difficulty: input.difficulty || "Beginner",
+			ageCohort: input.ageCohort || "junior",
+			questionCount: settings.defaultPracticeQuestions || 4,
+			sourceText: savedMaterial?.originalText
+		});
+		const lessonId = makeId$1("mlcles");
+		const versionId = makeId$1("mlcver");
+		const now = nowIso();
+		const contentJson = JSON.stringify(generated.content);
+		const contentBytes = Buffer.byteLength(contentJson, "utf8");
+		const versionRecord = {
+			id: versionId,
+			lessonId,
+			languageCode: targetLang.code,
+			versionNumber: 1,
+			sourceVersion: 1,
+			content: generated.content,
+			status: initialStatus,
+			isOutdated: false,
+			aiProviderUsed: generated.provider,
+			aiModelUsed: generated.model,
+			isAiGenerated: true,
+			createdBy: input.userId,
+			approvedBy: null,
+			approvedAt: null,
+			createdAt: now,
+			updatedAt: now
+		};
+		const lessonRecord = {
+			id: lessonId,
+			materialId,
+			title: generated.content.title || `${topic} — ${subject}`,
+			subject,
+			topic,
+			difficulty: input.difficulty || "Beginner",
+			ageCohort: input.ageCohort || "junior",
+			learningMode: input.learningMode,
+			sourceLanguage: input.sourceLanguage || targetLang.code,
+			defaultLanguage: targetLang.code,
+			creatorId: input.userId,
+			creatorRole: input.userRole,
+			visibility,
+			status: initialStatus,
+			currentVersion: 1,
+			idempotencyKey,
+			availableLanguages: [targetLang.code],
+			createdAt: now,
+			updatedAt: now,
+			activeVersion: versionRecord,
+			originalMaterial: savedMaterial
+		};
+		try {
+			if (!useLiveDb$1()) {
+				memLessons.set(lessonId, lessonRecord);
+				memVersions.set(versionId, versionRecord);
+			} else {
+				const sql = getSql();
+				await sql`
+          INSERT INTO mlc_lessons (id, material_id, title, subject, topic, difficulty, age_cohort, learning_mode, source_language, default_language, creator_id, creator_role, visibility, status, current_version, idempotency_key)
+          VALUES (${lessonRecord.id}, ${materialId}, ${lessonRecord.title}, ${lessonRecord.subject}, ${lessonRecord.topic}, ${lessonRecord.difficulty}, ${lessonRecord.ageCohort}, ${lessonRecord.learningMode}, ${lessonRecord.sourceLanguage}, ${lessonRecord.defaultLanguage}, ${lessonRecord.creatorId}, ${lessonRecord.creatorRole}, ${lessonRecord.visibility}, ${lessonRecord.status}, 1, ${idempotencyKey})
+        `;
+				await sql`
+          INSERT INTO mlc_lesson_versions (id, lesson_id, language_code, version_number, source_version, content_json, content_bytes, status, is_outdated, ai_provider_used, ai_model_used, is_ai_generated, created_by)
+          VALUES (${versionRecord.id}, ${lessonRecord.id}, ${versionRecord.languageCode}, 1, 1, ${contentJson}, ${contentBytes}, ${versionRecord.status}, 0, ${versionRecord.aiProviderUsed}, ${versionRecord.aiModelUsed}, 1, ${input.userId})
+        `;
+			}
+		} catch (dbErr) {
+			memFailedSaves += 1;
+			await logAudit(lessonId, versionId, input.userId, input.userRole, "SAVE_FAILED", { error: dbErr?.message });
+			throw new Error(`Lesson was generated but could not be committed to the database: ${dbErr?.message || "DB error"}`);
+		}
+		await logAudit(lessonId, versionId, input.userId, input.userRole, "LESSON_SAVED", {
+			languageCode: targetLang.code,
+			provider: generated.provider,
+			model: generated.model
+		});
+		await addUserSubjectTopic({
+			languageCode: targetLang.code,
+			subject,
+			topic,
+			userId: input.userId
+		}).catch(() => {});
+		return {
+			saved: true,
+			reusedExisting: false,
+			lesson: lessonRecord,
+			version: versionRecord
+		};
+	} finally {
+		activeGenLocks.delete(lockKey);
+	}
+}
+async function findLessonByIdempotency(userId, key) {
+	if (!useLiveDb$1()) {
+		for (const l of memLessons.values()) if (l.creatorId === userId && l.idempotencyKey === key) return l;
+		return null;
+	}
+	const rows = await getSql()`SELECT id FROM mlc_lessons WHERE creator_id = ${userId} AND idempotency_key = ${key} LIMIT 1`;
+	if (!rows?.[0]?.id) return null;
+	return getLessonById(rows[0].id, userId, "student");
+}
+function canUserReadLesson(lesson, userId, userRole) {
+	if (userRole === "admin") return true;
+	if (lesson.creatorId === userId) return true;
+	if (lesson.visibility === "approved_shared" && (lesson.status === "approved" || lesson.status === "published")) return true;
+	return false;
+}
+async function getLessonById(lessonId, userId, userRole, preferredLanguage) {
+	await ensureMultilingualLessonTables();
+	if (!useLiveDb$1()) {
+		const l = memLessons.get(lessonId);
+		if (!l || !canUserReadLesson(l, userId, userRole)) return null;
+		const versions = Array.from(memVersions.values()).filter((v) => v.lessonId === lessonId);
+		const langs = Array.from(new Set(versions.map((v) => v.languageCode)));
+		const targetLang = preferredLanguage || l.defaultLanguage;
+		const activeVersion = versions.filter((v) => v.languageCode === targetLang).sort((a, b) => b.versionNumber - a.versionNumber)[0] || versions[0] || null;
+		const originalMaterial = l.materialId ? memMaterials.get(l.materialId) || null : null;
+		const progKey = `${userId}:${lessonId}:${activeVersion?.languageCode || l.defaultLanguage}`;
+		return {
+			...l,
+			availableLanguages: langs,
+			activeVersion,
+			originalMaterial,
+			progress: memProgress.get(progKey) || null
+		};
+	}
+	const sql = getSql();
+	const r = (await sql`SELECT * FROM mlc_lessons WHERE id = ${lessonId} LIMIT 1`)?.[0];
+	if (!r) return null;
+	const baseLesson = {
+		id: String(r.id),
+		materialId: r.material_id || null,
+		title: String(r.title),
+		subject: String(r.subject),
+		topic: String(r.topic),
+		difficulty: r.difficulty,
+		ageCohort: String(r.age_cohort || "junior"),
+		learningMode: r.learning_mode,
+		sourceLanguage: String(r.source_language || "en"),
+		defaultLanguage: String(r.default_language || "en"),
+		creatorId: String(r.creator_id),
+		creatorRole: String(r.creator_role || "student"),
+		visibility: r.visibility,
+		status: r.status,
+		currentVersion: Number(r.current_version || 1),
+		idempotencyKey: r.idempotency_key || null,
+		availableLanguages: [],
+		createdAt: new Date(r.created_at).toISOString(),
+		updatedAt: new Date(r.updated_at).toISOString()
+	};
+	if (!canUserReadLesson(baseLesson, userId, userRole)) return null;
+	const versions = (await sql`
+    SELECT * FROM mlc_lesson_versions WHERE lesson_id = ${lessonId} ORDER BY version_number DESC
+  ` || []).map((v) => ({
+		id: String(v.id),
+		lessonId: String(v.lesson_id),
+		languageCode: String(v.language_code),
+		versionNumber: Number(v.version_number || 1),
+		sourceVersion: Number(v.source_version || 1),
+		content: JSON.parse(v.content_json),
+		status: v.status,
+		isOutdated: Boolean(v.is_outdated),
+		aiProviderUsed: String(v.ai_provider_used || "free_ai"),
+		aiModelUsed: String(v.ai_model_used || "free-model"),
+		isAiGenerated: Boolean(v.is_ai_generated),
+		createdBy: String(v.created_by),
+		approvedBy: v.approved_by || null,
+		approvedAt: v.approved_at ? new Date(v.approved_at).toISOString() : null,
+		createdAt: new Date(v.created_at).toISOString(),
+		updatedAt: new Date(v.updated_at).toISOString()
+	}));
+	const targetLang = preferredLanguage || baseLesson.defaultLanguage;
+	const activeVersion = versions.find((v) => v.languageCode === targetLang) || versions[0] || null;
+	baseLesson.availableLanguages = Array.from(new Set(versions.map((v) => v.languageCode)));
+	baseLesson.activeVersion = activeVersion;
+	if (baseLesson.materialId) {
+		const m = (await sql`
+      SELECT m.*, a.file_name, a.mime_type, a.size_bytes
+      FROM mlc_learning_materials m
+      LEFT JOIN mlc_material_attachments a ON a.id = m.attachment_id
+      WHERE m.id = ${baseLesson.materialId}
+      LIMIT 1
+    `)?.[0];
+		if (m) baseLesson.originalMaterial = {
+			id: String(m.id),
+			title: String(m.title),
+			subject: String(m.subject),
+			topic: String(m.topic),
+			sourceLanguage: String(m.source_language),
+			sourceType: m.source_type,
+			originalText: String(m.original_text),
+			contentVersion: Number(m.content_version || 1),
+			creatorId: String(m.creator_id),
+			visibility: m.visibility,
+			approvalStatus: m.approval_status,
+			attachmentId: m.attachment_id || null,
+			attachmentFileName: m.file_name || null,
+			attachmentMimeType: m.mime_type || null,
+			attachmentSizeBytes: m.size_bytes != null ? Number(m.size_bytes) : null,
+			createdAt: new Date(m.created_at).toISOString(),
+			updatedAt: new Date(m.updated_at).toISOString()
+		};
+	}
+	const progRows = await sql`
+    SELECT * FROM mlc_student_progress
+    WHERE student_id = ${userId} AND lesson_id = ${lessonId} AND language_code = ${activeVersion?.languageCode || baseLesson.defaultLanguage}
+    LIMIT 1
+  `;
+	if (progRows?.[0]) {
+		const p = progRows[0];
+		baseLesson.progress = {
+			id: String(p.id),
+			studentId: String(p.student_id),
+			lessonId: String(p.lesson_id),
+			languageCode: String(p.language_code),
+			lessonVersion: Number(p.lesson_version || 1),
+			completionStatus: p.completion_status,
+			practiceAttempts: Number(p.practice_attempts || 0),
+			correctAnswers: Number(p.correct_answers || 0),
+			incorrectAnswers: Number(p.incorrect_answers || 0),
+			savedAnswers: p.saved_answers_json ? JSON.parse(p.saved_answers_json) : {},
+			startedAt: new Date(p.started_at).toISOString(),
+			lastAccessedAt: new Date(p.last_accessed_at).toISOString(),
+			completedAt: p.completed_at ? new Date(p.completed_at).toISOString() : null
+		};
+	}
+	return baseLesson;
+}
+/**
+* Retrieve an existing language version from MySQL without regenerating,
+* OR generate and save a brand-new independent language version without overwriting others.
+*/
+async function getOrCreateLanguageVersion(params) {
+	await ensureMultilingualLessonTables();
+	const lesson = await getLessonById(params.lessonId, params.userId, params.userRole, params.languageCode);
+	if (!lesson) throw new Error("Lesson not found or access denied.");
+	if (!params.forceNewVersion && lesson.activeVersion && lesson.activeVersion.languageCode === params.languageCode) return {
+		version: lesson.activeVersion,
+		fromDatabase: true
+	};
+	const targetLang = (await getMlcLanguages(true)).find((l) => l.code === params.languageCode);
+	if (!targetLang || !targetLang.translationEnabled) throw new Error(`Language '${params.languageCode}' is not enabled for translation/lesson versions.`);
+	const generated = await generateLessonContentWithFreeAi({
+		subject: lesson.subject,
+		topic: lesson.topic,
+		language: targetLang,
+		difficulty: lesson.difficulty,
+		ageCohort: lesson.ageCohort,
+		questionCount: (await getMlcSettings()).defaultPracticeQuestions || 4,
+		sourceText: lesson.originalMaterial?.originalText || lesson.activeVersion?.content.mainExplanation
+	});
+	const now = nowIso();
+	const contentJson = JSON.stringify(generated.content);
+	const contentBytes = Buffer.byteLength(contentJson, "utf8");
+	let nextVerNum = 1;
+	if (!useLiveDb$1()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
+	else {
+		const rows = await getSql()`
+      SELECT MAX(version_number) AS max_ver FROM mlc_lesson_versions
+      WHERE lesson_id = ${lesson.id} AND language_code = ${targetLang.code}
+    `;
+		nextVerNum = Number(rows?.[0]?.max_ver || 0) + 1;
+	}
+	const versionRecord = {
+		id: makeId$1("mlcver"),
+		lessonId: lesson.id,
+		languageCode: targetLang.code,
+		versionNumber: nextVerNum,
+		sourceVersion: lesson.currentVersion,
+		content: generated.content,
+		status: params.userRole === "teacher" ? "draft" : "ai_generated",
+		isOutdated: false,
+		aiProviderUsed: generated.provider,
+		aiModelUsed: generated.model,
+		isAiGenerated: true,
+		createdBy: params.userId,
+		approvedBy: null,
+		approvedAt: null,
+		createdAt: now,
+		updatedAt: now
+	};
+	if (!useLiveDb$1()) {
+		memVersions.set(versionRecord.id, versionRecord);
+		const updatedLesson = memLessons.get(lesson.id);
+		if (updatedLesson && !updatedLesson.availableLanguages.includes(targetLang.code)) updatedLesson.availableLanguages = [...updatedLesson.availableLanguages, targetLang.code];
+	} else await getSql()`
+      INSERT INTO mlc_lesson_versions (id, lesson_id, language_code, version_number, source_version, content_json, content_bytes, status, is_outdated, ai_provider_used, ai_model_used, is_ai_generated, created_by)
+      VALUES (${versionRecord.id}, ${lesson.id}, ${versionRecord.languageCode}, ${versionRecord.versionNumber}, ${versionRecord.sourceVersion}, ${contentJson}, ${contentBytes}, ${versionRecord.status}, 0, ${versionRecord.aiProviderUsed}, ${versionRecord.aiModelUsed}, 1, ${params.userId})
+    `;
+	await logAudit(lesson.id, versionRecord.id, params.userId, params.userRole, "LANGUAGE_VERSION_CREATED", {
+		languageCode: targetLang.code,
+		versionNumber: nextVerNum
+	});
+	return {
+		version: versionRecord,
+		fromDatabase: false
+	};
+}
+async function listLessonsForUser(params) {
+	await ensureMultilingualLessonTables();
+	const scope = params.scope || "mine";
+	if (!useLiveDb$1()) {
+		let items = Array.from(memLessons.values());
+		if (scope === "mine") items = items.filter((l) => l.creatorId === params.userId);
+		else if (scope === "shared") items = items.filter((l) => l.visibility === "approved_shared" && (l.status === "approved" || l.status === "published"));
+		else if (params.userRole !== "admin") items = items.filter((l) => canUserReadLesson(l, params.userId, params.userRole));
+		if (params.subject && params.subject !== "All") items = items.filter((l) => l.subject === params.subject);
+		if (params.language && params.language !== "All") items = items.filter((l) => l.availableLanguages.includes(params.language));
+		return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+	}
+	const sql = getSql();
+	let rows;
+	if (scope === "all_admin" && params.userRole === "admin") rows = await sql`SELECT * FROM mlc_lessons ORDER BY updated_at DESC LIMIT 100`;
+	else if (scope === "shared") rows = await sql`
+      SELECT * FROM mlc_lessons
+      WHERE visibility = 'approved_shared' AND status IN ('approved', 'published')
+      ORDER BY updated_at DESC LIMIT 100
+    `;
+	else rows = await sql`
+      SELECT * FROM mlc_lessons WHERE creator_id = ${params.userId} ORDER BY updated_at DESC LIMIT 100
+    `;
+	const out = [];
+	for (const r of rows || []) {
+		const availableLanguages = (await sql`SELECT DISTINCT language_code FROM mlc_lesson_versions WHERE lesson_id = ${r.id}` || []).map((v) => String(v.language_code));
+		if (params.subject && params.subject !== "All" && r.subject !== params.subject) continue;
+		if (params.language && params.language !== "All" && !availableLanguages.includes(params.language)) continue;
+		out.push({
+			id: String(r.id),
+			materialId: r.material_id || null,
+			title: String(r.title),
+			subject: String(r.subject),
+			topic: String(r.topic),
+			difficulty: r.difficulty,
+			ageCohort: String(r.age_cohort || "junior"),
+			learningMode: r.learning_mode,
+			sourceLanguage: String(r.source_language || "en"),
+			defaultLanguage: String(r.default_language || "en"),
+			creatorId: String(r.creator_id),
+			creatorRole: String(r.creator_role || "student"),
+			visibility: r.visibility,
+			status: r.status,
+			currentVersion: Number(r.current_version || 1),
+			idempotencyKey: r.idempotency_key || null,
+			availableLanguages,
+			createdAt: new Date(r.created_at).toISOString(),
+			updatedAt: new Date(r.updated_at).toISOString()
+		});
+	}
+	return out;
+}
+async function askLessonTutor(params) {
+	await ensureMultilingualLessonTables();
+	const lesson = await getLessonById(params.lessonId, params.studentId, params.userRole);
+	if (!lesson || !lesson.activeVersion) throw new Error("Lesson not found or access denied.");
+	const langs = await getMlcLanguages(true);
+	const respLang = langs.find((l) => l.code === params.responseLanguage && l.responseEnabled) || langs[0];
+	let answerText = "";
+	let providerUsed = "free_fallback";
+	if (process.env.MLC_IN_MEMORY_TEST !== "1") {
+		const sys = `You are EduBridge AI Multilingual Lesson Tutor.
+Answer the student's question strictly in ${respLang.name} (${respLang.nativeName}).
+Keep explanations age-appropriate, clear, encouraging, and faithful to the lesson context. Never fabricate scientific or historical facts. If unsure, advise verifying with a teacher.`;
+		const prompt = `Lesson: ${lesson.title} (${lesson.subject} — ${lesson.topic})\nSummary: ${lesson.activeVersion.content.summary}\nMain Explanation: ${lesson.activeVersion.content.mainExplanation.slice(0, 1200)}\n\nStudent Question (${params.questionLanguage}): ${params.question}\n\nAnswer clearly in ${respLang.name}:`;
+		try {
+			const res = await invokeFreeAiText(prompt, sys);
+			if (res.ok && res.data) {
+				answerText = res.data.trim();
+				providerUsed = res.providerUsed || "free_ai";
+			}
+		} catch {}
+	}
+	if (!answerText) {
+		if (respLang.code === "ur") answerText = `آپ کا سوال "${params.question}" بہت اچھا ہے۔ "${lesson.topic}" (${lesson.subject}) کے مطابق: ${lesson.activeVersion.content.summary} مزید وضاحت کے لیے اس سبق کی مرحلہ وار مثالوں کو دوبارہ دیکھیں یا اگلا سوال پوچھیں!`;
+		else if (respLang.code === "ar") answerText = `سؤال رائع حول "${lesson.topic}" (${lesson.subject}): ${lesson.activeVersion.content.summary} يمكنك مراجعة الأمثلة العملية في الدرس أو طرح سؤال إضافي.`;
+		else answerText = `Great question about "${lesson.topic}" (${lesson.subject})! ${lesson.activeVersion.content.summary} Try reviewing the step-by-step examples above or ask me for another real-world example.`;
+	}
+	const record = {
+		id: makeId$1("mlcint"),
+		lessonId: lesson.id,
+		versionNumber: lesson.activeVersion.versionNumber,
+		studentId: params.studentId,
+		question: params.question.trim(),
+		questionLanguage: params.questionLanguage || "en",
+		response: answerText,
+		responseLanguage: respLang.code,
+		aiProviderUsed: providerUsed,
+		createdAt: nowIso()
+	};
+	if (!useLiveDb$1()) {
+		const key = `${lesson.id}:${params.studentId}`;
+		const prev = memInteractions.get(key) || [];
+		memInteractions.set(key, [...prev, record]);
+	} else await getSql()`
+      INSERT INTO mlc_lesson_interactions (id, lesson_id, version_number, student_id, question, question_language, response, response_language, ai_provider_used)
+      VALUES (${record.id}, ${record.lessonId}, ${record.versionNumber}, ${record.studentId}, ${record.question}, ${record.questionLanguage}, ${record.response}, ${record.responseLanguage}, ${record.aiProviderUsed})
+    `;
+	return record;
+}
+async function getLessonInteractions(lessonId, studentId) {
+	await ensureMultilingualLessonTables();
+	if (!useLiveDb$1()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
+	return (await getSql()`
+    SELECT * FROM mlc_lesson_interactions
+    WHERE lesson_id = ${lessonId} AND student_id = ${studentId}
+    ORDER BY created_at ASC LIMIT 40
+  ` || []).map((r) => ({
+		id: String(r.id),
+		lessonId: String(r.lesson_id),
+		versionNumber: Number(r.version_number || 1),
+		studentId: String(r.student_id),
+		question: String(r.question),
+		questionLanguage: String(r.question_language),
+		response: String(r.response),
+		responseLanguage: String(r.response_language),
+		aiProviderUsed: String(r.ai_provider_used || "free_ai"),
+		createdAt: new Date(r.created_at).toISOString()
+	}));
+}
+async function saveStudentProgress(params) {
+	await ensureMultilingualLessonTables();
+	const now = nowIso();
+	const status = params.completed ? "completed" : "in_progress";
+	const progKey = `${params.studentId}:${params.lessonId}:${params.languageCode}`;
+	if (params.completed && (!params.savedAnswers || Object.keys(params.savedAnswers).length === 0)) throw new Error("Please select an answer for every practice question before saving.");
+	if (!useLiveDb$1()) {
+		const prev = memProgress.get(progKey);
+		if (prev?.completionStatus === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
+		const rec = {
+			id: prev?.id || makeId$1("mlcprg"),
+			studentId: params.studentId,
+			lessonId: params.lessonId,
+			languageCode: params.languageCode,
+			lessonVersion: params.lessonVersion,
+			completionStatus: status,
+			practiceAttempts: (prev?.practiceAttempts || 0) + 1,
+			correctAnswers: params.correctAnswers,
+			incorrectAnswers: params.incorrectAnswers,
+			savedAnswers: params.savedAnswers,
+			startedAt: prev?.startedAt || now,
+			lastAccessedAt: now,
+			completedAt: params.completed ? now : prev?.completedAt || null
+		};
+		memProgress.set(progKey, rec);
+		return rec;
+	}
+	const sql = getSql();
+	if ((await sql`
+    SELECT completion_status FROM mlc_student_progress
+    WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
+    LIMIT 1
+  `)?.[0]?.completion_status === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
+	const id = makeId$1("mlcprg");
+	const savedJson = JSON.stringify(params.savedAnswers || {});
+	const completedAt = params.completed ? /* @__PURE__ */ new Date() : null;
+	if (isMysql()) await sql`
+      INSERT INTO mlc_student_progress (id, student_id, lesson_id, language_code, lesson_version, completion_status, practice_attempts, correct_answers, incorrect_answers, saved_answers_json, completed_at)
+      VALUES (${id}, ${params.studentId}, ${params.lessonId}, ${params.languageCode}, ${params.lessonVersion}, ${status}, 1, ${params.correctAnswers}, ${params.incorrectAnswers}, ${savedJson}, ${completedAt})
+      ON DUPLICATE KEY UPDATE
+        lesson_version = VALUES(lesson_version),
+        completion_status = VALUES(completion_status),
+        practice_attempts = practice_attempts + 1,
+        correct_answers = VALUES(correct_answers),
+        incorrect_answers = VALUES(incorrect_answers),
+        saved_answers_json = VALUES(saved_answers_json),
+        completed_at = COALESCE(VALUES(completed_at), completed_at)
+    `;
+	else await sql`
+      INSERT INTO mlc_student_progress (id, student_id, lesson_id, language_code, lesson_version, completion_status, practice_attempts, correct_answers, incorrect_answers, saved_answers_json, completed_at)
+      VALUES (${id}, ${params.studentId}, ${params.lessonId}, ${params.languageCode}, ${params.lessonVersion}, ${status}, 1, ${params.correctAnswers}, ${params.incorrectAnswers}, ${savedJson}, ${completedAt})
+      ON CONFLICT (student_id, lesson_id, language_code) DO UPDATE SET
+        lesson_version = EXCLUDED.lesson_version,
+        completion_status = EXCLUDED.completion_status,
+        practice_attempts = mlc_student_progress.practice_attempts + 1,
+        correct_answers = EXCLUDED.correct_answers,
+        incorrect_answers = EXCLUDED.incorrect_answers,
+        saved_answers_json = EXCLUDED.saved_answers_json,
+        last_accessed_at = NOW(),
+        completed_at = COALESCE(EXCLUDED.completed_at, mlc_student_progress.completed_at)
+    `;
+	const r = (await sql`
+    SELECT * FROM mlc_student_progress
+    WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
+    LIMIT 1
+  `)[0];
+	return {
+		id: String(r.id),
+		studentId: String(r.student_id),
+		lessonId: String(r.lesson_id),
+		languageCode: String(r.language_code),
+		lessonVersion: Number(r.lesson_version || 1),
+		completionStatus: r.completion_status,
+		practiceAttempts: Number(r.practice_attempts || 1),
+		correctAnswers: Number(r.correct_answers || 0),
+		incorrectAnswers: Number(r.incorrect_answers || 0),
+		savedAnswers: r.saved_answers_json ? JSON.parse(r.saved_answers_json) : {},
+		startedAt: new Date(r.started_at).toISOString(),
+		lastAccessedAt: new Date(r.last_accessed_at).toISOString(),
+		completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null
+	};
+}
+async function updateLessonStatusAndPublish(params) {
+	await ensureMultilingualLessonTables();
+	if (!["teacher", "admin"].includes(params.actorRole)) throw new Error("Only authorized Teachers or Administrators can approve or publish lessons.");
+	const existing = await getLessonById(params.lessonId, params.actorId, params.actorRole);
+	if (!existing) throw new Error("Lesson not found or access denied.");
+	if (params.actorRole === "teacher" && existing.creatorId !== params.actorId) throw new Error("Teachers can only approve or publish their own created lessons.");
+	const nextVisibility = params.publishToShared && (params.nextStatus === "approved" || params.nextStatus === "published") ? "approved_shared" : existing.visibility;
+	if (!useLiveDb$1()) {
+		const rec = memLessons.get(params.lessonId);
+		rec.status = params.nextStatus;
+		rec.visibility = nextVisibility;
+		rec.updatedAt = nowIso();
+		for (const v of memVersions.values()) if (v.lessonId === params.lessonId) {
+			v.status = params.nextStatus;
+			if (params.nextStatus === "approved" || params.nextStatus === "published") {
+				v.approvedBy = params.actorId;
+				v.approvedAt = nowIso();
+			}
+		}
+		await logAudit(params.lessonId, null, params.actorId, params.actorRole, `STATUS_${params.nextStatus.toUpperCase()}`, { nextVisibility });
+		return await getLessonById(params.lessonId, params.actorId, params.actorRole);
+	}
+	const sql = getSql();
+	await sql`
+    UPDATE mlc_lessons SET status = ${params.nextStatus}, visibility = ${nextVisibility} WHERE id = ${params.lessonId}
+  `;
+	if (params.nextStatus === "approved" || params.nextStatus === "published") await sql`
+      UPDATE mlc_lesson_versions
+      SET status = ${params.nextStatus}, approved_by = ${params.actorId}, approved_at = CURRENT_TIMESTAMP
+      WHERE lesson_id = ${params.lessonId}
+    `;
+	else await sql`UPDATE mlc_lesson_versions SET status = ${params.nextStatus} WHERE lesson_id = ${params.lessonId}`;
+	await logAudit(params.lessonId, null, params.actorId, params.actorRole, `STATUS_${params.nextStatus.toUpperCase()}`, { nextVisibility });
+	return await getLessonById(params.lessonId, params.actorId, params.actorRole);
+}
+async function getChildMultilingualProgress(childId) {
+	await ensureMultilingualLessonTables();
+	if (!useLiveDb$1()) {
+		const out = [];
+		for (const p of memProgress.values()) {
+			if (p.studentId !== childId) continue;
+			const l = memLessons.get(p.lessonId);
+			if (!l) continue;
+			out.push({
+				lessonId: l.id,
+				title: l.title,
+				subject: l.subject,
+				topic: l.topic,
+				languageCode: p.languageCode,
+				completionStatus: p.completionStatus,
+				correctAnswers: p.correctAnswers,
+				incorrectAnswers: p.incorrectAnswers,
+				lastAccessedAt: p.lastAccessedAt
+			});
+		}
+		return out;
+	}
+	return (await getSql()`
+    SELECT p.lesson_id, l.title, l.subject, l.topic, p.language_code, p.completion_status, p.correct_answers, p.incorrect_answers, p.last_accessed_at
+    FROM mlc_student_progress p
+    INNER JOIN mlc_lessons l ON l.id = p.lesson_id
+    WHERE p.student_id = ${childId}
+    ORDER BY p.last_accessed_at DESC
+    LIMIT 30
+  ` || []).map((r) => ({
+		lessonId: String(r.lesson_id),
+		title: String(r.title),
+		subject: String(r.subject),
+		topic: String(r.topic),
+		languageCode: String(r.language_code),
+		completionStatus: String(r.completion_status),
+		correctAnswers: Number(r.correct_answers || 0),
+		incorrectAnswers: Number(r.incorrect_answers || 0),
+		lastAccessedAt: new Date(r.last_accessed_at).toISOString()
+	}));
+}
+async function getStorageMonitoringReport() {
+	await ensureMultilingualLessonTables();
+	if (!useLiveDb$1()) {
+		const lessons = Array.from(memLessons.values());
+		const versions = Array.from(memVersions.values());
+		const attachments = Array.from(memAttachments.values());
+		const totalTextBytes = versions.reduce((sum, v) => sum + Buffer.byteLength(JSON.stringify(v.content), "utf8"), 0);
+		const totalAttachmentBytes = attachments.reduce((sum, a) => sum + a.sizeBytes, 0);
+		const langMap = /* @__PURE__ */ new Map();
+		for (const v of versions) langMap.set(v.languageCode, (langMap.get(v.languageCode) || 0) + 1);
+		const subjMap = /* @__PURE__ */ new Map();
+		for (const l of lessons) subjMap.set(l.subject, (subjMap.get(l.subject) || 0) + 1);
+		return {
+			totalLearningMaterials: memMaterials.size,
+			totalLessons: lessons.length,
+			totalLanguageVersions: versions.length,
+			totalAttachments: attachments.length,
+			privateStudentLessons: lessons.filter((l) => l.visibility === "private_student").length,
+			teacherDraftLessons: lessons.filter((l) => l.visibility === "teacher_draft").length,
+			approvedSharedLessons: lessons.filter((l) => l.visibility === "approved_shared").length,
+			totalTextBytes,
+			totalAttachmentBytes,
+			estimatedTotalMb: Number(((totalTextBytes + totalAttachmentBytes) / 1048576).toFixed(3)),
+			failedSaveCount: memFailedSaves,
+			lastVerifiedBackupAt: null,
+			byLanguage: Array.from(langMap.entries()).map(([languageCode, count]) => ({
+				languageCode,
+				count
+			})),
+			bySubject: Array.from(subjMap.entries()).map(([subject, count]) => ({
+				subject,
+				count
+			}))
+		};
+	}
+	const sql = getSql();
+	const [matCnt, lesCnt, verCnt, attCnt, byLang, bySubj, failCnt] = await Promise.all([
+		sql`SELECT COUNT(*) AS c FROM mlc_learning_materials`,
+		sql`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN visibility = 'private_student' THEN 1 ELSE 0 END) AS priv,
+               SUM(CASE WHEN visibility = 'teacher_draft' THEN 1 ELSE 0 END) AS draft,
+               SUM(CASE WHEN visibility = 'approved_shared' THEN 1 ELSE 0 END) AS shared
+        FROM mlc_lessons`,
+		sql`SELECT COUNT(*) AS c, COALESCE(SUM(content_bytes), 0) AS bytes FROM mlc_lesson_versions`,
+		sql`SELECT COUNT(*) AS c, COALESCE(SUM(size_bytes), 0) AS bytes FROM mlc_material_attachments`,
+		sql`SELECT language_code, COUNT(*) AS c FROM mlc_lesson_versions GROUP BY language_code`,
+		sql`SELECT subject, COUNT(*) AS c FROM mlc_lessons GROUP BY subject`,
+		sql`SELECT COUNT(*) AS c FROM mlc_approval_audit WHERE action = 'SAVE_FAILED'`
+	]);
+	let lastVerifiedBackupAt = null;
+	try {
+		const bk = await sql`SELECT completed_at FROM db_backup_history WHERE status = 'completed' ORDER BY completed_at DESC LIMIT 1`;
+		if (bk?.[0]?.completed_at) lastVerifiedBackupAt = new Date(bk[0].completed_at).toISOString();
+	} catch {}
+	const totalTextBytes = Number(verCnt?.[0]?.bytes || 0);
+	const totalAttachmentBytes = Number(attCnt?.[0]?.bytes || 0);
+	return {
+		totalLearningMaterials: Number(matCnt?.[0]?.c || 0),
+		totalLessons: Number(lesCnt?.[0]?.total || 0),
+		totalLanguageVersions: Number(verCnt?.[0]?.c || 0),
+		totalAttachments: Number(attCnt?.[0]?.c || 0),
+		privateStudentLessons: Number(lesCnt?.[0]?.priv || 0),
+		teacherDraftLessons: Number(lesCnt?.[0]?.draft || 0),
+		approvedSharedLessons: Number(lesCnt?.[0]?.shared || 0),
+		totalTextBytes,
+		totalAttachmentBytes,
+		estimatedTotalMb: Number(((totalTextBytes + totalAttachmentBytes) / 1048576).toFixed(3)),
+		failedSaveCount: Number(failCnt?.[0]?.c || 0),
+		lastVerifiedBackupAt,
+		byLanguage: (byLang || []).map((r) => ({
+			languageCode: String(r.language_code),
+			count: Number(r.c || 0)
+		})),
+		bySubject: (bySubj || []).map((r) => ({
+			subject: String(r.subject),
+			count: Number(r.c || 0)
+		}))
+	};
+}
+// server/lessonSimulationService.ts
+var SIMULATION_STYLES_CATALOG = [
+	{
+		id: "animated_demo",
+		label: "Animated Educational Demonstration",
+		description: "Dynamic visual demonstration of concepts and processes."
+	},
+	{
+		id: "classroom_teacher",
+		label: "Classroom Teacher Explanation",
+		description: "Guided blackboard & step-by-step teacher narration."
+	},
+	{
+		id: "step_by_step_visual",
+		label: "Step-by-Step Visual Explanation",
+		description: "Sequential visual breakdown from fundamentals to mastery."
+	},
+	{
+		id: "scientific_demo",
+		label: "Scientific Demonstration",
+		description: "Animated physical, chemical, or biological systems."
+	},
+	{
+		id: "story_based",
+		label: "Story-Based Educational Simulation",
+		description: "Real-world scenario walkthrough for deeper intuition."
+	},
+	{
+		id: "interactive_exploration",
+		label: "Interactive Concept Exploration",
+		description: "Adjustable variables so students experiment safely."
+	},
+	{
+		id: "math_visualization",
+		label: "Mathematical Visualization",
+		description: "Animated geometry, areas, equations, and proofs."
+	},
+	{
+		id: "process_flow",
+		label: "Process and Flow Simulation",
+		description: "Animated stages, algorithms, timelines, and cause-effect."
+	}
+];
+var DEFAULT_SIMULATION_SETTINGS = {
+	enabled: true,
+	studentPortalEnabled: true,
+	teacherPortalEnabled: true,
+	browserRenderingEnabled: true,
+	mp4ExportEnabled: true,
+	assessmentsEnabled: true,
+	maxSceneCount: 8,
+	maxDurationSec: 360,
+	defaultResolution: "960x540",
+	enabledStyles: SIMULATION_STYLES_CATALOG.map((s) => s.id),
+	r2StorageEnabled: false,
+	r2StorageCeilingGb: 8,
+	r2RetentionDays: 90
+};
+var simTablesReady = false;
+var simGenLocks = /* @__PURE__ */ new Set();
+var memSimSettings = { ...DEFAULT_SIMULATION_SETTINGS };
+var memSimulations = /* @__PURE__ */ new Map();
+var memOutputs = /* @__PURE__ */ new Map();
+function useLiveDb() {
+	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function makeId(prefix) {
+	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
+}
+function inferVisualType(subject, topic) {
+	const s = `${subject} ${topic}`.toLowerCase();
+	if (s.includes("pythagor") || s.includes("triangle") || s.includes("geometry") || s.includes("مثلث") || s.includes("فیثاغورث")) return "math_pythagoras";
+	if (s.includes("water cycle") || s.includes("evaporat") || s.includes("precipit") || s.includes("آبی چکر") || s.includes("دورة المياه")) return "science_water_cycle";
+	if (s.includes("photosynth") || s.includes("chlorophyll") || s.includes("ضیائی تالیف") || s.includes("التمثيل الضوئي")) return "science_photosynthesis";
+	if (s.includes("heart") || s.includes("blood") || s.includes("circulat") || s.includes("قلب") || s.includes("دل")) return "biology_heart";
+	if (s.includes("sentence") || s.includes("grammar") || s.includes("tense") || s.includes("verb") || s.includes("noun") || s.includes("اسم") || s.includes("فعل") || s.includes("جملہ") || s.includes("جملة") || subject.toLowerCase() === "english" || subject.toLowerCase() === "urdu" || subject.toLowerCase() === "arabic") return "language_sentence";
+	return "process_flow";
+}
+function recommendSimulationStyle(subject, topic) {
+	const vt = inferVisualType(subject, topic);
+	if (vt === "math_pythagoras") return "math_visualization";
+	if (vt === "science_water_cycle" || vt === "science_photosynthesis" || vt === "biology_heart") return "scientific_demo";
+	if (vt === "language_sentence") return "classroom_teacher";
+	return "process_flow";
+}
+async function ensureSimulationTables() {
+	if (simTablesReady || !useLiveDb()) {
+		simTablesReady = true;
+		return;
+	}
+	const sql = getSql();
+	if (isMysql()) {
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json LONGTEXT NOT NULL,
+      updated_by VARCHAR(128) DEFAULT 'system',
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_simulations (
+      id VARCHAR(64) PRIMARY KEY,
+      source_lesson_id VARCHAR(64) NOT NULL,
+      source_lesson_version INT NOT NULL DEFAULT 1,
+      user_id VARCHAR(128) NOT NULL,
+      user_role VARCHAR(32) NOT NULL DEFAULT 'student',
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      language VARCHAR(16) NOT NULL DEFAULT 'en',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+      simulation_style VARCHAR(64) NOT NULL DEFAULT 'animated_demo',
+      visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
+      title VARCHAR(255) NOT NULL,
+      learning_objectives_json LONGTEXT,
+      checkpoints_json LONGTEXT,
+      status VARCHAR(32) NOT NULL DEFAULT 'ready',
+      narration_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      subtitles_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      total_duration_sec INT NOT NULL DEFAULT 60,
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      ai_model_used VARCHAR(128) NOT NULL DEFAULT 'deterministic-free',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_mlc_sim_lesson (source_lesson_id, source_lesson_version),
+      INDEX idx_mlc_sim_user (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_scenes (
+      id VARCHAR(64) PRIMARY KEY,
+      simulation_id VARCHAR(64) NOT NULL,
+      scene_number INT NOT NULL,
+      scene_title VARCHAR(255) NOT NULL,
+      learning_objective TEXT,
+      narration LONGTEXT NOT NULL,
+      subtitle_text LONGTEXT NOT NULL,
+      visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
+      visual_config_json LONGTEXT NOT NULL,
+      animation_config_json LONGTEXT NOT NULL,
+      interactive_config_json LONGTEXT,
+      duration_sec INT NOT NULL DEFAULT 12,
+      processing_status VARCHAR(32) NOT NULL DEFAULT 'ready',
+      INDEX idx_mlc_scene_sim (simulation_id, scene_number)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_outputs (
+      id VARCHAR(64) PRIMARY KEY,
+      simulation_id VARCHAR(64) NOT NULL,
+      output_type VARCHAR(32) NOT NULL DEFAULT 'browser_simulation',
+      storage_provider VARCHAR(32) NOT NULL DEFAULT 'browser_local',
+      storage_reference VARCHAR(512) NOT NULL,
+      file_format VARCHAR(32) NOT NULL DEFAULT 'interactive_json',
+      file_size_bytes BIGINT NOT NULL DEFAULT 0,
+      duration_sec INT NOT NULL DEFAULT 0,
+      resolution VARCHAR(32) NOT NULL DEFAULT '960x540',
+      output_version INT NOT NULL DEFAULT 1,
+      status VARCHAR(32) NOT NULL DEFAULT 'ready',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_mlc_out_sim (simulation_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_usage (
+      id VARCHAR(64) PRIMARY KEY,
+      simulation_id VARCHAR(64) NOT NULL,
+      source_lesson_id VARCHAR(64) NOT NULL,
+      user_id VARCHAR(128) NOT NULL,
+      ai_provider VARCHAR(64) NOT NULL,
+      model_name VARCHAR(128) NOT NULL,
+      operation VARCHAR(64) NOT NULL,
+      tokens_used INT NOT NULL DEFAULT 0,
+      render_duration_ms INT NOT NULL DEFAULT 0,
+      status VARCHAR(32) NOT NULL DEFAULT 'success',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+	} else {
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      updated_by VARCHAR(128) DEFAULT 'system',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_lesson_simulations (
+      id VARCHAR(64) PRIMARY KEY,
+      source_lesson_id VARCHAR(64) NOT NULL,
+      source_lesson_version INTEGER NOT NULL DEFAULT 1,
+      user_id VARCHAR(128) NOT NULL,
+      user_role VARCHAR(32) NOT NULL DEFAULT 'student',
+      subject VARCHAR(100) NOT NULL,
+      topic VARCHAR(255) NOT NULL,
+      language VARCHAR(16) NOT NULL DEFAULT 'en',
+      age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
+      difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
+      simulation_style VARCHAR(64) NOT NULL DEFAULT 'animated_demo',
+      visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
+      title VARCHAR(255) NOT NULL,
+      learning_objectives_json TEXT,
+      checkpoints_json TEXT,
+      status VARCHAR(32) NOT NULL DEFAULT 'ready',
+      narration_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      subtitles_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      total_duration_sec INTEGER NOT NULL DEFAULT 60,
+      ai_provider_used VARCHAR(64) NOT NULL DEFAULT 'free_ai',
+      ai_model_used VARCHAR(128) NOT NULL DEFAULT 'deterministic-free',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_scenes (
+      id VARCHAR(64) PRIMARY KEY,
+      simulation_id VARCHAR(64) NOT NULL,
+      scene_number INTEGER NOT NULL,
+      scene_title VARCHAR(255) NOT NULL,
+      learning_objective TEXT,
+      narration TEXT NOT NULL,
+      subtitle_text TEXT NOT NULL,
+      visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
+      visual_config_json TEXT NOT NULL,
+      animation_config_json TEXT NOT NULL,
+      interactive_config_json TEXT,
+      duration_sec INTEGER NOT NULL DEFAULT 12,
+      processing_status VARCHAR(32) NOT NULL DEFAULT 'ready'
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_outputs (
+      id VARCHAR(64) PRIMARY KEY,
+      simulation_id VARCHAR(64) NOT NULL,
+      output_type VARCHAR(32) NOT NULL DEFAULT 'browser_simulation',
+      storage_provider VARCHAR(32) NOT NULL DEFAULT 'browser_local',
+      storage_reference VARCHAR(512) NOT NULL,
+      file_format VARCHAR(32) NOT NULL DEFAULT 'interactive_json',
+      file_size_bytes BIGINT NOT NULL DEFAULT 0,
+      duration_sec INTEGER NOT NULL DEFAULT 0,
+      resolution VARCHAR(32) NOT NULL DEFAULT '960x540',
+      output_version INTEGER NOT NULL DEFAULT 1,
+      status VARCHAR(32) NOT NULL DEFAULT 'ready',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS mlc_simulation_usage (
+      id VARCHAR(64) PRIMARY KEY,
+      simulation_id VARCHAR(64) NOT NULL,
+      source_lesson_id VARCHAR(64) NOT NULL,
+      user_id VARCHAR(128) NOT NULL,
+      ai_provider VARCHAR(64) NOT NULL,
+      model_name VARCHAR(128) NOT NULL,
+      operation VARCHAR(64) NOT NULL,
+      tokens_used INTEGER NOT NULL DEFAULT 0,
+      render_duration_ms INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(32) NOT NULL DEFAULT 'success',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+	}
+	const existing = await sql`SELECT id FROM mlc_simulation_settings WHERE id = 'default' LIMIT 1`;
+	if (!existing || existing.length === 0) await sql`INSERT INTO mlc_simulation_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(DEFAULT_SIMULATION_SETTINGS)}, 'system')`;
+	simTablesReady = true;
+}
+async function getSimulationSettings() {
+	await ensureSimulationTables();
+	if (!useLiveDb()) return { ...memSimSettings };
+	try {
+		const rows = await getSql()`SELECT config_json FROM mlc_simulation_settings WHERE id = 'default' LIMIT 1`;
+		if (rows?.[0]?.config_json) return {
+			...DEFAULT_SIMULATION_SETTINGS,
+			...JSON.parse(rows[0].config_json)
+		};
+	} catch {}
+	return { ...DEFAULT_SIMULATION_SETTINGS };
+}
+async function updateSimulationSettings(patch, actorId) {
+	await ensureSimulationTables();
+	const current = await getSimulationSettings();
+	const next = {
+		...current,
+		...patch,
+		r2StorageCeilingGb: Math.min(9.5, Math.max(1, Number(patch.r2StorageCeilingGb ?? current.r2StorageCeilingGb ?? 8)))
+	};
+	if (!useLiveDb()) {
+		memSimSettings = next;
+		return next;
+	}
+	const sql = getSql();
+	if (isMysql()) await sql`
+      INSERT INTO mlc_simulation_settings (id, config_json, updated_by)
+      VALUES ('default', ${JSON.stringify(next)}, ${actorId})
+      ON DUPLICATE KEY UPDATE config_json = VALUES(config_json), updated_by = VALUES(updated_by)
+    `;
+	else await sql`
+      INSERT INTO mlc_simulation_settings (id, config_json, updated_by)
+      VALUES ('default', ${JSON.stringify(next)}, ${actorId})
+      ON CONFLICT (id) DO UPDATE SET config_json = EXCLUDED.config_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+    `;
+	return next;
+}
+/**
+* Deterministic subject-specific educational simulation director blueprints.
+* Guarantees accurate visuals, interactive sliders, and multilingual RTL support
+* even when free external AI providers are offline or rate-limited.
+*/
+function buildSubjectSimulationBlueprint(params) {
+	const { simulationId, subject, topic, language, visualType, lessonTitle, lessonSummary, lessonSteps } = params;
+	const isUr = language === "ur";
+	const isAr = language === "ar";
+	if (visualType === "math_pythagoras") {
+		const vars = [{
+			key: "sideA",
+			label: isUr ? "عمود (a)" : isAr ? "الضلع (a)" : "Side a (height)",
+			unit: "u",
+			min: 2,
+			max: 8,
+			step: 1,
+			defaultValue: 3
+		}, {
+			key: "sideB",
+			label: isUr ? "قاعدہ (b)" : isAr ? "الضلع (b)" : "Side b (base)",
+			unit: "u",
+			min: 2,
+			max: 8,
+			step: 1,
+			defaultValue: 4
+		}];
+		return {
+			scenes: [
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 1,
+					sceneTitle: isUr ? "قائمہ زاویہ مثلث کا تعارف" : isAr ? "مقدمة المثلث قائم الزاوية" : "Right-Angled Triangle Foundation",
+					learningObjective: "Identify the two legs (a, b) and the hypotenuse (c) opposite the 90° angle.",
+					narration: isUr ? "قائمہ زاویہ مثلث میں نوے درجے کے سامنے والا سب سے لمبا ضلع وتر (c) کہلاتا ہے۔" : isAr ? "في المثلث قائم الزاوية، الضلع المقابل للزاوية القائمة هو الوتر (c)." : "In every right-angled triangle, the longest side opposite the 90-degree angle is called the hypotenuse (c).",
+					subtitleText: isUr ? "وتر (c) ہمیشہ 90° زاویے کے سامنے ہوتا ہے۔" : isAr ? "الوتر (c) يقابل الزاوية القائمة 90°." : "Hypotenuse (c) is always opposite the 90° right angle.",
+					visualType,
+					visualDescription: "Animated right-angled triangle highlighting sides a, b, and hypotenuse c with 90° square marker.",
+					onScreenText: [
+						"a = 3",
+						"b = 4",
+						"∠ = 90°"
+					],
+					mathematicalFormulas: ["a² + b² = c²"],
+					keyLabels: [
+						"Leg a",
+						"Leg b",
+						"Hypotenuse c",
+						"90°"
+					],
+					animationStage: "triangle_intro",
+					durationSec: 12,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				},
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 2,
+					sceneTitle: isUr ? "اضلاع پر مربعات کی تعمیر" : isAr ? "بناء المربعات على الأضلاع" : "Constructing Squares on Each Side",
+					learningObjective: "Visualize area a² on leg a and area b² on leg b.",
+					narration: isUr ? "اب ضلع a پر a² اور ضلع b پر b² کے مربعات بناتے ہیں۔ مثال کے طور پر 3² = 9 اور 4² = 16۔" : isAr ? "نبني مربعاً مساحته a² على الضلع a ومربعاً مساحته b² على الضلع b." : "Now watch squares grow on each leg: side a forms area a-squared (9), and side b forms area b-squared (16).",
+					subtitleText: isUr ? "a² = 9 اور b² = 16 — دونوں کا مجموعہ 25 ہے۔" : isAr ? "a² + b² = 9 + 16 = 25." : "a² = 9 and b² = 16; together their areas equal 25.",
+					visualType,
+					visualDescription: "Animated geometric squares expanding outward from leg a and leg b with unit grids.",
+					onScreenText: [
+						"a² = 9",
+						"b² = 16",
+						"a² + b² = 25"
+					],
+					mathematicalFormulas: ["3² + 4² = 9 + 16 = 25"],
+					keyLabels: ["Area a²", "Area b²"],
+					animationStage: "squares_ab",
+					durationSec: 14,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				},
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 3,
+					sceneTitle: isUr ? "رقبوں کا توازن: a² + b² = c²" : isAr ? "تساوي المساحات: a² + b² = c²" : "Area Proof & Interactive Exploration",
+					learningObjective: "Verify that area a² + area b² exactly equals area c² for any legs a and b.",
+					narration: isUr ? "دونوں چھوٹے مربعات کا کل رقبہ بالکل وتر پر بنے بڑے مربع c² کے برابر ہوتا ہے۔ سلائیڈر بدل کر خود تجربہ کریں!" : isAr ? "مجموع مساحتي المربعين الصغيرين يساوي تماماً مساحة المربع الكبير c²." : "The two smaller squares combine to match the hypotenuse square c-squared exactly. Drag the sliders below to test any right triangle!",
+					subtitleText: isUr ? "a² + b² = c² — سلائیڈر سے نئی قدریں آزمائیں!" : isAr ? "جرّب تغيير قيم a و b بالمؤشر." : "a² + b² = c² — Adjust sliders to test live triangles!",
+					visualType,
+					visualDescription: "Full Pythagoras area equivalence with live hypotenuse square c² and dynamic formula readout.",
+					onScreenText: ["c = √(a² + b²)", "c = 5"],
+					mathematicalFormulas: ["a² + b² = c²", "c = √(a² + b²)"],
+					keyLabels: [
+						"Area a²",
+						"Area b²",
+						"Area c² = a² + b²"
+					],
+					animationStage: "area_proof",
+					durationSec: 16,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				}
+			],
+			checkpoints: [
+				{
+					id: "cp_pyth_1",
+					question: isUr ? "اگر a = 3 اور b = 4 ہو تو وتر c کی لمبائی کیا ہوگی؟" : "If a right triangle has legs a = 3 and b = 4, what is the hypotenuse c?",
+					type: "mcq",
+					options: [
+						"5",
+						"7",
+						"12",
+						"25"
+					],
+					correctAnswer: "5",
+					explanation: "3² + 4² = 9 + 16 = 25, and √25 = 5."
+				},
+				{
+					id: "cp_pyth_2",
+					question: isUr ? "قائمہ زاویہ مثلث میں وتر کس زاویے کے سامنے ہوتا ہے؟" : "Which angle is the hypotenuse always opposite to?",
+					type: "mcq",
+					options: [
+						"90° right angle",
+						"45° acute angle",
+						"180° straight angle",
+						"30° angle"
+					],
+					correctAnswer: "90° right angle",
+					explanation: "The hypotenuse is always the longest side directly opposite the 90° right angle."
+				},
+				{
+					id: "cp_pyth_3",
+					question: "True or False: In Pythagoras’ theorem, the sum of the two smaller square areas equals the largest square area.",
+					type: "true_false",
+					options: ["True", "False"],
+					correctAnswer: "True",
+					explanation: "Geometrically, Area(a²) + Area(b²) = Area(c²)."
+				}
+			]
+		};
+	}
+	if (visualType === "science_water_cycle") {
+		const vars = [{
+			key: "sunHeat",
+			label: isUr ? "سورج کی حرارت" : isAr ? "حرارة الشمس" : "Sunlight / Temperature",
+			unit: "°C",
+			min: 15,
+			max: 45,
+			step: 5,
+			defaultValue: 30
+		}];
+		return {
+			scenes: [
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 1,
+					sceneTitle: isUr ? "مرحلہ 1: عملِ تبخیر (Evaporation)" : isAr ? "المرحلة 1: التبخر" : "Stage 1: Evaporation",
+					learningObjective: "Observe how solar heat turns liquid surface water into rising water vapor.",
+					narration: isUr ? "سورج کی حرارت سمندروں اور دریاؤں کے پانی کو گرم کر کے بخارات میں تبدیل کر دیتی ہے جو اوپر آسمان کی طرف اٹھتے ہیں۔" : isAr ? "تسخن الشمس مياه البحار والأنهار فتتحول إلى بخار ماء يصعد إلى الأعلى." : "Solar energy heats oceans, rivers, and lakes, turning liquid water into invisible water vapor that rises into the atmosphere.",
+					subtitleText: isUr ? "تبخیر: سورج کی گرمی سے پانی بخارات بن کر اوپر اٹھتا ہے۔" : "Evaporation: Sun heats liquid water into rising water vapor.",
+					visualType,
+					visualDescription: "Animated sun rays warming ocean surface with rising vapor particles.",
+					onScreenText: ["1. Evaporation", "Liquid → Water Vapor"],
+					mathematicalFormulas: [],
+					keyLabels: [
+						"Sun",
+						"Evaporation",
+						"Water Vapor"
+					],
+					animationStage: "evaporation",
+					durationSec: 12,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				},
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 2,
+					sceneTitle: isUr ? "مرحلہ 2: عملِ تکثیف (Condensation)" : isAr ? "المرحلة 2: التكثف" : "Stage 2: Condensation",
+					learningObjective: "Understand how cooling water vapor forms clouds high in the sky.",
+					narration: isUr ? "اوپر جا کر بخارات ٹھنڈے ہو جاتے ہیں اور ننھے قطروں میں بدل کر بادل بناتے ہیں۔ اس عمل کو تکثیف کہتے ہیں۔" : isAr ? "يبرد بخار الماء في الطبقات العليا ويتحول إلى قطرات صغيرة تشكل السحب." : "High in the cooler atmosphere, water vapor cools down and condenses into tiny liquid droplets, forming clouds.",
+					subtitleText: isUr ? "تکثیف: ٹھنڈے بخارات مل کر بادل بناتے ہیں۔" : "Condensation: Cooling vapor forms clouds in the sky.",
+					visualType,
+					visualDescription: "Rising vapor cooling and clustering into animated clouds.",
+					onScreenText: ["2. Condensation", "Water Vapor → Clouds"],
+					mathematicalFormulas: [],
+					keyLabels: [
+						"Cooling Air",
+						"Condensation",
+						"Clouds"
+					],
+					animationStage: "condensation",
+					durationSec: 12,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				},
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 3,
+					sceneTitle: isUr ? "مرحلہ 3 و 4: بارش اور اجتماع (Precipitation & Collection)" : isAr ? "الهطول والتجمع" : "Stages 3 & 4: Precipitation & Collection",
+					learningObjective: "Trace rainfall returning to mountains, rivers, and oceans to repeat the cycle.",
+					narration: isUr ? "جب بادل بھاری ہو جاتے ہیں تو بارش برستی ہے اور پانی ندی نالوں سے ہوتا ہوا دوبارہ سمندر میں جمع ہو جاتا ہے۔" : isAr ? "عندما تثقل السحب يسقط المطر ويعود الماء عبر الأنهار إلى البحار لتتكرر الدورة." : "When cloud droplets grow heavy, they fall as rain or snow (precipitation) and flow back into rivers and oceans (collection), continuing the water cycle.",
+					subtitleText: isUr ? "بارش اور اجتماع: پانی دوبارہ دریاؤں اور سمندر میں لوٹ آتا ہے۔" : "Precipitation & Collection: Rain flows back to rivers and oceans.",
+					visualType,
+					visualDescription: "Animated raindrops falling onto mountains, flowing down a river into the ocean.",
+					onScreenText: ["3. Precipitation", "4. Collection"],
+					mathematicalFormulas: [],
+					keyLabels: [
+						"Precipitation",
+						"Mountain Runoff",
+						"Collection"
+					],
+					animationStage: "full_cycle",
+					durationSec: 14,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				}
+			],
+			checkpoints: [
+				{
+					id: "cp_wc_1",
+					question: "Which stage turns liquid ocean water into rising water vapor?",
+					type: "mcq",
+					options: [
+						"Evaporation",
+						"Condensation",
+						"Precipitation",
+						"Collection"
+					],
+					correctAnswer: "Evaporation",
+					explanation: "Solar heat drives evaporation from liquid water into gas vapor."
+				},
+				{
+					id: "cp_wc_2",
+					question: "What happens during Condensation?",
+					type: "mcq",
+					options: [
+						"Cooling vapor forms clouds",
+						"Rain falls to the ground",
+						"Rivers enter the sea",
+						"Ice melts underground"
+					],
+					correctAnswer: "Cooling vapor forms clouds",
+					explanation: "Condensation occurs when water vapor cools in the atmosphere and forms droplets/clouds."
+				},
+				{
+					id: "cp_wc_3",
+					question: "True or False: The water cycle is a continuous repeating process.",
+					type: "true_false",
+					options: ["True", "False"],
+					correctAnswer: "True",
+					explanation: "Water continuously moves through evaporation, condensation, precipitation, and collection."
+				}
+			]
+		};
+	}
+	if (visualType === "biology_heart") {
+		const vars = [{
+			key: "bpm",
+			label: isUr ? "دل کی دھڑکن (BPM)" : isAr ? "نبضات القلب (BPM)" : "Heart Rate (BPM)",
+			unit: "bpm",
+			min: 50,
+			max: 130,
+			step: 10,
+			defaultValue: 72
+		}];
+		return {
+			scenes: [
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 1,
+					sceneTitle: isUr ? "دل کے چار خانے (Chambers)" : isAr ? "حجرات القلب الأربع" : "Four Chambers of the Human Heart",
+					learningObjective: "Identify Right Atrium, Right Ventricle, Left Atrium, and Left Ventricle.",
+					narration: isUr ? "انسانی دل چار خانوں پر مشتمل ہے: دائیں جانب غیر آکسیجن شدہ خون (نیلا) اور بائیں جانب آکسیجن شدہ خون (سرخ) ہوتا ہے۔" : isAr ? "يتكون القلب من أربع حجرات: الجانب الأيمن للدم غير المؤكسج والأيسر للدم المؤكسج." : "The human heart has four chambers: the right side handles deoxygenated blood (blue), while the left side pumps oxygen-rich blood (red).",
+					subtitleText: isUr ? "دایاں حصہ (نیلا): غیر آکسیجن شدہ خون · بایاں حصہ (سرخ): آکسیجن شدہ خون" : "Right side (blue): Deoxygenated · Left side (red): Oxygenated.",
+					visualType,
+					visualDescription: "Animated 4-chamber heart diagram with color-coded oxygenated and deoxygenated pathways.",
+					onScreenText: ["Right Atrium & Ventricle (Blue)", "Left Atrium & Ventricle (Red)"],
+					mathematicalFormulas: [],
+					keyLabels: [
+						"Right Atrium",
+						"Right Ventricle",
+						"Left Atrium",
+						"Left Ventricle"
+					],
+					animationStage: "chambers",
+					durationSec: 14,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				},
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 2,
+					sceneTitle: isUr ? "خون کی گردش کا تسلسل" : isAr ? "مسار الدورة الدموية" : "Blood Circulation Sequence",
+					learningObjective: "Trace blood from body → right heart → lungs → left heart → body.",
+					narration: isUr ? "جسم سے آنے والا خون پھیپھڑوں میں جا کر آکسیجن حاصل کرتا ہے اور پھر بائیں دل کے ذریعے پورے جسم میں پمپ ہوتا ہے۔" : isAr ? "يصل الدم إلى الرئتين ليتزود بالأكسجين ثم يضخه الجانب الأيسر إلى سائر الجسم." : "Deoxygenated blood enters the right atrium, flows to the lungs to pick up oxygen, returns to the left atrium, and is pumped through the aorta to the entire body.",
+					subtitleText: "Body → Right Heart → Lungs (O₂) → Left Heart → Body",
+					visualType,
+					visualDescription: "Animated red and blue blood cells circulating through lungs and systemic loop.",
+					onScreenText: ["Pulmonary Loop (Lungs)", "Systemic Loop (Body)"],
+					mathematicalFormulas: [],
+					keyLabels: [
+						"Lungs (O₂ Exchange)",
+						"Aorta",
+						"Vena Cava"
+					],
+					animationStage: "circulation",
+					durationSec: 15,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				},
+				{
+					id: makeId("scn"),
+					simulationId,
+					sceneNumber: 3,
+					sceneTitle: isUr ? "والوز اور ورزش کے دوران دل کی رفتار" : isAr ? "الصمامات ومعدل النبض أثناء النشاط" : "One-Way Valves & Exercise Heart Rate",
+					learningObjective: "Understand how heart valves prevent backflow and why BPM rises during physical activity.",
+					narration: isUr ? "دل کے والوز خون کو الٹا بہنے سے روکتے ہیں۔ ورزش کے دوران عضلات کو زیادہ آکسیجن چاہیے ہوتی ہے اس لیے دل کی دھڑکن تیز ہو جاتی ہے۔" : isAr ? "تمنع الصمامات رجوع الدم للخلف، ويزداد النبض أثناء الرياضة لتزويد العضلات بالأكسجين." : "Heart valves act like one-way doors preventing backflow. Adjust the BPM slider to see how the heart beats faster during exercise to deliver extra oxygen to muscles.",
+					subtitleText: isUr ? "دل کے والوز ایک طرفہ بہاؤ برقرار رکھتے ہیں اور ورزش پر دھڑکن تیز ہوتی ہے۔" : "Valves prevent backflow; BPM increases during exercise.",
+					visualType,
+					visualDescription: "Heart beat speed comparison between resting (70 BPM) and active exercise (120 BPM).",
+					onScreenText: ["One-Way Valves", "Resting vs Active BPM"],
+					mathematicalFormulas: [],
+					keyLabels: [
+						"Valves",
+						"Resting BPM",
+						"Active BPM"
+					],
+					animationStage: "valves_bpm",
+					durationSec: 12,
+					interactiveVariables: vars,
+					processingStatus: "ready"
+				}
+			],
+			checkpoints: [{
+				id: "cp_ht_1",
+				question: "Which side of the heart pumps oxygen-rich blood to the body?",
+				type: "mcq",
+				options: [
+					"Left side (Left Atrium & Ventricle)",
+					"Right side (Right Atrium & Ventricle)",
+					"Only the Vena Cava",
+					"Only the valves"
+				],
+				correctAnswer: "Left side (Left Atrium & Ventricle)",
+				explanation: "Oxygenated blood returns from the lungs to the left atrium and is pumped out by the left ventricle."
+			}, {
+				id: "cp_ht_2",
+				question: "Where does deoxygenated blood pick up fresh oxygen?",
+				type: "mcq",
+				options: [
+					"Lungs",
+					"Stomach",
+					"Kidneys",
+					"Bones"
+				],
+				correctAnswer: "Lungs",
+				explanation: "The right ventricle pumps deoxygenated blood to the lungs for gas exchange."
+			}]
+		};
+	}
+	if (visualType === "language_sentence") return {
+		scenes: [
+			{
+				id: makeId("scn"),
+				simulationId,
+				sceneNumber: 1,
+				sceneTitle: isUr ? "جملے کی ساخت: فاعل، فعل اور مفعول" : isAr ? "بناء الجملة: الفاعل والفعل والمفعول" : "Sentence Building Blocks: Subject + Verb + Object",
+				learningObjective: "Identify Subject, Verb, and Object and see how they combine into a clear sentence.",
+				narration: isUr ? "ایک مکمل جملہ فاعل (کام کرنے والا)، مفعول (جس پر کام ہو) اور فعل (کام) کے درست ملاپ سے بنتا ہے۔" : isAr ? "تتكون الجملة المفيدة من الفاعل والفعل والمفعول به بترتيب واضح." : "A clear English sentence connects a Subject (who acts), a Verb (the action), and an Object (what receives the action).",
+				subtitleText: isUr ? "احمد (اسم/فاعل) + کتاب (مفعول) + پڑھتا ہے (فعل)" : "The student (Subject) + reads (Verb) + a science book (Object).",
+				visualType,
+				visualDescription: "Animated color-coded grammar tiles sliding into place with glowing Subject/Verb/Object brackets.",
+				onScreenText: isUr ? [
+					"احمد (اسم / فاعل)",
+					"کتاب (مفعول)",
+					"پڑھتا ہے (فعل)"
+				] : [
+					"The student (Subject)",
+					"reads (Verb)",
+					"a science book (Object)"
+				],
+				mathematicalFormulas: [],
+				keyLabels: isUr ? [
+					"اسم / فاعل",
+					"مفعول",
+					"فعل"
+				] : [
+					"Subject",
+					"Verb",
+					"Object"
+				],
+				animationStage: "svo_build",
+				durationSec: 12,
+				interactiveVariables: [{
+					key: "exampleIndex",
+					label: isUr ? "مثال منتخب کریں" : "Example Sentence",
+					min: 1,
+					max: 3,
+					step: 1,
+					defaultValue: 1
+				}],
+				processingStatus: "ready"
+			},
+			{
+				id: makeId("scn"),
+				simulationId,
+				sceneNumber: 2,
+				sceneTitle: isUr ? "متعدد مثالوں کی مشق" : isAr ? "تطبيق على أمثلة متعددة" : "Animated Example Variations",
+				learningObjective: "Apply sentence structure rules across multiple everyday examples.",
+				narration: isUr ? "مثال کا سلائیڈر بدل کر مختلف جملوں میں اسم، فعل اور حرف کا کردار براہِ راست دیکھیں۔" : "Switch the example slider below to watch how different subjects, verbs, and objects form complete sentences.",
+				subtitleText: isUr ? "مختلف مثالوں میں فاعل، مفعول اور فعل کا مشاہدہ کریں۔" : "Explore how changing the subject or verb transforms the sentence.",
+				visualType,
+				visualDescription: "Interactive sentence matrix highlighting grammatical roles.",
+				onScreenText: [
+					"Subject = Who?",
+					"Verb = Action",
+					"Object = What?"
+				],
+				mathematicalFormulas: [],
+				keyLabels: [
+					"Subject",
+					"Verb",
+					"Object"
+				],
+				animationStage: "svo_examples",
+				durationSec: 14,
+				interactiveVariables: [{
+					key: "exampleIndex",
+					label: isUr ? "مثال منتخب کریں" : "Example Sentence",
+					min: 1,
+					max: 3,
+					step: 1,
+					defaultValue: 2
+				}],
+				processingStatus: "ready"
+			},
+			{
+				id: makeId("scn"),
+				simulationId,
+				sceneNumber: 3,
+				sceneTitle: isUr ? "خلاصہ اور جملہ سازی کا جائزہ" : isAr ? "ملخص ومراجعة بناء الجملة" : "Mastery Check & Sentence Clarity",
+				learningObjective: "Verify subject-verb agreement and clear word order when writing your own sentences.",
+				narration: isUr ? "اب آپ خود بھی فاعل، مفعول اور فعل کو درست ترتیب دے کر بامعنی جملے بنا سکتے ہیں۔ نیچے دیے گئے سوالات حل کریں۔" : isAr ? "الآن يمكنك تكوين جمل واضحة وصحيحة بترتيب الفاعل والفعل والمفعول به." : "Putting the Subject, Verb, and Object in clear order makes writing easy to understand. Try the interactive knowledge check below!",
+				subtitleText: isUr ? "درست ترتیب سے جملے واضح اور بامعنی بنتے ہیں۔" : "Clear Subject-Verb-Object order creates strong sentences.",
+				visualType,
+				visualDescription: "Final animated recap of Subject, Verb, and Object harmony.",
+				onScreenText: [
+					"Check Subject",
+					"Match Verb Tense",
+					"Verify Object"
+				],
+				mathematicalFormulas: [],
+				keyLabels: [
+					"Clarity",
+					"Agreement",
+					"Word Order"
+				],
+				animationStage: "svo_summary",
+				durationSec: 10,
+				interactiveVariables: [{
+					key: "exampleIndex",
+					label: isUr ? "مثال منتخب کریں" : "Example Sentence",
+					min: 1,
+					max: 3,
+					step: 1,
+					defaultValue: 3
+				}],
+				processingStatus: "ready"
+			}
+		],
+		checkpoints: [{
+			id: "cp_lang_1",
+			question: "In \"The teacher explains the lesson\", which word is the Verb?",
+			type: "mcq",
+			options: [
+				"explains",
+				"The teacher",
+				"the lesson",
+				"the"
+			],
+			correctAnswer: "explains",
+			explanation: "\"explains\" expresses the action, making it the Verb."
+		}, {
+			id: "cp_lang_2",
+			question: "In \"Maya writes a clear essay\", what is \"a clear essay\"?",
+			type: "mcq",
+			options: [
+				"Object",
+				"Verb",
+				"Subject",
+				"Preposition"
+			],
+			correctAnswer: "Object",
+			explanation: "\"a clear essay\" receives the action of the verb \"writes\"."
+		}]
+	};
+	return {
+		scenes: (lessonSteps.length >= 3 ? lessonSteps.slice(0, 4) : [
+			`Identify the core concept of ${topic}`,
+			`Trace the sequential process in ${subject}`,
+			`Apply ${topic} to a real-world example`
+		]).map((stepText, idx) => ({
+			id: makeId("scn"),
+			simulationId,
+			sceneNumber: idx + 1,
+			sceneTitle: `${isUr ? "مرحلہ" : isAr ? "المرحلة" : "Stage"} ${idx + 1}: ${topic}`,
+			learningObjective: stepText,
+			narration: idx === 0 ? `${lessonTitle}. ${stepText}` : stepText,
+			subtitleText: stepText,
+			visualType,
+			visualDescription: `Animated visual stage ${idx + 1} demonstrating ${topic} in ${subject}.`,
+			onScreenText: [topic, stepText.slice(0, 72)],
+			mathematicalFormulas: [],
+			keyLabels: [
+				subject,
+				topic,
+				`Stage ${idx + 1}`
+			],
+			animationStage: `stage_${idx + 1}`,
+			durationSec: 12,
+			interactiveVariables: visualType === "science_photosynthesis" ? [{
+				key: "sunlight",
+				label: isUr ? "سورج کی روشنی" : "Sunlight Intensity",
+				unit: "%",
+				min: 20,
+				max: 100,
+				step: 10,
+				defaultValue: 80
+			}] : [],
+			processingStatus: "ready"
+		})),
+		checkpoints: [{
+			id: "cp_proc_1",
+			question: `What is the core takeaway of the "${topic}" simulation?`,
+			type: "mcq",
+			options: [
+				lessonSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
+				"Skipping the visual stages entirely",
+				"Ignoring cause-and-effect relationships",
+				"Memorizing unrelated definitions"
+			],
+			correctAnswer: lessonSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
+			explanation: lessonSummary || `The simulation demonstrates ${topic} sequentially.`
+		}]
+	};
+}
+async function generateSimulationFromSavedLesson(params) {
+	await ensureSimulationTables();
+	const settings = await getSimulationSettings();
+	if (!settings.enabled) throw new Error("Educational Simulation generation is currently disabled by Admin.");
+	if (params.userRole === "student" && !settings.studentPortalEnabled) throw new Error("Simulation generation is disabled for the Student Portal.");
+	if (params.userRole === "teacher" && !settings.teacherPortalEnabled) throw new Error("Simulation generation is disabled for the Teacher Portal.");
+	const lesson = await getLessonById(params.lessonId, params.userId, params.userRole, params.language);
+	if (!lesson || !lesson.activeVersion) throw new Error("Saved lesson not found or access denied. Generate and save a lesson first.");
+	const targetLang = params.language || lesson.activeVersion.languageCode || lesson.defaultLanguage || "en";
+	const lockKey = `sim:${params.userId}:${lesson.id}:${targetLang}`;
+	if (simGenLocks.has(lockKey)) throw new Error("A simulation for this lesson is already being generated.");
+	simGenLocks.add(lockKey);
+	try {
+		const simulationId = makeId("mlcsim");
+		const visualType = inferVisualType(lesson.subject, lesson.topic);
+		const chosenStyle = params.simulationStyle || recommendSimulationStyle(lesson.subject, lesson.topic);
+		if (!settings.enabledStyles.includes(chosenStyle)) throw new Error(`Simulation style '${chosenStyle}' is disabled by Admin.`);
+		const blueprint = buildSubjectSimulationBlueprint({
+			simulationId,
+			subject: lesson.subject,
+			topic: lesson.topic,
+			language: targetLang,
+			visualType,
+			lessonTitle: lesson.activeVersion.content.title,
+			lessonSummary: lesson.activeVersion.content.summary,
+			lessonSteps: lesson.activeVersion.content.stepByStepExplanation || []
+		});
+		let aiProviderUsed = "free_director_blueprint";
+		let aiModelUsed = "edubridge-sim-director-v1";
+		let tokensUsed = 0;
+		if (process.env.MLC_IN_MEMORY_TEST !== "1") try {
+			const aiRes = await invokeFreeAiFromRegistry(`You are the EduBridge AI Educational Film Director.
+Enhance the narration and subtitles for this saved lesson simulation strictly in language code "${targetLang}".
+Lesson Title: ${lesson.activeVersion.content.title}
+Subject: ${lesson.subject} | Topic: ${lesson.topic} | Cohort: ${lesson.ageCohort}
+Summary: ${lesson.activeVersion.content.summary}
+Return ONLY valid JSON: {"sceneNarrations": ["string"], "sceneSubtitles": ["string"]} with exactly ${blueprint.scenes.length} items.`, "Return strictly valid JSON with educational narrations and subtitles matching the lesson.");
+			if (aiRes.ok && aiRes.data) {
+				const sIdx = aiRes.data.indexOf("{");
+				const eIdx = aiRes.data.lastIndexOf("}");
+				if (sIdx !== -1 && eIdx > sIdx) {
+					const parsed = JSON.parse(aiRes.data.slice(sIdx, eIdx + 1));
+					if (Array.isArray(parsed.sceneNarrations) && parsed.sceneNarrations.length === blueprint.scenes.length) {
+						blueprint.scenes.forEach((sc, i) => {
+							if (typeof parsed.sceneNarrations[i] === "string" && parsed.sceneNarrations[i].trim()) sc.narration = parsed.sceneNarrations[i].trim();
+							if (Array.isArray(parsed.sceneSubtitles) && typeof parsed.sceneSubtitles[i] === "string" && parsed.sceneSubtitles[i].trim()) sc.subtitleText = parsed.sceneSubtitles[i].trim();
+						});
+						aiProviderUsed = aiRes.providerUsed;
+						aiModelUsed = aiRes.modelUsed;
+						tokensUsed = aiRes.tokensUsed || 0;
+					}
+				}
+			}
+		} catch {}
+		const totalDurationSec = blueprint.scenes.reduce((sum, s) => sum + s.durationSec, 0);
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const initialOutput = {
+			id: makeId("simout"),
+			simulationId,
+			outputType: "browser_simulation",
+			storageProvider: "browser_local",
+			storageReference: `simulation://${simulationId}`,
+			fileFormat: "interactive_json",
+			fileSizeBytes: Buffer.byteLength(JSON.stringify(blueprint.scenes), "utf8"),
+			durationSec: totalDurationSec,
+			resolution: settings.defaultResolution,
+			outputVersion: 1,
+			status: "ready",
+			createdAt: now
+		};
+		const record = {
+			id: simulationId,
+			sourceLessonId: lesson.id,
+			sourceLessonVersion: lesson.activeVersion.versionNumber,
+			userId: params.userId,
+			userRole: params.userRole,
+			subject: lesson.subject,
+			topic: lesson.topic,
+			language: targetLang,
+			ageCohort: lesson.ageCohort,
+			difficulty: lesson.difficulty,
+			simulationStyle: chosenStyle,
+			visualType,
+			title: `${lesson.activeVersion.content.title} — Interactive Simulation`,
+			learningObjectives: lesson.activeVersion.content.learningObjectives || [],
+			status: params.userRole === "teacher" ? "draft" : "ready",
+			lessonChangedNotice: false,
+			narrationEnabled: params.narrationEnabled !== false,
+			subtitlesEnabled: params.subtitlesEnabled !== false,
+			totalDurationSec,
+			aiProviderUsed,
+			aiModelUsed,
+			scenes: blueprint.scenes,
+			checkpoints: settings.assessmentsEnabled ? blueprint.checkpoints : [],
+			outputs: [initialOutput],
+			createdAt: now,
+			updatedAt: now
+		};
+		if (!useLiveDb()) {
+			memSimulations.set(simulationId, record);
+			memOutputs.set(simulationId, [initialOutput]);
+		} else {
+			const sql = getSql();
+			const mysql = isMysql();
+			await sql`
+        INSERT INTO mlc_lesson_simulations (
+          id, source_lesson_id, source_lesson_version, user_id, user_role, subject, topic, language,
+          age_cohort, difficulty, simulation_style, visual_type, title, learning_objectives_json,
+          checkpoints_json, status, narration_enabled, subtitles_enabled, total_duration_sec, ai_provider_used, ai_model_used
+        ) VALUES (
+          ${record.id}, ${record.sourceLessonId}, ${record.sourceLessonVersion}, ${record.userId}, ${record.userRole},
+          ${record.subject}, ${record.topic}, ${record.language}, ${record.ageCohort}, ${record.difficulty},
+          ${record.simulationStyle}, ${record.visualType}, ${record.title}, ${JSON.stringify(record.learningObjectives)},
+          ${JSON.stringify(record.checkpoints)}, ${record.status}, ${mysql ? record.narrationEnabled ? 1 : 0 : record.narrationEnabled},
+          ${mysql ? record.subtitlesEnabled ? 1 : 0 : record.subtitlesEnabled}, ${record.totalDurationSec},
+          ${record.aiProviderUsed}, ${record.aiModelUsed}
+        )
+      `;
+			for (const sc of record.scenes) await sql`
+          INSERT INTO mlc_simulation_scenes (
+            id, simulation_id, scene_number, scene_title, learning_objective, narration, subtitle_text,
+            visual_type, visual_config_json, animation_config_json, interactive_config_json, duration_sec, processing_status
+          ) VALUES (
+            ${sc.id}, ${record.id}, ${sc.sceneNumber}, ${sc.sceneTitle}, ${sc.learningObjective}, ${sc.narration},
+            ${sc.subtitleText}, ${sc.visualType},
+            ${JSON.stringify({
+				visualDescription: sc.visualDescription,
+				onScreenText: sc.onScreenText,
+				mathematicalFormulas: sc.mathematicalFormulas,
+				keyLabels: sc.keyLabels
+			})},
+            ${JSON.stringify({ animationStage: sc.animationStage })},
+            ${JSON.stringify(sc.interactiveVariables)}, ${sc.durationSec}, ${sc.processingStatus}
+          )
+        `;
+			await sql`
+        INSERT INTO mlc_simulation_outputs (
+          id, simulation_id, output_type, storage_provider, storage_reference, file_format, file_size_bytes, duration_sec, resolution, output_version, status
+        ) VALUES (
+          ${initialOutput.id}, ${record.id}, ${initialOutput.outputType}, ${initialOutput.storageProvider},
+          ${initialOutput.storageReference}, ${initialOutput.fileFormat}, ${initialOutput.fileSizeBytes},
+          ${initialOutput.durationSec}, ${initialOutput.resolution}, 1, 'ready'
+        )
+      `;
+			await sql`
+        INSERT INTO mlc_simulation_usage (id, simulation_id, source_lesson_id, user_id, ai_provider, model_name, operation, tokens_used, status)
+        VALUES (${makeId("simusg")}, ${record.id}, ${record.sourceLessonId}, ${record.userId}, ${record.aiProviderUsed}, ${record.aiModelUsed}, 'generate_simulation', ${tokensUsed}, 'success')
+      `;
+		}
+		return record;
+	} finally {
+		simGenLocks.delete(lockKey);
+	}
+}
+async function listSimulationsForLesson(lessonId, userId, userRole) {
+	await ensureSimulationTables();
+	if (!useLiveDb()) return Array.from(memSimulations.values()).filter((s) => s.sourceLessonId === lessonId && (userRole === "admin" || s.userId === userId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+	const sql = getSql();
+	const rows = userRole === "admin" ? await sql`SELECT * FROM mlc_lesson_simulations WHERE source_lesson_id = ${lessonId} ORDER BY created_at DESC LIMIT 20` : await sql`SELECT * FROM mlc_lesson_simulations WHERE source_lesson_id = ${lessonId} AND user_id = ${userId} ORDER BY created_at DESC LIMIT 20`;
+	const out = [];
+	for (const r of rows || []) {
+		const [sceneRows, outputRows] = await Promise.all([sql`SELECT * FROM mlc_simulation_scenes WHERE simulation_id = ${r.id} ORDER BY scene_number ASC`, sql`SELECT * FROM mlc_simulation_outputs WHERE simulation_id = ${r.id} ORDER BY created_at DESC`]);
+		out.push({
+			id: String(r.id),
+			sourceLessonId: String(r.source_lesson_id),
+			sourceLessonVersion: Number(r.source_lesson_version || 1),
+			userId: String(r.user_id),
+			userRole: String(r.user_role || "student"),
+			subject: String(r.subject),
+			topic: String(r.topic),
+			language: String(r.language || "en"),
+			ageCohort: String(r.age_cohort || "junior"),
+			difficulty: String(r.difficulty || "Beginner"),
+			simulationStyle: r.simulation_style,
+			visualType: r.visual_type,
+			title: String(r.title),
+			learningObjectives: r.learning_objectives_json ? JSON.parse(r.learning_objectives_json) : [],
+			checkpoints: r.checkpoints_json ? JSON.parse(r.checkpoints_json) : [],
+			status: r.status,
+			lessonChangedNotice: false,
+			narrationEnabled: Boolean(r.narration_enabled),
+			subtitlesEnabled: Boolean(r.subtitles_enabled),
+			totalDurationSec: Number(r.total_duration_sec || 30),
+			aiProviderUsed: String(r.ai_provider_used || "free_ai"),
+			aiModelUsed: String(r.ai_model_used || "edubridge-sim-director-v1"),
+			scenes: (sceneRows || []).map((sc) => {
+				const vc = sc.visual_config_json ? JSON.parse(sc.visual_config_json) : {};
+				const ac = sc.animation_config_json ? JSON.parse(sc.animation_config_json) : {};
+				const ic = sc.interactive_config_json ? JSON.parse(sc.interactive_config_json) : [];
+				return {
+					id: String(sc.id),
+					simulationId: String(sc.simulation_id),
+					sceneNumber: Number(sc.scene_number),
+					sceneTitle: String(sc.scene_title),
+					learningObjective: String(sc.learning_objective || ""),
+					narration: String(sc.narration || ""),
+					subtitleText: String(sc.subtitle_text || ""),
+					visualType: sc.visual_type,
+					visualDescription: vc.visualDescription || "",
+					onScreenText: Array.isArray(vc.onScreenText) ? vc.onScreenText : [],
+					mathematicalFormulas: Array.isArray(vc.mathematicalFormulas) ? vc.mathematicalFormulas : [],
+					keyLabels: Array.isArray(vc.keyLabels) ? vc.keyLabels : [],
+					animationStage: ac.animationStage || "stage_1",
+					durationSec: Number(sc.duration_sec || 12),
+					interactiveVariables: Array.isArray(ic) ? ic : [],
+					processingStatus: sc.processing_status || "ready"
+				};
+			}),
+			outputs: (outputRows || []).map((o) => ({
+				id: String(o.id),
+				simulationId: String(o.simulation_id),
+				outputType: o.output_type,
+				storageProvider: o.storage_provider,
+				storageReference: String(o.storage_reference),
+				fileFormat: String(o.file_format),
+				fileSizeBytes: Number(o.file_size_bytes || 0),
+				durationSec: Number(o.duration_sec || 0),
+				resolution: String(o.resolution || "960x540"),
+				outputVersion: Number(o.output_version || 1),
+				status: o.status,
+				createdAt: new Date(o.created_at).toISOString()
+			})),
+			createdAt: new Date(r.created_at).toISOString(),
+			updatedAt: new Date(r.updated_at).toISOString()
+		});
+	}
+	return out;
+}
+async function recordSimulationVideoOutput(params) {
+	await ensureSimulationTables();
+	const output = {
+		id: makeId("simout"),
+		simulationId: params.simulationId,
+		outputType: params.outputType,
+		storageProvider: "browser_local",
+		storageReference: `browser-download://${params.simulationId}_${Date.now()}.${params.outputType === "mp4_video" ? "mp4" : "webm"}`,
+		fileFormat: params.fileFormat,
+		fileSizeBytes: params.fileSizeBytes,
+		durationSec: params.durationSec,
+		resolution: params.resolution,
+		outputVersion: 1,
+		status: "ready",
+		createdAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	if (!useLiveDb()) {
+		const prev = memOutputs.get(params.simulationId) || [];
+		memOutputs.set(params.simulationId, [output, ...prev]);
+		const sim = memSimulations.get(params.simulationId);
+		if (sim) sim.outputs = [output, ...sim.outputs || []];
+		return output;
+	}
+	await getSql()`
+    INSERT INTO mlc_simulation_outputs (
+      id, simulation_id, output_type, storage_provider, storage_reference, file_format, file_size_bytes, duration_sec, resolution, output_version, status
+    ) VALUES (
+      ${output.id}, ${output.simulationId}, ${output.outputType}, ${output.storageProvider},
+      ${output.storageReference}, ${output.fileFormat}, ${output.fileSizeBytes},
+      ${output.durationSec}, ${output.resolution}, 1, 'ready'
+    )
+  `;
+	return output;
+}
+async function getSimulationMonitoringSummary() {
+	await ensureSimulationTables();
+	const settings = await getSimulationSettings();
+	if (!useLiveDb()) {
+		const all = Array.from(memSimulations.values());
+		const videoOutputs = Array.from(memOutputs.values()).flat().filter((o) => o.outputType !== "browser_simulation");
+		const totalExportBytes = videoOutputs.reduce((s, o) => s + o.fileSizeBytes, 0);
+		const subjMap = /* @__PURE__ */ new Map();
+		const langMap = /* @__PURE__ */ new Map();
+		for (const s of all) {
+			subjMap.set(s.subject, (subjMap.get(s.subject) || 0) + 1);
+			langMap.set(s.language, (langMap.get(s.language) || 0) + 1);
+		}
+		return {
+			totalSimulations: all.length,
+			completedSimulations: all.filter((s) => s.status === "ready" || s.status === "approved").length,
+			failedSimulations: all.filter((s) => s.status === "failed").length,
+			videoExports: videoOutputs.length,
+			totalExportBytes,
+			r2UsedGb: Number((totalExportBytes / 1024 ** 3).toFixed(4)),
+			r2CeilingGb: settings.r2StorageCeilingGb,
+			bySubject: Array.from(subjMap.entries()).map(([subject, count]) => ({
+				subject,
+				count
+			})),
+			byLanguage: Array.from(langMap.entries()).map(([language, count]) => ({
+				language,
+				count
+			}))
+		};
+	}
+	const sql = getSql();
+	const [simStats, outStats, bySubj, byLang] = await Promise.all([
+		sql`SELECT COUNT(*) AS total,
+               SUM(CASE WHEN status IN ('ready','approved') THEN 1 ELSE 0 END) AS ok,
+               SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS fail
+        FROM mlc_lesson_simulations`,
+		sql`SELECT COUNT(*) AS exports, COALESCE(SUM(file_size_bytes), 0) AS bytes
+        FROM mlc_simulation_outputs WHERE output_type != 'browser_simulation'`,
+		sql`SELECT subject, COUNT(*) AS c FROM mlc_lesson_simulations GROUP BY subject`,
+		sql`SELECT language, COUNT(*) AS c FROM mlc_lesson_simulations GROUP BY language`
+	]);
+	const totalExportBytes = Number(outStats?.[0]?.bytes || 0);
+	return {
+		totalSimulations: Number(simStats?.[0]?.total || 0),
+		completedSimulations: Number(simStats?.[0]?.ok || 0),
+		failedSimulations: Number(simStats?.[0]?.fail || 0),
+		videoExports: Number(outStats?.[0]?.exports || 0),
+		totalExportBytes,
+		r2UsedGb: Number((totalExportBytes / 1024 ** 3).toFixed(4)),
+		r2CeilingGb: settings.r2StorageCeilingGb,
+		bySubject: (bySubj || []).map((r) => ({
+			subject: String(r.subject),
+			count: Number(r.c || 0)
+		})),
+		byLanguage: (byLang || []).map((r) => ({
+			language: String(r.language),
+			count: Number(r.c || 0)
+		}))
+	};
 }
 // server/app.ts
 var dbInitialized = false;
@@ -66787,6 +70576,499 @@ serverApp.use((err, _req, res, _next) => {
 		error: err.message || "Internal Server Error",
 		timestamp: (/* @__PURE__ */ new Date()).toISOString()
 	});
+});
+serverApp.get("/api/multilingual-lessons/meta", authenticateToken, async (req, res) => {
+	try {
+		const isAdmin = req.user?.role === "admin";
+		const langCode = String(req.query.language || "en");
+		const [settings, languages, catalog] = await Promise.all([
+			getMlcSettings(),
+			getMlcLanguages(!isAdmin),
+			getLanguageLinkedCatalog(langCode)
+		]);
+		res.json({
+			success: true,
+			settings,
+			languages,
+			catalog,
+			suggestedTopics: catalog.topicsBySubject
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load Multilingual Lesson Composer metadata."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/catalog", authenticateToken, async (req, res) => {
+	try {
+		const catalog = await getLanguageLinkedCatalog(String(req.query.language || "en"));
+		res.json({
+			success: true,
+			catalog
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load subject and topic catalog."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/simulations/meta", authenticateToken, async (req, res) => {
+	try {
+		const settings = await getSimulationSettings();
+		const subject = String(req.query.subject || "");
+		const topic = String(req.query.topic || "");
+		const recommendedStyle = subject || topic ? recommendSimulationStyle(subject, topic) : "animated_demo";
+		const styles = SIMULATION_STYLES_CATALOG.map((s) => ({
+			...s,
+			enabled: settings.enabledStyles.includes(s.id)
+		}));
+		res.json({
+			success: true,
+			settings,
+			styles,
+			recommendedStyle
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load simulation metadata."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/simulations/:simulationId/outputs", authenticateToken, async (req, res) => {
+	try {
+		const outputType = req.body?.outputType === "mp4_video" ? "mp4_video" : "webm_video";
+		const output = await recordSimulationVideoOutput({
+			simulationId: String(req.params.simulationId),
+			userId: String(req.user.id),
+			outputType,
+			fileFormat: String(req.body?.fileFormat || (outputType === "mp4_video" ? "video/mp4" : "video/webm")),
+			fileSizeBytes: Math.max(0, Number(req.body?.fileSizeBytes || 0)),
+			durationSec: Math.max(1, Number(req.body?.durationSec || 30)),
+			resolution: String(req.body?.resolution || "960x540"),
+			renderDurationMs: Math.max(0, Number(req.body?.renderDurationMs || 0))
+		});
+		res.json({
+			success: true,
+			output
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to record simulation video output."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/catalog", authenticateToken, async (req, res) => {
+	try {
+		const out = await addUserSubjectTopic({
+			languageCode: String(req.body?.languageCode || "en"),
+			subject: String(req.body?.subject || "").trim(),
+			topic: String(req.body?.topic || "").trim(),
+			userId: String(req.user.id)
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save subject/topic to list."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/library", authenticateToken, async (req, res) => {
+	try {
+		const scope = String(req.query.scope || "mine");
+		const subject = req.query.subject ? String(req.query.subject) : void 0;
+		const language = req.query.language ? String(req.query.language) : void 0;
+		const lessons = await listLessonsForUser({
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student"),
+			scope,
+			subject,
+			language
+		});
+		res.json({
+			success: true,
+			lessons
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load lesson library."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/compose", authenticateToken, async (req, res) => {
+	try {
+		const body = req.body || {};
+		const result = await composeAndSaveLesson({
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student"),
+			ageCohort: body.ageCohort ? String(body.ageCohort) : "junior",
+			subject: String(body.subject || ""),
+			topic: String(body.topic || ""),
+			learningMode: body.learningMode === "existing_material" ? "existing_material" : "ai_generated",
+			sourceLanguage: body.sourceLanguage ? String(body.sourceLanguage) : "en",
+			learningLanguage: String(body.learningLanguage || "en"),
+			difficulty: body.difficulty || "Beginner",
+			idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : void 0,
+			sourceTitle: body.sourceTitle ? String(body.sourceTitle) : void 0,
+			sourceText: body.sourceText ? String(body.sourceText) : void 0,
+			sourceType: body.sourceType,
+			attachment: body.attachment || null
+		});
+		res.json({
+			success: true,
+			...result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to compose and save lesson."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/:lessonId", authenticateToken, async (req, res) => {
+	try {
+		const lessonId = String(req.params.lessonId);
+		const lang = req.query.language ? String(req.query.language) : void 0;
+		const lesson = await getLessonById(lessonId, String(req.user.id), String(req.user.role || "student"), lang);
+		if (!lesson) return res.status(404).json({
+			success: false,
+			error: "Lesson not found or access denied."
+		});
+		const interactions = await getLessonInteractions(lessonId, String(req.user.id));
+		res.json({
+			success: true,
+			lesson,
+			interactions
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load lesson."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/:lessonId/language", authenticateToken, async (req, res) => {
+	try {
+		const lessonId = String(req.params.lessonId);
+		const languageCode = String(req.body?.languageCode || "en");
+		const forceNewVersion = Boolean(req.body?.forceNewVersion);
+		const out = await getOrCreateLanguageVersion({
+			lessonId,
+			languageCode,
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student"),
+			forceNewVersion
+		});
+		res.json({
+			success: true,
+			...out
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to load/create language version."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/:lessonId/ask", authenticateToken, async (req, res) => {
+	try {
+		const lessonId = String(req.params.lessonId);
+		const question = String(req.body?.question || "").trim();
+		if (!question) return res.status(400).json({
+			success: false,
+			error: "Question cannot be empty."
+		});
+		const interaction = await askLessonTutor({
+			lessonId,
+			studentId: String(req.user.id),
+			userRole: String(req.user.role || "student"),
+			question,
+			questionLanguage: String(req.body?.questionLanguage || "en"),
+			responseLanguage: String(req.body?.responseLanguage || "en")
+		});
+		res.json({
+			success: true,
+			interaction
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to answer lesson question."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/:lessonId/progress", authenticateToken, async (req, res) => {
+	try {
+		const lessonId = String(req.params.lessonId);
+		const progress = await saveStudentProgress({
+			studentId: String(req.user.id),
+			lessonId,
+			languageCode: String(req.body?.languageCode || "en"),
+			lessonVersion: Number(req.body?.lessonVersion || 1),
+			savedAnswers: req.body?.savedAnswers || {},
+			correctAnswers: Number(req.body?.correctAnswers || 0),
+			incorrectAnswers: Number(req.body?.incorrectAnswers || 0),
+			completed: Boolean(req.body?.completed)
+		});
+		res.json({
+			success: true,
+			progress
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save progress."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/:lessonId/status", authenticateToken, async (req, res) => {
+	try {
+		const lesson = await updateLessonStatusAndPublish({
+			lessonId: String(req.params.lessonId),
+			actorId: String(req.user.id),
+			actorRole: String(req.user.role || "student"),
+			nextStatus: req.body?.status || "approved",
+			publishToShared: Boolean(req.body?.publishToShared)
+		});
+		res.json({
+			success: true,
+			lesson
+		});
+	} catch (err) {
+		res.status(403).json({
+			success: false,
+			error: err?.message || "Failed to update lesson status."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/parent/child/:childId", authenticateToken, async (req, res) => {
+	try {
+		const role = String(req.user?.role || "");
+		if (![
+			"parent",
+			"teacher",
+			"admin"
+		].includes(role)) return res.status(403).json({
+			success: false,
+			error: "Forbidden."
+		});
+		const items = await getChildMultilingualProgress(String(req.params.childId));
+		res.json({
+			success: true,
+			items
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load child multilingual progress."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/admin/overview", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const [settings, languages, storage, lessons] = await Promise.all([
+			getMlcSettings(),
+			getMlcLanguages(false),
+			getStorageMonitoringReport(),
+			listLessonsForUser({
+				userId: "admin",
+				userRole: "admin",
+				scope: "all_admin"
+			})
+		]);
+		res.json({
+			success: true,
+			settings,
+			languages,
+			storage,
+			lessons
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load admin overview."
+		});
+	}
+});
+serverApp.put("/api/multilingual-lessons/admin/settings", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const settings = await updateMlcSettings(req.body || {}, String(req.user.id));
+		res.json({
+			success: true,
+			settings
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update settings."
+		});
+	}
+});
+serverApp.put("/api/multilingual-lessons/admin/languages/:code", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const language = await updateMlcLanguage(String(req.params.code), req.body || {}, String(req.user.id));
+		res.json({
+			success: true,
+			language
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update language."
+		});
+	}
+});
+serverApp.get("/api/multilingual-lessons/:lessonId/simulations", authenticateToken, async (req, res) => {
+	try {
+		const simulations = await listSimulationsForLesson(String(req.params.lessonId), String(req.user.id), String(req.user.role || "student"));
+		res.json({
+			success: true,
+			simulations
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load simulations for lesson."
+		});
+	}
+});
+serverApp.post("/api/multilingual-lessons/:lessonId/simulations/generate", authenticateToken, async (req, res) => {
+	try {
+		const simulation = await generateSimulationFromSavedLesson({
+			lessonId: String(req.params.lessonId),
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student"),
+			language: req.body?.language ? String(req.body.language) : void 0,
+			simulationStyle: req.body?.simulationStyle,
+			narrationEnabled: req.body?.narrationEnabled !== false,
+			subtitlesEnabled: req.body?.subtitlesEnabled !== false
+		});
+		res.json({
+			success: true,
+			simulation
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to generate educational simulation."
+		});
+	}
+});
+serverApp.get("/api/admin/simulations/overview", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const [settings, monitoring] = await Promise.all([getSimulationSettings(), getSimulationMonitoringSummary()]);
+		res.json({
+			success: true,
+			settings,
+			styles: SIMULATION_STYLES_CATALOG,
+			monitoring
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load simulation admin overview."
+		});
+	}
+});
+serverApp.put("/api/admin/simulations/settings", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const settings = await updateSimulationSettings(req.body || {}, String(req.user.id));
+		res.json({
+			success: true,
+			settings
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to update simulation settings."
+		});
+	}
+});
+serverApp.get("/api/admin/ai-models/registry", authenticateToken, requireAdmin, async (_req, res) => {
+	try {
+		const models = await listAiModels(false);
+		res.json({
+			success: true,
+			models
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to load AI model registry."
+		});
+	}
+});
+serverApp.post("/api/admin/ai-models/registry", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const saved = await upsertAiModel(req.body || {}, String(req.user.id));
+		const models = await listAiModels(false);
+		res.json({
+			success: true,
+			model: saved,
+			models
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to save AI model configuration."
+		});
+	}
+});
+serverApp.delete("/api/admin/ai-models/registry/:providerCode", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		await deleteAiModel(String(req.params.providerCode));
+		const models = await listAiModels(false);
+		res.json({
+			success: true,
+			models
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to delete AI model."
+		});
+	}
+});
+serverApp.post("/api/admin/ai-models/registry/test", authenticateToken, requireAdmin, async (req, res) => {
+	try {
+		const targetCode = String(req.body?.providerCode || "all");
+		const prompt = String(req.body?.prompt || "").trim() || "Reply in one short sentence confirming EduBridge Free AI connection in English and Urdu.";
+		const allModels = await listAiModels(false);
+		const toTest = targetCode === "all" ? allModels.filter((m) => m.enabled) : allModels.filter((m) => m.providerCode === targetCode);
+		const results = [];
+		for (const m of toTest) {
+			const r = await callSingleRegisteredModel(m, prompt, "You are EduBridge AI assistant. Be brief.");
+			results.push({
+				providerCode: r.providerCode,
+				displayName: r.displayName,
+				modelName: r.modelName,
+				apiKeyEnvVar: r.apiKeyEnvVar,
+				ok: r.ok,
+				latencyMs: r.latencyMs,
+				httpStatus: r.httpStatus,
+				preview: r.preview,
+				error: r.error
+			});
+		}
+		res.json({
+			success: true,
+			results,
+			testedAt: (/* @__PURE__ */ new Date()).toISOString()
+		});
+	} catch (err) {
+		res.status(500).json({
+			success: false,
+			error: err?.message || "Failed to execute AI model test."
+		});
+	}
 });
 if (process.env.NODE_ENV !== "test" && !process.env.npm_lifecycle_event?.includes("build") && !process.argv.some((a) => a.includes("build"))) {
 	const schedulerTimer = setInterval(async () => {

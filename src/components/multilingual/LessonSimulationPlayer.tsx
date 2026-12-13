@@ -1,0 +1,1397 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Volume2,
+  VolumeX,
+  Subtitles,
+  Tag,
+  Download,
+  CheckCircle2,
+  XCircle,
+  Sliders,
+  Film,
+  Sparkles,
+  AlertCircle,
+  Loader2,
+  Layers
+} from 'lucide-react';
+import type {
+  LessonSimulationRecord,
+  SimulationOutputRecord,
+  SimulationSceneSpec
+} from '../../types/lessonSimulations';
+
+interface LessonSimulationPlayerProps {
+  simulation: LessonSimulationRecord;
+  mp4ExportEnabled?: boolean;
+  assessmentsEnabled?: boolean;
+  authHeaders: Record<string, string>;
+  onOutputRecorded?: (output: SimulationOutputRecord) => void;
+}
+
+interface BrowserVideoCapability {
+  canCaptureCanvas: boolean;
+  hasMediaRecorder: boolean;
+  hasWebCodecs: boolean;
+  supportsMp4: boolean;
+  supportsWebm: boolean;
+  preferredMimeType: string | null;
+  outputType: 'mp4_video' | 'webm_video' | null;
+  extension: 'mp4' | 'webm' | null;
+  summary: string;
+}
+
+function detectBrowserVideoCapability(): BrowserVideoCapability {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return {
+      canCaptureCanvas: false,
+      hasMediaRecorder: false,
+      hasWebCodecs: false,
+      supportsMp4: false,
+      supportsWebm: false,
+      preferredMimeType: null,
+      outputType: null,
+      extension: null,
+      summary: 'Browser environment unavailable.'
+    };
+  }
+  const testCanvas = document.createElement('canvas');
+  const canCaptureCanvas = typeof testCanvas.captureStream === 'function';
+  const hasMediaRecorder = typeof (window as any).MediaRecorder !== 'undefined';
+  const hasWebCodecs = typeof (window as any).VideoEncoder !== 'undefined';
+
+  const mp4Candidates = [
+    'video/mp4;codecs=avc1.42E01E',
+    'video/mp4;codecs=h264',
+    'video/mp4'
+  ];
+  const webmCandidates = [
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm'
+  ];
+
+  let mp4Mime: string | null = null;
+  let webmMime: string | null = null;
+  if (hasMediaRecorder && typeof MediaRecorder.isTypeSupported === 'function') {
+    for (const m of mp4Candidates) {
+      if (MediaRecorder.isTypeSupported(m)) {
+        mp4Mime = m;
+        break;
+      }
+    }
+    for (const m of webmCandidates) {
+      if (MediaRecorder.isTypeSupported(m)) {
+        webmMime = m;
+        break;
+      }
+    }
+  }
+
+  if (canCaptureCanvas && mp4Mime) {
+    return {
+      canCaptureCanvas,
+      hasMediaRecorder,
+      hasWebCodecs,
+      supportsMp4: true,
+      supportsWebm: Boolean(webmMime),
+      preferredMimeType: mp4Mime,
+      outputType: 'mp4_video',
+      extension: 'mp4',
+      summary: `Native browser MP4 export supported (${mp4Mime}).`
+    };
+  }
+  if (canCaptureCanvas && webmMime) {
+    return {
+      canCaptureCanvas,
+      hasMediaRecorder,
+      hasWebCodecs,
+      supportsMp4: false,
+      supportsWebm: true,
+      preferredMimeType: webmMime,
+      outputType: 'webm_video',
+      extension: 'webm',
+      summary: `This browser does not natively encode MP4 via MediaRecorder; zero-cost WebM video export (${webmMime}) is available instead. Interactive simulation preview works 100% in all browsers.`
+    };
+  }
+  return {
+    canCaptureCanvas,
+    hasMediaRecorder,
+    hasWebCodecs,
+    supportsMp4: false,
+    supportsWebm: false,
+    preferredMimeType: null,
+    outputType: null,
+    extension: null,
+    summary: 'Browser video recording is not supported on this device/browser. Interactive simulation playback remains fully functional.'
+  };
+}
+
+function isRtlLanguage(lang: string): boolean {
+  const code = (lang || 'en').toLowerCase();
+  return code === 'ur' || code === 'ar' || code === 'fa' || code === 'he';
+}
+
+function getSpeechLangTag(lang: string): string {
+  const map: Record<string, string> = {
+    en: 'en-US',
+    ur: 'ur-PK',
+    ar: 'ar-SA',
+    fr: 'fr-FR',
+    es: 'es-ES',
+    hi: 'hi-IN',
+    zh: 'zh-CN',
+    tr: 'tr-TR'
+  };
+  return map[(lang || 'en').toLowerCase()] || 'en-US';
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.slice(0, 3);
+}
+
+/**
+ * Deterministic, safe educational canvas renderer (no arbitrary code execution).
+ */
+function renderSimulationFrame(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  sim: LessonSimulationRecord,
+  scene: SimulationSceneSpec,
+  sceneProgress: number, // 0..1
+  timeSec: number,
+  vars: Record<string, number>,
+  showLabels: boolean,
+  showSubtitles: boolean
+) {
+  const rtl = isRtlLanguage(sim.language);
+
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#0f172a');
+  bg.addColorStop(0.55, '#1e293b');
+  bg.addColorStop(1, '#0f2942');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle educational grid
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+  ctx.lineWidth = 1;
+  for (let gx = 40; gx < width; gx += 40) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, height);
+    ctx.stroke();
+  }
+  for (let gy = 40; gy < height; gy += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(width, gy);
+    ctx.stroke();
+  }
+
+  // Top Header Bar
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+  ctx.fillRect(0, 0, width, 64);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 62, width * Math.max(0.02, Math.min(1, sceneProgress)), 3);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    `EDUBRIDGE SIMULATION  •  ${sim.subject.toUpperCase()}  •  SCENE ${scene.sceneNumber}/${sim.scenes.length}`,
+    24,
+    24
+  );
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+  ctx.fillText(scene.sceneTitle.slice(0, 68), 24, 50);
+
+  // Language & Style Badge (Top Right)
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`${sim.language.toUpperCase()} • ${sim.simulationStyle.replace(/_/g, ' ')}`, width - 24, 26);
+
+  // Main Visual Stage Area (y: 80..430)
+  const stageTop = 80;
+  const stageHeight = 345;
+  const visualType = scene.visualType || sim.visualType;
+
+  if (visualType === 'math_pythagoras') {
+    const a = Number(vars.sideA ?? 3);
+    const b = Number(vars.sideB ?? 4);
+    const c = Math.sqrt(a * a + b * b);
+    const scale = 28;
+    const baseX = 360;
+    const baseY = 330;
+    const ax = baseX + b * scale;
+    const by = baseY - a * scale;
+    const reveal = Math.min(1, sceneProgress * 1.4);
+
+    // Square on side a (left)
+    const sqA = a * scale;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.fillRect(baseX - sqA * reveal, by, sqA * reveal, sqA);
+    ctx.strokeRect(baseX - sqA * reveal, by, sqA * reveal, sqA);
+
+    // Square on side b (bottom)
+    const sqB = b * scale;
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.25)';
+    ctx.strokeStyle = '#34d399';
+    ctx.fillRect(baseX, baseY, sqB, sqB * reveal * 0.65);
+    ctx.strokeRect(baseX, baseY, sqB, sqB * reveal * 0.65);
+
+    // Right-angled triangle
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.lineTo(ax, baseY);
+    ctx.lineTo(baseX, by);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Right-angle corner marker
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(baseX, baseY - 16, 16, 16);
+
+    // Animated pulse dot along hypotenuse
+    const pulseT = (timeSec * 0.45) % 1;
+    const hx = baseX + (ax - baseX) * pulseT;
+    const hy = by + (baseY - by) * pulseT;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#f472b6';
+    ctx.fill();
+
+    if (showLabels) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '700 16px system-ui, sans-serif';
+      ctx.fillText(`a = ${a}  (a² = ${(a * a).toFixed(0)})`, baseX - sqA / 2, by + sqA / 2);
+
+      ctx.fillStyle = '#34d399';
+      ctx.fillText(`b = ${b}  (b² = ${(b * b).toFixed(0)})`, baseX + sqB / 2, baseY + 34);
+
+      ctx.fillStyle = '#f472b6';
+      ctx.fillText(`c = ${c.toFixed(2)}  (c² = ${(c * c).toFixed(1)})`, (baseX + ax) / 2 + 78, (baseY + by) / 2 - 12);
+    }
+
+    // Live Formula Card on Right
+    drawRoundedRect(ctx, 630, 115, 295, 215, 16);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillText('LIVE EQUATION VERIFICATION', 652, 148);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText('a² + b² = c²', 652, 184);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 16px system-ui, sans-serif';
+    ctx.fillText(`${a}² + ${b}² = ${a * a} + ${b * b} = ${a * a + b * b}`, 652, 220);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(`c = √${a * a + b * b} = ${c.toFixed(2)} units`, 652, 254);
+
+    ctx.fillStyle = '#34d399';
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText('Adjust sliders below to test any triangle!', 652, 300);
+  } else if (visualType === 'science_water_cycle') {
+    const heat = Number(vars.sunHeat ?? 70);
+    const speedFactor = 0.4 + (heat / 100) * 1.4;
+
+    // Sky & Ocean & Mountain
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(36, 320, 460, 88);
+    // Waves
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    for (let w = 0; w < 3; w++) {
+      ctx.beginPath();
+      for (let x = 40; x <= 490; x += 15) {
+        const y = 335 + w * 22 + Math.sin(x * 0.05 + timeSec * 2 + w) * 4;
+        if (x === 40) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Mountain / Land
+    ctx.beginPath();
+    ctx.moveTo(470, 408);
+    ctx.lineTo(630, 195);
+    ctx.lineTo(790, 260);
+    ctx.lineTo(920, 408);
+    ctx.closePath();
+    ctx.fillStyle = '#15803d';
+    ctx.fill();
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // River flowing back to ocean
+    ctx.beginPath();
+    ctx.moveTo(645, 250);
+    ctx.quadraticCurveTo(580, 325, 485, 345);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    // Sun with animated rays
+    const sunX = 125;
+    const sunY = 135;
+    const sunRadius = 32 + (heat / 100) * 12;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fill();
+    for (let r = 0; r < 10; r++) {
+      const ang = (r / 10) * Math.PI * 2 + timeSec * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(sunX + Math.cos(ang) * (sunRadius + 6), sunY + Math.sin(ang) * (sunRadius + 6));
+      ctx.lineTo(sunX + Math.cos(ang) * (sunRadius + 18), sunY + Math.sin(ang) * (sunRadius + 18));
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Rising Evaporation Vapor Particles
+    for (let i = 0; i < 12; i++) {
+      const px = 90 + (i % 6) * 62;
+      const py = 315 - ((timeSec * 55 * speedFactor + i * 27) % 155);
+      ctx.beginPath();
+      ctx.arc(px + Math.sin(timeSec * 3 + i) * 6, py, 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.8)';
+      ctx.fill();
+    }
+
+    // Clouds (Condensation)
+    const cloudX = 330 + Math.sin(timeSec * 0.6) * 20;
+    const drawCloud = (cx: number, cy: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+      ctx.arc(cx + 28, cy - 10, 34, 0, Math.PI * 2);
+      ctx.arc(cx + 60, cy, 26, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawCloud(cloudX, 140, '#e2e8f0');
+    drawCloud(620, 130, '#cbd5e1');
+
+    // Falling Rain (Precipitation)
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 14; i++) {
+      const rx = 605 + (i % 7) * 18;
+      const ry = 160 + ((timeSec * 120 * speedFactor + i * 19) % 110);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 12);
+      ctx.stroke();
+    }
+
+    if (showLabels) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.font = '700 14px system-ui, sans-serif';
+      ctx.fillText(`Solar Heat: ${heat}%`, sunX, 200);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('1. EVAPORATION ↑', 245, 250);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText('2. CONDENSATION', 430, 100);
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillText('3. PRECIPITATION ↓', 660, 100);
+      ctx.fillStyle = '#34d399';
+      ctx.fillText('4. COLLECTION / RUNOFF', 565, 385);
+    }
+  } else if (visualType === 'science_photosynthesis') {
+    const sunlight = Number(vars.sunlight ?? 75);
+
+    // Sun
+    ctx.beginPath();
+    ctx.arc(130, 145, 38, 0, Math.PI * 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fill();
+
+    // Animated light beams to leaf
+    for (let i = 0; i < 4; i++) {
+      const beamP = (timeSec * 0.9 + i * 0.25) % 1;
+      const lx = 168 + beamP * 240;
+      const ly = 155 + beamP * 90;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 6, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(253, 224, 71, ${0.4 + (sunlight / 100) * 0.6})`;
+      ctx.fill();
+    }
+
+    // Leaf Chloroplast
+    ctx.save();
+    ctx.translate(485, 255);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 145, 82, -0.15, 0, Math.PI * 2);
+    ctx.fillStyle = '#15803d';
+    ctx.fill();
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // Leaf vein
+    ctx.beginPath();
+    ctx.moveTo(-135, 18);
+    ctx.lineTo(135, -18);
+    ctx.strokeStyle = '#86efac';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    // O2 bubbles rising right
+    for (let i = 0; i < 8; i++) {
+      const ox = 670 + (i % 4) * 35;
+      const oy = 270 - ((timeSec * 45 + i * 25) % 130);
+      ctx.beginPath();
+      ctx.arc(ox, oy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.fill();
+    }
+
+    if (showLabels) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.font = '700 15px system-ui, sans-serif';
+      ctx.fillText(`Sunlight (${sunlight}%)`, 130, 210);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText('CO₂ + H₂O →', 270, 325);
+      ctx.fillStyle = '#bbf7d0';
+      ctx.fillText('CHLOROPLAST', 485, 260);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('O₂ Released + Glucose (C₆H₁₂O₆)', 745, 145);
+    }
+  } else if (visualType === 'biology_heart') {
+    const bpm = Number(vars.bpm ?? 72);
+    const beatPhase = (timeSec * (bpm / 60)) % 1;
+    const beatScale = 1 + Math.sin(beatPhase * Math.PI * 2) * 0.055;
+
+    ctx.save();
+    ctx.translate(420, 255);
+    ctx.scale(beatScale, beatScale);
+
+    // 4-Chamber Stylized Heart Diagram
+    // Right Atrium & Ventricle (Viewer's Left - Deoxygenated Blue)
+    drawRoundedRect(ctx, -130, -105, 122, 95, 22);
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.55)';
+    ctx.fill();
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    drawRoundedRect(ctx, -120, 2, 112, 105, 24);
+    ctx.fillStyle = 'rgba(29, 78, 216, 0.65)';
+    ctx.fill();
+    ctx.stroke();
+
+    // Left Atrium & Ventricle (Viewer's Right - Oxygenated Red)
+    drawRoundedRect(ctx, 8, -105, 122, 95, 22);
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+    ctx.fill();
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    drawRoundedRect(ctx, 8, 2, 112, 105, 24);
+    ctx.fillStyle = 'rgba(185, 28, 28, 0.68)';
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated blood cells pulsing through chambers
+    const flowY = -70 + beatPhase * 150;
+    ctx.beginPath();
+    ctx.arc(-65, flowY, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#93c5fd';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(65, flowY, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#fca5a5';
+    ctx.fill();
+
+    if (showLabels) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.fillText('Right Atrium', -69, -54);
+      ctx.fillText('Right Ventricle', -64, 58);
+      ctx.fillText('Left Atrium', 69, -54);
+      ctx.fillText('Left Ventricle', 64, 58);
+    }
+    ctx.restore();
+
+    // Live Vitals Panel
+    drawRoundedRect(ctx, 645, 130, 275, 210, 16);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f87171';
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillText('CIRCULATORY METRICS', 665, 162);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px system-ui, sans-serif';
+    ctx.fillText(`${bpm} BPM`, 665, 205);
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = '600 14px system-ui, sans-serif';
+    ctx.fillText('● Blue: Deoxygenated → Lungs', 665, 245);
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillText('● Red: Oxygenated → Body', 665, 275);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 12px system-ui, sans-serif';
+    ctx.fillText('Valves enforce one-way blood flow', 665, 312);
+  } else if (visualType === 'language_sentence') {
+    const exIdx = Math.max(0, Math.min(2, Math.round(Number(vars.exampleIndex ?? 1)) - 1));
+    const examples =
+      sim.language === 'ur'
+        ? [
+            { s: 'طالب علم (Subject)', v: 'پڑھتا ہے (Verb)', o: 'کتاب (Object)' },
+            { s: 'استاد (Subject)', v: 'سمجھاتے ہیں (Verb)', o: 'سبق (Object)' },
+            { s: 'بچے (Subject)', v: 'سیکھتے ہیں (Verb)', o: 'سائنس (Object)' }
+          ]
+        : sim.language === 'ar'
+        ? [
+            { s: 'الطالب (Subject)', v: 'يقرأ (Verb)', o: 'الكتاب (Object)' },
+            { s: 'المعلم (Subject)', v: 'يشرح (Verb)', o: 'الدرس (Object)' },
+            { s: 'الأطفال (Subject)', v: 'يتعلمون (Verb)', o: 'العلوم (Object)' }
+          ]
+        : [
+            { s: 'The student', v: 'reads', o: 'a science book.' },
+            { s: 'The teacher', v: 'explains', o: 'the new lesson.' },
+            { s: 'Curiosity', v: 'builds', o: 'strong knowledge.' }
+          ];
+    const ex = examples[exIdx] || examples[0];
+    const blocks = [
+      { role: 'SUBJECT (WHO)', text: ex.s, color: '#0284c7', border: '#38bdf8' },
+      { role: 'VERB (ACTION)', text: ex.v, color: '#059669', border: '#34d399' },
+      { role: 'OBJECT (RECEIVER)', text: ex.o, color: '#d97706', border: '#fbbf24' }
+    ];
+
+    blocks.forEach((b, idx) => {
+      const bx = 75 + idx * 280;
+      const bounce = Math.sin(timeSec * 2.5 + idx * 1.1) * 6;
+      const by = 180 + bounce;
+      drawRoundedRect(ctx, bx, by, 245, 130, 18);
+      ctx.fillStyle = b.color;
+      ctx.fill();
+      ctx.strokeStyle = b.border;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      if (showLabels) {
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = '700 12px system-ui, sans-serif';
+        ctx.fillText(b.role, bx + 122, by + 34);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 21px system-ui, sans-serif';
+      ctx.fillText(b.text, bx + 122, by + 82);
+
+      if (idx < 2) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 28px system-ui, sans-serif';
+        ctx.fillText('+', bx + 262, by + 76);
+      }
+    });
+
+    // Complete Sentence Banner
+    drawRoundedRect(ctx, 110, 345, 740, 56, 14);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 20px system-ui, sans-serif';
+    ctx.fillText(`${ex.s}  ${ex.v}  ${ex.o}`, width / 2, 380);
+  } else {
+    // Generic Process Flow / Concept Builder Visual Engine
+    const stages = scene.keyLabels.length >= 3
+      ? scene.keyLabels.slice(0, 4)
+      : ['Core Concept', 'Key Mechanism', 'Real Example', 'Mastery'];
+    const activeStageIdx = Math.min(
+      stages.length - 1,
+      Math.floor(sceneProgress * stages.length)
+    );
+
+    const cardW = 190;
+    const gap = 36;
+    const totalW = stages.length * cardW + (stages.length - 1) * gap;
+    const startX = (width - totalW) / 2;
+
+    stages.forEach((label, idx) => {
+      const x = startX + idx * (cardW + gap);
+      const isCurrent = idx === activeStageIdx;
+      const y = 175 + (isCurrent ? Math.sin(timeSec * 4) * 5 : 0);
+
+      drawRoundedRect(ctx, x, y, cardW, 130, 16);
+      ctx.fillStyle = isCurrent ? 'rgba(14, 165, 233, 0.32)' : 'rgba(30, 41, 59, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = isCurrent ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = isCurrent ? 3 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isCurrent ? '#38bdf8' : '#94a3b8';
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.fillText(`STEP ${idx + 1}`, x + cardW / 2, y + 32);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 16px system-ui, sans-serif';
+      const wrapped = wrapCanvasText(ctx, label, cardW - 22);
+      wrapped.forEach((line, lIdx) => {
+        ctx.fillText(line, x + cardW / 2, y + 66 + lIdx * 22);
+      });
+
+      if (idx < stages.length - 1) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 24px system-ui, sans-serif';
+        ctx.fillText('→', x + cardW + gap / 2, y + 72);
+      }
+    });
+
+    // On-screen highlights card
+    if (scene.onScreenText.length > 0) {
+      drawRoundedRect(ctx, 90, 338, 780, 62, 12);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 15px system-ui, sans-serif';
+      ctx.fillText(scene.onScreenText.slice(0, 2).join('  •  ').slice(0, 105), width / 2, 375);
+    }
+  }
+
+  // Formula strip if present and not pythagoras
+  if (showLabels && visualType !== 'math_pythagoras' && scene.mathematicalFormulas.length > 0) {
+    drawRoundedRect(ctx, 24, stageTop + 6, 320, 32, 8);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(scene.mathematicalFormulas[0].slice(0, 44), 36, stageTop + 26);
+  }
+
+  // Bottom Synchronized Subtitles Bar (y: 432..530)
+  if (showSubtitles) {
+    drawRoundedRect(ctx, 24, stageTop + stageHeight + 10, width - 48, 92, 14);
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = rtl
+      ? '600 19px "Noto Nastaliq Urdu", "Noto Naskh Arabic", system-ui, sans-serif'
+      : '600 16px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    const subLines = wrapCanvasText(ctx, scene.subtitleText || scene.narration, width - 110);
+    subLines.forEach((line, idx) => {
+      ctx.fillText(line, width / 2, stageTop + stageHeight + 40 + idx * 24);
+    });
+  }
+}
+
+export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
+  simulation,
+  mp4ExportEnabled = true,
+  assessmentsEnabled = true,
+  authHeaders,
+  onOutputRecorded
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [sceneIdx, setSceneIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [speed, setSpeed] = useState<number>(1);
+  const [showLabels, setShowLabels] = useState(true);
+  const [showSubtitles, setShowSubtitles] = useState(simulation.subtitlesEnabled);
+  const [narrationOn, setNarrationOn] = useState(simulation.narrationEnabled);
+  const [sceneElapsedSec, setSceneElapsedSec] = useState(0);
+
+  // Interactive variables state initialized from all scenes
+  const [varValues, setVarValues] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    for (const sc of simulation.scenes) {
+      for (const v of sc.interactiveVariables || []) {
+        if (init[v.key] === undefined) init[v.key] = v.defaultValue;
+      }
+    }
+    return init;
+  });
+
+  // Video export state
+  const capability = useMemo(() => detectBrowserVideoCapability(), []);
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [outputs, setOutputs] = useState<SimulationOutputRecord[]>(simulation.outputs || []);
+
+  // Checkpoint Quiz state
+  const [checkpointAnswers, setCheckpointAnswers] = useState<Record<string, string>>({});
+  const [checkpointSubmitted, setCheckpointSubmitted] = useState(false);
+
+  const activeScene = simulation.scenes[sceneIdx] || simulation.scenes[0];
+  const rtl = isRtlLanguage(simulation.language);
+
+  // Reset when simulation ID changes
+  useEffect(() => {
+    setSceneIdx(0);
+    setSceneElapsedSec(0);
+    setIsPlaying(true);
+    setShowSubtitles(simulation.subtitlesEnabled);
+    setNarrationOn(simulation.narrationEnabled);
+    setOutputs(simulation.outputs || []);
+    setCheckpointAnswers({});
+    setCheckpointSubmitted(false);
+    setExportMessage(null);
+    setExportError(null);
+    const init: Record<string, number> = {};
+    for (const sc of simulation.scenes) {
+      for (const v of sc.interactiveVariables || []) {
+        if (init[v.key] === undefined) init[v.key] = v.defaultValue;
+      }
+    }
+    setVarValues(init);
+  }, [simulation.id]);
+
+  // Free Browser Speech Narration (auto-cleaned up on unmount / pause)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    if (!narrationOn || !isPlaying || exporting || !activeScene) return;
+    try {
+      const utter = new SpeechSynthesisUtterance(activeScene.narration || activeScene.subtitleText);
+      utter.lang = getSpeechLangTag(simulation.language);
+      utter.rate = Math.max(0.75, Math.min(1.5, speed));
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Speech synthesis optional
+    }
+    return () => {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    };
+  }, [sceneIdx, narrationOn, isPlaying, exporting, simulation.id, simulation.language]);
+
+  // Animation loop
+  useEffect(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    let localElapsed = sceneElapsedSec;
+    let totalTime = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+      totalTime += dt;
+
+      if (isPlaying && !exporting && activeScene) {
+        localElapsed += dt * speed;
+        if (localElapsed >= activeScene.durationSec) {
+          if (sceneIdx < simulation.scenes.length - 1) {
+            localElapsed = 0;
+            setSceneIdx((prev) => prev + 1);
+            setSceneElapsedSec(0);
+          } else {
+            localElapsed = activeScene.durationSec;
+            setIsPlaying(false);
+          }
+        } else {
+          setSceneElapsedSec(localElapsed);
+        }
+      }
+
+      const canvas = canvasRef.current;
+      if (canvas && activeScene) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const progress = activeScene.durationSec > 0
+            ? Math.min(1, localElapsed / activeScene.durationSec)
+            : 1;
+          renderSimulationFrame(
+            ctx,
+            canvas.width,
+            canvas.height,
+            simulation,
+            activeScene,
+            progress,
+            totalTime,
+            varValues,
+            showLabels,
+            showSubtitles
+          );
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [isPlaying, exporting, speed, sceneIdx, activeScene, simulation, varValues, showLabels, showSubtitles]);
+
+  // Browser-side zero-cost video export
+  const handleExportVideo = async () => {
+    if (!mp4ExportEnabled) {
+      setExportError('Video export is currently disabled by Admin settings.');
+      return;
+    }
+    if (!capability.preferredMimeType || !capability.outputType || !capability.extension) {
+      setExportError(capability.summary);
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    setExporting(true);
+    setIsPlaying(false);
+    setExportError(null);
+    setExportMessage(null);
+    setExportProgress(2);
+
+    const startedAt = performance.now();
+    let stream: MediaStream | null = null;
+    let recorder: MediaRecorder | null = null;
+
+    try {
+      stream = canvas.captureStream(24);
+      const chunks: BlobPart[] = [];
+      recorder = new MediaRecorder(stream, {
+        mimeType: capability.preferredMimeType,
+        videoBitsPerSecond: 1_400_000
+      });
+
+      const stoppedPromise = new Promise<Blob>((resolve, reject) => {
+        if (!recorder) return reject(new Error('Recorder unavailable'));
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        recorder.onerror = () => reject(new Error('Browser MediaRecorder failed during capture.'));
+        recorder.onstop = () => {
+          resolve(new Blob(chunks, { type: capability.preferredMimeType || 'video/webm' }));
+        };
+      });
+
+      recorder.start(250);
+
+      // Render each scene cleanly at 3 seconds per scene for compact, fast zero-cost export
+      const fps = 24;
+      const perSceneExportSec = 3;
+      const totalFrames = simulation.scenes.length * perSceneExportSec * fps;
+      let frameCounter = 0;
+
+      for (let s = 0; s < simulation.scenes.length; s++) {
+        const sc = simulation.scenes[s];
+        const sceneFrames = perSceneExportSec * fps;
+        for (let f = 0; f < sceneFrames; f++) {
+          const progress = f / Math.max(1, sceneFrames - 1);
+          renderSimulationFrame(
+            ctx,
+            canvas.width,
+            canvas.height,
+            simulation,
+            sc,
+            progress,
+            frameCounter / fps,
+            varValues,
+            showLabels,
+            showSubtitles
+          );
+          frameCounter += 1;
+          if (f % 6 === 0) {
+            setExportProgress(Math.min(95, Math.round((frameCounter / totalFrames) * 95)));
+          }
+          await new Promise((r) => setTimeout(r, Math.round(1000 / fps)));
+        }
+      }
+
+      recorder.stop();
+      const blob = await stoppedPromise;
+      const renderDurationMs = Math.round(performance.now() - startedAt);
+
+      // Trigger local download
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = simulation.topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'simulation';
+      a.href = url;
+      a.download = `edubridge-${safeName}-${simulation.language}.${capability.extension}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      setExportProgress(100);
+      setExportMessage(
+        `Exported ${capability.extension.toUpperCase()} (${(blob.size / 1024).toFixed(1)} KB, ${capability.preferredMimeType}) in ${(renderDurationMs / 1000).toFixed(1)}s.`
+      );
+
+      // Record Simulation Video output metadata in MySQL (NEVER uploads binary to MySQL)
+      try {
+        const res = await fetch(`/api/multilingual-lessons/simulations/${simulation.id}/outputs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({
+            outputType: capability.outputType,
+            fileFormat: capability.preferredMimeType,
+            fileSizeBytes: blob.size,
+            durationSec: simulation.scenes.length * perSceneExportSec,
+            resolution: `${canvas.width}x${canvas.height}`,
+            renderDurationMs
+          })
+        });
+        const data = await res.json();
+        if (data?.success && data.output) {
+          setOutputs((prev) => [data.output, ...prev]);
+          onOutputRecorded?.(data.output);
+        }
+      } catch {
+        // Download succeeded even if metadata recording failed
+      }
+    } catch (err: any) {
+      setExportError(err?.message || 'Video export failed in this browser.');
+    } finally {
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+      setExporting(false);
+    }
+  };
+
+  // Deduplicated interactive variables across all scenes
+  const allInteractiveVars = useMemo(() => {
+    const map = new Map<string, SimulationSceneSpec['interactiveVariables'][number]>();
+    for (const sc of simulation.scenes) {
+      for (const v of sc.interactiveVariables || []) {
+        if (!map.has(v.key)) map.set(v.key, v);
+      }
+    }
+    return Array.from(map.values());
+  }, [simulation.scenes]);
+
+  const checkpointScore = useMemo(() => {
+    if (!checkpointSubmitted || simulation.checkpoints.length === 0) return null;
+    let correct = 0;
+    for (const q of simulation.checkpoints) {
+      if (checkpointAnswers[q.id] === q.correctAnswer) correct += 1;
+    }
+    return {
+      correct,
+      total: simulation.checkpoints.length,
+      pct: Math.round((correct / simulation.checkpoints.length) * 100)
+    };
+  }, [checkpointSubmitted, checkpointAnswers, simulation.checkpoints]);
+
+  if (!activeScene) return null;
+
+  return (
+    <div className="space-y-4">
+      {/* Main Canvas Stage */}
+      <div className="bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-lg">
+        <div className="relative w-full aspect-video bg-slate-950">
+          <canvas
+            ref={canvasRef}
+            width={960}
+            height={540}
+            className="w-full h-full block"
+          />
+          {exporting && (
+            <div className="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center text-white gap-3">
+              <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
+              <div className="text-sm font-bold">
+                Rendering Browser Video ({capability.extension?.toUpperCase()})... {exportProgress}%
+              </div>
+              <div className="w-56 h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-sky-400 transition-all"
+                  style={{ width: `${exportProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Playback Controls Bar */}
+        <div className="px-4 py-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-slate-100">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setSceneIdx(0);
+                setSceneElapsedSec(0);
+                setIsPlaying(true);
+              }}
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
+              title="Restart Simulation"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              disabled={sceneIdx === 0}
+              onClick={() => {
+                setSceneIdx((p) => Math.max(0, p - 1));
+                setSceneElapsedSec(0);
+              }}
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
+              title="Previous Scene"
+            >
+              <SkipBack className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              className="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+            >
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              {isPlaying ? 'Pause' : 'Play'}
+            </button>
+            <button
+              type="button"
+              disabled={sceneIdx >= simulation.scenes.length - 1}
+              onClick={() => {
+                setSceneIdx((p) => Math.min(simulation.scenes.length - 1, p + 1));
+                setSceneElapsedSec(0);
+              }}
+              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200"
+              title="Next Scene"
+            >
+              <SkipForward className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Speed & Toggles */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value))}
+              className="px-2 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-100"
+              aria-label="Playback Speed"
+            >
+              <option value={0.5}>0.5×</option>
+              <option value={1}>1×</option>
+              <option value={1.5}>1.5×</option>
+              <option value={2}>2×</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setNarrationOn((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                narrationOn ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
+              }`}
+              title="Toggle Browser Voice Narration"
+            >
+              {narrationOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              Narration
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowSubtitles((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                showSubtitles ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              <Subtitles className="w-3.5 h-3.5" />
+              Subtitles
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowLabels((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                showLabels ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              <Tag className="w-3.5 h-3.5" />
+              Labels
+            </button>
+
+            {mp4ExportEnabled && (
+              <button
+                type="button"
+                disabled={exporting || !capability.preferredMimeType}
+                onClick={handleExportVideo}
+                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 disabled:opacity-40 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+                title={capability.summary}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export {capability.extension ? capability.extension.toUpperCase() : 'Video'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Browser Video Export Disclosure & Status */}
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 flex flex-col gap-1.5">
+        <div className="flex items-center gap-2 font-semibold text-slate-800">
+          <Film className="w-4 h-4 text-teal-600 shrink-0" />
+          <span>Browser Video Export Status:</span>
+          <span className="font-normal text-slate-600">{capability.summary}</span>
+        </div>
+        {exportMessage && (
+          <div className="text-emerald-700 font-semibold flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> {exportMessage}
+          </div>
+        )}
+        {exportError && (
+          <div className="text-rose-700 font-semibold flex items-center gap-1.5">
+            <AlertCircle className="w-4 h-4 shrink-0" /> {exportError}
+          </div>
+        )}
+        {outputs.length > 0 && (
+          <div className="text-[11px] text-slate-500">
+            Recorded Video Exports for this Simulation: {outputs.filter((o) => o.outputType !== 'browser_simulation').length} file(s)
+          </div>
+        )}
+      </div>
+
+      {/* Scene Timeline Selector */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3.5">
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-teal-600" />
+            Simulation Scenes ({simulation.scenes.length})
+          </div>
+          <div className="text-[11px] text-slate-500">
+            Director: {simulation.aiModelUsed} • Total ~{simulation.totalDurationSec}s
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {simulation.scenes.map((sc, idx) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => {
+                setSceneIdx(idx);
+                setSceneElapsedSec(0);
+              }}
+              dir={rtl ? 'rtl' : 'ltr'}
+              className={`text-left p-2.5 rounded-xl border transition-all ${
+                idx === sceneIdx
+                  ? 'border-teal-500 bg-teal-50/70 shadow-sm'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-[11px] font-bold text-teal-700">
+                Scene {sc.sceneNumber} • {sc.durationSec}s
+              </div>
+              <div className="text-xs font-bold text-slate-800 line-clamp-1">{sc.sceneTitle}</div>
+              <div className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{sc.learningObjective}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Interactive Variable Sliders */}
+      {allInteractiveVars.length > 0 && (
+        <div className="bg-gradient-to-r from-sky-50 to-teal-50 border border-teal-200 rounded-xl p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-teal-800 flex items-center gap-1.5 mb-3">
+            <Sliders className="w-4 h-4" />
+            Interactive Controls — Experiment Live
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {allInteractiveVars.map((v) => {
+              const val = varValues[v.key] ?? v.defaultValue;
+              return (
+                <div key={v.key} className="bg-white rounded-lg p-3 border border-teal-100">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+                    <span>{v.label}</span>
+                    <span className="text-teal-700">
+                      {val}
+                      {v.unit ? ` ${v.unit}` : ''}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={v.min}
+                    max={v.max}
+                    step={v.step}
+                    value={val}
+                    onChange={(e) =>
+                      setVarValues((prev) => ({ ...prev, [v.key]: Number(e.target.value) }))
+                    }
+                    className="w-full accent-teal-600"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                    <span>{v.min}{v.unit || ''}</span>
+                    <span>{v.max}{v.unit || ''}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Embedded Knowledge Checkpoint Quiz */}
+      {assessmentsEnabled && simulation.checkpoints && simulation.checkpoints.length > 0 && (
+        <div
+          dir={rtl ? 'rtl' : 'ltr'}
+          className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              Simulation Knowledge Check ({simulation.checkpoints.length} Questions)
+            </div>
+            {checkpointScore && (
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                Score: {checkpointScore.correct}/{checkpointScore.total} ({checkpointScore.pct}%)
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {simulation.checkpoints.map((q, idx) => {
+              const chosen = checkpointAnswers[q.id];
+              const isCorrect = checkpointSubmitted && chosen === q.correctAnswer;
+              return (
+                <div key={q.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="text-xs font-bold text-slate-800">
+                    {idx + 1}. {q.question}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {q.options.map((opt) => {
+                      const selected = chosen === opt;
+                      const showRight = checkpointSubmitted && opt === q.correctAnswer;
+                      const showWrong = checkpointSubmitted && selected && opt !== q.correctAnswer;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={checkpointSubmitted}
+                          onClick={() =>
+                            setCheckpointAnswers((prev) => ({ ...prev, [q.id]: opt }))
+                          }
+                          className={`text-left px-3 py-2 rounded-lg text-xs font-semibold border transition-all ${
+                            showRight
+                              ? 'bg-emerald-100 border-emerald-500 text-emerald-900'
+                              : showWrong
+                              ? 'bg-rose-100 border-rose-500 text-rose-900'
+                              : selected
+                              ? 'bg-teal-600 border-teal-600 text-white'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-teal-300'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {checkpointSubmitted && (
+                    <div className={`text-xs flex items-start gap-1.5 pt-1 ${isCorrect ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {isCorrect ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <XCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+                      <span>{q.explanation}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {!checkpointSubmitted ? (
+            <button
+              type="button"
+              disabled={Object.keys(checkpointAnswers).length < simulation.checkpoints.length}
+              onClick={() => setCheckpointSubmitted(true)}
+              className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-45 text-white text-xs font-bold"
+            >
+              Check Simulation Answers ({Object.keys(checkpointAnswers).length}/{simulation.checkpoints.length})
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setCheckpointAnswers({});
+                setCheckpointSubmitted(false);
+              }}
+              className="px-3.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
+            >
+              Retry Checkpoints
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

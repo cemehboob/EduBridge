@@ -1,0 +1,191 @@
+/**
+ * Automated Acceptance Test Suite for EduBridge Educational Simulation & Zero-Cost Video Generation.
+ * Run with: MLC_IN_MEMORY_TEST=1 npx tsx server/lessonSimulationTest.ts
+ */
+
+import assert from 'node:assert/strict';
+import { composeAndSaveLesson } from './multilingualLessonService';
+import {
+  generateSimulationFromSavedLesson,
+  listSimulationsForLesson,
+  recordSimulationVideoOutput,
+  getSimulationSettings,
+  updateSimulationSettings,
+  getSimulationMonitoringSummary
+} from './lessonSimulationService';
+
+async function runTests() {
+  let passed = 0;
+  const userId = 'student_sim_test_1';
+
+  // TEST 1: Mathematics — Pythagoras' Theorem
+  {
+    const { lesson } = await composeAndSaveLesson({
+      userId,
+      userRole: 'student',
+      ageCohort: 'junior',
+      learningMode: 'ai_generated',
+      subject: 'Mathematics',
+      topic: "Pythagoras' Theorem",
+      sourceLanguage: 'en',
+      learningLanguage: 'en',
+      difficulty: 'Intermediate'
+    });
+    const sim = await generateSimulationFromSavedLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      language: 'en'
+    });
+    assert.equal(sim.sourceLessonId, lesson.id);
+    assert.equal(sim.visualType, 'math_pythagoras');
+    assert.ok(sim.scenes.length >= 3, 'Expected at least 3 Pythagoras scenes');
+    assert.ok(sim.checkpoints.length >= 3, 'Expected at least 3 checkpoint questions');
+    const allVars = sim.scenes.flatMap((s) => s.interactiveVariables);
+    assert.ok(allVars.some((v) => v.key === 'sideA'), 'Expected sideA interactive slider');
+    assert.ok(allVars.some((v) => v.key === 'sideB'), 'Expected sideB interactive slider');
+    console.log('✅ Test 1 PASS: Mathematics (Pythagoras Theorem) interactive simulation generated & persisted.');
+    passed += 1;
+  }
+
+  // TEST 2: Science — Water Cycle
+  {
+    const { lesson } = await composeAndSaveLesson({
+      userId,
+      userRole: 'student',
+      ageCohort: 'junior',
+      learningMode: 'ai_generated',
+      subject: 'Science',
+      topic: 'Water Cycle',
+      sourceLanguage: 'en',
+      learningLanguage: 'en',
+      difficulty: 'Beginner'
+    });
+    const sim = await generateSimulationFromSavedLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      language: 'en'
+    });
+    assert.equal(sim.visualType, 'science_water_cycle');
+    assert.ok(sim.scenes.length >= 3);
+    const allVars = sim.scenes.flatMap((s) => s.interactiveVariables);
+    assert.ok(allVars.some((v) => v.key === 'sunHeat'), 'Expected sunHeat interactive slider');
+    console.log('✅ Test 2 PASS: Science (Water Cycle) interactive simulation generated & persisted.');
+    passed += 1;
+  }
+
+  // TEST 3: Biology — Human Heart
+  {
+    const { lesson } = await composeAndSaveLesson({
+      userId,
+      userRole: 'student',
+      ageCohort: 'teen',
+      learningMode: 'ai_generated',
+      subject: 'Biology',
+      topic: 'Human Heart and Blood Circulation',
+      sourceLanguage: 'en',
+      learningLanguage: 'en',
+      difficulty: 'Intermediate'
+    });
+    const sim = await generateSimulationFromSavedLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      language: 'en'
+    });
+    assert.equal(sim.visualType, 'biology_heart');
+    assert.ok(sim.scenes.length >= 3);
+    const allVars = sim.scenes.flatMap((s) => s.interactiveVariables);
+    assert.ok(allVars.some((v) => v.key === 'bpm'), 'Expected bpm heart rate slider');
+    console.log('✅ Test 3 PASS: Biology (Human Heart) interactive simulation generated & persisted.');
+    passed += 1;
+  }
+
+  // TEST 4: English — Sentence Construction
+  let englishLessonId = '';
+  {
+    const { lesson } = await composeAndSaveLesson({
+      userId,
+      userRole: 'student',
+      ageCohort: 'junior',
+      learningMode: 'ai_generated',
+      subject: 'English',
+      topic: 'Sentence Construction (Subject, Verb, Object)',
+      sourceLanguage: 'en',
+      learningLanguage: 'en',
+      difficulty: 'Beginner'
+    });
+    englishLessonId = lesson.id;
+    const sim = await generateSimulationFromSavedLesson({
+      lessonId: lesson.id,
+      userId,
+      userRole: 'student',
+      language: 'en'
+    });
+    assert.equal(sim.visualType, 'language_sentence');
+    assert.ok(sim.scenes.length >= 3);
+    console.log('✅ Test 4 PASS: English (Sentence Construction) interactive simulation generated & persisted.');
+    passed += 1;
+  }
+
+  // TEST 5: Multilingual — English Saved Lesson -> Urdu & Arabic RTL Simulations (3-Record Separation)
+  let urduSimId = '';
+  {
+    const urSim = await generateSimulationFromSavedLesson({
+      lessonId: englishLessonId,
+      userId,
+      userRole: 'student',
+      language: 'ur'
+    });
+    const arSim = await generateSimulationFromSavedLesson({
+      lessonId: englishLessonId,
+      userId,
+      userRole: 'student',
+      language: 'ar'
+    });
+    urduSimId = urSim.id;
+    assert.equal(urSim.language, 'ur');
+    assert.equal(arSim.language, 'ar');
+    const allForLesson = await listSimulationsForLesson(englishLessonId, userId, 'student');
+    assert.equal(allForLesson.length, 3, 'Expected 3 separate simulations (en, ur, ar) for the same saved lesson');
+    console.log('✅ Test 5 PASS: Multilingual (English -> Urdu & Arabic RTL) simulations preserved separately from source lesson.');
+    passed += 1;
+  }
+
+  // TEST 6: Browser Video Output Metadata Recording + Admin Settings & Monitoring
+  {
+    const defaults = await getSimulationSettings();
+    assert.equal(defaults.r2StorageEnabled, false, 'R2 storage must be disabled by default');
+    assert.equal(defaults.r2StorageCeilingGb, 8, 'R2 ceiling must default to 8 GB');
+
+    const out = await recordSimulationVideoOutput({
+      simulationId: urduSimId,
+      userId,
+      outputType: 'mp4_video',
+      fileFormat: 'video/mp4;codecs=avc1.42E01E',
+      fileSizeBytes: 512000,
+      durationSec: 12,
+      resolution: '960x540',
+      renderDurationMs: 4200
+    });
+    assert.equal(out.storageProvider, 'browser_local');
+    assert.equal(out.outputType, 'mp4_video');
+
+    const updated = await updateSimulationSettings({ maxSceneCount: 7 }, 'admin');
+    assert.equal(updated.maxSceneCount, 7);
+
+    const summary = await getSimulationMonitoringSummary();
+    assert.ok(summary.totalSimulations >= 6, `Expected >= 6 simulations, got ${summary.totalSimulations}`);
+    assert.ok(summary.videoExports >= 1, 'Expected >= 1 recorded video export');
+    console.log('✅ Test 6 PASS: Browser video output metadata, R2 zero-cost defaults, Admin settings & monitoring verified.');
+    passed += 1;
+  }
+
+  console.log(`\n🎉 ALL ${passed}/6 EDUCATIONAL SIMULATION ACCEPTANCE TESTS PASSED!`);
+}
+
+runTests().catch((err) => {
+  console.error('❌ Simulation acceptance test failed:', err);
+  process.exit(1);
+});

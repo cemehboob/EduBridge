@@ -67,6 +67,7 @@ import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
 import { AdminStandardizedExamsPanel } from './AdminStandardizedExamsPanel';
 import { AdminMultilingualLessonsPanel } from './AdminMultilingualLessonsPanel';
+import { AdminSimulationsPanel } from './AdminSimulationsPanel';
 import { AdminFreeAiTesterPanel } from './AdminFreeAiTesterPanel';
 import { AdminDatabaseBackupPanel } from './AdminDatabaseBackupPanel';
 import { AdminDevelopmentalFrameworkPanel } from './AdminDevelopmentalFrameworkPanel';
@@ -3571,6 +3572,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       {activeAdminTab === 'daily_learning' && (
         <div className="space-y-6">
           <AdminMultilingualLessonsPanel adminUserId="admin" />
+          <AdminSimulationsPanel />
           <AdminStandardizedExamsPanel />
           <AdminDailyLearningPanel />
         </div>
