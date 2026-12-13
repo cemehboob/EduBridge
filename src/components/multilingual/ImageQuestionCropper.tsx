@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Crop, RotateCw, RotateCcw, Sparkles, Loader2, Maximize2 } from 'lucide-react';
 
-interface CropRect {
+export interface CropRect {
   // Normalized 0..1 coordinates relative to displayed image
   x: number;
   y: number;
@@ -13,6 +13,7 @@ interface ImageQuestionCropperProps {
   imageDataUrl: string;
   sourceLabel: string;
   extracting: boolean;
+  initialCrop?: CropRect;
   onExtractCropped: (payload: {
     colorCropDataUrl: string;
     cleanedCropDataUrl: string;
@@ -29,23 +30,24 @@ export const ImageQuestionCropper: React.FC<ImageQuestionCropperProps> = ({
   imageDataUrl,
   sourceLabel,
   extracting,
+  initialCrop,
   onExtractCropped,
   onCancel
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const [crop, setCrop] = useState<CropRect>(DEFAULT_CROP);
+  const [crop, setCrop] = useState<CropRect>(initialCrop || DEFAULT_CROP);
   const [rotationDeg, setRotationDeg] = useState<number>(0);
   const [enhanceInk, setEnhanceInk] = useState<boolean>(true);
   const [dragMode, setDragMode] = useState<DragMode>(null);
   const dragStartRef = useRef<{ clientX: number; clientY: number; startCrop: CropRect }>({
     clientX: 0,
     clientY: 0,
-    startCrop: DEFAULT_CROP
+    startCrop: initialCrop || DEFAULT_CROP
   });
 
   useEffect(() => {
-    setCrop(DEFAULT_CROP);
+    setCrop(initialCrop || DEFAULT_CROP);
     setRotationDeg(0);
   }, [imageDataUrl]);
 

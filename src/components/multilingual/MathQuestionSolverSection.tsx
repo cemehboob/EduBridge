@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { MathSimulationRecord, MathSimulationTemplateId } from '../../types/mathEngine';
 import { MathInteractiveSimulators } from './MathInteractiveSimulators';
-import { ImageQuestionCropper } from './ImageQuestionCropper';
+import { ImageQuestionCropper, type CropRect } from './ImageQuestionCropper';
 
 interface SolvedMathResult {
   status: 'verified' | 'requires_user_correction' | 'validation_failed';
@@ -92,9 +92,75 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
   const [cropSourceLabel, setCropSourceLabel] = useState<string>('uploaded sheet');
+  const [cropInitialRect, setCropInitialRect] = useState<CropRect | undefined>(undefined);
   const [croppedThumbUrl, setCroppedThumbUrl] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoContainerRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  // Live Camera Viewfinder Focus Frame state (move & resize while aiming camera)
+  const DEFAULT_CAM_FRAME: CropRect = { x: 0.12, y: 0.2, w: 0.76, h: 0.55 };
+  const [liveCamCrop, setLiveCamCrop] = useState<CropRect>(DEFAULT_CAM_FRAME);
+  const [camDragMode, setCamDragMode] = useState<'move' | 'tl' | 'tr' | 'bl' | 'br' | null>(null);
+  const camDragStartRef = useRef<{ clientX: number; clientY: number; startCrop: CropRect }>({
+    clientX: 0,
+    clientY: 0,
+    startCrop: DEFAULT_CAM_FRAME
+  });
+
+  const startCamDrag = (mode: 'move' | 'tl' | 'tr' | 'bl' | 'br', e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setCamDragMode(mode);
+    camDragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      startCrop: { ...liveCamCrop }
+    };
+  };
+
+  useEffect(() => {
+    if (!camDragMode) return;
+    const onMove = (e: PointerEvent) => {
+      const box = videoContainerRef.current?.getBoundingClientRect();
+      if (!box || box.width <= 0 || box.height <= 0) return;
+      const dx = (e.clientX - camDragStartRef.current.clientX) / box.width;
+      const dy = (e.clientY - camDragStartRef.current.clientY) / box.height;
+      const s = camDragStartRef.current.startCrop;
+      const minSize = 0.12;
+      if (camDragMode === 'move') {
+        setLiveCamCrop({
+          ...s,
+          x: Math.max(0, Math.min(1 - s.w, s.x + dx)),
+          y: Math.max(0, Math.min(1 - s.h, s.y + dy))
+        });
+      } else if (camDragMode === 'tl') {
+        const nx = Math.max(0, Math.min(s.x + s.w - minSize, s.x + dx));
+        const ny = Math.max(0, Math.min(s.y + s.h - minSize, s.y + dy));
+        setLiveCamCrop({ x: nx, y: ny, w: s.x + s.w - nx, h: s.y + s.h - ny });
+      } else if (camDragMode === 'tr') {
+        const nw = Math.max(minSize, Math.min(1 - s.x, s.w + dx));
+        const ny = Math.max(0, Math.min(s.y + s.h - minSize, s.y + dy));
+        setLiveCamCrop({ x: s.x, y: ny, w: nw, h: s.y + s.h - ny });
+      } else if (camDragMode === 'bl') {
+        const nx = Math.max(0, Math.min(s.x + s.w - minSize, s.x + dx));
+        const nh = Math.max(minSize, Math.min(1 - s.y, s.h + dy));
+        setLiveCamCrop({ x: nx, y: s.y, w: s.x + s.w - nx, h: nh });
+      } else if (camDragMode === 'br') {
+        const nw = Math.max(minSize, Math.min(1 - s.x, s.w + dx));
+        const nh = Math.max(minSize, Math.min(1 - s.y, s.h + dy));
+        setLiveCamCrop({ x: s.x, y: s.y, w: nw, h: nh });
+      }
+    };
+    const onUp = () => setCamDragMode(null);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [camDragMode]);
 
   // Solver & Validation state
   const [solving, setSolving] = useState(false);
@@ -331,9 +397,10 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
     const dataUrl = canvas.toDataURL('image/png');
     stopCameraStream();
     setCameraOpen(false);
+    setCropInitialRect({ ...liveCamCrop });
     setCropSourceUrl(dataUrl);
     setCropSourceLabel('captured camera photo');
-    setExtractStatus('Frame the exact question on the captured photo, then click Extract Framed Question.');
+    setExtractStatus('Photo captured with your Focus Frame applied! Fine-tune edges if needed, then click Extract Framed Question.');
   };
 
   const handleValidateAndSolve = async (overrideConfirm = false) => {
@@ -455,19 +522,92 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
         </label>
       )}
 
-      {/* Method C: Camera Capture */}
+      {/* Method C: Camera Capture with Live Interactive Focus Frame Viewfinder */}
       {inputMode === 'camera' && !cropSourceUrl && (
-        <div className="p-4 rounded-xl bg-slate-950 text-white space-y-3">
+        <div className="p-4 rounded-xl bg-slate-950 text-white space-y-3 border border-sky-500/30">
           {cameraOpen ? (
             <>
-              <video ref={videoRef} playsInline muted className="w-full max-h-64 rounded-lg object-contain bg-black" />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-sky-300">
+                  Live Camera Viewfinder — Drag or Resize Frame Over ONE Question
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLiveCamCrop(DEFAULT_CAM_FRAME)}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
+                >
+                  Reset Frame
+                </button>
+              </div>
+
+              <div className="flex justify-center bg-black rounded-xl overflow-hidden">
+                <div
+                  ref={videoContainerRef}
+                  className="relative inline-block w-full max-w-xl select-none touch-none"
+                >
+                  <video ref={videoRef} playsInline muted className="w-full max-h-80 block object-contain bg-black" />
+
+                  {/* Darkened Outer Mask */}
+                  <div className="absolute inset-x-0 top-0 bg-black/55 pointer-events-none" style={{ height: `${liveCamCrop.y * 100}%` }} />
+                  <div className="absolute inset-x-0 bottom-0 bg-black/55 pointer-events-none" style={{ height: `${Math.max(0, (1 - liveCamCrop.y - liveCamCrop.h) * 100)}%` }} />
+                  <div
+                    className="absolute left-0 bg-black/55 pointer-events-none"
+                    style={{ top: `${liveCamCrop.y * 100}%`, height: `${liveCamCrop.h * 100}%`, width: `${liveCamCrop.x * 100}%` }}
+                  />
+                  <div
+                    className="absolute right-0 bg-black/55 pointer-events-none"
+                    style={{ top: `${liveCamCrop.y * 100}%`, height: `${liveCamCrop.h * 100}%`, width: `${Math.max(0, (1 - liveCamCrop.x - liveCamCrop.w) * 100)}%` }}
+                  />
+
+                  {/* Live Draggable & Resizable Focus Box */}
+                  <div
+                    onPointerDown={(e) => startCamDrag('move', e)}
+                    style={{
+                      left: `${liveCamCrop.x * 100}%`,
+                      top: `${liveCamCrop.y * 100}%`,
+                      width: `${liveCamCrop.w * 100}%`,
+                      height: `${liveCamCrop.h * 100}%`
+                    }}
+                    className="absolute border-2 border-dashed border-sky-400 bg-sky-400/10 cursor-move"
+                  >
+                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-sky-400 text-slate-950 text-[10px] font-extrabold whitespace-nowrap pointer-events-none">
+                      Align Question Inside Frame
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Resize camera frame top-left"
+                      onPointerDown={(e) => startCamDrag('tl', e)}
+                      className="absolute -top-2.5 -left-2.5 w-5 h-5 rounded-full bg-sky-400 border-2 border-white cursor-nwse-resize"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Resize camera frame top-right"
+                      onPointerDown={(e) => startCamDrag('tr', e)}
+                      className="absolute -top-2.5 -right-2.5 w-5 h-5 rounded-full bg-sky-400 border-2 border-white cursor-nesw-resize"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Resize camera frame bottom-left"
+                      onPointerDown={(e) => startCamDrag('bl', e)}
+                      className="absolute -bottom-2.5 -left-2.5 w-5 h-5 rounded-full bg-sky-400 border-2 border-white cursor-nesw-resize"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Resize camera frame bottom-right"
+                      onPointerDown={(e) => startCamDrag('br', e)}
+                      className="absolute -bottom-2.5 -right-2.5 w-5 h-5 rounded-full bg-sky-400 border-2 border-white cursor-nwse-resize"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="flex items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={handleCapturePhoto}
                   className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Camera className="w-4 h-4" /> Capture Question Photo
+                  <Camera className="w-4 h-4" /> Capture Framed Question Photo
                 </button>
                 <button
                   type="button"
@@ -500,9 +640,13 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
         <ImageQuestionCropper
           imageDataUrl={cropSourceUrl}
           sourceLabel={cropSourceLabel}
+          initialCrop={cropInitialRect}
           extracting={extracting}
           onExtractCropped={runHybridExtractionOnCrop}
-          onCancel={() => setCropSourceUrl(null)}
+          onCancel={() => {
+            setCropSourceUrl(null);
+            setCropInitialRect(undefined);
+          }}
         />
       )}
 
