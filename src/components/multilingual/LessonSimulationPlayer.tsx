@@ -322,7 +322,8 @@ function drawRoundedRect(
 function wrapCanvasText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxWidth: number
+  maxWidth: number,
+  maxLines = 3
 ): string[] {
   const words = String(text || '').split(/\s+/).filter(Boolean);
   const lines: string[] = [];
@@ -337,7 +338,7 @@ function wrapCanvasText(
     }
   }
   if (current) lines.push(current);
-  return lines.slice(0, 3);
+  return lines.slice(0, maxLines);
 }
 
 /**
@@ -1163,63 +1164,128 @@ function renderSimulationFrame(
     ctx.font = '700 20px system-ui, sans-serif';
     ctx.fillText(`${ex.s}  ${ex.v}  ${ex.o}`, width / 2, 380);
   } else {
-    // Generic Process Flow / Concept Builder Visual Engine
-    const stages = scene.keyLabels.length >= 3
-      ? scene.keyLabels.slice(0, 4)
-      : ['Core Concept', 'Key Mechanism', 'Real Example', 'Mastery'];
-    const activeStageIdx = Math.min(
-      stages.length - 1,
-      Math.floor(sceneProgress * stages.length)
+    // Interactive Classroom Teacher Board (Displays full step description, details & animated teacher explanation)
+    const totalSteps = Math.max(1, sim.scenes.length);
+    const currentStepNum = scene.sceneNumber;
+
+    // 1. Top Horizontal Step Progress Stepper
+    const stepBarW = Math.min(760, totalSteps * 155);
+    const stepStartX = (width - stepBarW) / 2;
+    const stepGap = totalSteps > 1 ? stepBarW / (totalSteps - 1) : 0;
+    const stepY = 104;
+
+    if (totalSteps > 1) {
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(stepStartX, stepY);
+      ctx.lineTo(stepStartX + stepBarW, stepY);
+      ctx.stroke();
+
+      const completedW = ((currentStepNum - 1) / (totalSteps - 1)) * stepBarW;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(stepStartX, stepY);
+      ctx.lineTo(stepStartX + completedW, stepY);
+      ctx.stroke();
+    }
+
+    for (let s = 1; s <= totalSteps; s++) {
+      const sx = totalSteps > 1 ? stepStartX + (s - 1) * stepGap : width / 2;
+      const isDone = s < currentStepNum;
+      const isActive = s === currentStepNum;
+      const r = isActive ? 16 + Math.sin(timeSec * 5) * 1.5 : 13;
+
+      ctx.beginPath();
+      ctx.arc(sx, stepY, r, 0, Math.PI * 2);
+      ctx.fillStyle = isActive ? '#38bdf8' : isDone ? '#10b981' : '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = isActive ? '#e0f2fe' : isDone ? '#6ee7b7' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isActive || isDone ? '#0f172a' : '#cbd5e1';
+      ctx.font = '800 12px system-ui, sans-serif';
+      ctx.fillText(String(s), sx, stepY + 4);
+    }
+
+    // 2. Main Classroom Teacher Explanation Board
+    drawRoundedRect(ctx, 56, 136, width - 112, 274, 18);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Animated Teacher Voice Indicator (Top-Left of Board)
+    const waveBaseX = 82;
+    const waveBaseY = 166;
+    for (let b = 0; b < 4; b++) {
+      const barH = 8 + Math.abs(Math.sin(timeSec * 6 + b * 0.9)) * 12;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(waveBaseX + b * 6, waveBaseY - barH / 2, 4, barH);
+    }
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(
+      `TEACHER EXPLANATION  •  STEP ${currentStepNum} OF ${totalSteps}`,
+      116,
+      170
     );
 
-    const cardW = 190;
-    const gap = 36;
-    const totalW = stages.length * cardW + (stages.length - 1) * gap;
-    const startX = (width - totalW) / 2;
+    // Board Headline
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '800 20px system-ui, sans-serif';
+    ctx.fillText(scene.sceneTitle.slice(0, 62), 82, 204);
 
-    stages.forEach((label, idx) => {
-      const x = startX + idx * (cardW + gap);
-      const isCurrent = idx === activeStageIdx;
-      const y = 175 + (isCurrent ? Math.sin(timeSec * 4) * 5 : 0);
+    // Full Multi-Line Wrapped Step Description & Details (Revealed progressively as teacher speaks)
+    const fullBoardText =
+      (scene.onScreenText && scene.onScreenText.join('  ')) ||
+      scene.visualDescription ||
+      scene.narration ||
+      scene.learningObjective;
 
-      drawRoundedRect(ctx, x, y, cardW, 130, 16);
-      ctx.fillStyle = isCurrent ? 'rgba(14, 165, 233, 0.32)' : 'rgba(30, 41, 59, 0.9)';
-      ctx.fill();
-      ctx.strokeStyle = isCurrent ? '#38bdf8' : 'rgba(148, 163, 184, 0.35)';
-      ctx.lineWidth = isCurrent ? 3 : 1.5;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = isCurrent ? '#38bdf8' : '#94a3b8';
-      ctx.font = '700 13px system-ui, sans-serif';
-      ctx.fillText(`STEP ${idx + 1}`, x + cardW / 2, y + 32);
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '700 16px system-ui, sans-serif';
-      const wrapped = wrapCanvasText(ctx, label, cardW - 22);
-      wrapped.forEach((line, lIdx) => {
-        ctx.fillText(line, x + cardW / 2, y + 66 + lIdx * 22);
-      });
-
-      if (idx < stages.length - 1) {
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '700 24px system-ui, sans-serif';
-        ctx.fillText('→', x + cardW + gap / 2, y + 72);
-      }
+    ctx.fillStyle = '#f1f5f9';
+    ctx.font = rtl
+      ? '600 18px "Noto Nastaliq Urdu", "Noto Naskh Arabic", system-ui, sans-serif'
+      : '500 16px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = rtl ? 'right' : 'left';
+    const textX = rtl ? width - 82 : 82;
+    const detailLines = wrapCanvasText(ctx, fullBoardText, width - 170, 6);
+    const visibleCount = Math.max(
+      1,
+      Math.min(detailLines.length, Math.ceil((sceneProgress + 0.15) * detailLines.length))
+    );
+    detailLines.slice(0, visibleCount).forEach((line, lIdx) => {
+      ctx.fillText(line, textX, 238 + lIdx * 24);
     });
 
-    // On-screen highlights card
-    if (scene.onScreenText.length > 0) {
-      drawRoundedRect(ctx, 90, 338, 780, 62, 12);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '600 15px system-ui, sans-serif';
-      ctx.fillText(scene.onScreenText.slice(0, 2).join('  •  ').slice(0, 105), width / 2, 375);
+    // 3. Key Concept Chips along Bottom of Teacher Board
+    const chips = scene.keyLabels.slice(0, 4);
+    if (showLabels && chips.length > 0) {
+      let chipX = 82;
+      const chipY = 382;
+      ctx.font = '700 12px system-ui, sans-serif';
+      chips.forEach((chip) => {
+        const label = chip.slice(0, 22);
+        const chipW = Math.min(185, ctx.measureText(label).width + 24);
+        if (chipX + chipW < width - 70) {
+          drawRoundedRect(ctx, chipX, chipY - 16, chipW, 24, 12);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(label, chipX + chipW / 2, chipY);
+          chipX += chipW + 10;
+        }
+      });
     }
   }
 

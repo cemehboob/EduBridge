@@ -1603,6 +1603,190 @@ function buildFallbackStructuredLesson(params: {
   };
 }
 
+/**
+ * Zero-cost, zero-API-key Free Multilingual Encyclopedia Knowledge Fetcher (Wikipedia MediaWiki API).
+ * Ensures ANY topic (Electricity, Magnetism, Gravity, DNA, Solar System, History, etc.) receives
+ * rich, factually accurate multi-paragraph descriptions and detailed learning steps even when
+ * external LLM keys are unavailable or rate-limited.
+ */
+async function fetchWikipediaEducationalLesson(params: {
+  subject: string;
+  topic: string;
+  language: MlcLanguageConfig;
+  difficulty: MlcDifficulty;
+  questionCount: number;
+}): Promise<MlcStructuredLessonContent | null> {
+  if (process.env.MLC_IN_MEMORY_TEST === '1') return null;
+  const { subject, topic, language, difficulty, questionCount } = params;
+  const wikiLang = ['en', 'ur', 'ar', 'hi', 'fr', 'es', 'de', 'zh', 'tr', 'pt', 'bn', 'fa', 'id', 'ms', 'ja', 'ko', 'ru'].includes(
+    language.code
+  )
+    ? language.code
+    : 'en';
+
+  const fetchExtractForLang = async (langCode: string, queryTopic: string): Promise<{ title: string; extract: string } | null> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      // 1. Search for best matching Wikipedia article title
+      const searchUrl = `https://${langCode}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        queryTopic
+      )}&srlimit=1&utf8=1&format=json`;
+      const sResp = await fetch(searchUrl, {
+        headers: { 'User-Agent': 'EduBridgeLearningPlatform/1.0 (https://helpandeducate.com)' },
+        signal: controller.signal
+      });
+      if (!sResp.ok) return null;
+      const sJson: any = await sResp.json();
+      const bestTitle = sJson?.query?.search?.[0]?.title;
+      if (!bestTitle) return null;
+
+      // 2. Fetch plain-text multi-paragraph extract (up to 3500 chars)
+      const extUrl = `https://${langCode}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exchars=3500&redirects=1&titles=${encodeURIComponent(
+        bestTitle
+      )}&format=json`;
+      const eResp = await fetch(extUrl, {
+        headers: { 'User-Agent': 'EduBridgeLearningPlatform/1.0 (https://helpandeducate.com)' },
+        signal: controller.signal
+      });
+      if (!eResp.ok) return null;
+      const eJson: any = await eResp.json();
+      const pages = eJson?.query?.pages || {};
+      const firstPage: any = Object.values(pages)[0];
+      const extract = String(firstPage?.extract || '').trim();
+      if (extract.length < 180) return null;
+      return { title: String(firstPage?.title || bestTitle), extract };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let fetched = await fetchExtractForLang(wikiLang, topic);
+  if (!fetched && wikiLang !== 'en') {
+    fetched = await fetchExtractForLang('en', topic);
+  }
+  if (!fetched) return null;
+
+  // Split into clean factual paragraphs (filtering out empty lines and bare "== Heading ==" markers)
+  const rawBlocks = fetched.extract
+    .split(/\n+/)
+    .map((b) => b.trim())
+    .filter((b) => b.length > 0);
+
+  const paragraphs: string[] = [];
+  const sectionTitles: string[] = [];
+  let pendingHeading = '';
+
+  for (const blk of rawBlocks) {
+    if (/^==+.+==+$/.test(blk)) {
+      pendingHeading = blk.replace(/^=+\s*|\s*=+$/g, '').trim();
+      continue;
+    }
+    if (blk.length < 45) continue;
+    if (pendingHeading) {
+      sectionTitles.push(pendingHeading);
+      paragraphs.push(`${pendingHeading}: ${blk}`);
+      pendingHeading = '';
+    } else {
+      paragraphs.push(blk);
+    }
+  }
+
+  if (paragraphs.length === 0) return null;
+
+  const introPara = paragraphs[0];
+  const detailParas = paragraphs.slice(0, 3).join('\n\n');
+
+  // Build rich multi-sentence learning steps from real factual sentences
+  const allSentences = paragraphs
+    .join(' ')
+    .split(/(?<=[.!?؟۔])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 35);
+
+  const stepByStep: string[] = [];
+  for (let i = 0; i < Math.min(4, Math.ceil(allSentences.length / 2)); i++) {
+    const chunk = allSentences.slice(i * 2, i * 2 + 2).join(' ');
+    if (chunk) {
+      const heading = sectionTitles[i] ? `${sectionTitles[i]} — ` : '';
+      stepByStep.push(`Step ${i + 1}: ${heading}${chunk}`);
+    }
+  }
+  if (stepByStep.length < 3) {
+    paragraphs.slice(0, 4).forEach((p, idx) => {
+      if (!stepByStep[idx]) stepByStep.push(`Step ${idx + 1}: ${p.slice(0, 280)}`);
+    });
+  }
+
+  const examples: string[] = [];
+  if (allSentences.length >= 5) {
+    examples.push(`Real-World Context 1: ${allSentences.slice(4, 6).join(' ')}`);
+  }
+  if (allSentences.length >= 7) {
+    examples.push(`Real-World Context 2: ${allSentences.slice(6, 8).join(' ')}`);
+  }
+  if (examples.length === 0) {
+    examples.push(`Key Application: ${paragraphs[Math.min(1, paragraphs.length - 1)].slice(0, 260)}`);
+  }
+
+  const vocabTerms: Array<{ term: string; meaning: string; englishGloss?: string }> = [
+    {
+      term: fetched.title,
+      meaning: allSentences[0] || introPara.slice(0, 180),
+      englishGloss: topic
+    }
+  ];
+  sectionTitles.slice(0, 3).forEach((sec, idx) => {
+    const matchingPara = paragraphs.find((p) => p.startsWith(`${sec}:`));
+    if (matchingPara) {
+      vocabTerms.push({
+        term: sec,
+        meaning: matchingPara.replace(`${sec}:`, '').trim().slice(0, 180),
+        englishGloss: sec
+      });
+    } else if (allSentences[idx + 1]) {
+      vocabTerms.push({
+        term: sec,
+        meaning: allSentences[idx + 1].slice(0, 180),
+        englishGloss: sec
+      });
+    }
+  });
+
+  const summaryText =
+    allSentences.length >= 2
+      ? `${allSentences[0]} ${allSentences[allSentences.length - 1]}`
+      : introPara.slice(0, 320);
+
+  return {
+    title: `${fetched.title} — ${subject} (${difficulty} · ${language.name})`,
+    introduction: introPara,
+    learningObjectives: [
+      `Understand the fundamental definition and physical/conceptual basis of ${fetched.title} in ${subject}.`,
+      `Explain the step-by-step mechanisms, properties, and real-world behavior of ${fetched.title}.`,
+      `Apply key principles and vocabulary of ${fetched.title} to practical examples and self-check practice questions.`
+    ],
+    mainExplanation: detailParas,
+    stepByStepExplanation: stepByStep,
+    practicalExamples: examples,
+    importantVocabulary: vocabTerms,
+    keyLearningPoints: allSentences.slice(0, 3),
+    summary: summaryText,
+    practiceQuestions: buildDistinctEnglishQuestions(subject, fetched.title, language.code, questionCount),
+    furtherLearningSuggestions: [
+      `Click "Generate Simulation" to watch a step-by-step teacher-explained visual simulation of ${fetched.title}.`,
+      `Click "Generate Practice Questions & Explanations" below to test your mastery.`
+    ],
+    bilingualSummary: {
+      englishIntro: introPara.slice(0, 260),
+      englishMainPoints: allSentences.slice(0, 3)
+    },
+    sourceAttributionNote: `Structured educational lesson synthesized from open encyclopedia reference (${fetched.title}) via EduBridge Curriculum Engine.`
+  };
+}
+
 function tryParseJsonLesson(rawText: string, allowEmptyQuestions = true): MlcStructuredLessonContent | null {
   try {
     const start = rawText.indexOf('{');
@@ -1699,13 +1883,16 @@ Return ONLY valid JSON matching this exact schema:
 }
 Rules:
 - Never fabricate scientific/historical facts or literary quotes.
+- Write a RICH, thorough, teacher-style "mainExplanation" (at least 2–3 full paragraphs, 160–260 words) clearly teaching the actual facts, definitions, formulas, and causes behind the topic.
+- Write 4–5 DETAILED "stepByStepExplanation" items — each step MUST be 2–3 full explanatory sentences teaching a concrete concept (NEVER write vague meta-instructions like "Step 1: Identify core components").
+- Provide concrete, real-world "practicalExamples" and accurate domain "importantVocabulary" definitions.
 - If source material is provided, base explanations faithfully on it and clearly separate AI elaboration.
 - Use natural, grammatically accurate ${language.name} script.
 - Keep "practiceQuestions" as an empty array [] because practice questions are generated separately on user request.`;
 
   const prompt = sourceText
-    ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4000)}\n\nCompose the JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.`
-    : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a JSON educational lesson up to Lesson Summary in ${language.name}.`;
+    ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4000)}\n\nCompose a richly detailed, teacher-explained JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.`
+    : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a richly detailed, teacher-explained JSON educational lesson up to Lesson Summary in ${language.name} with full explanations, detailed learning steps, concrete real-world examples, and vocabulary.`;
 
   try {
     const res = await invokeFreeAiText(prompt, systemInstruction);
@@ -1721,6 +1908,42 @@ Rules:
       }
     }
   } catch {}
+
+  // Tier 2: Check hand-crafted authentic curriculum bank first (e.g. Newton's Laws of Motion)
+  if (!sourceText) {
+    const authentic = buildAuthenticTopicLesson({
+      subject,
+      topic,
+      languageCode: language.code,
+      difficulty,
+      questionCount
+    });
+    if (authentic) {
+      if (!includePracticeQuestions) authentic.practiceQuestions = [];
+      return {
+        content: authentic,
+        provider: 'edubridge_curriculum',
+        model: 'edubridge-curriculum-v1'
+      };
+    }
+
+    // Tier 2B: Zero-Key Free Multilingual Encyclopedia Fetcher (Wikipedia MediaWiki API — works for ANY topic!)
+    const wikiLesson = await fetchWikipediaEducationalLesson({
+      subject,
+      topic,
+      language,
+      difficulty,
+      questionCount
+    });
+    if (wikiLesson) {
+      if (!includePracticeQuestions) wikiLesson.practiceQuestions = [];
+      return {
+        content: wikiLesson,
+        provider: 'free_encyclopedia_curriculum',
+        model: 'edubridge-wiki-curriculum-v1'
+      };
+    }
+  }
 
   const fallback = buildFallbackStructuredLesson({
     subject,

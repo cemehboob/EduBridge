@@ -390,10 +390,25 @@ function buildSubjectSimulationBlueprint(params: {
   language: string;
   visualType: SimulationVisualType;
   lessonTitle: string;
+  lessonMainExplanation?: string;
   lessonSummary: string;
   lessonSteps: string[];
+  lessonExamples?: string[];
+  lessonVocabulary?: Array<{ term: string; meaning: string }>;
 }): { scenes: SimulationSceneSpec[]; checkpoints: SimulationCheckpointQuestion[] } {
-  const { simulationId, subject, topic, language, visualType, lessonTitle, lessonSummary, lessonSteps } = params;
+  const {
+    simulationId,
+    subject,
+    topic,
+    language,
+    visualType,
+    lessonTitle,
+    lessonMainExplanation = '',
+    lessonSummary,
+    lessonSteps,
+    lessonExamples = [],
+    lessonVocabulary = []
+  } = params;
   const isUr = language === 'ur';
   const isAr = language === 'ar';
 
@@ -970,47 +985,111 @@ function buildSubjectSimulationBlueprint(params: {
     };
   }
 
-  // Default: Photosynthesis or Process Flow Simulation driven directly from the saved lesson steps
-  const steps = lessonSteps.length >= 3 ? lessonSteps.slice(0, 4) : [
-    `Identify the core concept of ${topic}`,
-    `Trace the sequential process in ${subject}`,
-    `Apply ${topic} to a real-world example`
-  ];
-  return {
-    scenes: steps.map((stepText, idx) => ({
+  // Default: Photosynthesis or Classroom Teacher Board Simulation driven directly from the saved lesson's full description, steps & examples
+  const cleanMain = String(lessonMainExplanation || '').replace(/\s+/g, ' ').trim();
+  const cleanSummary = String(lessonSummary || '').replace(/\s+/g, ' ').trim();
+  const vocabTerms = lessonVocabulary.slice(0, 4).map((v) => v.term).filter(Boolean);
+
+  const builtScenes: SimulationSceneSpec[] = [];
+  let sceneNo = 1;
+
+  // Scene 1: Full Topic Overview & Detailed Description (as Teacher Introduces the Lesson)
+  if (cleanMain.length > 40) {
+    const overviewText = cleanMain.slice(0, 420);
+    builtScenes.push({
       id: makeId('scn'),
       simulationId,
-      sceneNumber: idx + 1,
-      sceneTitle: `${isUr ? 'مرحلہ' : isAr ? 'المرحلة' : 'Stage'} ${idx + 1}: ${topic}`,
-      learningObjective: stepText,
-      narration: idx === 0 ? `${lessonTitle}. ${stepText}` : stepText,
-      subtitleText: stepText,
+      sceneNumber: sceneNo++,
+      sceneTitle: `${isUr ? 'تعارف اور تفصیلی وضاحت' : isAr ? 'المقدمة والشرح التفصيلي' : 'Core Concept & Detailed Overview'}: ${topic}`,
+      learningObjective: `Understand what ${topic} is and how its foundational principles operate in ${subject}.`,
+      narration: `${lessonTitle}. ${overviewText}`,
+      subtitleText: overviewText.slice(0, 175),
       visualType,
-      visualDescription: `Animated visual stage ${idx + 1} demonstrating ${topic} in ${subject}.`,
-      onScreenText: [topic, stepText.slice(0, 72)],
+      visualDescription: overviewText,
+      onScreenText: [overviewText],
       mathematicalFormulas: [],
-      keyLabels: [subject, topic, `Stage ${idx + 1}`],
-      animationStage: `stage_${idx + 1}`,
-      durationSec: 12,
+      keyLabels: vocabTerms.length > 0 ? vocabTerms : [subject, topic, 'Core Concept'],
+      animationStage: 'teacher_overview',
+      durationSec: 16,
       interactiveVariables:
         visualType === 'science_photosynthesis'
           ? [{ key: 'sunlight', label: isUr ? 'سورج کی روشنی' : 'Sunlight Intensity', unit: '%', min: 20, max: 100, step: 10, defaultValue: 80 }]
           : [],
       processingStatus: 'ready'
-    })),
+    });
+  }
+
+  // Scenes 2..N: Every Detailed Learning Step from the Saved Lesson
+  const steps = lessonSteps.length > 0 ? lessonSteps.slice(0, 4) : [
+    `Understand the core mechanism and real-world principles of ${topic} in ${subject}.`,
+    `Trace how key elements of ${topic} interact step by step.`,
+    `Apply ${topic} to practical everyday scenarios.`
+  ];
+  steps.forEach((stepText, idx) => {
+    const cleanStep = String(stepText || '').replace(/\s+/g, ' ').trim();
+    const exampleHint = lessonExamples[idx] ? String(lessonExamples[idx]).replace(/\s+/g, ' ').trim() : '';
+    const fullTeacherText = exampleHint && cleanStep.length < 220
+      ? `${cleanStep} ${exampleHint}`
+      : cleanStep;
+    builtScenes.push({
+      id: makeId('scn'),
+      simulationId,
+      sceneNumber: sceneNo++,
+      sceneTitle: `${isUr ? 'تفصیلی مرحلہ' : isAr ? 'الخطوة التفصيلية' : 'Detailed Step'} ${idx + 1}: ${topic}`,
+      learningObjective: cleanStep.slice(0, 180),
+      narration: fullTeacherText,
+      subtitleText: cleanStep.slice(0, 175),
+      visualType,
+      visualDescription: fullTeacherText,
+      onScreenText: [cleanStep, ...(exampleHint ? [exampleHint] : [])],
+      mathematicalFormulas: [],
+      keyLabels: vocabTerms.length > 0 ? vocabTerms : [subject, topic, `Step ${idx + 1}`],
+      animationStage: `stage_${idx + 1}`,
+      durationSec: 15,
+      interactiveVariables:
+        visualType === 'science_photosynthesis'
+          ? [{ key: 'sunlight', label: isUr ? 'سورج کی روشنی' : 'Sunlight Intensity', unit: '%', min: 20, max: 100, step: 10, defaultValue: 80 }]
+          : [],
+      processingStatus: 'ready'
+    });
+  });
+
+  // Final Scene: Real-World Examples & Summary Recap
+  const recapText = cleanSummary || lessonExamples[0] || `Summary of ${topic} in ${subject}.`;
+  builtScenes.push({
+    id: makeId('scn'),
+    simulationId,
+    sceneNumber: sceneNo++,
+    sceneTitle: `${isUr ? 'خلاصہ اور عملی مثالیں' : isAr ? 'الملخص والأمثلة العملية' : 'Summary & Key Takeaways'}: ${topic}`,
+    learningObjective: `Review the complete explanation and practical applications of ${topic}.`,
+    narration: `${recapText}${lessonExamples[0] && !recapText.includes(lessonExamples[0].slice(0, 25)) ? ' ' + lessonExamples[0] : ''}`,
+    subtitleText: recapText.slice(0, 175),
+    visualType,
+    visualDescription: recapText,
+    onScreenText: [recapText, ...(lessonExamples.slice(0, 1))],
+    mathematicalFormulas: [],
+    keyLabels: vocabTerms.length > 0 ? vocabTerms : ['Summary', 'Examples', 'Mastery'],
+    animationStage: 'teacher_summary',
+    durationSec: 14,
+    interactiveVariables: [],
+    processingStatus: 'ready'
+  });
+
+  return {
+    scenes: builtScenes,
     checkpoints: [
       {
         id: 'cp_proc_1',
         question: `What is the core takeaway of the "${topic}" simulation?`,
         type: 'mcq',
         options: [
-          lessonSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
+          cleanSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
           'Skipping the visual stages entirely',
           'Ignoring cause-and-effect relationships',
           'Memorizing unrelated definitions'
         ],
-        correctAnswer: lessonSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
-        explanation: lessonSummary || `The simulation demonstrates ${topic} sequentially.`
+        correctAnswer: cleanSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
+        explanation: cleanSummary || `The simulation demonstrates ${topic} sequentially.`
       }
     ]
   };
@@ -1067,8 +1146,11 @@ export async function generateSimulationFromSavedLesson(params: {
       language: targetLang,
       visualType,
       lessonTitle: lesson.activeVersion.content.title,
+      lessonMainExplanation: lesson.activeVersion.content.mainExplanation || lesson.activeVersion.content.introduction || '',
       lessonSummary: lesson.activeVersion.content.summary,
-      lessonSteps: lesson.activeVersion.content.stepByStepExplanation || []
+      lessonSteps: lesson.activeVersion.content.stepByStepExplanation || [],
+      lessonExamples: lesson.activeVersion.content.practicalExamples || [],
+      lessonVocabulary: lesson.activeVersion.content.importantVocabulary || []
     });
 
     let aiProviderUsed = 'free_director_blueprint';

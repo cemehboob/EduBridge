@@ -61859,6 +61859,146 @@ function buildFallbackStructuredLesson(params) {
 		sourceAttributionNote: srcSnippet ? "Generated strictly from the supplied source material with clearly separated AI explanatory aids." : "AI-generated educational practice lesson via EduBridge Free AI models — not an official textbook substitute."
 	};
 }
+/**
+* Zero-cost, zero-API-key Free Multilingual Encyclopedia Knowledge Fetcher (Wikipedia MediaWiki API).
+* Ensures ANY topic (Electricity, Magnetism, Gravity, DNA, Solar System, History, etc.) receives
+* rich, factually accurate multi-paragraph descriptions and detailed learning steps even when
+* external LLM keys are unavailable or rate-limited.
+*/
+async function fetchWikipediaEducationalLesson(params) {
+	if (process.env.MLC_IN_MEMORY_TEST === "1") return null;
+	const { subject, topic, language, difficulty, questionCount } = params;
+	const wikiLang = [
+		"en",
+		"ur",
+		"ar",
+		"hi",
+		"fr",
+		"es",
+		"de",
+		"zh",
+		"tr",
+		"pt",
+		"bn",
+		"fa",
+		"id",
+		"ms",
+		"ja",
+		"ko",
+		"ru"
+	].includes(language.code) ? language.code : "en";
+	const fetchExtractForLang = async (langCode, queryTopic) => {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 7e3);
+		try {
+			const searchUrl = `https://${langCode}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(queryTopic)}&srlimit=1&utf8=1&format=json`;
+			const sResp = await fetch(searchUrl, {
+				headers: { "User-Agent": "EduBridgeLearningPlatform/1.0 (https://helpandeducate.com)" },
+				signal: controller.signal
+			});
+			if (!sResp.ok) return null;
+			const bestTitle = (await sResp.json())?.query?.search?.[0]?.title;
+			if (!bestTitle) return null;
+			const extUrl = `https://${langCode}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exchars=3500&redirects=1&titles=${encodeURIComponent(bestTitle)}&format=json`;
+			const eResp = await fetch(extUrl, {
+				headers: { "User-Agent": "EduBridgeLearningPlatform/1.0 (https://helpandeducate.com)" },
+				signal: controller.signal
+			});
+			if (!eResp.ok) return null;
+			const pages = (await eResp.json())?.query?.pages || {};
+			const firstPage = Object.values(pages)[0];
+			const extract = String(firstPage?.extract || "").trim();
+			if (extract.length < 180) return null;
+			return {
+				title: String(firstPage?.title || bestTitle),
+				extract
+			};
+		} catch {
+			return null;
+		} finally {
+			clearTimeout(timer);
+		}
+	};
+	let fetched = await fetchExtractForLang(wikiLang, topic);
+	if (!fetched && wikiLang !== "en") fetched = await fetchExtractForLang("en", topic);
+	if (!fetched) return null;
+	const rawBlocks = fetched.extract.split(/\n+/).map((b) => b.trim()).filter((b) => b.length > 0);
+	const paragraphs = [];
+	const sectionTitles = [];
+	let pendingHeading = "";
+	for (const blk of rawBlocks) {
+		if (/^==+.+==+$/.test(blk)) {
+			pendingHeading = blk.replace(/^=+\s*|\s*=+$/g, "").trim();
+			continue;
+		}
+		if (blk.length < 45) continue;
+		if (pendingHeading) {
+			sectionTitles.push(pendingHeading);
+			paragraphs.push(`${pendingHeading}: ${blk}`);
+			pendingHeading = "";
+		} else paragraphs.push(blk);
+	}
+	if (paragraphs.length === 0) return null;
+	const introPara = paragraphs[0];
+	const detailParas = paragraphs.slice(0, 3).join("\n\n");
+	const allSentences = paragraphs.join(" ").split(/(?<=[.!?؟۔])\s+/).map((s) => s.trim()).filter((s) => s.length >= 35);
+	const stepByStep = [];
+	for (let i = 0; i < Math.min(4, Math.ceil(allSentences.length / 2)); i++) {
+		const chunk = allSentences.slice(i * 2, i * 2 + 2).join(" ");
+		if (chunk) {
+			const heading = sectionTitles[i] ? `${sectionTitles[i]} — ` : "";
+			stepByStep.push(`Step ${i + 1}: ${heading}${chunk}`);
+		}
+	}
+	if (stepByStep.length < 3) paragraphs.slice(0, 4).forEach((p, idx) => {
+		if (!stepByStep[idx]) stepByStep.push(`Step ${idx + 1}: ${p.slice(0, 280)}`);
+	});
+	const examples = [];
+	if (allSentences.length >= 5) examples.push(`Real-World Context 1: ${allSentences.slice(4, 6).join(" ")}`);
+	if (allSentences.length >= 7) examples.push(`Real-World Context 2: ${allSentences.slice(6, 8).join(" ")}`);
+	if (examples.length === 0) examples.push(`Key Application: ${paragraphs[Math.min(1, paragraphs.length - 1)].slice(0, 260)}`);
+	const vocabTerms = [{
+		term: fetched.title,
+		meaning: allSentences[0] || introPara.slice(0, 180),
+		englishGloss: topic
+	}];
+	sectionTitles.slice(0, 3).forEach((sec, idx) => {
+		const matchingPara = paragraphs.find((p) => p.startsWith(`${sec}:`));
+		if (matchingPara) vocabTerms.push({
+			term: sec,
+			meaning: matchingPara.replace(`${sec}:`, "").trim().slice(0, 180),
+			englishGloss: sec
+		});
+		else if (allSentences[idx + 1]) vocabTerms.push({
+			term: sec,
+			meaning: allSentences[idx + 1].slice(0, 180),
+			englishGloss: sec
+		});
+	});
+	const summaryText = allSentences.length >= 2 ? `${allSentences[0]} ${allSentences[allSentences.length - 1]}` : introPara.slice(0, 320);
+	return {
+		title: `${fetched.title} — ${subject} (${difficulty} · ${language.name})`,
+		introduction: introPara,
+		learningObjectives: [
+			`Understand the fundamental definition and physical/conceptual basis of ${fetched.title} in ${subject}.`,
+			`Explain the step-by-step mechanisms, properties, and real-world behavior of ${fetched.title}.`,
+			`Apply key principles and vocabulary of ${fetched.title} to practical examples and self-check practice questions.`
+		],
+		mainExplanation: detailParas,
+		stepByStepExplanation: stepByStep,
+		practicalExamples: examples,
+		importantVocabulary: vocabTerms,
+		keyLearningPoints: allSentences.slice(0, 3),
+		summary: summaryText,
+		practiceQuestions: buildDistinctEnglishQuestions(subject, fetched.title, language.code, questionCount),
+		furtherLearningSuggestions: [`Click "Generate Simulation" to watch a step-by-step teacher-explained visual simulation of ${fetched.title}.`, `Click "Generate Practice Questions & Explanations" below to test your mastery.`],
+		bilingualSummary: {
+			englishIntro: introPara.slice(0, 260),
+			englishMainPoints: allSentences.slice(0, 3)
+		},
+		sourceAttributionNote: `Structured educational lesson synthesized from open encyclopedia reference (${fetched.title}) via EduBridge Curriculum Engine.`
+	};
+}
 function tryParseJsonLesson(rawText, allowEmptyQuestions = true) {
 	try {
 		const start = rawText.indexOf("{");
@@ -61935,10 +62075,13 @@ Return ONLY valid JSON matching this exact schema:
 }
 Rules:
 - Never fabricate scientific/historical facts or literary quotes.
+- Write a RICH, thorough, teacher-style "mainExplanation" (at least 2–3 full paragraphs, 160–260 words) clearly teaching the actual facts, definitions, formulas, and causes behind the topic.
+- Write 4–5 DETAILED "stepByStepExplanation" items — each step MUST be 2–3 full explanatory sentences teaching a concrete concept (NEVER write vague meta-instructions like "Step 1: Identify core components").
+- Provide concrete, real-world "practicalExamples" and accurate domain "importantVocabulary" definitions.
 - If source material is provided, base explanations faithfully on it and clearly separate AI elaboration.
 - Use natural, grammatically accurate ${language.name} script.
 - Keep "practiceQuestions" as an empty array [] because practice questions are generated separately on user request.`;
-	const prompt = sourceText ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4e3)}\n\nCompose the JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.` : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a JSON educational lesson up to Lesson Summary in ${language.name}.`;
+	const prompt = sourceText ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4e3)}\n\nCompose a richly detailed, teacher-explained JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.` : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a richly detailed, teacher-explained JSON educational lesson up to Lesson Summary in ${language.name} with full explanations, detailed learning steps, concrete real-world examples, and vocabulary.`;
 	try {
 		const res = await invokeFreeAiText(prompt, systemInstruction);
 		if (res.ok && res.data) {
@@ -61953,6 +62096,38 @@ Rules:
 			}
 		}
 	} catch {}
+	if (!sourceText) {
+		const authentic = buildAuthenticTopicLesson({
+			subject,
+			topic,
+			languageCode: language.code,
+			difficulty,
+			questionCount
+		});
+		if (authentic) {
+			if (!includePracticeQuestions) authentic.practiceQuestions = [];
+			return {
+				content: authentic,
+				provider: "edubridge_curriculum",
+				model: "edubridge-curriculum-v1"
+			};
+		}
+		const wikiLesson = await fetchWikipediaEducationalLesson({
+			subject,
+			topic,
+			language,
+			difficulty,
+			questionCount
+		});
+		if (wikiLesson) {
+			if (!includePracticeQuestions) wikiLesson.practiceQuestions = [];
+			return {
+				content: wikiLesson,
+				provider: "free_encyclopedia_curriculum",
+				model: "edubridge-wiki-curriculum-v1"
+			};
+		}
+	}
 	const fallback = buildFallbackStructuredLesson({
 		subject,
 		topic,
@@ -63367,7 +63542,7 @@ async function updateSimulationSettings(patch, actorId) {
 * even when free external AI providers are offline or rate-limited.
 */
 function buildSubjectSimulationBlueprint(params) {
-	const { simulationId, subject, topic, language, visualType, lessonTitle, lessonSummary, lessonSteps } = params;
+	const { simulationId, subject, topic, language, visualType, lessonTitle, lessonMainExplanation = "", lessonSummary, lessonSteps, lessonExamples = [], lessonVocabulary = [] } = params;
 	const isUr = language === "ur";
 	const isAr = language === "ar";
 	if (visualType === "math_pythagoras") {
@@ -64016,30 +64191,32 @@ function buildSubjectSimulationBlueprint(params) {
 			explanation: "\"a clear essay\" receives the action of the verb \"writes\"."
 		}]
 	};
-	return {
-		scenes: (lessonSteps.length >= 3 ? lessonSteps.slice(0, 4) : [
-			`Identify the core concept of ${topic}`,
-			`Trace the sequential process in ${subject}`,
-			`Apply ${topic} to a real-world example`
-		]).map((stepText, idx) => ({
+	const cleanMain = String(lessonMainExplanation || "").replace(/\s+/g, " ").trim();
+	const cleanSummary = String(lessonSummary || "").replace(/\s+/g, " ").trim();
+	const vocabTerms = lessonVocabulary.slice(0, 4).map((v) => v.term).filter(Boolean);
+	const builtScenes = [];
+	let sceneNo = 1;
+	if (cleanMain.length > 40) {
+		const overviewText = cleanMain.slice(0, 420);
+		builtScenes.push({
 			id: makeId("scn"),
 			simulationId,
-			sceneNumber: idx + 1,
-			sceneTitle: `${isUr ? "مرحلہ" : isAr ? "المرحلة" : "Stage"} ${idx + 1}: ${topic}`,
-			learningObjective: stepText,
-			narration: idx === 0 ? `${lessonTitle}. ${stepText}` : stepText,
-			subtitleText: stepText,
+			sceneNumber: sceneNo++,
+			sceneTitle: `${isUr ? "تعارف اور تفصیلی وضاحت" : isAr ? "المقدمة والشرح التفصيلي" : "Core Concept & Detailed Overview"}: ${topic}`,
+			learningObjective: `Understand what ${topic} is and how its foundational principles operate in ${subject}.`,
+			narration: `${lessonTitle}. ${overviewText}`,
+			subtitleText: overviewText.slice(0, 175),
 			visualType,
-			visualDescription: `Animated visual stage ${idx + 1} demonstrating ${topic} in ${subject}.`,
-			onScreenText: [topic, stepText.slice(0, 72)],
+			visualDescription: overviewText,
+			onScreenText: [overviewText],
 			mathematicalFormulas: [],
-			keyLabels: [
+			keyLabels: vocabTerms.length > 0 ? vocabTerms : [
 				subject,
 				topic,
-				`Stage ${idx + 1}`
+				"Core Concept"
 			],
-			animationStage: `stage_${idx + 1}`,
-			durationSec: 12,
+			animationStage: "teacher_overview",
+			durationSec: 16,
 			interactiveVariables: visualType === "science_photosynthesis" ? [{
 				key: "sunlight",
 				label: isUr ? "سورج کی روشنی" : "Sunlight Intensity",
@@ -64050,19 +64227,84 @@ function buildSubjectSimulationBlueprint(params) {
 				defaultValue: 80
 			}] : [],
 			processingStatus: "ready"
-		})),
+		});
+	}
+	(lessonSteps.length > 0 ? lessonSteps.slice(0, 4) : [
+		`Understand the core mechanism and real-world principles of ${topic} in ${subject}.`,
+		`Trace how key elements of ${topic} interact step by step.`,
+		`Apply ${topic} to practical everyday scenarios.`
+	]).forEach((stepText, idx) => {
+		const cleanStep = String(stepText || "").replace(/\s+/g, " ").trim();
+		const exampleHint = lessonExamples[idx] ? String(lessonExamples[idx]).replace(/\s+/g, " ").trim() : "";
+		const fullTeacherText = exampleHint && cleanStep.length < 220 ? `${cleanStep} ${exampleHint}` : cleanStep;
+		builtScenes.push({
+			id: makeId("scn"),
+			simulationId,
+			sceneNumber: sceneNo++,
+			sceneTitle: `${isUr ? "تفصیلی مرحلہ" : isAr ? "الخطوة التفصيلية" : "Detailed Step"} ${idx + 1}: ${topic}`,
+			learningObjective: cleanStep.slice(0, 180),
+			narration: fullTeacherText,
+			subtitleText: cleanStep.slice(0, 175),
+			visualType,
+			visualDescription: fullTeacherText,
+			onScreenText: [cleanStep, ...exampleHint ? [exampleHint] : []],
+			mathematicalFormulas: [],
+			keyLabels: vocabTerms.length > 0 ? vocabTerms : [
+				subject,
+				topic,
+				`Step ${idx + 1}`
+			],
+			animationStage: `stage_${idx + 1}`,
+			durationSec: 15,
+			interactiveVariables: visualType === "science_photosynthesis" ? [{
+				key: "sunlight",
+				label: isUr ? "سورج کی روشنی" : "Sunlight Intensity",
+				unit: "%",
+				min: 20,
+				max: 100,
+				step: 10,
+				defaultValue: 80
+			}] : [],
+			processingStatus: "ready"
+		});
+	});
+	const recapText = cleanSummary || lessonExamples[0] || `Summary of ${topic} in ${subject}.`;
+	builtScenes.push({
+		id: makeId("scn"),
+		simulationId,
+		sceneNumber: sceneNo++,
+		sceneTitle: `${isUr ? "خلاصہ اور عملی مثالیں" : isAr ? "الملخص والأمثلة العملية" : "Summary & Key Takeaways"}: ${topic}`,
+		learningObjective: `Review the complete explanation and practical applications of ${topic}.`,
+		narration: `${recapText}${lessonExamples[0] && !recapText.includes(lessonExamples[0].slice(0, 25)) ? " " + lessonExamples[0] : ""}`,
+		subtitleText: recapText.slice(0, 175),
+		visualType,
+		visualDescription: recapText,
+		onScreenText: [recapText, ...lessonExamples.slice(0, 1)],
+		mathematicalFormulas: [],
+		keyLabels: vocabTerms.length > 0 ? vocabTerms : [
+			"Summary",
+			"Examples",
+			"Mastery"
+		],
+		animationStage: "teacher_summary",
+		durationSec: 14,
+		interactiveVariables: [],
+		processingStatus: "ready"
+	});
+	return {
+		scenes: builtScenes,
 		checkpoints: [{
 			id: "cp_proc_1",
 			question: `What is the core takeaway of the "${topic}" simulation?`,
 			type: "mcq",
 			options: [
-				lessonSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
+				cleanSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
 				"Skipping the visual stages entirely",
 				"Ignoring cause-and-effect relationships",
 				"Memorizing unrelated definitions"
 			],
-			correctAnswer: lessonSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
-			explanation: lessonSummary || `The simulation demonstrates ${topic} sequentially.`
+			correctAnswer: cleanSummary.slice(0, 95) || `Understanding how ${topic} operates step by step`,
+			explanation: cleanSummary || `The simulation demonstrates ${topic} sequentially.`
 		}]
 	};
 }
@@ -64092,8 +64334,11 @@ async function generateSimulationFromSavedLesson(params) {
 			language: targetLang,
 			visualType,
 			lessonTitle: lesson.activeVersion.content.title,
+			lessonMainExplanation: lesson.activeVersion.content.mainExplanation || lesson.activeVersion.content.introduction || "",
 			lessonSummary: lesson.activeVersion.content.summary,
-			lessonSteps: lesson.activeVersion.content.stepByStepExplanation || []
+			lessonSteps: lesson.activeVersion.content.stepByStepExplanation || [],
+			lessonExamples: lesson.activeVersion.content.practicalExamples || [],
+			lessonVocabulary: lesson.activeVersion.content.importantVocabulary || []
 		});
 		let aiProviderUsed = "free_director_blueprint";
 		let aiModelUsed = "edubridge-sim-director-v1";
