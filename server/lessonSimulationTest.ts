@@ -4,7 +4,13 @@
  */
 
 import assert from 'node:assert/strict';
-import { composeAndSaveLesson, generatePracticeQuestionsForLesson } from './multilingualLessonService';
+import {
+  composeAndSaveLesson,
+  generatePracticeQuestionsForLesson,
+  getUserLanguagePreferences,
+  updateUserLanguagePreferences,
+  SEED_MLC_LANGUAGES
+} from './multilingualLessonService';
 import {
   generateSimulationFromSavedLesson,
   listSimulationsForLesson,
@@ -306,7 +312,24 @@ async function runTests() {
     passed += 1;
   }
 
-  console.log(`\n🎉 ALL ${passed}/7 EDUCATIONAL SIMULATION ACCEPTANCE TESTS PASSED!`);
+  // TEST 8: User Language Preferences (English Fixed + Multi-Select 17 Translatable Languages)
+  {
+    assert.ok(SEED_MLC_LANGUAGES.length >= 17, `Expected >= 17 translatable languages, got ${SEED_MLC_LANGUAGES.length}`);
+    const saved = await updateUserLanguagePreferences(userId, {
+      preferredLanguages: ['ur', 'fr', 'tr', 'ja'], // Intentionally omitting 'en' to verify English is always fixed
+      defaultLearningLanguage: 'ur',
+      voicePersona: 'warm_storyteller'
+    });
+    assert.equal(saved.preferredLanguages[0], 'en', 'English must ALWAYS remain fixed first');
+    assert.deepEqual(saved.preferredLanguages, ['en', 'ur', 'fr', 'tr', 'ja']);
+    assert.equal(saved.defaultLearningLanguage, 'ur');
+    const reloaded = await getUserLanguagePreferences(userId);
+    assert.deepEqual(reloaded.preferredLanguages, ['en', 'ur', 'fr', 'tr', 'ja']);
+    console.log('✅ Test 8 PASS: User Language Preferences (English fixed + multi-select across 17 languages) verified.');
+    passed += 1;
+  }
+
+  console.log(`\n🎉 ALL ${passed}/8 EDUCATIONAL SIMULATION & LANGUAGE ACCEPTANCE TESTS PASSED!`);
 }
 
 runTests().catch((err) => {

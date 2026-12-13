@@ -55,10 +55,19 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   userRole,
   ageCohort = 'junior'
 }) => {
-  const [subTab, setSubTab] = useState<'compose' | 'reader' | 'library'>('compose');
+  const [subTab, setSubTab] = useState<'compose' | 'reader' | 'library' | 'preferences'>('compose');
   const [loadingMeta, setLoadingMeta] = useState(true);
   const [settings, setSettings] = useState<MlcGlobalSettings | null>(null);
-  const [languages, setLanguages] = useState<MlcLanguageConfig[]>(FALLBACK_LANGUAGES);
+  const [allLanguages, setAllLanguages] = useState<MlcLanguageConfig[]>(FALLBACK_LANGUAGES);
+  const [preferredLangCodes, setPreferredLangCodes] = useState<string[]>(['en', 'ur', 'ar']);
+  const [prefDefaultLang, setPrefDefaultLang] = useState<string>('en');
+  const [prefVoicePersona, setPrefVoicePersona] = useState<string>('friendly_teacher');
+  const [savingPrefs, setSavingPrefs] = useState(false);
+
+  // Active user languages: English is ALWAYS fixed & available by default + user-selected additional languages
+  const languages = allLanguages.filter(
+    (l) => l.code === 'en' || preferredLangCodes.includes(l.code)
+  );
   const [subjectsList, setSubjectsList] = useState<string[]>([
     'Science', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science',
     'English', 'Urdu', 'Arabic', 'History', 'Geography', 'General Knowledge'
@@ -211,23 +220,95 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
           Array.isArray(metaData.languages) && metaData.languages.length > 0
             ? metaData.languages
             : FALLBACK_LANGUAGES;
-        setLanguages(loadedLangs);
+        setAllLanguages(loadedLangs);
+
+        let userPrefCodes = ['en', 'ur', 'ar'];
+        if (metaData.userPreferences && Array.isArray(metaData.userPreferences.preferredLanguages)) {
+          userPrefCodes = Array.from(new Set(['en', ...metaData.userPreferences.preferredLanguages]));
+          setPreferredLangCodes(userPrefCodes);
+          const defL = metaData.userPreferences.defaultLearningLanguage || 'en';
+          setPrefDefaultLang(defL);
+          if (metaData.userPreferences.voicePersona) {
+            setPrefVoicePersona(metaData.userPreferences.voicePersona);
+            try {
+              localStorage.setItem('edubridge_sim_voice_persona', metaData.userPreferences.voicePersona);
+            } catch {}
+          }
+          if (!langOverride && userPrefCodes.includes(defL)) {
+            setLearningLanguage(defL);
+            setResponseLanguage(defL);
+          }
+        }
+
         if (metaData.catalog?.subjects?.length) {
           setSubjectsList(metaData.catalog.subjects);
         }
         const topicMap = metaData.catalog?.topicsBySubject || metaData.suggestedTopics || {};
         setSuggestedTopics(topicMap);
-        if (!loadedLangs.some((l) => l.code === activeLang)) {
-          setLearningLanguage(loadedLangs[0].code);
-          setResponseLanguage(loadedLangs[0].code);
+        if (!userPrefCodes.includes(activeLang)) {
+          setLearningLanguage('en');
+          setResponseLanguage('en');
         }
       }
       if (mineData.success) setMyLibrary(mineData.lessons || []);
       if (sharedData.success) setSharedLibrary(sharedData.lessons || []);
     } catch {
-      setLanguages(FALLBACK_LANGUAGES);
+      setAllLanguages(FALLBACK_LANGUAGES);
     } finally {
       setLoadingMeta(false);
+    }
+  };
+
+  const handleTogglePreferredLanguage = (code: string) => {
+    if (code === 'en') return; // English is fixed & always available
+    setPreferredLangCodes((prev) => {
+      const next = prev.includes(code)
+        ? prev.filter((c) => c !== code)
+        : [...prev, code];
+      const safe = Array.from(new Set(['en', ...next]));
+      if (!safe.includes(prefDefaultLang)) {
+        setPrefDefaultLang('en');
+      }
+      return safe;
+    });
+  };
+
+  const handleSaveUserPreferences = async () => {
+    setSavingPrefs(true);
+    setErrorMsg(null);
+    try {
+      const payload = {
+        preferredLanguages: Array.from(new Set(['en', ...preferredLangCodes])),
+        defaultLearningLanguage: preferredLangCodes.includes(prefDefaultLang) ? prefDefaultLang : 'en',
+        voicePersona: prefVoicePersona
+      };
+      const res = await fetch('/api/multilingual-lessons/user-preferences', {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.preferences) {
+        throw new Error(data.error || 'Failed to save language preferences.');
+      }
+      setPreferredLangCodes(data.preferences.preferredLanguages);
+      setPrefDefaultLang(data.preferences.defaultLearningLanguage);
+      setPrefVoicePersona(data.preferences.voicePersona);
+      try {
+        localStorage.setItem('edubridge_sim_voice_persona', data.preferences.voicePersona);
+      } catch {}
+      if (!data.preferences.preferredLanguages.includes(learningLanguage)) {
+        setLearningLanguage('en');
+        setResponseLanguage('en');
+      }
+      sound.playSuccess();
+      setStatusBanner(
+        `Saved your Language Preferences (${data.preferences.preferredLanguages.length} active languages — English fixed + ${data.preferences.preferredLanguages.length - 1} selected).`
+      );
+    } catch (e: any) {
+      setErrorMsg(e?.message || 'Could not save language preferences.');
+    } finally {
+      setSavingPrefs(false);
     }
   };
 
@@ -639,7 +720,8 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
           {[
             { id: 'compose', label: 'Compose Lesson', icon: Sparkles },
             { id: 'reader', label: 'Active Lesson', icon: BookOpen },
-            { id: 'library', label: `Library (${myLibrary.length})`, icon: Library }
+            { id: 'library', label: `Library (${myLibrary.length})`, icon: Library },
+            { id: 'preferences', label: `Languages (${languages.length})`, icon: Globe2 }
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -684,6 +766,121 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
               Safe Retry
             </button>
           )}
+        </div>
+      )}
+
+      {/* ======================== 4. USER LANGUAGE PREFERENCES ======================== */}
+      {subTab === 'preferences' && (
+        <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#BEC8CB]/70 shadow-2xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#BEC8CB]/50 pb-4">
+            <div>
+              <h3 className="text-base font-bold text-[#00535E] flex items-center gap-2">
+                <Globe2 className="w-5 h-5" />
+                <span>User Language &amp; Voice Preferences</span>
+              </h3>
+              <p className="text-xs text-[#3F484A] mt-0.5">
+                <strong>English</strong> is fixed and always available by default. Select any additional languages below that you want available across Lesson Composer, Language Versions, AI Tutor, and Simulation Voice-Over.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savingPrefs}
+              onClick={handleSaveUserPreferences}
+              className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{savingPrefs ? 'Saving...' : 'Save Preferences'}</span>
+            </button>
+          </div>
+
+          {/* Multi-Select Translatable Languages Grid */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-[#181C1D]">
+              Available Translatable &amp; Voice-Enabled Languages ({languages.length} of {allLanguages.length} selected)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {allLanguages.map((lang) => {
+                const isFixedEn = lang.code === 'en';
+                const selected = isFixedEn || preferredLangCodes.includes(lang.code);
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    disabled={isFixedEn}
+                    onClick={() => handleTogglePreferredLanguage(lang.code)}
+                    className={`text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 ${
+                      isFixedEn
+                        ? 'bg-[#D2F4E8]/60 border-[#0D7A5F] cursor-default'
+                        : selected
+                          ? 'bg-[#00535E]/10 border-[#00535E] shadow-2xs cursor-pointer'
+                          : 'bg-[#F7FAFA] border-[#BEC8CB]/70 hover:bg-white cursor-pointer'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-[#181C1D] flex items-center gap-1.5">
+                        <span>{lang.name}</span>
+                        <span className="text-[#00535E]">({lang.nativeName})</span>
+                      </div>
+                      <div className="text-[10px] text-[#3F484A] mt-0.5 flex items-center gap-1.5">
+                        <span className="uppercase font-bold">{lang.code}</span>
+                        <span>·</span>
+                        <span>{lang.direction === 'rtl' ? 'RTL Script' : 'LTR Script'}</span>
+                        <span>·</span>
+                        <span>Voice-Over Ready</span>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                        isFixedEn
+                          ? 'bg-[#0D7A5F] text-white'
+                          : selected
+                            ? 'bg-[#00535E] text-white'
+                            : 'bg-[#E2E8F0] text-[#475569]'
+                      }`}
+                    >
+                      {isFixedEn ? 'FIXED' : selected ? 'SELECTED' : 'ADD +'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Default Language & Default Voice Persona */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#BEC8CB]/50">
+            <div>
+              <label className="block text-xs font-bold text-[#181C1D] mb-1">
+                Default Learning Language
+              </label>
+              <select
+                value={prefDefaultLang}
+                onChange={(e) => setPrefDefaultLang(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#BEC8CB] bg-white text-xs font-semibold text-[#181C1D]"
+              >
+                {languages.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.name} ({l.nativeName})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#181C1D] mb-1">
+                Preferred Simulation Voice Persona
+              </label>
+              <select
+                value={prefVoicePersona}
+                onChange={(e) => setPrefVoicePersona(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#BEC8CB] bg-white text-xs font-semibold text-[#181C1D]"
+              >
+                <option value="friendly_teacher">Friendly Teacher — Clear, warm classroom explanation</option>
+                <option value="warm_storyteller">Warm Storyteller — Gentle, expressive narrative pace</option>
+                <option value="energetic_coach">Energetic Coach — Upbeat, motivating study coach</option>
+                <option value="calm_mentor">Calm Mentor — Steady, deep academic mentor</option>
+                <option value="bridgie_guide">Bridgie Playful Guide — Cheerful, kid-friendly companion</option>
+              </select>
+            </div>
+          </div>
         </div>
       )}
 

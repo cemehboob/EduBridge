@@ -207,13 +207,22 @@ function getSpeechLangTag(lang: string): string {
     en: 'en-US',
     ur: 'ur-PK',
     ar: 'ar-SA',
+    hi: 'hi-IN',
     fr: 'fr-FR',
     es: 'es-ES',
-    hi: 'hi-IN',
+    de: 'de-DE',
     zh: 'zh-CN',
-    tr: 'tr-TR'
+    tr: 'tr-TR',
+    pt: 'pt-BR',
+    bn: 'bn-BD',
+    fa: 'fa-IR',
+    id: 'id-ID',
+    ms: 'ms-MY',
+    ja: 'ja-JP',
+    ko: 'ko-KR',
+    ru: 'ru-RU'
   };
-  return map[(lang || 'en').toLowerCase()] || 'en-US';
+  return map[(lang || 'en').toLowerCase().slice(0, 2)] || 'en-US';
 }
 
 function selectBestVoiceForLanguageAndPersona(
@@ -1283,6 +1292,8 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
   const [selectedVoiceUri, setSelectedVoiceUri] = useState<string>('auto');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const isSpeakingRef = useRef(false);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsBlobUrlRef = useRef<string | null>(null);
   const [speakNonce, setSpeakNonce] = useState(0);
   const [voiceMatchNote, setVoiceMatchNote] = useState<string | null>(null);
 
@@ -1365,17 +1376,33 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
     setVarValues(init);
   }, [simulation.id]);
 
-  // Full Step-by-Step Multilingual Voice-Over with User-Selectable Persona
+  // Full Step-by-Step Multilingual Voice-Over (Real Server MP3 TTS for ALL languages + Browser TTS fallback)
   useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setVoiceMatchNote('Browser speech synthesis is unavailable on this device. Synchronized subtitles remain active.');
-      return;
-    }
-    window.speechSynthesis.cancel();
-    isSpeakingRef.current = false;
-    setIsSpeaking(false);
+    const stopAllAudio = () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+      }
+      if (ttsAudioRef.current) {
+        try {
+          ttsAudioRef.current.pause();
+          ttsAudioRef.current.src = '';
+        } catch {}
+        ttsAudioRef.current = null;
+      }
+      if (ttsBlobUrlRef.current) {
+        try {
+          URL.revokeObjectURL(ttsBlobUrlRef.current);
+        } catch {}
+        ttsBlobUrlRef.current = null;
+      }
+      isSpeakingRef.current = false;
+      setIsSpeaking(false);
+    };
 
-    if (!narrationOn || !isPlaying || exporting || !activeScene) return;
+    stopAllAudio();
+    if (!narrationOn || !isPlaying || exporting || !activeScene) return stopAllAudio;
 
     const fullScript = buildFullStepNarrationText(
       activeScene,
@@ -1389,56 +1416,106 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
       selectedVoiceUri
     );
 
-    if (availableVoices.length > 0 && !exactLanguageMatch) {
-      setVoiceMatchNote(
-        `No native "${simulation.language.toUpperCase()}" TTS voice pack detected on this device; speaking with default browser voice while showing full ${simulation.language.toUpperCase()} subtitles & script.`
-      );
-    } else {
-      setVoiceMatchNote(null);
-    }
+    const langCode = (simulation.language || 'en').toLowerCase().slice(0, 2);
+    const preferServerTts =
+      (langCode !== 'en' && selectedVoiceUri === 'auto') ||
+      (selectedVoiceUri === 'auto' && !exactLanguageMatch);
 
     let cancelled = false;
-    try {
-      const utter = new SpeechSynthesisUtterance(fullScript);
-      utter.lang = voice?.lang || getSpeechLangTag(simulation.language);
-      if (voice) utter.voice = voice;
-      utter.rate = Math.max(0.65, Math.min(1.6, speed * activePersona.rateMultiplier));
-      utter.pitch = Math.max(0.5, Math.min(1.8, activePersona.pitch));
-      utter.volume = 1;
+    const abortController = new AbortController();
 
-      utter.onstart = () => {
-        if (cancelled) return;
+    const speakWithBrowserTts = () => {
+      if (cancelled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        isSpeakingRef.current = false;
+        setIsSpeaking(false);
+        return;
+      }
+      try {
+        const utter = new SpeechSynthesisUtterance(fullScript);
+        utter.lang = voice?.lang || getSpeechLangTag(simulation.language);
+        if (voice) utter.voice = voice;
+        utter.rate = Math.max(0.65, Math.min(1.6, speed * activePersona.rateMultiplier));
+        utter.pitch = Math.max(0.5, Math.min(1.8, activePersona.pitch));
+        utter.volume = 1;
+        utter.onstart = () => {
+          if (cancelled) return;
+          isSpeakingRef.current = true;
+          setIsSpeaking(true);
+        };
+        utter.onend = () => {
+          if (cancelled) return;
+          isSpeakingRef.current = false;
+          setIsSpeaking(false);
+        };
+        utter.onerror = () => {
+          if (cancelled) return;
+          isSpeakingRef.current = false;
+          setIsSpeaking(false);
+        };
         isSpeakingRef.current = true;
         setIsSpeaking(true);
-      };
-      utter.onend = () => {
-        if (cancelled) return;
+        window.speechSynthesis.speak(utter);
+      } catch {
         isSpeakingRef.current = false;
         setIsSpeaking(false);
-      };
-      utter.onerror = () => {
-        if (cancelled) return;
-        isSpeakingRef.current = false;
-        setIsSpeaking(false);
-      };
+      }
+    };
 
+    if (preferServerTts) {
+      // Use EduBridge Zero-Cost Server Multilingual TTS (supports Urdu, Arabic, Hindi, French, Spanish, German, Chinese, Turkish, etc.)
       isSpeakingRef.current = true;
       setIsSpeaking(true);
-      window.speechSynthesis.speak(utter);
-    } catch {
-      isSpeakingRef.current = false;
-      setIsSpeaking(false);
+      setVoiceMatchNote(null);
+      (async () => {
+        try {
+          const resp = await fetch('/api/multilingual-lessons/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
+            body: JSON.stringify({ text: fullScript, language: langCode }),
+            signal: abortController.signal
+          });
+          if (!resp.ok) throw new Error(`TTS HTTP ${resp.status}`);
+          const blob = await resp.blob();
+          if (cancelled || blob.size === 0) return;
+
+          const blobUrl = URL.createObjectURL(blob);
+          ttsBlobUrlRef.current = blobUrl;
+          const audio = new Audio(blobUrl);
+          audio.playbackRate = Math.max(0.75, Math.min(1.5, speed * activePersona.rateMultiplier));
+          ttsAudioRef.current = audio;
+
+          audio.onended = () => {
+            if (cancelled) return;
+            isSpeakingRef.current = false;
+            setIsSpeaking(false);
+          };
+          audio.onerror = () => {
+            if (cancelled) return;
+            speakWithBrowserTts();
+          };
+          await audio.play();
+        } catch {
+          if (!cancelled) {
+            if (exactLanguageMatch) {
+              speakWithBrowserTts();
+            } else {
+              setVoiceMatchNote(
+                `Multilingual voice stream unavailable right now; using browser voice & full ${simulation.language.toUpperCase()} subtitles.`
+              );
+              speakWithBrowserTts();
+            }
+          }
+        }
+      })();
+    } else {
+      setVoiceMatchNote(null);
+      speakWithBrowserTts();
     }
 
     return () => {
       cancelled = true;
-      isSpeakingRef.current = false;
-      setIsSpeaking(false);
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
+      abortController.abort();
+      stopAllAudio();
     };
   }, [
     sceneIdx,

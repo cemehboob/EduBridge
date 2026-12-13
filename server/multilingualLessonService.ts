@@ -132,9 +132,9 @@ export const SEED_MLC_LANGUAGES: MlcLanguageConfig[] = [
     name: 'German',
     nativeName: 'Deutsch',
     direction: 'ltr',
-    enabled: false,
+    enabled: true,
     isDefault: false,
-    testedApproved: false,
+    testedApproved: true,
     lessonGenEnabled: true,
     translationEnabled: true,
     responseEnabled: true,
@@ -145,9 +145,126 @@ export const SEED_MLC_LANGUAGES: MlcLanguageConfig[] = [
     name: 'Chinese',
     nativeName: '中文',
     direction: 'ltr',
-    enabled: false,
+    enabled: true,
     isDefault: false,
-    testedApproved: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'tr',
+    name: 'Turkish',
+    nativeName: 'Türkçe',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'pt',
+    name: 'Portuguese',
+    nativeName: 'Português',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'bn',
+    name: 'Bengali',
+    nativeName: 'বাংলা',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'fa',
+    name: 'Persian',
+    nativeName: 'فارسی',
+    direction: 'rtl',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'id',
+    name: 'Indonesian',
+    nativeName: 'Bahasa Indonesia',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'ms',
+    name: 'Malay',
+    nativeName: 'Bahasa Melayu',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'ja',
+    name: 'Japanese',
+    nativeName: '日本語',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'ko',
+    name: 'Korean',
+    nativeName: '한국어',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
+    lessonGenEnabled: true,
+    translationEnabled: true,
+    responseEnabled: true,
+    ttsEnabled: true
+  },
+  {
+    code: 'ru',
+    name: 'Russian',
+    nativeName: 'Русский',
+    direction: 'ltr',
+    enabled: true,
+    isDefault: false,
+    testedApproved: true,
     lessonGenEnabled: true,
     translationEnabled: true,
     responseEnabled: true,
@@ -520,20 +637,46 @@ export async function ensureMultilingualLessonTables(): Promise<void> {
     )`;
   }
 
-  // Seed default settings and languages if absent
+  // Ensure user language preferences table exists on both MySQL & PostgreSQL
+  if (mysql) {
+    await sql`CREATE TABLE IF NOT EXISTS mlc_user_language_preferences (
+      user_id VARCHAR(128) PRIMARY KEY,
+      preferred_languages_json TEXT NOT NULL,
+      default_learning_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      voice_persona VARCHAR(64) NOT NULL DEFAULT 'friendly_teacher',
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+  } else {
+    await sql`CREATE TABLE IF NOT EXISTS mlc_user_language_preferences (
+      user_id VARCHAR(128) PRIMARY KEY,
+      preferred_languages_json TEXT NOT NULL,
+      default_learning_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      voice_persona VARCHAR(64) NOT NULL DEFAULT 'friendly_teacher',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+  }
+
+  // Seed default settings and languages idempotently (so newly supported languages are always added)
   const existingSettings = await sql`SELECT id FROM mlc_settings WHERE id = 'default' LIMIT 1`;
   if (!existingSettings || existingSettings.length === 0) {
     await sql`INSERT INTO mlc_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(DEFAULT_MLC_SETTINGS)}, 'system')`;
   }
 
-  const existingLangs = await sql`SELECT code FROM mlc_languages LIMIT 1`;
-  if (!existingLangs || existingLangs.length === 0) {
-    for (const l of SEED_MLC_LANGUAGES) {
-      await sql`
-        INSERT INTO mlc_languages (code, name, native_name, direction, enabled, is_default, tested_approved, lesson_gen_enabled, translation_enabled, response_enabled, tts_enabled)
-        VALUES (${l.code}, ${l.name}, ${l.nativeName}, ${l.direction}, ${l.enabled ? 1 : 0}, ${l.isDefault ? 1 : 0}, ${l.testedApproved ? 1 : 0}, ${l.lessonGenEnabled ? 1 : 0}, ${l.translationEnabled ? 1 : 0}, ${l.responseEnabled ? 1 : 0}, ${l.ttsEnabled ? 1 : 0})
-      `;
-    }
+  for (const l of SEED_MLC_LANGUAGES) {
+    try {
+      if (mysql) {
+        await sql`
+          INSERT IGNORE INTO mlc_languages (code, name, native_name, direction, enabled, is_default, tested_approved, lesson_gen_enabled, translation_enabled, response_enabled, tts_enabled)
+          VALUES (${l.code}, ${l.name}, ${l.nativeName}, ${l.direction}, ${l.enabled ? 1 : 0}, ${l.isDefault ? 1 : 0}, ${l.testedApproved ? 1 : 0}, ${l.lessonGenEnabled ? 1 : 0}, ${l.translationEnabled ? 1 : 0}, ${l.responseEnabled ? 1 : 0}, ${l.ttsEnabled ? 1 : 0})
+        `;
+      } else {
+        await sql`
+          INSERT INTO mlc_languages (code, name, native_name, direction, enabled, is_default, tested_approved, lesson_gen_enabled, translation_enabled, response_enabled, tts_enabled)
+          VALUES (${l.code}, ${l.name}, ${l.nativeName}, ${l.direction}, ${l.enabled}, ${l.isDefault}, ${l.testedApproved}, ${l.lessonGenEnabled}, ${l.translationEnabled}, ${l.responseEnabled}, ${l.ttsEnabled})
+          ON CONFLICT (code) DO NOTHING
+        `;
+      }
+    } catch {}
   }
 
   const existingTopics = await sql`SELECT id FROM mlc_subject_topics LIMIT 1`;
@@ -2750,4 +2893,244 @@ export async function getStorageMonitoringReport(): Promise<MlcStorageMonitoring
     byLanguage: (byLang || []).map((r: any) => ({ languageCode: String(r.language_code), count: Number(r.c || 0) })),
     bySubject: (bySubj || []).map((r: any) => ({ subject: String(r.subject), count: Number(r.c || 0) }))
   };
+}
+
+// ============================================================================
+// USER LANGUAGE PREFERENCES (English Always Fixed + Multi-Select Additional Languages)
+// ============================================================================
+
+export interface UserLanguagePreferencesRecord {
+  userId: string;
+  preferredLanguages: string[];
+  defaultLearningLanguage: string;
+  voicePersona: string;
+  updatedAt: string;
+}
+
+const memUserLangPrefs = new Map<string, UserLanguagePreferencesRecord>();
+
+function normalizePreferredLanguageCodes(codes: unknown, validCodes: Set<string>): string[] {
+  const arr = Array.isArray(codes) ? codes.map((c) => String(c || '').trim().toLowerCase()) : [];
+  const filtered = arr.filter((c) => c && validCodes.has(c) && c !== 'en');
+  // English ('en') is ALWAYS fixed first and cannot be removed
+  return ['en', ...Array.from(new Set(filtered))];
+}
+
+export async function getUserLanguagePreferences(userId: string): Promise<UserLanguagePreferencesRecord> {
+  await ensureMultilingualLessonTables();
+  const allLangs = await getMlcLanguages(true);
+  const validCodes = new Set(allLangs.map((l) => l.code));
+  const fallbackDefault: UserLanguagePreferencesRecord = {
+    userId,
+    preferredLanguages: ['en', 'ur', 'ar'].filter((c) => c === 'en' || validCodes.has(c)),
+    defaultLearningLanguage: 'en',
+    voicePersona: 'friendly_teacher',
+    updatedAt: nowIso()
+  };
+
+  if (!useLiveDb()) {
+    const existing = memUserLangPrefs.get(userId);
+    if (!existing) return fallbackDefault;
+    const preferredLanguages = normalizePreferredLanguageCodes(existing.preferredLanguages, validCodes);
+    return {
+      ...existing,
+      preferredLanguages,
+      defaultLearningLanguage: preferredLanguages.includes(existing.defaultLearningLanguage)
+        ? existing.defaultLearningLanguage
+        : 'en'
+    };
+  }
+
+  try {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT user_id, preferred_languages_json, default_learning_language, voice_persona, updated_at
+      FROM mlc_user_language_preferences
+      WHERE user_id = ${userId}
+      LIMIT 1
+    `;
+    if (rows?.[0]) {
+      const r = rows[0];
+      let parsed: string[] = [];
+      try {
+        parsed = JSON.parse(r.preferred_languages_json || '["en"]');
+      } catch {}
+      const preferredLanguages = normalizePreferredLanguageCodes(parsed, validCodes);
+      const defLang = String(r.default_learning_language || 'en').toLowerCase();
+      return {
+        userId: String(r.user_id),
+        preferredLanguages,
+        defaultLearningLanguage: preferredLanguages.includes(defLang) ? defLang : 'en',
+        voicePersona: String(r.voice_persona || 'friendly_teacher'),
+        updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : nowIso()
+      };
+    }
+  } catch {}
+
+  return fallbackDefault;
+}
+
+export async function updateUserLanguagePreferences(
+  userId: string,
+  patch: {
+    preferredLanguages?: string[];
+    defaultLearningLanguage?: string;
+    voicePersona?: string;
+  }
+): Promise<UserLanguagePreferencesRecord> {
+  await ensureMultilingualLessonTables();
+  const allLangs = await getMlcLanguages(true);
+  const validCodes = new Set(allLangs.map((l) => l.code));
+  const current = await getUserLanguagePreferences(userId);
+
+  const preferredLanguages = normalizePreferredLanguageCodes(
+    patch.preferredLanguages ?? current.preferredLanguages,
+    validCodes
+  );
+  const reqDefault = String(patch.defaultLearningLanguage || current.defaultLearningLanguage || 'en').toLowerCase();
+  const defaultLearningLanguage = preferredLanguages.includes(reqDefault) ? reqDefault : 'en';
+  const voicePersona = String(patch.voicePersona || current.voicePersona || 'friendly_teacher').slice(0, 64);
+
+  const record: UserLanguagePreferencesRecord = {
+    userId,
+    preferredLanguages,
+    defaultLearningLanguage,
+    voicePersona,
+    updatedAt: nowIso()
+  };
+
+  if (!useLiveDb()) {
+    memUserLangPrefs.set(userId, record);
+    return record;
+  }
+
+  const sql = getSql();
+  const jsonStr = JSON.stringify(preferredLanguages);
+  if (isMysql()) {
+    await sql`
+      INSERT INTO mlc_user_language_preferences (user_id, preferred_languages_json, default_learning_language, voice_persona)
+      VALUES (${userId}, ${jsonStr}, ${defaultLearningLanguage}, ${voicePersona})
+      ON DUPLICATE KEY UPDATE
+        preferred_languages_json = VALUES(preferred_languages_json),
+        default_learning_language = VALUES(default_learning_language),
+        voice_persona = VALUES(voice_persona)
+    `;
+  } else {
+    await sql`
+      INSERT INTO mlc_user_language_preferences (user_id, preferred_languages_json, default_learning_language, voice_persona)
+      VALUES (${userId}, ${jsonStr}, ${defaultLearningLanguage}, ${voicePersona})
+      ON CONFLICT (user_id) DO UPDATE SET
+        preferred_languages_json = EXCLUDED.preferred_languages_json,
+        default_learning_language = EXCLUDED.default_learning_language,
+        voice_persona = EXCLUDED.voice_persona,
+        updated_at = NOW()
+    `;
+  }
+
+  return record;
+}
+
+// ============================================================================
+// ZERO-COST MULTILINGUAL TTS AUDIO SYNTHESIS (All 17 Languages — Urdu, Arabic, Hindi, etc.)
+// ============================================================================
+
+const TTS_LANG_MAP: Record<string, string> = {
+  en: 'en',
+  ur: 'ur',
+  ar: 'ar',
+  hi: 'hi',
+  fr: 'fr',
+  es: 'es',
+  de: 'de',
+  zh: 'zh-CN',
+  tr: 'tr',
+  pt: 'pt',
+  bn: 'bn',
+  fa: 'fa',
+  id: 'id',
+  ms: 'ms',
+  ja: 'ja',
+  ko: 'ko',
+  ru: 'ru'
+};
+
+function splitTextForTtsChunks(rawText: string, maxLen = 175): string[] {
+  const cleaned = String(rawText || '')
+    .replace(/[*#_`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 1200);
+  if (!cleaned) return [];
+
+  const sentences = cleaned.split(/(?<=[.!?؟۔\n])\s+/);
+  const chunks: string[] = [];
+  let current = '';
+
+  for (const s of sentences) {
+    if (!s.trim()) continue;
+    if ((current ? `${current} ${s}` : s).length <= maxLen) {
+      current = current ? `${current} ${s}` : s;
+    } else {
+      if (current) chunks.push(current);
+      if (s.length <= maxLen) {
+        current = s;
+      } else {
+        // Split long sentence by words
+        const words = s.split(/\s+/);
+        let part = '';
+        for (const w of words) {
+          if ((part ? `${part} ${w}` : w).length <= maxLen) {
+            part = part ? `${part} ${w}` : w;
+          } else {
+            if (part) chunks.push(part);
+            part = w.slice(0, maxLen);
+          }
+        }
+        current = part;
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.slice(0, 8);
+}
+
+export async function synthesizeMultilingualTtsMp3(
+  text: string,
+  langCode: string
+): Promise<Buffer> {
+  const tl = TTS_LANG_MAP[(langCode || 'en').toLowerCase().slice(0, 2)] || 'en';
+  const chunks = splitTextForTtsChunks(text, 175);
+  if (chunks.length === 0) {
+    throw new Error('Empty narration text for TTS.');
+  }
+
+  const audioBuffers: Buffer[] = [];
+  for (const chunk of chunks) {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(chunk)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const resp = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Referer: 'https://translate.google.com/'
+        },
+        signal: controller.signal
+      });
+      if (!resp.ok) {
+        throw new Error(`TTS provider returned HTTP ${resp.status}`);
+      }
+      const arrBuf = await resp.arrayBuffer();
+      if (arrBuf.byteLength > 0) {
+        audioBuffers.push(Buffer.from(arrBuf));
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (audioBuffers.length === 0) {
+    throw new Error('No audio generated for the selected language.');
+  }
+  return Buffer.concat(audioBuffers);
 }

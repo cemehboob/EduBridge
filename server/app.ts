@@ -198,7 +198,10 @@ import {
   getStorageMonitoringReport,
   getLanguageLinkedCatalog,
   addUserSubjectTopic,
-  generatePracticeQuestionsForLesson
+  generatePracticeQuestionsForLesson,
+  getUserLanguagePreferences,
+  updateUserLanguagePreferences,
+  synthesizeMultilingualTtsMp3
 } from './multilingualLessonService';
 import {
   listAiModels,
@@ -6770,20 +6773,64 @@ serverApp.get('/api/multilingual-lessons/meta', authenticateToken, async (req: A
   try {
     const isAdmin = req.user?.role === 'admin';
     const langCode = String(req.query.language || 'en');
-    const [settings, languages, catalog] = await Promise.all([
+    const [settings, languages, catalog, userPreferences] = await Promise.all([
       getMlcSettings(),
       getMlcLanguages(!isAdmin),
-      getLanguageLinkedCatalog(langCode)
+      getLanguageLinkedCatalog(langCode),
+      getUserLanguagePreferences(String(req.user!.id))
     ]);
     res.json({
       success: true,
       settings,
       languages,
+      userPreferences,
       catalog,
       suggestedTopics: catalog.topicsBySubject
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to load Multilingual Lesson Composer metadata.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/user-preferences', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const [preferences, allAvailableLanguages] = await Promise.all([
+      getUserLanguagePreferences(String(req.user!.id)),
+      getMlcLanguages(true)
+    ]);
+    res.json({ success: true, preferences, allAvailableLanguages });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load user language preferences.' });
+  }
+});
+
+serverApp.put('/api/multilingual-lessons/user-preferences', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const preferences = await updateUserLanguagePreferences(String(req.user!.id), {
+      preferredLanguages: req.body?.preferredLanguages,
+      defaultLearningLanguage: req.body?.defaultLearningLanguage,
+      voicePersona: req.body?.voicePersona
+    });
+    res.json({ success: true, preferences });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to save user language preferences.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/tts', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const text = String(req.body?.text || '').trim();
+    const language = String(req.body?.language || 'en').trim().toLowerCase();
+    if (!text) {
+      return res.status(400).json({ success: false, error: 'Narration text is required.' });
+    }
+    const mp3Buffer = await synthesizeMultilingualTtsMp3(text, language);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Content-Length', String(mp3Buffer.length));
+    res.send(mp3Buffer);
+  } catch (err: any) {
+    res.status(502).json({ success: false, error: err?.message || 'Multilingual TTS audio unavailable.' });
   }
 });
 
