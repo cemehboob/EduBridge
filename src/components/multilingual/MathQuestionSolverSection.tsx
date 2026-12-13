@@ -15,6 +15,7 @@ import {
 import type { MathSimulationRecord, MathSimulationTemplateId } from '../../types/mathEngine';
 import { MathInteractiveSimulators } from './MathInteractiveSimulators';
 import { ImageQuestionCropper, type CropRect } from './ImageQuestionCropper';
+import { recognizeMathFromCropDataUrl } from '../../utils/mathImageOcr';
 
 interface SolvedMathResult {
   status: 'verified' | 'requires_user_correction' | 'validation_failed';
@@ -71,7 +72,12 @@ function splitMultiQuestions(rawText: string): string[] {
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length >= 3);
-  return lines.length > 1 && lines.length <= 8 ? lines : [cleaned];
+  // Only treat unnumbered lines as separate questions when every line looks like a real equation or full sentence
+  const allLookIndependent =
+    lines.length > 1 &&
+    lines.length <= 8 &&
+    lines.every((l) => l.length >= 8 || /[=+\-*/÷×]/.test(l));
+  return allLookIndependent ? lines : [cleaned.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim()];
 }
 
 export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps> = ({
@@ -237,27 +243,28 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
       // Fall through cleanly to on-device Tesseract OCR
     }
 
-    // 2. Fallback: On-device Tesseract OCR on the contrast-cleaned, notebook-line-removed crop
-    setExtractStatus(`Running on-device OCR on cleaned crop from ${payload.sourceLabel}...`);
+    // 2. Fallback: On-device Math Layout & Stacked-Fraction OCR (notebook-line removal + geometric fraction segmentation)
+    setExtractStatus(`Running on-device Math Layout OCR on ${payload.sourceLabel}...`);
     try {
-      const Tesseract: any = await import('tesseract.js');
-      const workerRes = await Tesseract.recognize(payload.cleanedCropDataUrl, 'eng');
-      const rawText = String(workerRes?.data?.text || '').trim();
-      const conf = typeof workerRes?.data?.confidence === 'number' ? workerRes.data.confidence : 60;
+      const localRes = await recognizeMathFromCropDataUrl(payload.colorCropDataUrl);
+      const rawText = String(localRes.text || '').trim();
+      const conf = localRes.confidence;
       setOcrConfidence(conf);
 
       if (!rawText) {
         setExtractError(
-          'On-device OCR could not read handwriting/stacked fractions clearly from this crop. Adjust the focus frame tighter around the question, or type/correct the expression in the box below (e.g. 3/5 + 2/3).'
+          'On-device OCR could not read the focused area clearly. Adjust the focus frame tightly around ONE question, or type/correct the expression in the box below (e.g. 3/5 + 2/3).'
         );
         return;
       }
-      const candidates = splitMultiQuestions(rawText);
+      const candidates = localRes.usedStackedFractionLayout ? [rawText] : splitMultiQuestions(rawText);
       setExtractedCandidates(candidates);
       setQuestionText(candidates[0] || rawText);
       setCropSourceUrl(null);
       setExtractStatus(
-        `Extracted via on-device OCR (confidence: ${Math.round(conf)}%). For handwritten stacked fractions (like 3/5 + 2/3), please verify or adjust the text below before validating.`
+        localRes.usedStackedFractionLayout
+          ? `Extracted stacked fraction via on-device Math Layout OCR (confidence: ${Math.round(conf)}%). Verify the expression below and click Validate & Solve Question.`
+          : `Extracted via on-device Math OCR (confidence: ${Math.round(conf)}%). Verify or adjust the text below before validating.`
       );
     } catch (e: any) {
       setExtractError(e?.message || 'OCR extraction failed. Please edit or enter the question manually below.');

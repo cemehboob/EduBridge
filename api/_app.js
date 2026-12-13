@@ -67326,60 +67326,20 @@ async function extractMathFromCroppedImageWithFreeVision(params) {
 		uncertainNotes: ["Cropped image is empty or exceeds size limit."],
 		providerNote: "Falling back to local on-device OCR."
 	};
-	const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-	if (!apiKey || !apiKey.startsWith("AIza")) return {
-		usedVisionAi: false,
-		fallbackToClientOcr: true,
-		extractedQuestions: [],
-		confidence: 0,
-		uncertainNotes: [],
-		providerNote: "Google AI Studio Vision key (AIza...) not configured; using on-device OCR on the cleaned crop."
-	};
-	const model = (process.env.GEMINI_VISION_MODEL || "gemini-2.5-flash").trim();
-	const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 	const prompt = `You are a precision Mathematics OCR engine.
 Carefully read the cropped image of a handwritten or printed math question.
 RULES:
 1. Convert vertically stacked fractions into inline slash notation (example: 3 over 5 plus 2 over 3 -> "3/5 + 2/3").
 2. Preserve exponents (e.g. x²), roots (√), equations (=), signs (+, -, ×, ÷), and word-problem text accurately.
-3. If multiple distinct questions appear in the cropped area, return each as a separate item in "extractedQuestions".
+3. If multiple distinct questions appear in the cropped area, return each as a separate item in "extractedQuestions". Do NOT split one stacked fraction into multiple questions.
 4. If any digit or symbol is blurry or ambiguous (e.g. 5 vs S, x² vs x³, + vs -), lower "confidence" below 65 and explain in "uncertainNotes". Do NOT invent numbers.
 Return ONLY valid JSON:
 {"extractedQuestions": ["string"], "confidence": 92, "uncertainNotes": []}`;
-	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), 14e3);
-	try {
-		const resp = await fetch(endpoint, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"x-goog-api-key": apiKey
-			},
-			body: JSON.stringify({
-				contents: [{
-					role: "user",
-					parts: [{ text: prompt }, { inlineData: {
-						mimeType,
-						data: rawBase64
-					} }]
-				}],
-				generationConfig: { temperature: .1 }
-			}),
-			signal: controller.signal
-		});
-		if (!resp.ok) return {
-			usedVisionAi: false,
-			fallbackToClientOcr: true,
-			extractedQuestions: [],
-			confidence: 0,
-			uncertainNotes: [],
-			providerNote: `Vision AI unavailable (HTTP ${resp.status}); using on-device OCR.`
-		};
-		const data = await resp.json();
-		const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+	const parseVisionJson = (rawText, providerNote) => {
+		const text = String(rawText || "").trim();
 		const sIdx = text.indexOf("{");
 		const eIdx = text.lastIndexOf("}");
-		if (sIdx !== -1 && eIdx > sIdx) {
+		if (sIdx !== -1 && eIdx > sIdx) try {
 			const parsed = JSON.parse(text.slice(sIdx, eIdx + 1));
 			const qs = Array.isArray(parsed.extractedQuestions) ? parsed.extractedQuestions.map((x) => String(x || "").trim()).filter(Boolean) : [];
 			if (qs.length > 0) return {
@@ -67388,11 +67348,97 @@ Return ONLY valid JSON:
 				extractedQuestions: qs,
 				confidence: typeof parsed.confidence === "number" ? parsed.confidence : 88,
 				uncertainNotes: Array.isArray(parsed.uncertainNotes) ? parsed.uncertainNotes.map(String) : [],
-				providerNote: `Extracted via Free Gemini Vision (${model}).`
+				providerNote
 			};
+		} catch {}
+		return null;
+	};
+	const failureReasons = [];
+	const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+	if (geminiKey && geminiKey.startsWith("AIza")) {
+		const model = (process.env.GEMINI_VISION_MODEL || "gemini-2.5-flash").trim();
+		const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 14e3);
+		try {
+			const resp = await fetch(endpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					"x-goog-api-key": geminiKey
+				},
+				body: JSON.stringify({
+					contents: [{
+						role: "user",
+						parts: [{ text: prompt }, { inlineData: {
+							mimeType,
+							data: rawBase64
+						} }]
+					}],
+					generationConfig: { temperature: .1 }
+				}),
+				signal: controller.signal
+			});
+			if (resp.ok) {
+				const data = await resp.json();
+				const ok = parseVisionJson(String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim(), `Extracted via Free Gemini Vision (${model}).`);
+				if (ok) return ok;
+				failureReasons.push("Gemini Vision returned unparseable output");
+			} else failureReasons.push(`Gemini Vision HTTP ${resp.status}`);
+		} catch (e) {
+			failureReasons.push(`Gemini Vision error (${e?.name || "network"})`);
+		} finally {
+			clearTimeout(timer);
 		}
-	} catch {} finally {
-		clearTimeout(timer);
+	}
+	const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || "").trim();
+	if (hfToken) {
+		const hfVisionModels = [
+			(process.env.HF_VISION_MODEL || "").trim(),
+			"Qwen/Qwen2.5-VL-7B-Instruct",
+			"Qwen/Qwen2-VL-7B-Instruct",
+			"meta-llama/Llama-3.2-11B-Vision-Instruct"
+		].filter(Boolean);
+		const dataUri = `data:${mimeType};base64,${rawBase64}`;
+		for (const hfModel of hfVisionModels) {
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), 18e3);
+			try {
+				const resp = await fetch("https://router.huggingface.co/v1/chat/completions", {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${hfToken}`
+					},
+					body: JSON.stringify({
+						model: hfModel,
+						temperature: .1,
+						max_tokens: 400,
+						messages: [{
+							role: "user",
+							content: [{
+								type: "text",
+								text: prompt
+							}, {
+								type: "image_url",
+								image_url: { url: dataUri }
+							}]
+						}]
+					}),
+					signal: controller.signal
+				});
+				if (resp.ok) {
+					const data = await resp.json();
+					const ok = parseVisionJson(String(data?.choices?.[0]?.message?.content || "").trim(), `Extracted via Free Hugging Face Vision (${hfModel}).`);
+					if (ok) return ok;
+					failureReasons.push(`HF Vision (${hfModel}) returned unparseable output`);
+				} else failureReasons.push(`HF Vision (${hfModel}) HTTP ${resp.status}`);
+			} catch (e) {
+				failureReasons.push(`HF Vision (${hfModel}) error`);
+			} finally {
+				clearTimeout(timer);
+			}
+		}
 	}
 	return {
 		usedVisionAi: false,
@@ -67400,7 +67446,7 @@ Return ONLY valid JSON:
 		extractedQuestions: [],
 		confidence: 0,
 		uncertainNotes: [],
-		providerNote: "Vision AI could not parse response; using on-device OCR."
+		providerNote: failureReasons.length > 0 ? `Vision AI fallback (${failureReasons[0]}); using on-device Math Layout OCR.` : "Vision AI key not configured; using on-device Math Layout OCR."
 	};
 }
 // server/app.ts
