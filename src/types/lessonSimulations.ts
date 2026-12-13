@@ -1,3 +1,5 @@
+export type SimulationDimensionMode = '2d' | '2.5d' | '3d';
+
 export type SimulationStyleId =
   | 'animated_demo'
   | 'classroom_teacher'
@@ -74,6 +76,7 @@ export interface LessonSimulationRecord {
   ageCohort: string;
   difficulty: string;
   simulationStyle: SimulationStyleId;
+  dimensionMode: SimulationDimensionMode;
   visualType: SimulationVisualType;
   title: string;
   learningObjectives: string[];
@@ -117,6 +120,8 @@ export interface SimulationAdminSettings {
   maxDurationMinutes: number;
   maxDurationSec: number;
   defaultResolution: '1280x720' | '960x540';
+  enabledDimensions: SimulationDimensionMode[];
+  defaultDimension: SimulationDimensionMode;
   enabledStyles: SimulationStyleId[];
   r2StorageEnabled: boolean;
   r2StorageCeilingGb: number;

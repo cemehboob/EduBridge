@@ -29,6 +29,7 @@ import type {
 import type {
   LessonSimulationRecord,
   SimulationAdminSettings,
+  SimulationDimensionMode,
   SimulationStyleId
 } from '../../types/lessonSimulations';
 import { LessonSimulationPlayer } from './LessonSimulationPlayer';
@@ -109,6 +110,12 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   const [simSettings, setSimSettings] = useState<SimulationAdminSettings | null>(null);
   const [simStyles, setSimStyles] = useState<Array<{ id: SimulationStyleId; label: string; description: string; enabled: boolean }>>([]);
   const [simStyle, setSimStyle] = useState<SimulationStyleId>('animated_demo');
+  const [simDimensions, setSimDimensions] = useState<Array<{ id: SimulationDimensionMode; label: string; badge: string; description: string; enabled: boolean }>>([
+    { id: '2d', label: '2D Flat Educational Diagram', badge: '2D', description: 'Crisp 2D view', enabled: true },
+    { id: '2.5d', label: '2.5D Isometric Depth View', badge: '2.5D', description: 'Isometric depth view', enabled: true },
+    { id: '3d', label: '3D Interactive Perspective Stage', badge: '3D', description: '3D perspective stage', enabled: true }
+  ]);
+  const [simDimension, setSimDimension] = useState<SimulationDimensionMode>('2.5d');
   const [simLang, setSimLang] = useState<string>('en');
   const [simNarration, setSimNarration] = useState<boolean>(true);
   const [simSubtitles, setSimSubtitles] = useState<boolean>(true);
@@ -259,6 +266,16 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
         if (metaRes.ok && metaData.success) {
           setSimSettings(metaData.settings || null);
           if (Array.isArray(metaData.styles)) setSimStyles(metaData.styles);
+          if (Array.isArray(metaData.dimensions) && metaData.dimensions.length > 0) {
+            setSimDimensions(metaData.dimensions);
+            const enabledDims = metaData.dimensions.filter((d: any) => d.enabled);
+            const defDim = metaData.settings?.defaultDimension;
+            if (defDim && enabledDims.some((d: any) => d.id === defDim)) {
+              setSimDimension(defDim);
+            } else if (enabledDims.length > 0) {
+              setSimDimension(enabledDims[0].id);
+            }
+          }
           if (metaData.recommendedStyle) setSimStyle(metaData.recommendedStyle);
         }
         if (listRes.ok && listData.success && Array.isArray(listData.simulations)) {
@@ -314,6 +331,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
         body: JSON.stringify({
           language: simLang,
           simulationStyle: simStyle,
+          dimensionMode: simDimension,
           narrationEnabled: simNarration,
           subtitlesEnabled: simSubtitles
         })
@@ -1039,7 +1057,32 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 </div>
 
                 {/* Simulation Generator Controls */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Visual Mode (Admin Controlled)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {simDimensions
+                        .filter((d) => d.enabled)
+                        .map((dim) => (
+                          <button
+                            key={dim.id}
+                            type="button"
+                            onClick={() => setSimDimension(dim.id)}
+                            title={dim.description}
+                            className={`flex-1 py-2 px-2 rounded-lg text-xs font-extrabold border transition-all cursor-pointer ${
+                              simDimension === dim.id
+                                ? 'bg-[#00535E] text-white border-[#00535E] shadow-2xs'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            {dim.badge}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       Simulation Style
@@ -1147,7 +1190,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        #{savedSimulations.length - idx} · {sim.language.toUpperCase()} · {sim.simulationStyle.replace(/_/g, ' ')}
+                        #{savedSimulations.length - idx} · {(sim.dimensionMode || '2.5d').toUpperCase()} · {sim.language.toUpperCase()} · {sim.simulationStyle.replace(/_/g, ' ')}
                       </button>
                     ))}
                   </div>
@@ -1160,6 +1203,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                     mp4ExportEnabled={simSettings?.mp4ExportEnabled !== false}
                     assessmentsEnabled={simSettings?.assessmentsEnabled !== false}
                     maxDurationMinutes={simSettings?.maxDurationMinutes ?? 3}
+                    enabledDimensions={simDimensions.filter((d) => d.enabled).map((d) => d.id)}
                     authHeaders={authHeaders()}
                     onOutputRecorded={(out) => {
                       setActiveSimulation((prev) =>

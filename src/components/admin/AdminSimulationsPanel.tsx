@@ -12,9 +12,23 @@ import {
 import { StorageService } from '../../services/storage';
 import type {
   SimulationAdminSettings,
+  SimulationDimensionMode,
   SimulationMonitoringSummary,
   SimulationStyleId
 } from '../../types/lessonSimulations';
+
+interface DimensionCatalogEntry {
+  id: SimulationDimensionMode;
+  label: string;
+  badge: string;
+  description: string;
+}
+
+const FALLBACK_DIMENSIONS: DimensionCatalogEntry[] = [
+  { id: '2d', label: '2D Flat Educational Diagram', badge: '2D', description: 'Crisp orthographic vector visuals.' },
+  { id: '2.5d', label: '2.5D Isometric Depth View', badge: '2.5D', description: 'Layered isometric depth & shadows.' },
+  { id: '3d', label: '3D Interactive Perspective Stage', badge: '3D', description: 'Simulated 3D lighting & camera angle.' }
+];
 
 interface StyleCatalogEntry {
   id: SimulationStyleId;
@@ -25,6 +39,7 @@ interface StyleCatalogEntry {
 export const AdminSimulationsPanel: React.FC = () => {
   const [settings, setSettings] = useState<SimulationAdminSettings | null>(null);
   const [styles, setStyles] = useState<StyleCatalogEntry[]>([]);
+  const [dimensions, setDimensions] = useState<DimensionCatalogEntry[]>(FALLBACK_DIMENSIONS);
   const [monitoring, setMonitoring] = useState<SimulationMonitoringSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -56,6 +71,9 @@ export const AdminSimulationsPanel: React.FC = () => {
       }
       setSettings(data.settings || null);
       setStyles(Array.isArray(data.styles) ? data.styles : []);
+      if (Array.isArray(data.dimensions) && data.dimensions.length > 0) {
+        setDimensions(data.dimensions);
+      }
       setMonitoring(data.monitoring || null);
     } catch (e: any) {
       setErr(e?.message || 'Failed to load Educational Simulation settings.');
@@ -99,6 +117,16 @@ export const AdminSimulationsPanel: React.FC = () => {
       ? settings.enabledStyles.filter((s) => s !== styleId)
       : [...settings.enabledStyles, styleId];
     setSettings({ ...settings, enabledStyles: next.length > 0 ? next : ['animated_demo'] });
+  };
+
+  const toggleDimension = (dimId: SimulationDimensionMode) => {
+    if (!settings) return;
+    const current = settings.enabledDimensions || ['2d', '2.5d', '3d'];
+    const exists = current.includes(dimId);
+    const next = exists ? current.filter((d) => d !== dimId) : [...current, dimId];
+    const safeNext: SimulationDimensionMode[] = next.length > 0 ? next : ['2d'];
+    const nextDefault = safeNext.includes(settings.defaultDimension) ? settings.defaultDimension : safeNext[0];
+    setSettings({ ...settings, enabledDimensions: safeNext, defaultDimension: nextDefault });
   };
 
   return (
@@ -287,6 +315,61 @@ export const AdminSimulationsPanel: React.FC = () => {
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Enabled Simulation Dimensions (2D / 2.5D / 3D Show/Hide Control) */}
+          <div className="p-3.5 rounded-xl bg-sky-50/60 border border-sky-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-sky-900">
+                Simulation Visual Modes — Show / Hide (2D, 2.5D, 3D)
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-semibold text-slate-600">Default Mode:</span>
+                <select
+                  value={settings.defaultDimension || '2.5d'}
+                  onChange={(e) =>
+                    setSettings({ ...settings, defaultDimension: e.target.value as SimulationDimensionMode })
+                  }
+                  className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                >
+                  {(settings.enabledDimensions || ['2d', '2.5d', '3d']).map((d) => (
+                    <option key={d} value={d}>
+                      {d.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {dimensions.map((dim) => {
+                const visible = (settings.enabledDimensions || ['2d', '2.5d', '3d']).includes(dim.id);
+                return (
+                  <button
+                    key={dim.id}
+                    type="button"
+                    onClick={() => toggleDimension(dim.id)}
+                    className={`text-left p-3 rounded-xl border text-xs transition-all cursor-pointer ${
+                      visible
+                        ? 'bg-white border-sky-500 text-slate-900 shadow-2xs'
+                        : 'bg-slate-100/80 border-slate-200 text-slate-400 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-sm">{dim.badge}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          visible ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {visible ? 'VISIBLE' : 'HIDDEN'}
+                      </span>
+                    </div>
+                    <div className="font-bold mt-1">{dim.label}</div>
+                    <div className="text-[11px] opacity-80 mt-0.5">{dim.description}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

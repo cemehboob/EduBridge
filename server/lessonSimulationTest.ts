@@ -222,10 +222,41 @@ async function runTests() {
     assert.equal(out.storageProvider, 'browser_local');
     assert.equal(out.outputType, 'mp4_video');
 
-    const updated = await updateSimulationSettings({ maxSceneCount: 7, maxDurationMinutes: 2 }, 'admin');
+    const updated = await updateSimulationSettings(
+      { maxSceneCount: 7, maxDurationMinutes: 2, enabledDimensions: ['2d', '2.5d'], defaultDimension: '2d' },
+      'admin'
+    );
     assert.equal(updated.maxSceneCount, 7);
     assert.equal(updated.maxDurationMinutes, 2);
     assert.equal(updated.maxDurationSec, 120);
+    assert.deepEqual(updated.enabledDimensions, ['2d', '2.5d']);
+    assert.equal(updated.defaultDimension, '2d');
+
+    // Verify Admin hiding 3D blocks 3D generation
+    let blocked3d = false;
+    try {
+      await generateSimulationFromSavedLesson({
+        lessonId: englishLessonId,
+        userId,
+        userRole: 'student',
+        language: 'en',
+        dimensionMode: '3d'
+      });
+    } catch {
+      blocked3d = true;
+    }
+    assert.equal(blocked3d, true, 'Hidden 3D mode must be blocked by Admin configuration');
+
+    // Re-enable 3D and verify 3D simulation succeeds
+    await updateSimulationSettings({ enabledDimensions: ['2d', '2.5d', '3d'], defaultDimension: '2.5d' }, 'admin');
+    const sim3d = await generateSimulationFromSavedLesson({
+      lessonId: englishLessonId,
+      userId,
+      userRole: 'student',
+      language: 'en',
+      dimensionMode: '3d'
+    });
+    assert.equal(sim3d.dimensionMode, '3d');
 
     const summary = await getSimulationMonitoringSummary();
     assert.ok(summary.totalSimulations >= 6, `Expected >= 6 simulations, got ${summary.totalSimulations}`);

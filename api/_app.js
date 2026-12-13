@@ -62358,6 +62358,26 @@ async function getStorageMonitoringReport() {
 	};
 }
 // server/lessonSimulationService.ts
+var SIMULATION_DIMENSIONS_CATALOG = [
+	{
+		id: "2d",
+		label: "2D Flat Educational Diagram",
+		badge: "2D",
+		description: "Crisp orthographic vector visuals with clean labels and fast rendering on every device."
+	},
+	{
+		id: "2.5d",
+		label: "2.5D Isometric Depth View",
+		badge: "2.5D",
+		description: "Layered isometric perspective with extruded blocks, depth shadows, and rich visual hierarchy."
+	},
+	{
+		id: "3d",
+		label: "3D Interactive Perspective Stage",
+		badge: "3D",
+		description: "Simulated 3D perspective geometry with volumetric lighting, specular highlights, and interactive camera angle."
+	}
+];
 var SIMULATION_STYLES_CATALOG = [
 	{
 		id: "animated_demo",
@@ -62411,6 +62431,12 @@ var DEFAULT_SIMULATION_SETTINGS = {
 	maxDurationMinutes: 3,
 	maxDurationSec: 180,
 	defaultResolution: "960x540",
+	enabledDimensions: [
+		"2d",
+		"2.5d",
+		"3d"
+	],
+	defaultDimension: "2.5d",
 	enabledStyles: SIMULATION_STYLES_CATALOG.map((s) => s.id),
 	r2StorageEnabled: false,
 	r2StorageCeilingGb: 8,
@@ -62468,6 +62494,7 @@ async function ensureSimulationTables() {
       age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
       difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
       simulation_style VARCHAR(64) NOT NULL DEFAULT 'animated_demo',
+      dimension_mode VARCHAR(16) NOT NULL DEFAULT '2.5d',
       visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
       title VARCHAR(255) NOT NULL,
       learning_objectives_json LONGTEXT,
@@ -62546,6 +62573,7 @@ async function ensureSimulationTables() {
       age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
       difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
       simulation_style VARCHAR(64) NOT NULL DEFAULT 'animated_demo',
+      dimension_mode VARCHAR(16) NOT NULL DEFAULT '2.5d',
       visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
       title VARCHAR(255) NOT NULL,
       learning_objectives_json TEXT,
@@ -62602,6 +62630,9 @@ async function ensureSimulationTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
 	}
+	try {
+		await sql`ALTER TABLE mlc_lesson_simulations ADD COLUMN dimension_mode VARCHAR(16) NOT NULL DEFAULT '2.5d'`;
+	} catch {}
 	const existing = await sql`SELECT id FROM mlc_simulation_settings WHERE id = 'default' LIMIT 1`;
 	if (!existing || existing.length === 0) await sql`INSERT INTO mlc_simulation_settings (id, config_json, updated_by) VALUES ('default', ${JSON.stringify(DEFAULT_SIMULATION_SETTINGS)}, 'system')`;
 	simTablesReady = true;
@@ -62617,10 +62648,19 @@ async function getSimulationSettings() {
 				...JSON.parse(rows[0].config_json)
 			};
 			const mins = Math.max(1, Math.min(15, Number(merged.maxDurationMinutes ?? Math.round((merged.maxDurationSec || 180) / 60)) || 3));
+			const validDims = Array.isArray(merged.enabledDimensions) ? merged.enabledDimensions.filter((d) => d === "2d" || d === "2.5d" || d === "3d") : [
+				"2d",
+				"2.5d",
+				"3d"
+			];
+			const enabledDimensions = validDims.length > 0 ? validDims : ["2d"];
+			const defaultDimension = enabledDimensions.includes(merged.defaultDimension) ? merged.defaultDimension : enabledDimensions[0];
 			return {
 				...merged,
 				maxDurationMinutes: mins,
-				maxDurationSec: mins * 60
+				maxDurationSec: mins * 60,
+				enabledDimensions,
+				defaultDimension
 			};
 		}
 	} catch {}
@@ -62631,11 +62671,17 @@ async function updateSimulationSettings(patch, actorId) {
 	const current = await getSimulationSettings();
 	const rawMinutes = patch.maxDurationMinutes !== void 0 ? Number(patch.maxDurationMinutes) : patch.maxDurationSec !== void 0 ? Math.round(Number(patch.maxDurationSec) / 60) : current.maxDurationMinutes;
 	const maxDurationMinutes = Math.max(1, Math.min(15, Number.isFinite(rawMinutes) && rawMinutes > 0 ? Math.round(rawMinutes) : 3));
+	const filteredDims = ((Array.isArray(patch.enabledDimensions) ? patch.enabledDimensions : current.enabledDimensions) || []).filter((d) => d === "2d" || d === "2.5d" || d === "3d");
+	const enabledDimensions = filteredDims.length > 0 ? filteredDims : ["2d"];
+	const requestedDefault = patch.defaultDimension ?? current.defaultDimension;
+	const defaultDimension = enabledDimensions.includes(requestedDefault) ? requestedDefault : enabledDimensions[0];
 	const next = {
 		...current,
 		...patch,
 		maxDurationMinutes,
 		maxDurationSec: maxDurationMinutes * 60,
+		enabledDimensions,
+		defaultDimension,
 		r2StorageCeilingGb: Math.min(9.5, Math.max(1, Number(patch.r2StorageCeilingGb ?? current.r2StorageCeilingGb ?? 8)))
 	};
 	if (!useLiveDb()) {
@@ -63221,6 +63267,8 @@ async function generateSimulationFromSavedLesson(params) {
 		const visualType = inferVisualType(lesson.subject, lesson.topic);
 		const chosenStyle = params.simulationStyle || recommendSimulationStyle(lesson.subject, lesson.topic);
 		if (!settings.enabledStyles.includes(chosenStyle)) throw new Error(`Simulation style '${chosenStyle}' is disabled by Admin.`);
+		const chosenDimension = params.dimensionMode || settings.defaultDimension || settings.enabledDimensions[0] || "2d";
+		if (!settings.enabledDimensions.includes(chosenDimension)) throw new Error(`Simulation dimension mode '${chosenDimension.toUpperCase()}' is currently hidden/disabled by Admin.`);
 		const blueprint = buildSubjectSimulationBlueprint({
 			simulationId,
 			subject: lesson.subject,
@@ -63306,6 +63354,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
 			ageCohort: lesson.ageCohort,
 			difficulty: lesson.difficulty,
 			simulationStyle: chosenStyle,
+			dimensionMode: chosenDimension,
 			visualType,
 			title: `${lesson.activeVersion.content.title} — Interactive Simulation`,
 			learningObjectives: lesson.activeVersion.content.learningObjectives || [],
@@ -63331,12 +63380,12 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
 			await sql`
         INSERT INTO mlc_lesson_simulations (
           id, source_lesson_id, source_lesson_version, user_id, user_role, subject, topic, language,
-          age_cohort, difficulty, simulation_style, visual_type, title, learning_objectives_json,
+          age_cohort, difficulty, simulation_style, dimension_mode, visual_type, title, learning_objectives_json,
           checkpoints_json, status, narration_enabled, subtitles_enabled, total_duration_sec, ai_provider_used, ai_model_used
         ) VALUES (
           ${record.id}, ${record.sourceLessonId}, ${record.sourceLessonVersion}, ${record.userId}, ${record.userRole},
           ${record.subject}, ${record.topic}, ${record.language}, ${record.ageCohort}, ${record.difficulty},
-          ${record.simulationStyle}, ${record.visualType}, ${record.title}, ${JSON.stringify(record.learningObjectives)},
+          ${record.simulationStyle}, ${record.dimensionMode}, ${record.visualType}, ${record.title}, ${JSON.stringify(record.learningObjectives)},
           ${JSON.stringify(record.checkpoints)}, ${record.status}, ${mysql ? record.narrationEnabled ? 1 : 0 : record.narrationEnabled},
           ${mysql ? record.subtitlesEnabled ? 1 : 0 : record.subtitlesEnabled}, ${record.totalDurationSec},
           ${record.aiProviderUsed}, ${record.aiModelUsed}
@@ -63398,6 +63447,7 @@ async function listSimulationsForLesson(lessonId, userId, userRole) {
 			ageCohort: String(r.age_cohort || "junior"),
 			difficulty: String(r.difficulty || "Beginner"),
 			simulationStyle: r.simulation_style,
+			dimensionMode: r.dimension_mode === "2d" || r.dimension_mode === "2.5d" || r.dimension_mode === "3d" ? r.dimension_mode : "2.5d",
 			visualType: r.visual_type,
 			title: String(r.title),
 			learningObjectives: r.learning_objectives_json ? JSON.parse(r.learning_objectives_json) : [],
@@ -70788,10 +70838,15 @@ serverApp.get("/api/multilingual-lessons/simulations/meta", authenticateToken, a
 			...s,
 			enabled: settings.enabledStyles.includes(s.id)
 		}));
+		const dimensions = SIMULATION_DIMENSIONS_CATALOG.map((d) => ({
+			...d,
+			enabled: settings.enabledDimensions.includes(d.id)
+		}));
 		res.json({
 			success: true,
 			settings,
 			styles,
+			dimensions,
 			recommendedStyle
 		});
 	} catch (err) {
@@ -71132,6 +71187,7 @@ serverApp.post("/api/multilingual-lessons/:lessonId/simulations/generate", authe
 			userRole: String(req.user.role || "student"),
 			language: req.body?.language ? String(req.body.language) : void 0,
 			simulationStyle: req.body?.simulationStyle,
+			dimensionMode: req.body?.dimensionMode,
 			narrationEnabled: req.body?.narrationEnabled !== false,
 			subtitlesEnabled: req.body?.subtitlesEnabled !== false
 		});
@@ -71153,6 +71209,7 @@ serverApp.get("/api/admin/simulations/overview", authenticateToken, requireAdmin
 			success: true,
 			settings,
 			styles: SIMULATION_STYLES_CATALOG,
+			dimensions: SIMULATION_DIMENSIONS_CATALOG,
 			monitoring
 		});
 	} catch (err) {

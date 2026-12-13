@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import type {
   LessonSimulationRecord,
+  SimulationDimensionMode,
   SimulationOutputRecord,
   SimulationSceneSpec
 } from '../../types/lessonSimulations';
@@ -32,6 +33,7 @@ interface LessonSimulationPlayerProps {
   mp4ExportEnabled?: boolean;
   assessmentsEnabled?: boolean;
   maxDurationMinutes?: number;
+  enabledDimensions?: SimulationDimensionMode[];
   authHeaders: Record<string, string>;
   onOutputRecorded?: (output: SimulationOutputRecord) => void;
 }
@@ -342,63 +344,148 @@ function renderSimulationFrame(
   timeSec: number,
   vars: Record<string, number>,
   showLabels: boolean,
-  showSubtitles: boolean
+  showSubtitles: boolean,
+  dimensionMode: SimulationDimensionMode = '2.5d',
+  cameraYawDeg = 0
 ) {
   const rtl = isRtlLanguage(sim.language);
 
-  // Background gradient
+  // Background gradient tailored to 2D / 2.5D / 3D mode
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#0f172a');
-  bg.addColorStop(0.55, '#1e293b');
-  bg.addColorStop(1, '#0f2942');
+  if (dimensionMode === '3d') {
+    bg.addColorStop(0, '#020617');
+    bg.addColorStop(0.5, '#0f172a');
+    bg.addColorStop(1, '#1e1b4b');
+  } else if (dimensionMode === '2.5d') {
+    bg.addColorStop(0, '#0b192c');
+    bg.addColorStop(0.55, '#172a45');
+    bg.addColorStop(1, '#0f2942');
+  } else {
+    bg.addColorStop(0, '#0f172a');
+    bg.addColorStop(0.55, '#1e293b');
+    bg.addColorStop(1, '#0f2942');
+  }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle educational grid
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
-  ctx.lineWidth = 1;
-  for (let gx = 40; gx < width; gx += 40) {
-    ctx.beginPath();
-    ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, height);
-    ctx.stroke();
-  }
-  for (let gy = 40; gy < height; gy += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, gy);
-    ctx.lineTo(width, gy);
-    ctx.stroke();
+  // Stage Grid tailored to 2D (flat), 2.5D (isometric diamond), or 3D (vanishing perspective floor + spotlight)
+  if (dimensionMode === '3d') {
+    // Volumetric overhead spotlight
+    const spot = ctx.createRadialGradient(width * 0.5, 110, 20, width * 0.5, 250, 480);
+    spot.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    spot.addColorStop(0.55, 'rgba(99, 102, 241, 0.08)');
+    spot.addColorStop(1, 'rgba(2, 6, 23, 0)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 64, width, height - 64);
+
+    // 3D Perspective Floor Grid
+    const horizonY = 175;
+    const vanishX = width / 2 + Math.sin(timeSec * 0.4 + (cameraYawDeg * Math.PI) / 180) * 65;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(vanishX, horizonY);
+      ctx.lineTo(width / 2 + i * 115, height);
+      ctx.stroke();
+    }
+    for (let row = 1; row <= 7; row++) {
+      const t = row / 7;
+      const y = horizonY + t * t * (height - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+  } else if (dimensionMode === '2.5d') {
+    // 2.5D Isometric Diagonal Grid
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+    ctx.lineWidth = 1;
+    for (let offset = -height; offset < width + height; offset += 48) {
+      ctx.beginPath();
+      ctx.moveTo(offset, 64);
+      ctx.lineTo(offset + height * 0.65, height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(offset, 64);
+      ctx.lineTo(offset - height * 0.65, height);
+      ctx.stroke();
+    }
+  } else {
+    // Crisp 2D Orthographic Grid
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    for (let gx = 40; gx < width; gx += 40) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, height);
+      ctx.stroke();
+    }
+    for (let gy = 40; gy < height; gy += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(width, gy);
+      ctx.stroke();
+    }
   }
 
   // Top Header Bar
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
   ctx.fillRect(0, 0, width, 64);
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = dimensionMode === '3d' ? '#818cf8' : dimensionMode === '2.5d' ? '#2dd4bf' : '#38bdf8';
   ctx.fillRect(0, 62, width * Math.max(0.02, Math.min(1, sceneProgress)), 3);
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#38bdf8';
   ctx.font = '700 13px system-ui, -apple-system, sans-serif';
   ctx.fillText(
-    `EDUBRIDGE SIMULATION  •  ${sim.subject.toUpperCase()}  •  SCENE ${scene.sceneNumber}/${sim.scenes.length}`,
+    `EDUBRIDGE ${dimensionMode.toUpperCase()} SIMULATION  •  ${sim.subject.toUpperCase()}  •  SCENE ${scene.sceneNumber}/${sim.scenes.length}`,
     24,
     24
   );
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = '700 20px system-ui, -apple-system, sans-serif';
-  ctx.fillText(scene.sceneTitle.slice(0, 68), 24, 50);
+  ctx.fillText(scene.sceneTitle.slice(0, 64), 24, 50);
 
-  // Language & Style Badge (Top Right)
+  // Language, Dimension & Style Badge (Top Right)
   ctx.textAlign = 'right';
   ctx.fillStyle = '#94a3b8';
   ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-  ctx.fillText(`${sim.language.toUpperCase()} • ${sim.simulationStyle.replace(/_/g, ' ')}`, width - 24, 26);
+  ctx.fillText(
+    `${dimensionMode.toUpperCase()} • ${sim.language.toUpperCase()} • ${sim.simulationStyle.replace(/_/g, ' ')}`,
+    width - 24,
+    26
+  );
 
-  // Main Visual Stage Area (y: 80..430)
+  // Main Visual Stage Area (y: 80..430) with 2.5D/3D spatial transform & depth shadow
   const stageTop = 80;
   const stageHeight = 345;
   const visualType = scene.visualType || sim.visualType;
+
+  ctx.save();
+  if (dimensionMode === '2.5d') {
+    // Layered 2.5D Isometric Depth Panel
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.65)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetX = 10;
+    ctx.shadowOffsetY = 12;
+    ctx.translate(width / 2, 255);
+    ctx.transform(1, -0.04, 0.08, 0.94, 0, 0);
+    ctx.translate(-width / 2, -255);
+  } else if (dimensionMode === '3d') {
+    // 3D Interactive Perspective Stage with smooth camera yaw & extruded shadow depth
+    const yawRad = ((cameraYawDeg + Math.sin(timeSec * 0.7) * 5) * Math.PI) / 180;
+    const scaleX = Math.max(0.82, Math.cos(yawRad));
+    const skewY = Math.sin(yawRad) * 0.14;
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.35)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetX = Math.sin(yawRad) * 18;
+    ctx.shadowOffsetY = 14;
+    ctx.translate(width / 2, 255);
+    ctx.transform(scaleX, skewY, -skewY * 0.45, 0.95, 0, 0);
+    ctx.translate(-width / 2, -255);
+  }
 
   if (visualType === 'math_pythagoras') {
     const a = Number(vars.sideA ?? 3);
@@ -868,6 +955,8 @@ function renderSimulationFrame(
     }
   }
 
+  ctx.restore();
+
   // Formula strip if present and not pythagoras
   if (showLabels && visualType !== 'math_pythagoras' && scene.mathematicalFormulas.length > 0) {
     drawRoundedRect(ctx, 24, stageTop + 6, 320, 32, 8);
@@ -905,6 +994,7 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
   mp4ExportEnabled = true,
   assessmentsEnabled = true,
   maxDurationMinutes = 3,
+  enabledDimensions = ['2d', '2.5d', '3d'],
   authHeaders,
   onOutputRecorded
 }) => {
@@ -916,6 +1006,11 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
   const [showSubtitles, setShowSubtitles] = useState(simulation.subtitlesEnabled);
   const [narrationOn, setNarrationOn] = useState(simulation.narrationEnabled);
   const [sceneElapsedSec, setSceneElapsedSec] = useState(0);
+  const [activeDimension, setActiveDimension] = useState<SimulationDimensionMode>(() => {
+    const initial = simulation.dimensionMode || '2.5d';
+    return enabledDimensions.includes(initial) ? initial : (enabledDimensions[0] || '2d');
+  });
+  const [cameraYawDeg, setCameraYawDeg] = useState<number>(0);
 
   // Voice Persona & Multilingual TTS state
   const [voicePersonaId, setVoicePersonaId] = useState<VoicePersonaId>(() => {
@@ -994,6 +1089,9 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
     setIsPlaying(true);
     setShowSubtitles(simulation.subtitlesEnabled);
     setNarrationOn(simulation.narrationEnabled);
+    const nextDim = simulation.dimensionMode || '2.5d';
+    setActiveDimension(enabledDimensions.includes(nextDim) ? nextDim : (enabledDimensions[0] || '2d'));
+    setCameraYawDeg(0);
     setOutputs(simulation.outputs || []);
     setCheckpointAnswers({});
     setCheckpointSubmitted(false);
@@ -1143,7 +1241,9 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
             totalTime,
             varValues,
             showLabels,
-            showSubtitles
+            showSubtitles,
+            activeDimension,
+            cameraYawDeg
           );
         }
       }
@@ -1153,7 +1253,7 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, exporting, speed, sceneIdx, activeScene, simulation, varValues, showLabels, showSubtitles]);
+  }, [isPlaying, exporting, speed, sceneIdx, activeScene, simulation, varValues, showLabels, showSubtitles, activeDimension, cameraYawDeg]);
 
   // Browser-side zero-cost video export
   const handleExportVideo = async () => {
@@ -1226,7 +1326,9 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
             frameCounter / fps,
             varValues,
             showLabels,
-            showSubtitles
+            showSubtitles,
+            activeDimension,
+            cameraYawDeg
           );
           frameCounter += 1;
           if (f % 6 === 0) {
@@ -1390,8 +1492,43 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
             </button>
           </div>
 
-          {/* Speed & Toggles */}
+          {/* Speed, Dimension Switcher & Toggles */}
           <div className="flex flex-wrap items-center gap-1.5">
+            {enabledDimensions.length > 1 && (
+              <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                {enabledDimensions.map((dim) => (
+                  <button
+                    key={dim}
+                    type="button"
+                    onClick={() => setActiveDimension(dim)}
+                    className={`px-2 py-1 rounded-md text-[11px] font-extrabold transition-colors ${
+                      activeDimension === dim
+                        ? 'bg-sky-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                    title={`Switch simulation view to ${dim.toUpperCase()}`}
+                  >
+                    {dim.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeDimension === '3d' && (
+              <label className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-semibold text-sky-300">
+                <span>3D Angle</span>
+                <input
+                  type="range"
+                  min={-24}
+                  max={24}
+                  step={2}
+                  value={cameraYawDeg}
+                  onChange={(e) => setCameraYawDeg(Number(e.target.value))}
+                  className="w-16 accent-sky-400"
+                />
+              </label>
+            )}
+
             <select
               value={speed}
               onChange={(e) => setSpeed(Number(e.target.value))}

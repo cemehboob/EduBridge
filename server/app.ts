@@ -207,6 +207,7 @@ import {
   callSingleRegisteredModel
 } from './aiModelRegistryService';
 import {
+  SIMULATION_DIMENSIONS_CATALOG,
   SIMULATION_STYLES_CATALOG,
   getSimulationSettings,
   updateSimulationSettings,
@@ -6810,7 +6811,11 @@ serverApp.get('/api/multilingual-lessons/simulations/meta', authenticateToken, a
       ...s,
       enabled: settings.enabledStyles.includes(s.id)
     }));
-    res.json({ success: true, settings, styles, recommendedStyle });
+    const dimensions = SIMULATION_DIMENSIONS_CATALOG.map((d) => ({
+      ...d,
+      enabled: settings.enabledDimensions.includes(d.id)
+    }));
+    res.json({ success: true, settings, styles, dimensions, recommendedStyle });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to load simulation metadata.' });
   }
@@ -7061,6 +7066,7 @@ serverApp.post('/api/multilingual-lessons/:lessonId/simulations/generate', authe
       userRole: String(req.user!.role || 'student'),
       language: req.body?.language ? String(req.body.language) : undefined,
       simulationStyle: req.body?.simulationStyle,
+      dimensionMode: req.body?.dimensionMode,
       narrationEnabled: req.body?.narrationEnabled !== false,
       subtitlesEnabled: req.body?.subtitlesEnabled !== false
     });
@@ -7080,6 +7086,7 @@ serverApp.get('/api/admin/simulations/overview', authenticateToken, requireAdmin
       success: true,
       settings,
       styles: SIMULATION_STYLES_CATALOG,
+      dimensions: SIMULATION_DIMENSIONS_CATALOG,
       monitoring
     });
   } catch (err: any) {

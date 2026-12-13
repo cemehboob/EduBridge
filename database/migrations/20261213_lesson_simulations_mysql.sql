@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS mlc_lesson_simulations (
   age_cohort VARCHAR(32) NOT NULL DEFAULT 'junior',
   difficulty VARCHAR(32) NOT NULL DEFAULT 'Beginner',
   simulation_style VARCHAR(64) NOT NULL DEFAULT 'animated_demo',
+  dimension_mode VARCHAR(16) NOT NULL DEFAULT '2.5d',
   visual_type VARCHAR(64) NOT NULL DEFAULT 'process_flow',
   title VARCHAR(255) NOT NULL,
   learning_objectives_json LONGTEXT,
