@@ -114,6 +114,7 @@ export interface SimulationAdminSettings {
   mp4ExportEnabled: boolean;
   assessmentsEnabled: boolean;
   maxSceneCount: number;
+  maxDurationMinutes: number;
   maxDurationSec: number;
   defaultResolution: '1280x720' | '960x540';
   enabledStyles: SimulationStyleId[];

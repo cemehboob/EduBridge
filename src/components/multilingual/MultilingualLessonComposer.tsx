@@ -1130,6 +1130,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                     simulation={activeSimulation}
                     mp4ExportEnabled={simSettings?.mp4ExportEnabled !== false}
                     assessmentsEnabled={simSettings?.assessmentsEnabled !== false}
+                    maxDurationMinutes={simSettings?.maxDurationMinutes ?? 3}
                     authHeaders={authHeaders()}
                     onOutputRecorded={(out) => {
                       setActiveSimulation((prev) =>

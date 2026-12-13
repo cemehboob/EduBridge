@@ -158,6 +158,8 @@ async function runTests() {
     const defaults = await getSimulationSettings();
     assert.equal(defaults.r2StorageEnabled, false, 'R2 storage must be disabled by default');
     assert.equal(defaults.r2StorageCeilingGb, 8, 'R2 ceiling must default to 8 GB');
+    assert.equal(defaults.maxDurationMinutes, 3, 'Max video duration must default to 3 minutes');
+    assert.equal(defaults.maxDurationSec, 180, 'Max video duration sec must default to 180s');
 
     const out = await recordSimulationVideoOutput({
       simulationId: urduSimId,
@@ -172,8 +174,10 @@ async function runTests() {
     assert.equal(out.storageProvider, 'browser_local');
     assert.equal(out.outputType, 'mp4_video');
 
-    const updated = await updateSimulationSettings({ maxSceneCount: 7 }, 'admin');
+    const updated = await updateSimulationSettings({ maxSceneCount: 7, maxDurationMinutes: 2 }, 'admin');
     assert.equal(updated.maxSceneCount, 7);
+    assert.equal(updated.maxDurationMinutes, 2);
+    assert.equal(updated.maxDurationSec, 120);
 
     const summary = await getSimulationMonitoringSummary();
     assert.ok(summary.totalSimulations >= 6, `Expected >= 6 simulations, got ${summary.totalSimulations}`);

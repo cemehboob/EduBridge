@@ -62277,7 +62277,8 @@ var DEFAULT_SIMULATION_SETTINGS = {
 	mp4ExportEnabled: true,
 	assessmentsEnabled: true,
 	maxSceneCount: 8,
-	maxDurationSec: 360,
+	maxDurationMinutes: 3,
+	maxDurationSec: 180,
 	defaultResolution: "960x540",
 	enabledStyles: SIMULATION_STYLES_CATALOG.map((s) => s.id),
 	r2StorageEnabled: false,
@@ -62479,19 +62480,31 @@ async function getSimulationSettings() {
 	if (!useLiveDb()) return { ...memSimSettings };
 	try {
 		const rows = await getSql()`SELECT config_json FROM mlc_simulation_settings WHERE id = 'default' LIMIT 1`;
-		if (rows?.[0]?.config_json) return {
-			...DEFAULT_SIMULATION_SETTINGS,
-			...JSON.parse(rows[0].config_json)
-		};
+		if (rows?.[0]?.config_json) {
+			const merged = {
+				...DEFAULT_SIMULATION_SETTINGS,
+				...JSON.parse(rows[0].config_json)
+			};
+			const mins = Math.max(1, Math.min(15, Number(merged.maxDurationMinutes ?? Math.round((merged.maxDurationSec || 180) / 60)) || 3));
+			return {
+				...merged,
+				maxDurationMinutes: mins,
+				maxDurationSec: mins * 60
+			};
+		}
 	} catch {}
 	return { ...DEFAULT_SIMULATION_SETTINGS };
 }
 async function updateSimulationSettings(patch, actorId) {
 	await ensureSimulationTables();
 	const current = await getSimulationSettings();
+	const rawMinutes = patch.maxDurationMinutes !== void 0 ? Number(patch.maxDurationMinutes) : patch.maxDurationSec !== void 0 ? Math.round(Number(patch.maxDurationSec) / 60) : current.maxDurationMinutes;
+	const maxDurationMinutes = Math.max(1, Math.min(15, Number.isFinite(rawMinutes) && rawMinutes > 0 ? Math.round(rawMinutes) : 3));
 	const next = {
 		...current,
 		...patch,
+		maxDurationMinutes,
+		maxDurationSec: maxDurationMinutes * 60,
 		r2StorageCeilingGb: Math.min(9.5, Math.max(1, Number(patch.r2StorageCeilingGb ?? current.r2StorageCeilingGb ?? 8)))
 	};
 	if (!useLiveDb()) {
@@ -63090,9 +63103,14 @@ async function generateSimulationFromSavedLesson(params) {
 		let aiProviderUsed = "free_director_blueprint";
 		let aiModelUsed = "edubridge-sim-director-v1";
 		let tokensUsed = 0;
+		if (blueprint.scenes.length > settings.maxSceneCount) blueprint.scenes = blueprint.scenes.slice(0, settings.maxSceneCount);
+		const maxMins = Math.max(1, Number(settings.maxDurationMinutes || 3));
+		const maxSecs = maxMins * 60;
+		const perSceneBudgetSec = Math.max(5, Math.floor(maxSecs / Math.max(1, blueprint.scenes.length)));
 		if (process.env.MLC_IN_MEMORY_TEST !== "1") try {
 			const aiRes = await invokeFreeAiFromRegistry(`You are the EduBridge AI Educational Film Director.
 Enhance the narration and subtitles for this saved lesson simulation strictly in language code "${targetLang}".
+STRICT DURATION CONSTRAINT: Keep the complete animation and video strictly under ${maxMins} minute${maxMins === 1 ? "" : "s"} (maximum ${maxSecs} seconds total across all ${blueprint.scenes.length} scenes; keep each scene's narration concise so it fits cleanly within ${perSceneBudgetSec} seconds).
 Lesson Title: ${lesson.activeVersion.content.title}
 Subject: ${lesson.subject} | Topic: ${lesson.topic} | Cohort: ${lesson.ageCohort}
 Summary: ${lesson.activeVersion.content.summary}
@@ -63114,7 +63132,15 @@ Return ONLY valid JSON: {"sceneNarrations": ["string"], "sceneSubtitles": ["stri
 				}
 			}
 		} catch {}
-		const totalDurationSec = blueprint.scenes.reduce((sum, s) => sum + s.durationSec, 0);
+		let rawTotalDurationSec = blueprint.scenes.reduce((sum, s) => sum + s.durationSec, 0);
+		if (rawTotalDurationSec > maxSecs && rawTotalDurationSec > 0) {
+			const ratio = maxSecs / rawTotalDurationSec;
+			blueprint.scenes.forEach((sc) => {
+				sc.durationSec = Math.max(4, Math.floor(sc.durationSec * ratio));
+			});
+			rawTotalDurationSec = blueprint.scenes.reduce((sum, s) => sum + s.durationSec, 0);
+		}
+		const totalDurationSec = Math.min(maxSecs, rawTotalDurationSec);
 		const now = (/* @__PURE__ */ new Date()).toISOString();
 		const initialOutput = {
 			id: makeId("simout"),

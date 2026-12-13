@@ -29,6 +29,7 @@ interface LessonSimulationPlayerProps {
   simulation: LessonSimulationRecord;
   mp4ExportEnabled?: boolean;
   assessmentsEnabled?: boolean;
+  maxDurationMinutes?: number;
   authHeaders: Record<string, string>;
   onOutputRecorded?: (output: SimulationOutputRecord) => void;
 }
@@ -768,6 +769,7 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
   simulation,
   mp4ExportEnabled = true,
   assessmentsEnabled = true,
+  maxDurationMinutes = 3,
   authHeaders,
   onOutputRecorded
 }) => {
@@ -952,9 +954,13 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
 
       recorder.start(250);
 
-      // Render each scene cleanly at 3 seconds per scene for compact, fast zero-cost export
+      // Render each scene cleanly while staying strictly under Admin's maxDurationMinutes ceiling
       const fps = 24;
-      const perSceneExportSec = 3;
+      const maxTotalExportSec = Math.max(15, maxDurationMinutes * 60);
+      const perSceneExportSec = Math.max(
+        2,
+        Math.min(3, Math.floor(maxTotalExportSec / Math.max(1, simulation.scenes.length)))
+      );
       const totalFrames = simulation.scenes.length * perSceneExportSec * fps;
       let frameCounter = 0;
 
@@ -1233,7 +1239,7 @@ export const LessonSimulationPlayer: React.FC<LessonSimulationPlayerProps> = ({
             Simulation Scenes ({simulation.scenes.length})
           </div>
           <div className="text-[11px] text-slate-500">
-            Director: {simulation.aiModelUsed} • Total ~{simulation.totalDurationSec}s
+            Director: {simulation.aiModelUsed} • Total ~{simulation.totalDurationSec}s (Max {maxDurationMinutes} min)
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">

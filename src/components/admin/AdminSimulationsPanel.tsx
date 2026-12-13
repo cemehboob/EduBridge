@@ -218,7 +218,7 @@ export const AdminSimulationsPanel: React.FC = () => {
               <Shield className="w-4 h-4" />
               Optional External Storage Guardrail (Cloudflare R2 — Disabled by Default)
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
                 <input
                   type="checkbox"
@@ -228,6 +228,29 @@ export const AdminSimulationsPanel: React.FC = () => {
                 />
                 Enable Cloudflare R2 Uploads
               </label>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
+                  Max Video / Animation Duration (Minutes)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={15}
+                  value={settings.maxDurationMinutes ?? 3}
+                  onChange={(e) => {
+                    const mins = Math.max(1, Math.min(15, Number(e.target.value) || 3));
+                    setSettings({
+                      ...settings,
+                      maxDurationMinutes: mins,
+                      maxDurationSec: mins * 60
+                    });
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+                />
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  AI prompt &amp; export capped at &lt; {settings.maxDurationMinutes ?? 3} min ({(settings.maxDurationMinutes ?? 3) * 60}s)
+                </div>
+              </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                   R2 Storage Ceiling (GB, max 8 GB free tier buffer)
