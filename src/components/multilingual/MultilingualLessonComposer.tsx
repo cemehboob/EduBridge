@@ -34,6 +34,7 @@ import type {
 } from '../../types/lessonSimulations';
 import { LessonSimulationPlayer } from './LessonSimulationPlayer';
 import { MathLessonStudioPanel } from './MathLessonStudioPanel';
+import { MathQuestionSolverSection } from './MathQuestionSolverSection';
 import { sound } from '../../utils/audio';
 
 interface MultilingualLessonComposerProps {
@@ -1141,6 +1142,15 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
             </button>
           </div>
         </div>
+      )}
+
+      {/* Additional Independent Mathematics Question Solver & Interactive Simulation (Only when Mathematics is selected) */}
+      {subTab === 'compose' && subject.toLowerCase().includes('math') && (
+        <MathQuestionSolverSection
+          language={learningLanguage}
+          lessonId={activeLesson?.id}
+          authHeaders={authHeaders()}
+        />
       )}
 
       {/* ======================== 2. ACTIVE LESSON READER & TUTOR ======================== */}

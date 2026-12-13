@@ -151,6 +151,9 @@ export interface MathEngineAdminSettings {
   studentSimulationEnabled: boolean;
   teacherSimulationEnabled: boolean;
   videoExportEnabled: boolean;
+  allowFileUpload?: boolean;
+  allowCameraScan?: boolean;
+  maxUploadMb?: number;
   enabledQuestionTypes: MathQuestionType[];
   enabledDifficulties: MathDifficultyLevel[];
   enabledTemplates: MathSimulationTemplateId[];

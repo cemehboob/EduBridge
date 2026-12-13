@@ -234,6 +234,7 @@ import {
   recordMathSimulationAttempt,
   getMathEngineAdminOverview
 } from './mathLessonEngineService';
+import { parseAndValidateFreeformMathQuestion } from './mathQuestionSolverService';
 import type { PlayLearnPortalId } from '../src/types/playLearn';
 
 // Lazy / background initialization of Prisma Postgres / MySQL database on server startup
@@ -7233,6 +7234,24 @@ serverApp.post('/api/math-engine/simulations/create', authenticateToken, async (
     res.json({ success: true, ...out });
   } catch (err: any) {
     res.status(400).json({ success: false, error: err?.message || 'Failed to open/create math simulation.' });
+  }
+});
+
+serverApp.post('/api/math-engine/solver/validate-and-solve', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const result = await parseAndValidateFreeformMathQuestion({
+      rawQuestion: String(req.body?.rawQuestion || ''),
+      inputMethod: req.body?.inputMethod === 'file_upload' || req.body?.inputMethod === 'camera' ? req.body.inputMethod : 'manual',
+      ocrConfidence: typeof req.body?.ocrConfidence === 'number' ? req.body.ocrConfidence : undefined,
+      confirmOcrReviewed: Boolean(req.body?.confirmOcrReviewed),
+      language: req.body?.language ? String(req.body.language) : 'en',
+      lessonId: req.body?.lessonId ? String(req.body.lessonId) : undefined,
+      userId: String(req.user!.id),
+      userRole: String(req.user!.role || 'student')
+    });
+    res.json({ success: true, result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to validate and solve mathematical question.' });
   }
 });
 

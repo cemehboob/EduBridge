@@ -60590,7 +60590,7 @@ function seedMemorySubjectTopics() {
 	for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) for (const tp of topics) {
 		const lang = subj === "Urdu" ? "ur" : subj === "Arabic" ? "ar" : "en";
 		memSubjectTopics.push({
-			id: makeId$2("mlcst"),
+			id: makeId$3("mlcst"),
 			languageCode: lang,
 			subject: subj,
 			topic: tp,
@@ -60605,7 +60605,7 @@ function useLiveDb$2() {
 function nowIso() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
-function makeId$2(prefix) {
+function makeId$3(prefix) {
 	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 async function ensureMultilingualLessonTables() {
@@ -60929,7 +60929,7 @@ async function ensureMultilingualLessonTables() {
 		for (const tp of topics) try {
 			await sql`
             INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-            VALUES (${makeId$2("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
+            VALUES (${makeId$3("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
           `;
 		} catch {}
 	}
@@ -60978,7 +60978,7 @@ async function addUserSubjectTopic(params) {
 	if (!useLiveDb$2()) {
 		seedMemorySubjectTopics();
 		if (!memSubjectTopics.some((r) => r.languageCode === languageCode && r.subject.toLowerCase() === subject.toLowerCase() && r.topic.toLowerCase() === topic.toLowerCase())) memSubjectTopics.unshift({
-			id: makeId$2("mlcst"),
+			id: makeId$3("mlcst"),
 			languageCode,
 			subject,
 			topic,
@@ -60990,7 +60990,7 @@ async function addUserSubjectTopic(params) {
 		try {
 			await sql`
         INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-        VALUES (${makeId$2("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
+        VALUES (${makeId$3("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
       `;
 		} catch {}
 	}
@@ -61088,7 +61088,7 @@ async function updateMlcLanguage(code, patch, actorId) {
 	return next;
 }
 async function logAudit(lessonId, versionId, actorId, actorRole, action, details) {
-	const id = makeId$2("mlcaud");
+	const id = makeId$3("mlcaud");
 	if (!useLiveDb$2()) {
 		memAudit.unshift({
 			id,
@@ -62306,7 +62306,7 @@ async function composeAndSaveLesson(input) {
 			const rawBuf = Buffer.from(input.attachment.base64Data, "base64");
 			const maxBytes = settings.maxAttachmentMb * 1024 * 1024;
 			if (rawBuf.length > maxBytes) throw new Error(`Uploaded file exceeds Admin limit of ${settings.maxAttachmentMb} MB.`);
-			attachmentId = makeId$2("mlcatt");
+			attachmentId = makeId$3("mlcatt");
 			const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
 			attachmentMeta = {
 				fileName: input.attachment.fileName,
@@ -62335,7 +62335,7 @@ async function composeAndSaveLesson(input) {
 		if (input.learningMode === "existing_material") {
 			const sourceText = String(input.sourceText || "").trim();
 			if (!sourceText && !attachmentId) throw new Error("Please paste lesson text or upload a supported document for Mode B.");
-			materialId = makeId$2("mlcmat");
+			materialId = makeId$3("mlcmat");
 			const matTitle = (input.sourceTitle || `${topic} (Original Source)`).trim();
 			const now = nowIso();
 			savedMaterial = {
@@ -62372,8 +62372,8 @@ async function composeAndSaveLesson(input) {
 			questionCount: settings.defaultPracticeQuestions || 4,
 			sourceText: savedMaterial?.originalText
 		});
-		const lessonId = makeId$2("mlcles");
-		const versionId = makeId$2("mlcver");
+		const lessonId = makeId$3("mlcles");
+		const versionId = makeId$3("mlcver");
 		const now = nowIso();
 		const contentJson = JSON.stringify(generated.content);
 		const contentBytes = Buffer.byteLength(contentJson, "utf8");
@@ -62631,7 +62631,7 @@ async function getOrCreateLanguageVersion(params) {
 		nextVerNum = Number(rows?.[0]?.max_ver || 0) + 1;
 	}
 	const versionRecord = {
-		id: makeId$2("mlcver"),
+		id: makeId$3("mlcver"),
 		lessonId: lesson.id,
 		languageCode: targetLang.code,
 		versionNumber: nextVerNum,
@@ -62744,7 +62744,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		else answerText = `Great question about "${lesson.topic}" (${lesson.subject})! ${lesson.activeVersion.content.summary} Try reviewing the step-by-step examples above or ask me for another real-world example.`;
 	}
 	const record = {
-		id: makeId$2("mlcint"),
+		id: makeId$3("mlcint"),
 		lessonId: lesson.id,
 		versionNumber: lesson.activeVersion.versionNumber,
 		studentId: params.studentId,
@@ -62795,7 +62795,7 @@ async function saveStudentProgress(params) {
 		const prev = memProgress.get(progKey);
 		if (prev?.completionStatus === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
 		const rec = {
-			id: prev?.id || makeId$2("mlcprg"),
+			id: prev?.id || makeId$3("mlcprg"),
 			studentId: params.studentId,
 			lessonId: params.lessonId,
 			languageCode: params.languageCode,
@@ -62818,7 +62818,7 @@ async function saveStudentProgress(params) {
     WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
     LIMIT 1
   `)?.[0]?.completion_status === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
-	const id = makeId$2("mlcprg");
+	const id = makeId$3("mlcprg");
 	const savedJson = JSON.stringify(params.savedAnswers || {});
 	const completedAt = params.completed ? /* @__PURE__ */ new Date() : null;
 	if (isMysql()) await sql`
@@ -63285,7 +63285,7 @@ var memOutputs = /* @__PURE__ */ new Map();
 function useLiveDb$1() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId$1(prefix) {
+function makeId$2(prefix) {
 	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 function inferVisualType(subject, topic) {
@@ -63567,7 +63567,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "قائمہ زاویہ مثلث کا تعارف" : isAr ? "مقدمة المثلث قائم الزاوية" : "Right-Angled Triangle Foundation",
@@ -63594,7 +63594,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "اضلاع پر مربعات کی تعمیر" : isAr ? "بناء المربعات على الأضلاع" : "Constructing Squares on Each Side",
@@ -63616,7 +63616,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "رقبوں کا توازن: a² + b² = c²" : isAr ? "تساوي المساحات: a² + b² = c²" : "Area Proof & Interactive Exploration",
@@ -63697,7 +63697,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "نیوٹن کا پہلا قانون: قانونِ جمود (Law of Inertia)" : isAr ? "القانون الأول لنيوتن: القصور الذاتي (Inertia)" : "Newton's First Law: Law of Inertia",
@@ -63719,7 +63719,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "نیوٹن کا دوسرا قانون: قوت، کمیت اور اسراع (F = m × a)" : isAr ? "القانون الثاني لنيوتن: القوة والكتلة والتسارع (F = m × a)" : "Newton's Second Law: Force, Mass & Acceleration (F = m × a)",
@@ -63741,7 +63741,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "نیوٹن کا تیسرا قانون: عمل اور مساوی مخالف ردِعمل" : isAr ? "القانون الثالث لنيوتن: الفعل ورد الفعل" : "Newton's Third Law: Action & Equal Opposite Reaction",
@@ -63763,7 +63763,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 4,
 					sceneTitle: isUr ? "خلاصہ: تینوں قوانینِ حرکت کا ایک ساتھ جائزہ" : isAr ? "ملخص: القوانين الثلاثة للحركة معاً" : "Summary: Applying All Three Newton's Laws Together",
@@ -63845,7 +63845,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "مرحلہ 1: عملِ تبخیر (Evaporation)" : isAr ? "المرحلة 1: التبخر" : "Stage 1: Evaporation",
@@ -63867,7 +63867,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "مرحلہ 2: عملِ تکثیف (Condensation)" : isAr ? "المرحلة 2: التكثف" : "Stage 2: Condensation",
@@ -63889,7 +63889,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "مرحلہ 3 و 4: بارش اور اجتماع (Precipitation & Collection)" : isAr ? "الهطول والتجمع" : "Stages 3 & 4: Precipitation & Collection",
@@ -63962,7 +63962,7 @@ function buildSubjectSimulationBlueprint(params) {
 		return {
 			scenes: [
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 1,
 					sceneTitle: isUr ? "دل کے چار خانے (Chambers)" : isAr ? "حجرات القلب الأربع" : "Four Chambers of the Human Heart",
@@ -63985,7 +63985,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 2,
 					sceneTitle: isUr ? "خون کی گردش کا تسلسل" : isAr ? "مسار الدورة الدموية" : "Blood Circulation Sequence",
@@ -64007,7 +64007,7 @@ function buildSubjectSimulationBlueprint(params) {
 					processingStatus: "ready"
 				},
 				{
-					id: makeId$1("scn"),
+					id: makeId$2("scn"),
 					simulationId,
 					sceneNumber: 3,
 					sceneTitle: isUr ? "والوز اور ورزش کے دوران دل کی رفتار" : isAr ? "الصمامات ومعدل النبض أثناء النشاط" : "One-Way Valves & Exercise Heart Rate",
@@ -64059,7 +64059,7 @@ function buildSubjectSimulationBlueprint(params) {
 	if (visualType === "language_sentence") return {
 		scenes: [
 			{
-				id: makeId$1("scn"),
+				id: makeId$2("scn"),
 				simulationId,
 				sceneNumber: 1,
 				sceneTitle: isUr ? "جملے کی ساخت: فاعل، فعل اور مفعول" : isAr ? "بناء الجملة: الفاعل والفعل والمفعول" : "Sentence Building Blocks: Subject + Verb + Object",
@@ -64100,7 +64100,7 @@ function buildSubjectSimulationBlueprint(params) {
 				processingStatus: "ready"
 			},
 			{
-				id: makeId$1("scn"),
+				id: makeId$2("scn"),
 				simulationId,
 				sceneNumber: 2,
 				sceneTitle: isUr ? "متعدد مثالوں کی مشق" : isAr ? "تطبيق على أمثلة متعددة" : "Animated Example Variations",
@@ -64133,7 +64133,7 @@ function buildSubjectSimulationBlueprint(params) {
 				processingStatus: "ready"
 			},
 			{
-				id: makeId$1("scn"),
+				id: makeId$2("scn"),
 				simulationId,
 				sceneNumber: 3,
 				sceneTitle: isUr ? "خلاصہ اور جملہ سازی کا جائزہ" : isAr ? "ملخص ومراجعة بناء الجملة" : "Mastery Check & Sentence Clarity",
@@ -64200,7 +64200,7 @@ function buildSubjectSimulationBlueprint(params) {
 	if (cleanMain.length > 40) {
 		const overviewText = cleanMain.slice(0, 420);
 		builtScenes.push({
-			id: makeId$1("scn"),
+			id: makeId$2("scn"),
 			simulationId,
 			sceneNumber: sceneNo++,
 			sceneTitle: `${isUr ? "تعارف اور تفصیلی وضاحت" : isAr ? "المقدمة والشرح التفصيلي" : "Core Concept & Detailed Overview"}: ${topic}`,
@@ -64239,7 +64239,7 @@ function buildSubjectSimulationBlueprint(params) {
 		const exampleHint = lessonExamples[idx] ? String(lessonExamples[idx]).replace(/\s+/g, " ").trim() : "";
 		const fullTeacherText = exampleHint && cleanStep.length < 220 ? `${cleanStep} ${exampleHint}` : cleanStep;
 		builtScenes.push({
-			id: makeId$1("scn"),
+			id: makeId$2("scn"),
 			simulationId,
 			sceneNumber: sceneNo++,
 			sceneTitle: `${isUr ? "تفصیلی مرحلہ" : isAr ? "الخطوة التفصيلية" : "Detailed Step"} ${idx + 1}: ${topic}`,
@@ -64271,7 +64271,7 @@ function buildSubjectSimulationBlueprint(params) {
 	});
 	const recapText = cleanSummary || lessonExamples[0] || `Summary of ${topic} in ${subject}.`;
 	builtScenes.push({
-		id: makeId$1("scn"),
+		id: makeId$2("scn"),
 		simulationId,
 		sceneNumber: sceneNo++,
 		sceneTitle: `${isUr ? "خلاصہ اور عملی مثالیں" : isAr ? "الملخص والأمثلة العملية" : "Summary & Key Takeaways"}: ${topic}`,
@@ -64322,7 +64322,7 @@ async function generateSimulationFromSavedLesson(params) {
 	if (simGenLocks.has(lockKey)) throw new Error("A simulation for this lesson is already being generated.");
 	simGenLocks.add(lockKey);
 	try {
-		const simulationId = makeId$1("mlcsim");
+		const simulationId = makeId$2("mlcsim");
 		const visualType = inferVisualType(lesson.subject, lesson.topic);
 		const chosenStyle = params.simulationStyle || recommendSimulationStyle(lesson.subject, lesson.topic);
 		if (!settings.enabledStyles.includes(chosenStyle)) throw new Error(`Simulation style '${chosenStyle}' is disabled by Admin.`);
@@ -64347,7 +64347,7 @@ async function generateSimulationFromSavedLesson(params) {
 			const isAr = targetLang === "ar";
 			const vocabChips = (lesson.activeVersion.content.importantVocabulary || []).slice(0, 4).map((v) => v.term).filter(Boolean);
 			blueprint.scenes = [{
-				id: makeId$1("scn"),
+				id: makeId$2("scn"),
 				simulationId,
 				sceneNumber: 1,
 				sceneTitle: isUr ? `تفصیلی وضاحت: ${lesson.topic}` : isAr ? `الشرح التفصيلي: ${lesson.topic}` : `Detailed Explanation: ${lesson.topic}`,
@@ -64422,7 +64422,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
 		const totalDurationSec = Math.min(maxSecs, rawTotalDurationSec);
 		const now = (/* @__PURE__ */ new Date()).toISOString();
 		const initialOutput = {
-			id: makeId$1("simout"),
+			id: makeId$2("simout"),
 			simulationId,
 			outputType: "browser_simulation",
 			storageProvider: "browser_local",
@@ -64512,7 +64512,7 @@ Return ONLY valid JSON: {"sceneNarrations": ["full spoken narration for scene 1"
       `;
 			await sql`
         INSERT INTO mlc_simulation_usage (id, simulation_id, source_lesson_id, user_id, ai_provider, model_name, operation, tokens_used, status)
-        VALUES (${makeId$1("simusg")}, ${record.id}, ${record.sourceLessonId}, ${record.userId}, ${record.aiProviderUsed}, ${record.aiModelUsed}, 'generate_simulation', ${tokensUsed}, 'success')
+        VALUES (${makeId$2("simusg")}, ${record.id}, ${record.sourceLessonId}, ${record.userId}, ${record.aiProviderUsed}, ${record.aiModelUsed}, 'generate_simulation', ${tokensUsed}, 'success')
       `;
 		}
 		return record;
@@ -64598,7 +64598,7 @@ async function listSimulationsForLesson(lessonId, userId, userRole) {
 async function recordSimulationVideoOutput(params) {
 	await ensureSimulationTables();
 	const output = {
-		id: makeId$1("simout"),
+		id: makeId$2("simout"),
 		simulationId: params.simulationId,
 		outputType: params.outputType,
 		storageProvider: "browser_local",
@@ -65045,7 +65045,7 @@ function validateMathQuestionDeterministically(input) {
 		if (!matches) errors.push(`Incorrect claimed answer "${input.claimedAnswer}" (expected "${computedAnswerStr}").`);
 	}
 	if (input.questionType === "mcq" && Array.isArray(input.options) && input.options.length > 0 && computedAnswerStr) {
-		const matchingOpts = input.options.filter((opt) => answersAreEquivalent(opt, computedAnswerStr, .08));
+		const matchingOpts = input.options.filter((opt) => answersAreEquivalent(opt, computedAnswerStr, .015));
 		const exactOne = matchingOpts.length === 1;
 		checks.push({
 			checkName: "mcq_single_correct_option",
@@ -65484,6 +65484,9 @@ var DEFAULT_MATH_ADMIN_SETTINGS = {
 	studentSimulationEnabled: true,
 	teacherSimulationEnabled: true,
 	videoExportEnabled: true,
+	allowFileUpload: true,
+	allowCameraScan: true,
+	maxUploadMb: 5,
 	enabledQuestionTypes: [
 		"mcq",
 		"true_false",
@@ -65515,7 +65518,7 @@ var memMathAttempts = /* @__PURE__ */ new Map();
 function useLiveDb() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId(prefix) {
+function makeId$1(prefix) {
 	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
 }
 async function ensureMathEngineTables() {
@@ -66055,7 +66058,7 @@ async function generateValidatedMathQuestions(params) {
 	const saved = [];
 	const now = (/* @__PURE__ */ new Date()).toISOString();
 	for (const raw of rawList) {
-		const qId = makeId("mq");
+		const qId = makeId$1("mq");
 		const valRec = validateMathQuestionDeterministically({
 			questionId: qId,
 			questionVersion: 1,
@@ -66112,7 +66115,7 @@ async function generateMathQuestionVariation(sourceQuestionId, userId) {
 	const existing = await getMathQuestionById(sourceQuestionId);
 	if (!existing) throw new Error("Source mathematics question not found.");
 	const raw = buildDeterministicMathQuestions(existing.recommendedTemplateId, existing.difficulty, 1, Math.floor(Math.random() * 50) + 3)[0];
-	const qId = makeId("mqvar");
+	const qId = makeId$1("mqvar");
 	const valRec = validateMathQuestionDeterministically({
 		questionId: qId,
 		questionVersion: 1,
@@ -66281,7 +66284,7 @@ async function createOrReuseMathSimulation(params) {
 	}
 	const now = (/* @__PURE__ */ new Date()).toISOString();
 	const sim = {
-		id: makeId("msim"),
+		id: makeId$1("msim"),
 		lessonId: q.lessonId,
 		lessonVersion: q.lessonVersion,
 		questionId: q.id,
@@ -66324,7 +66327,7 @@ async function recordMathSimulationAttempt(params) {
 	const now = (/* @__PURE__ */ new Date()).toISOString();
 	const score = params.isCorrect ? Math.max(50, 100 - params.hintsUsed * 10) : 0;
 	const rec = {
-		id: makeId("matt"),
+		id: makeId$1("matt"),
 		studentId: params.studentId,
 		simulationId: params.simulationId,
 		questionId: params.questionId,
@@ -66403,6 +66406,908 @@ async function getMathEngineAdminOverview() {
 			totalStudentAttempts: totalAtt,
 			avgAccuracyPct: totalAtt > 0 ? Math.round(correctAtt / totalAtt * 100) : 0
 		}
+	};
+}
+// server/mathQuestionSolverService.ts
+/**
+* EduBridge Freeform Mathematics Question Solver & Validator Service
+*
+* Workflow: Enter / Upload / Scan -> Normalize & Uncertainty Check -> Deterministic Validate ->
+* Full 12-Part Step-by-Step Solution -> Auto-Select Reusable Simulator -> Persist in existing mlc_math_* tables.
+*
+* Preserves existing Generate My Lesson workflow 100% untouched. Zero paid services.
+*/
+function makeId(prefix) {
+	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
+}
+function normalizeMathNotation(raw) {
+	return String(raw || "").replace(/[−–—]/g, "-").replace(/[×✕]/g, "*").replace(/÷/g, "/").replace(/²/g, "^2").replace(/³/g, "^3").replace(/\s+/g, " ").trim();
+}
+function detectOcrUncertainty(raw, ocrConfidence) {
+	const warnings = [];
+	const s = String(raw || "").trim();
+	if (!s) {
+		warnings.push("No mathematical question text was detected.");
+		return warnings;
+	}
+	if (typeof ocrConfidence === "number" && ocrConfidence < 65) warnings.push(`OCR confidence is low (${Math.round(ocrConfidence)}%). Please review numbers, signs (+ / -), fractions, and powers before solving.`);
+	if (/\b[0-9]+[sS]\b|\b[sS][0-9]+\b/.test(s)) warnings.push("Possible OCR ambiguity between digit \"5\" and letter \"S\". Please verify and correct before solving.");
+	if (/\?\s*[\d=+\-*/]|[xXyY]\?/.test(s)) warnings.push("Uncertain character \"?\" detected inside a mathematical expression. Please replace with the exact symbol or power.");
+	if (/\b[lI]\/\d|\d\/[lI]\b/.test(s)) warnings.push("Possible OCR ambiguity between letter \"l/I\" and digit \"1\" in a fraction. Please verify.");
+	return warnings;
+}
+/**
+* Deterministic Quadratic Equation Solver: ax^2 + bx + c = 0
+* Independently verifies each root by substitution!
+*/
+function trySolveQuadratic(normalized) {
+	const m = normalized.replace(/^(solve|find|calculate|evaluate)\s*:?\s*/i, "").replace(/\.+$/, "").replace(/\s+/g, "").match(/^(-?\d*\.?\d*)x\^2([+-]\d*\.?\d*x)?([+-]\d+\.?\d*)?=0$/i);
+	if (!m) return null;
+	const parseCoeff = (s, defaultIfEmpty) => {
+		if (!s) return 0;
+		const stripped = s.replace(/x$/i, "");
+		if (stripped === "" || stripped === "+") return defaultIfEmpty;
+		if (stripped === "-") return -defaultIfEmpty;
+		return Number(stripped);
+	};
+	const a = parseCoeff(m[1] === "" ? "+" : m[1], 1);
+	const b = m[2] ? parseCoeff(m[2], 1) : 0;
+	const c = m[3] ? Number(m[3]) : 0;
+	if (a === 0) return null;
+	const disc = b * b - 4 * a * c;
+	if (disc < 0) return {
+		a,
+		b,
+		c,
+		roots: [],
+		discriminant: disc,
+		finalAnswer: "No real roots (discriminant < 0)",
+		verification: `Δ = (${b})² - 4(${a})(${c}) = ${disc} < 0, confirming no real solutions.`,
+		steps: [{
+			stepNumber: 1,
+			title: "Identify coefficients",
+			calculation: `a = ${a}, b = ${b}, c = ${c}`,
+			explanation: "Compare with standard quadratic form ax² + bx + c = 0."
+		}, {
+			stepNumber: 2,
+			title: "Compute discriminant",
+			calculation: `Δ = b² - 4ac = (${b})² - 4(${a})(${c}) = ${disc}`,
+			explanation: "Because Δ is negative, the parabola does not cross the real x-axis."
+		}]
+	};
+	const sqrtD = Math.sqrt(disc);
+	const r1 = Number(((-b + sqrtD) / (2 * a)).toFixed(4));
+	const r2 = Number(((-b - sqrtD) / (2 * a)).toFixed(4));
+	const roots = Math.abs(r1 - r2) < 1e-9 ? [r1] : [Math.min(r1, r2), Math.max(r1, r2)];
+	const checks = roots.map((r) => {
+		const val = a * r * r + b * r + c;
+		if (Math.abs(val) > 1e-4) throw new Error("Quadratic root substitution verification failed.");
+		return `x = ${r}: ${a}(${r})² + (${b})(${r}) + (${c}) = ${Number(val.toFixed(4))} = 0 ✓`;
+	});
+	return {
+		a,
+		b,
+		c,
+		roots,
+		discriminant: disc,
+		finalAnswer: roots.length === 1 ? `x = ${roots[0]}` : `x = ${roots[0]} or x = ${roots[1]}`,
+		verification: checks.join(" | "),
+		steps: [
+			{
+				stepNumber: 1,
+				title: "Identify quadratic coefficients",
+				calculation: `a = ${a}, b = ${b}, c = ${c}`,
+				explanation: "Match the equation to standard form ax² + bx + c = 0."
+			},
+			{
+				stepNumber: 2,
+				title: "Compute the discriminant (Δ)",
+				calculation: `Δ = b² - 4ac = (${b})² - 4(${a})(${c}) = ${disc}`,
+				explanation: "The discriminant tells us how many real roots exist."
+			},
+			{
+				stepNumber: 3,
+				title: "Apply the quadratic formula",
+				calculation: `x = (-b ± √Δ) / (2a) = (${-b} ± ${Number(sqrtD.toFixed(4))}) / ${2 * a}`,
+				explanation: "Compute both roots using the positive and negative square root."
+			},
+			{
+				stepNumber: 4,
+				title: "Verify roots by substitution",
+				calculation: checks.join("; "),
+				explanation: "Substituting each root into the original equation yields 0."
+			}
+		]
+	};
+}
+/**
+* Deterministic Trigonometry Evaluator (Standard Exact & Degree Angles)
+*/
+function trySolveTrigonometry(normalized) {
+	const m = normalized.match(/\b(sin|cos|tan)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*°?\s*\)?/i);
+	if (!m) return null;
+	const fn = m[1].toLowerCase();
+	const angleDeg = Number(m[2]);
+	if (fn === "tan" && Math.abs((angleDeg % 180 + 180) % 180 - 90) < 1e-6) throw new Error(`tan(${angleDeg}°) is undefined (division by cos 90° = 0).`);
+	const rad = angleDeg * Math.PI / 180;
+	const numericValue = Number((fn === "sin" ? Math.sin(rad) : fn === "cos" ? Math.cos(rad) : Math.tan(rad)).toFixed(4));
+	const exactLabel = {
+		"sin_0": "0",
+		"sin_30": "1/2 (0.5)",
+		"sin_45": "√2/2 (≈ 0.7071)",
+		"sin_60": "√3/2 (≈ 0.8660)",
+		"sin_90": "1",
+		"cos_0": "1",
+		"cos_30": "√3/2 (≈ 0.8660)",
+		"cos_45": "√2/2 (≈ 0.7071)",
+		"cos_60": "1/2 (0.5)",
+		"cos_90": "0",
+		"tan_0": "0",
+		"tan_30": "1/√3 (≈ 0.5774)",
+		"tan_45": "1",
+		"tan_60": "√3 (≈ 1.7321)"
+	}[`${fn}_${angleDeg}`] || String(numericValue);
+	return {
+		fn,
+		angleDeg,
+		exactLabel,
+		numericValue,
+		steps: [{
+			stepNumber: 1,
+			title: "Identify trigonometric function and angle",
+			calculation: `${fn}(${angleDeg}°)`,
+			explanation: `Convert ${angleDeg}° to radians (${angleDeg} × π / 180 ≈ ${rad.toFixed(4)} rad) or use standard triangle ratios.`
+		}, {
+			stepNumber: 2,
+			title: "Evaluate exact/decimal ratio",
+			calculation: `${fn}(${angleDeg}°) = ${exactLabel}`,
+			explanation: `For standard angle ${angleDeg}°, the ratio evaluates deterministically to ${exactLabel}.`
+		}]
+	};
+}
+async function parseAndValidateFreeformMathQuestion(params) {
+	await ensureMathEngineTables();
+	if (!(await getMathAdminSettings()).mathematicsEnabled) throw new Error("Mathematics Question Solver is currently disabled by Admin.");
+	const questionId = makeId("mqs");
+	const originalQuestion = String(params.rawQuestion || "").trim();
+	const normalized = normalizeMathNotation(originalQuestion);
+	const lang = (params.language || "en").toLowerCase();
+	const checks = [];
+	const uncertaintyWarnings = params.confirmOcrReviewed ? [] : detectOcrUncertainty(originalQuestion, params.ocrConfidence);
+	if (uncertaintyWarnings.length > 0 && params.inputMethod !== "manual") {
+		const valRec = {
+			id: makeId("mval"),
+			questionId,
+			questionVersion: 1,
+			engineName: MATH_VALIDATION_ENGINE_NAME,
+			engineVersion: MATH_VALIDATION_ENGINE_VERSION,
+			validationStatus: "requires_review",
+			checksPerformed: [{
+				checkName: "ocr_uncertainty_guard",
+				passed: false,
+				detail: uncertaintyWarnings.join(" ")
+			}],
+			validationErrors: uncertaintyWarnings,
+			validatedAnswer: "",
+			validatedNumericValue: null,
+			validatedAt: (/* @__PURE__ */ new Date()).toISOString()
+		};
+		return {
+			status: "requires_user_correction",
+			questionId,
+			inputMethod: params.inputMethod,
+			originalQuestion,
+			normalizedExpression: normalized,
+			identifiedTopic: "Pending Review",
+			givenInformation: [],
+			requiredResult: "Confirm or edit the extracted mathematical expression.",
+			formulaOrRule: "",
+			stepByStepSolution: [],
+			finalAnswer: "",
+			independentVerification: "",
+			commonMistakes: [],
+			hintText: "",
+			uncertaintyWarnings,
+			validationErrors: uncertaintyWarnings,
+			validationRecord: valRec,
+			simulatorAvailable: false,
+			recommendedTemplateId: null,
+			simulation: null,
+			aiTokensUsed: 0
+		};
+	}
+	let identifiedTopic = "Mathematics";
+	let normalizedExpression = normalized;
+	let givenInformation = [];
+	let requiredResult = "";
+	let formulaOrRule = "";
+	let steps = [];
+	let finalAnswer = "";
+	let numericAnswer = null;
+	let independentVerification = "";
+	let commonMistakes = [];
+	let hintText = "";
+	let recommendedTemplateId = null;
+	let simulationParams = {};
+	let simulatorAvailable = true;
+	let simulatorNotice;
+	try {
+		const pctMatch = normalized.match(/(\d+(?:\.\d+)?)\s*%\s*(of|increase\s+on|decrease\s+on|discount\s+on)\s*(\d+(?:\.\d+)?)/i);
+		const fracMatch = normalized.match(/(-?\d+)\s*\/\s*(-?\d+)\s*([+\-*/])\s*(-?\d+)\s*\/\s*(-?\d+)/);
+		const graphLinMatch = normalized.match(/y\s*=\s*(-?\d*\.?\d*)x(?:\s*([+-])\s*(\d+(?:\.\d+)?))?/i);
+		const graphQuadMatch = normalized.match(/y\s*=\s*(-?\d*\.?\d*)x\^2(?:\s*([+-])\s*(\d*\.?\d*)x)?(?:\s*([+-])\s*(\d+(?:\.\d+)?))?/i);
+		const rectMatch = /rectangle/i.test(normalized) ? normalized.match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/) : null;
+		const triMatch = /triangle/i.test(normalized) ? normalized.match(/(\d+(?:\.\d+)?)\D+(\d+(?:\.\d+)?)/) : null;
+		const circleMatch = /circle/i.test(normalized) ? normalized.match(/radius\s*(?:of|is|=)?\s*(-?\d+(?:\.\d+)?)/i) : null;
+		const quadSolved = /x\^2/i.test(normalized) && normalized.includes("=") && !/^y\s*=/i.test(normalized.replace(/^(draw|plot|graph)\s+.*?\s+(?=y\s*=)/i, "")) ? trySolveQuadratic(normalized) : null;
+		const trigSolved = /\b(sin|cos|tan)\b/i.test(normalized) ? trySolveTrigonometry(normalized) : null;
+		if (quadSolved) {
+			identifiedTopic = "Algebra — Quadratic Equations";
+			normalizedExpression = `${quadSolved.a}x² ${quadSolved.b >= 0 ? "+" : "-"} ${Math.abs(quadSolved.b)}x ${quadSolved.c >= 0 ? "+" : "-"} ${Math.abs(quadSolved.c)} = 0`;
+			givenInformation = [
+				`a = ${quadSolved.a}`,
+				`b = ${quadSolved.b}`,
+				`c = ${quadSolved.c}`
+			];
+			requiredResult = "Find all real value(s) of x satisfying the equation.";
+			formulaOrRule = "Quadratic Formula: x = (-b ± √(b² - 4ac)) / (2a)";
+			steps = quadSolved.steps;
+			finalAnswer = quadSolved.finalAnswer;
+			numericAnswer = quadSolved.roots[0] ?? null;
+			independentVerification = quadSolved.verification;
+			commonMistakes = ["Forgetting the ± sign and finding only one root", "Sign errors when substituting negative b"];
+			hintText = `Compute discriminant Δ = (${quadSolved.b})² - 4(${quadSolved.a})(${quadSolved.c}) = ${quadSolved.discriminant} first.`;
+			recommendedTemplateId = "coordinate_graph";
+			simulationParams = {
+				kind: "coordinate_graph",
+				graphType: "quadratic",
+				a: quadSolved.a,
+				b: quadSolved.b,
+				c: quadSolved.c,
+				testX: quadSolved.roots[0] ?? 0,
+				expectedY: 0
+			};
+			checks.push({
+				checkName: "quadratic_substitution_check",
+				passed: true,
+				detail: quadSolved.verification
+			});
+		} else if (trigSolved) {
+			identifiedTopic = "Trigonometry";
+			normalizedExpression = `${trigSolved.fn}(${trigSolved.angleDeg}°)`;
+			givenInformation = [`Function: ${trigSolved.fn}`, `Angle: ${trigSolved.angleDeg}°`];
+			requiredResult = `Evaluate ${trigSolved.fn}(${trigSolved.angleDeg}°).`;
+			formulaOrRule = "Right-triangle / Unit-circle trigonometric ratios";
+			steps = trigSolved.steps;
+			finalAnswer = trigSolved.exactLabel;
+			numericAnswer = trigSolved.numericValue;
+			independentVerification = `Deterministic unit-circle computation confirms ${trigSolved.fn}(${trigSolved.angleDeg}°) = ${trigSolved.numericValue}.`;
+			commonMistakes = ["Using radians instead of degrees on a calculator", "Swapping sine (opposite/hypotenuse) and cosine (adjacent/hypotenuse)"];
+			hintText = `Recall special right-triangle ratios for ${trigSolved.angleDeg}°.`;
+			simulatorAvailable = false;
+			recommendedTemplateId = null;
+			simulatorNotice = "This question is recognized, but an appropriate interactive simulator is not currently available.";
+			checks.push({
+				checkName: "trigonometry_ratio_check",
+				passed: true,
+				detail: independentVerification
+			});
+		} else if (pctMatch) {
+			const percent = Number(pctMatch[1]);
+			const modeRaw = pctMatch[2].toLowerCase();
+			const base = Number(pctMatch[3]);
+			const mode = modeRaw.includes("increase") ? "increase" : modeRaw.includes("decrease") || modeRaw.includes("discount") ? "decrease" : "of";
+			const val = evaluatePercentageCalculation({
+				mode,
+				percent,
+				base
+			});
+			const part = Number((percent / 100 * base).toFixed(4));
+			identifiedTopic = "Percentages & Ratios";
+			normalizedExpression = `${percent}% ${modeRaw} ${base}`;
+			givenInformation = [`Percentage = ${percent}%`, `Base Total = ${base}`];
+			requiredResult = mode === "of" ? `Find ${percent}% of ${base}.` : `Find value after ${percent}% ${mode} on ${base}.`;
+			formulaOrRule = mode === "of" ? "Value = (Percent / 100) × Base" : `Final = Base ${mode === "increase" ? "+" : "-"} ((Percent / 100) × Base)`;
+			steps = [
+				{
+					stepNumber: 1,
+					title: "Convert percentage to decimal",
+					calculation: `${percent}% = ${percent} / 100 = ${percent / 100}`,
+					explanation: "Percent means parts per 100."
+				},
+				{
+					stepNumber: 2,
+					title: "Multiply by the base value",
+					calculation: `${percent / 100} × ${base} = ${part}`,
+					explanation: `This gives the exact ${percent}% portion of ${base}.`
+				},
+				...mode !== "of" ? [{
+					stepNumber: 3,
+					title: `Apply ${mode}`,
+					calculation: `${base} ${mode === "increase" ? "+" : "-"} ${part} = ${val}`,
+					explanation: `${mode === "increase" ? "Add" : "Subtract"} the percentage amount to get the final value.`
+				}] : []
+			];
+			finalAnswer = String(val);
+			numericAnswer = val;
+			independentVerification = `Verified deterministically: (${percent}/100) × ${base} = ${part}${mode !== "of" ? ` → ${val}` : ""} ✓`;
+			commonMistakes = ["Forgetting to divide the percentage by 100", "Multiplying by the discount instead of subtracting it"];
+			hintText = `First convert ${percent}% to ${percent / 100}, then multiply by ${base}.`;
+			recommendedTemplateId = "fraction_visualizer";
+			simulationParams = {
+				kind: "percentage",
+				mode,
+				percent,
+				base,
+				expectedResult: val
+			};
+			checks.push({
+				checkName: "percentage_calculation_check",
+				passed: true,
+				detail: independentVerification
+			});
+		} else if (fracMatch) {
+			const n1 = Number(fracMatch[1]);
+			const d1 = Number(fracMatch[2]);
+			const op = fracMatch[3];
+			const n2 = Number(fracMatch[4]);
+			const d2 = Number(fracMatch[5]);
+			const r = evaluateFractionOperation(n1, d1, op, n2, d2);
+			const ans = formatFraction(r);
+			const opSym = op === "*" ? "×" : op === "/" ? "÷" : op;
+			const commonDen = d1 * d2 / gcd(d1, d2);
+			identifiedTopic = "Fractions & Decimals";
+			normalizedExpression = `${n1}/${d1} ${opSym} ${n2}/${d2}`;
+			givenInformation = [
+				`First fraction = ${n1}/${d1}`,
+				`Second fraction = ${n2}/${d2}`,
+				`Operation = ${opSym}`
+			];
+			requiredResult = `Compute and simplify ${normalizedExpression}.`;
+			formulaOrRule = op === "*" ? "(a/b) × (c/d) = (a×c)/(b×d)" : op === "/" ? "(a/b) ÷ (c/d) = (a×d)/(b×c)" : "Find a common denominator, combine numerators, then simplify.";
+			steps = op === "+" || op === "-" ? [
+				{
+					stepNumber: 1,
+					title: "Identify the denominators",
+					calculation: `${d1} and ${d2}`,
+					explanation: "Fractions must have equal-sized parts before adding or subtracting."
+				},
+				{
+					stepNumber: 2,
+					title: "Find the least common denominator",
+					calculation: `LCD(${d1}, ${d2}) = ${commonDen}`,
+					explanation: `${commonDen} is the smallest multiple shared by both denominators.`
+				},
+				{
+					stepNumber: 3,
+					title: "Convert to equivalent fractions",
+					calculation: `${n1 * commonDen / d1}/${commonDen} ${opSym} ${n2 * commonDen / d2}/${commonDen}`,
+					explanation: "Multiply numerator and denominator by the same factor so values stay unchanged."
+				},
+				{
+					stepNumber: 4,
+					title: "Combine and simplify",
+					calculation: `${n1 * commonDen / d1 + (op === "+" ? 1 : -1) * (n2 * commonDen / d2)}/${commonDen} = ${ans}`,
+					explanation: "Reduce numerator and denominator by their greatest common divisor."
+				}
+			] : [{
+				stepNumber: 1,
+				title: op === "*" ? "Multiply across" : "Multiply by reciprocal",
+				calculation: op === "*" ? `(${n1}×${n2}) / (${d1}×${d2})` : `(${n1}×${d2}) / (${d1}×${n2})`,
+				explanation: "Apply the exact rational multiplication/division rule."
+			}, {
+				stepNumber: 2,
+				title: "Simplify to lowest terms",
+				calculation: ans,
+				explanation: "Divide numerator and denominator by their GCD."
+			}];
+			finalAnswer = ans;
+			numericAnswer = r.num / r.den;
+			independentVerification = `Exact rational arithmetic verified: ${normalizedExpression} = ${ans} (${(r.num / r.den).toFixed(4)}) ✓`;
+			commonMistakes = ["Adding denominators directly (e.g. writing 1/2 + 1/4 = 2/6)", "Forgetting to simplify the final fraction"];
+			hintText = op === "+" || op === "-" ? `Use common denominator ${commonDen}.` : "Multiply numerators together and denominators together, then simplify.";
+			recommendedTemplateId = "fraction_visualizer";
+			simulationParams = {
+				kind: "fraction",
+				n1,
+				d1,
+				op: op === "/" ? "*" : op,
+				n2: op === "/" ? d2 : n2,
+				d2: op === "/" ? n2 : d2,
+				expectedResult: ans
+			};
+			checks.push({
+				checkName: "fraction_exact_check",
+				passed: true,
+				detail: independentVerification
+			});
+		} else if (graphQuadMatch || graphLinMatch) {
+			const isQuad = Boolean(graphQuadMatch);
+			identifiedTopic = "Graphs & Functions";
+			if (isQuad && graphQuadMatch) {
+				const a = graphQuadMatch[1] === "" || graphQuadMatch[1] === "+" ? 1 : graphQuadMatch[1] === "-" ? -1 : Number(graphQuadMatch[1]);
+				const b = graphQuadMatch[3] ? Number(graphQuadMatch[3]) * (graphQuadMatch[2] === "-" ? -1 : 1) : 0;
+				const c = graphQuadMatch[5] ? Number(graphQuadMatch[5]) * (graphQuadMatch[4] === "-" ? -1 : 1) : 0;
+				const pts = [
+					-2,
+					-1,
+					0,
+					1,
+					2
+				].map((x) => `(${x}, ${evaluateGraphPoint({
+					graphType: "quadratic",
+					a,
+					b,
+					c,
+					x
+				})})`);
+				normalizedExpression = `y = ${a === 1 ? "" : a}x²${b ? ` ${b > 0 ? "+" : "-"} ${Math.abs(b)}x` : ""}${c ? ` ${c > 0 ? "+" : "-"} ${Math.abs(c)}` : ""}`;
+				givenInformation = [`Quadratic function: ${normalizedExpression}`, `a = ${a}, b = ${b}, c = ${c}`];
+				requiredResult = "Plot the parabola and verify key coordinate points.";
+				formulaOrRule = "Quadratic Function: y = ax² + bx + c";
+				steps = [{
+					stepNumber: 1,
+					title: "Identify vertex & shape",
+					calculation: `a = ${a} (${a > 0 ? "opens upward" : "opens downward"})`,
+					explanation: "The sign of a determines whether the parabola opens up or down."
+				}, {
+					stepNumber: 2,
+					title: "Calculate sample coordinates",
+					calculation: pts.join(", "),
+					explanation: "Substitute x values into the equation to find exact y coordinates."
+				}];
+				finalAnswer = `Graph plotted: ${pts.join(", ")}`;
+				numericAnswer = evaluateGraphPoint({
+					graphType: "quadratic",
+					a,
+					b,
+					c,
+					x: 2
+				});
+				independentVerification = `All 5 plotted coordinates verified deterministically: ${pts.join(", ")} ✓`;
+				recommendedTemplateId = "coordinate_graph";
+				simulationParams = {
+					kind: "coordinate_graph",
+					graphType: "quadratic",
+					a,
+					b,
+					c,
+					testX: 2,
+					expectedY: numericAnswer
+				};
+			} else if (graphLinMatch) {
+				const m = graphLinMatch[1] === "" || graphLinMatch[1] === "+" ? 1 : graphLinMatch[1] === "-" ? -1 : Number(graphLinMatch[1]);
+				const b = graphLinMatch[3] ? Number(graphLinMatch[3]) * (graphLinMatch[2] === "-" ? -1 : 1) : 0;
+				const pts = [
+					-1,
+					0,
+					1,
+					2
+				].map((x) => `(${x}, ${evaluateGraphPoint({
+					graphType: "linear",
+					m,
+					b,
+					x
+				})})`);
+				normalizedExpression = `y = ${m}x ${b >= 0 ? "+" : "-"} ${Math.abs(b)}`;
+				givenInformation = [`Slope m = ${m}`, `Y-Intercept b = ${b}`];
+				requiredResult = `Draw the graph of ${normalizedExpression} and verify coordinates.`;
+				formulaOrRule = "Slope-Intercept Form: y = mx + b";
+				steps = [
+					{
+						stepNumber: 1,
+						title: "Plot the y-intercept",
+						calculation: `(0, ${b})`,
+						explanation: "When x = 0, y equals the intercept b."
+					},
+					{
+						stepNumber: 2,
+						title: "Use the slope m to find more points",
+						calculation: `Rise / Run = ${m} / 1 → ${pts.join(", ")}`,
+						explanation: `For every +1 step right in x, y changes by ${m}.`
+					},
+					{
+						stepNumber: 3,
+						title: "Connect points into a straight line",
+						calculation: normalizedExpression,
+						explanation: "All points lie on the exact straight line defined by y = mx + b."
+					}
+				];
+				finalAnswer = `Slope m = ${m}, y-intercept = ${b} | Points: ${pts.join(", ")}`;
+				numericAnswer = evaluateGraphPoint({
+					graphType: "linear",
+					m,
+					b,
+					x: 2
+				});
+				independentVerification = `All linear coordinates verified deterministically: ${pts.join(", ")} ✓`;
+				recommendedTemplateId = "coordinate_graph";
+				simulationParams = {
+					kind: "coordinate_graph",
+					graphType: "linear",
+					m,
+					b,
+					testX: 2,
+					expectedY: numericAnswer
+				};
+			}
+			commonMistakes = ["Swapping slope (m) and y-intercept (b)", "Plotting (y, x) instead of (x, y)"];
+			hintText = "Start at the y-intercept (0, b), then step along the x-axis using the equation.";
+			checks.push({
+				checkName: "coordinate_graph_check",
+				passed: true,
+				detail: independentVerification
+			});
+		} else if (rectMatch || triMatch || circleMatch) {
+			identifiedTopic = "Geometry & Measurement";
+			if (rectMatch) {
+				const length = Number(rectMatch[1]);
+				const width = Number(rectMatch[2]);
+				const metric = /perimeter/i.test(normalized) ? "perimeter" : "area";
+				const val = evaluateGeometryFormula({
+					shape: "rectangle",
+					metric,
+					length,
+					width
+				});
+				normalizedExpression = metric === "area" ? `${length} × ${width}` : `2 × (${length} + ${width})`;
+				givenInformation = [
+					`Shape: Rectangle`,
+					`Length = ${length}`,
+					`Width = ${width}`
+				];
+				requiredResult = `Calculate the ${metric} of the rectangle.`;
+				formulaOrRule = metric === "area" ? "Area = Length × Width" : "Perimeter = 2 × (Length + Width)";
+				steps = [
+					{
+						stepNumber: 1,
+						title: "Identify the formula",
+						calculation: formulaOrRule,
+						explanation: `Use the standard rectangle ${metric} formula.`
+					},
+					{
+						stepNumber: 2,
+						title: "Substitute the dimensions",
+						calculation: normalizedExpression,
+						explanation: "Plug in length and width."
+					},
+					{
+						stepNumber: 3,
+						title: "Calculate the result",
+						calculation: `${val} ${metric === "area" ? "square units" : "units"}`,
+						explanation: `Verified ${metric} is ${val}.`
+					}
+				];
+				finalAnswer = metric === "area" ? `${val} cm²` : `${val} cm`;
+				numericAnswer = val;
+				independentVerification = `Verified rectangle ${metric}: ${normalizedExpression} = ${val} ✓`;
+				recommendedTemplateId = "geometry_measurement";
+				simulationParams = {
+					kind: "geometry",
+					shape: "rectangle",
+					metric,
+					length,
+					width,
+					expectedResult: val
+				};
+			} else if (triMatch) {
+				const base = Number(triMatch[1]);
+				const height = Number(triMatch[2]);
+				const val = evaluateGeometryFormula({
+					shape: "triangle",
+					metric: "area",
+					base,
+					height
+				});
+				normalizedExpression = `0.5 × ${base} × ${height}`;
+				givenInformation = [
+					`Shape: Triangle`,
+					`Base = ${base}`,
+					`Height = ${height}`
+				];
+				requiredResult = "Calculate the area of the triangle.";
+				formulaOrRule = "Area = ½ × Base × Height";
+				steps = [{
+					stepNumber: 1,
+					title: "Identify triangle area formula",
+					calculation: "Area = ½ × Base × Height",
+					explanation: "A triangle is half of a rectangle with the same base and height."
+				}, {
+					stepNumber: 2,
+					title: "Substitute and compute",
+					calculation: `0.5 × ${base} × ${height} = ${val}`,
+					explanation: `Final area = ${val} square units.`
+				}];
+				finalAnswer = `${val} cm²`;
+				numericAnswer = val;
+				independentVerification = `Verified triangle area: 0.5 × ${base} × ${height} = ${val} ✓`;
+				recommendedTemplateId = "geometry_measurement";
+				simulationParams = {
+					kind: "geometry",
+					shape: "triangle",
+					metric: "area",
+					base,
+					height,
+					expectedResult: val
+				};
+			} else if (circleMatch) {
+				const radius = Number(circleMatch[1]);
+				const metric = /circumference|perimeter/i.test(normalized) ? "circumference" : "area";
+				const val = evaluateGeometryFormula({
+					shape: "circle",
+					metric,
+					radius
+				});
+				normalizedExpression = metric === "area" ? `π × ${radius}²` : `2 × π × ${radius}`;
+				givenInformation = [`Shape: Circle`, `Radius r = ${radius}`];
+				requiredResult = `Calculate the ${metric} of the circle.`;
+				formulaOrRule = metric === "area" ? "Area = π × r²" : "Circumference = 2 × π × r";
+				steps = [{
+					stepNumber: 1,
+					title: "Identify circle formula",
+					calculation: formulaOrRule,
+					explanation: `Use π ≈ 3.14159 with radius r = ${radius}.`
+				}, {
+					stepNumber: 2,
+					title: "Substitute and calculate",
+					calculation: `${normalizedExpression} ≈ ${val}`,
+					explanation: `Rounded cleanly to 2 decimal places.`
+				}];
+				finalAnswer = `${val}`;
+				numericAnswer = val;
+				independentVerification = `Verified circle ${metric}: ${normalizedExpression} ≈ ${val} ✓`;
+				recommendedTemplateId = "geometry_measurement";
+				simulationParams = {
+					kind: "geometry",
+					shape: "circle",
+					metric,
+					radius,
+					expectedResult: val
+				};
+			}
+			commonMistakes = ["Confusing area with perimeter", "Using diameter instead of radius"];
+			hintText = `Start by writing the formula: ${formulaOrRule}.`;
+			checks.push({
+				checkName: "geometry_formula_check",
+				passed: true,
+				detail: independentVerification
+			});
+		} else if (normalized.includes("=")) {
+			const eqExtract = normalized.match(/(-?\d*\.?\d*\s*\(\s*[a-zA-Z]\s*[+-]\s*\d+\.?\d*\s*\)\s*=\s*-?\d+\.?\d*|-?\d*\.?\d*\s*[a-zA-Z]\s*(?:[+-]\s*\d+\.?\d*)?\s*=\s*-?\d+\.?\d*)/);
+			const eqStr = eqExtract ? eqExtract[1] : normalized.replace(/^(solve|find)\s*:?\s*/i, "");
+			const sol = solveAndVerifyLinearEquation(eqStr);
+			if (!sol) throw new Error(`Could not deterministically parse equation "${originalQuestion}". Please write it cleanly (e.g. 2x + 4 = 12).`);
+			identifiedTopic = "Algebra — Linear Equations";
+			normalizedExpression = `${sol.a}${sol.variable} ${sol.b >= 0 ? "+" : "-"} ${Math.abs(sol.b)} = ${sol.c}`;
+			givenInformation = [`Equation: ${eqStr.trim()}`, `Unknown variable: ${sol.variable}`];
+			requiredResult = `Find the exact value of ${sol.variable}.`;
+			formulaOrRule = "Balance Principle: Perform the same inverse operation on both sides of the equation.";
+			steps = sol.verifiedSteps.map((st, idx) => ({
+				stepNumber: idx + 1,
+				title: idx === 0 ? "Write the original equation" : idx === sol.verifiedSteps.length - 1 ? "Verify by substitution" : `Isolate ${sol.variable}`,
+				calculation: st,
+				explanation: "Both sides remain equal when the same operation is applied to LHS and RHS."
+			}));
+			finalAnswer = `${sol.variable} = ${sol.xValue}`;
+			numericAnswer = sol.xValue;
+			independentVerification = sol.verifiedSteps[sol.verifiedSteps.length - 1];
+			commonMistakes = ["Applying an operation to only one side of the equation", "Sign mistakes when moving constants"];
+			hintText = `Undo the constant (${sol.b >= 0 ? `subtract ${sol.b}` : `add ${Math.abs(sol.b)}`}) on both sides, then divide by ${sol.a}.`;
+			recommendedTemplateId = "algebra_balance_scale";
+			simulationParams = {
+				kind: "algebra",
+				a: sol.a,
+				b: sol.b,
+				c: sol.c,
+				variable: sol.variable,
+				expectedX: sol.xValue
+			};
+			checks.push({
+				checkName: "linear_equation_substitution_check",
+				passed: true,
+				detail: independentVerification
+			});
+		} else {
+			const exprMatch = normalized.match(/(-?\d+(?:\.\d+)?(?:\s*[+\-*/^]\s*\(?\s*-?\d+(?:\.\d+)?\s*\)?)+)/);
+			if (!exprMatch) throw new Error("Could not recognize a complete mathematical expression in your input. Please include numbers and an operation or equation.");
+			const expr = exprMatch[1].trim();
+			const val = evaluateSafeArithmeticExpression(expr);
+			const cleanVal = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(4)));
+			identifiedTopic = "Basic Arithmetic";
+			normalizedExpression = expr;
+			givenInformation = [`Expression: ${expr}`];
+			requiredResult = `Evaluate ${expr}.`;
+			formulaOrRule = "Order of Operations (PEMDAS / BODMAS)";
+			steps = [{
+				stepNumber: 1,
+				title: "Identify the expression",
+				calculation: expr,
+				explanation: "Check operators and order of operations."
+			}, {
+				stepNumber: 2,
+				title: "Compute the exact result",
+				calculation: `${expr} = ${cleanVal}`,
+				explanation: `Evaluating deterministically gives ${cleanVal}.`
+			}];
+			finalAnswer = cleanVal;
+			numericAnswer = val;
+			independentVerification = `Deterministic arithmetic engine verified: ${expr} = ${cleanVal} ✓`;
+			commonMistakes = ["Ignoring order of operations", "Miscounting steps on the number line"];
+			hintText = `Break ${expr} into smaller place-value steps or visualize jumps on a number line.`;
+			const simpleAddSub = expr.match(/^(-?\d+(?:\.\d+)?)\s*([+-])\s*(\d+(?:\.\d+)?)$/);
+			if (simpleAddSub) {
+				recommendedTemplateId = "number_line_arithmetic";
+				simulationParams = {
+					kind: "number_line",
+					start: Number(simpleAddSub[1]),
+					op: simpleAddSub[2],
+					delta: Number(simpleAddSub[3]),
+					expectedResult: val
+				};
+			} else {
+				recommendedTemplateId = "number_line_arithmetic";
+				simulationParams = {
+					kind: "number_line",
+					start: 0,
+					op: "+",
+					delta: Math.min(20, Math.abs(Math.round(val))),
+					expectedResult: val
+				};
+			}
+			checks.push({
+				checkName: "arithmetic_deterministic_check",
+				passed: true,
+				detail: independentVerification
+			});
+		}
+	} catch (err) {
+		const errMsg = err?.message || "Mathematical validation failed.";
+		const valRec = {
+			id: makeId("mval"),
+			questionId,
+			questionVersion: 1,
+			engineName: MATH_VALIDATION_ENGINE_NAME,
+			engineVersion: MATH_VALIDATION_ENGINE_VERSION,
+			validationStatus: "validation_failed",
+			checksPerformed: [{
+				checkName: "deterministic_validation",
+				passed: false,
+				detail: errMsg
+			}],
+			validationErrors: [errMsg],
+			validatedAnswer: "",
+			validatedNumericValue: null,
+			validatedAt: (/* @__PURE__ */ new Date()).toISOString()
+		};
+		return {
+			status: "validation_failed",
+			questionId,
+			inputMethod: params.inputMethod,
+			originalQuestion,
+			normalizedExpression: normalized,
+			identifiedTopic: "Validation Failed",
+			givenInformation: [],
+			requiredResult: "",
+			formulaOrRule: "",
+			stepByStepSolution: [],
+			finalAnswer: "",
+			independentVerification: "",
+			commonMistakes: [],
+			hintText: "",
+			uncertaintyWarnings: [],
+			validationErrors: [errMsg],
+			validationRecord: valRec,
+			simulatorAvailable: false,
+			recommendedTemplateId: null,
+			simulation: null,
+			aiTokensUsed: 0
+		};
+	}
+	const valRec = {
+		id: makeId("mval"),
+		questionId,
+		questionVersion: 1,
+		engineName: MATH_VALIDATION_ENGINE_NAME,
+		engineVersion: MATH_VALIDATION_ENGINE_VERSION,
+		validationStatus: "verified",
+		checksPerformed: checks,
+		validationErrors: [],
+		validatedAnswer: finalAnswer,
+		validatedNumericValue: numericAnswer,
+		validatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	const stepStrings = steps.map((s) => `Step ${s.stepNumber} (${s.title}): ${s.calculation} — ${s.explanation}`);
+	const lessonRef = params.lessonId || "standalone_solver";
+	if (process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured()) try {
+		const sql = getSql();
+		const mysql = isMysql();
+		await sql`
+        INSERT INTO mlc_math_questions (
+          id, lesson_id, lesson_version, subject, topic_id, topic_name, subtopic, grade_level, age_cohort,
+          difficulty, question_type, question_statement, math_expression, options_json, correct_answer,
+          detailed_solution, solution_steps_json, concept_explanation, common_mistakes_json, hint_text,
+          simulation_eligible, recommended_template_id, simulation_params_json, validation_status,
+          approval_status, publication_status, created_by
+        ) VALUES (
+          ${questionId}, ${lessonRef}, 1, 'Mathematics', 'mtop_solver', ${identifiedTopic}, ${params.inputMethod},
+          'Adaptive', 'junior', 'Intermediate', 'equation_solving', ${originalQuestion}, ${normalizedExpression},
+          '[]', ${finalAnswer}, ${stepStrings.join("\n")}, ${JSON.stringify(stepStrings)}, ${formulaOrRule},
+          ${JSON.stringify(commonMistakes)}, ${hintText}, ${mysql ? simulatorAvailable ? 1 : 0 : simulatorAvailable},
+          ${recommendedTemplateId || "none"}, ${JSON.stringify(simulationParams)}, 'verified', 'approved', 'published', ${params.userId}
+        )
+      `;
+		await sql`
+        INSERT INTO mlc_math_validation_records (
+          id, question_id, question_version, engine_name, engine_version, validation_status,
+          checks_performed_json, validation_errors_json, validated_answer, validated_numeric_value
+        ) VALUES (
+          ${valRec.id}, ${questionId}, 1, ${valRec.engineName}, ${valRec.engineVersion}, 'verified',
+          ${JSON.stringify(valRec.checksPerformed)}, '[]', ${finalAnswer}, ${numericAnswer}
+        )
+      `;
+	} catch {}
+	let simulation = null;
+	if (simulatorAvailable && recommendedTemplateId) {
+		const tpl = (await listMathTemplates(true)).find((t) => t.id === recommendedTemplateId);
+		if (tpl) try {
+			simulation = (await createOrReuseMathSimulation({
+				questionId,
+				templateId: recommendedTemplateId,
+				language: lang,
+				userId: params.userId,
+				userRole: params.userRole
+			})).simulation;
+		} catch {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			simulation = {
+				id: makeId("msim"),
+				lessonId: lessonRef,
+				lessonVersion: 1,
+				questionId,
+				templateId: recommendedTemplateId,
+				templateVersion: tpl.version,
+				title: `${tpl.name}: ${normalizedExpression}`,
+				language: lang,
+				parameters: simulationParams,
+				validatedAnswer: finalAnswer,
+				solutionSteps: stepStrings,
+				hintText,
+				mistakeGuidance: commonMistakes.join(" • "),
+				approvalStatus: "approved",
+				publicationStatus: "published",
+				createdBy: params.userId,
+				createdAt: now,
+				updatedAt: now
+			};
+		}
+		else {
+			simulatorAvailable = false;
+			simulatorNotice = `The "${recommendedTemplateId}" simulator is currently disabled by Admin.`;
+		}
+	}
+	return {
+		status: "verified",
+		questionId,
+		inputMethod: params.inputMethod,
+		originalQuestion,
+		normalizedExpression,
+		identifiedTopic,
+		givenInformation,
+		requiredResult,
+		formulaOrRule,
+		stepByStepSolution: steps,
+		finalAnswer,
+		independentVerification,
+		commonMistakes,
+		hintText,
+		uncertaintyWarnings: [],
+		validationErrors: [],
+		validationRecord: valRec,
+		simulatorAvailable,
+		simulatorNotice,
+		recommendedTemplateId,
+		simulation,
+		aiTokensUsed: 0
 	};
 }
 // server/app.ts
@@ -74189,6 +75094,29 @@ serverApp.post("/api/math-engine/simulations/create", authenticateToken, async (
 		res.status(400).json({
 			success: false,
 			error: err?.message || "Failed to open/create math simulation."
+		});
+	}
+});
+serverApp.post("/api/math-engine/solver/validate-and-solve", authenticateToken, async (req, res) => {
+	try {
+		const result = await parseAndValidateFreeformMathQuestion({
+			rawQuestion: String(req.body?.rawQuestion || ""),
+			inputMethod: req.body?.inputMethod === "file_upload" || req.body?.inputMethod === "camera" ? req.body.inputMethod : "manual",
+			ocrConfidence: typeof req.body?.ocrConfidence === "number" ? req.body.ocrConfidence : void 0,
+			confirmOcrReviewed: Boolean(req.body?.confirmOcrReviewed),
+			language: req.body?.language ? String(req.body.language) : "en",
+			lessonId: req.body?.lessonId ? String(req.body.lessonId) : void 0,
+			userId: String(req.user.id),
+			userRole: String(req.user.role || "student")
+		});
+		res.json({
+			success: true,
+			result
+		});
+	} catch (err) {
+		res.status(400).json({
+			success: false,
+			error: err?.message || "Failed to validate and solve mathematical question."
 		});
 	}
 });

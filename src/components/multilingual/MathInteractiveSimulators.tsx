@@ -228,9 +228,74 @@ export const MathInteractiveSimulators: React.FC<MathInteractiveSimulatorsProps>
       }
 
       // ================================================================
-      // TEMPLATE 2: FRACTION VISUALIZER
+      // TEMPLATE 2: FRACTION & PERCENTAGE VISUALIZER
       // ================================================================
       else if (simulation.templateId === 'fraction_visualizer') {
+        if (params.kind === 'percentage') {
+          const percent = Math.max(0, Math.min(100, Number(params.percent ?? 25)));
+          const base = Math.max(1, Number(params.base ?? 200));
+          const pMode = params.mode === 'increase' ? 'increase' : params.mode === 'decrease' ? 'decrease' : 'of';
+          const partVal = Number(((percent / 100) * base).toFixed(2));
+          const finalVal = pMode === 'increase' ? Number((base + partVal).toFixed(2)) : pMode === 'decrease' ? Number((base - partVal).toFixed(2)) : partVal;
+
+          // 10x10 Percentage Grid (100 cells) on Left
+          const cell = 24;
+          const gridX = 88;
+          const gridY = 104;
+          const filledCells = Math.round(percent);
+          for (let row = 0; row < 10; row++) {
+            for (let col = 0; col < 10; col++) {
+              const cellIdx = row * 10 + col;
+              const isHighlighted = cellIdx < filledCells;
+              ctx.fillStyle = isHighlighted
+                ? pMode === 'decrease' ? '#f97316' : '#38bdf8'
+                : 'rgba(148, 163, 184, 0.14)';
+              ctx.fillRect(gridX + col * (cell + 2), gridY + row * (cell + 2), cell, cell);
+              ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(gridX + col * (cell + 2), gridY + row * (cell + 2), cell, cell);
+            }
+          }
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '700 13px system-ui, sans-serif';
+          ctx.fillText(`${filledCells} / 100 squares highlighted (${percent}%)`, gridX + 130, gridY + 282);
+
+          // Live Percentage Breakdown Card on Right
+          drawRounded(ctx, 410, 108, 430, 240, 16);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          ctx.fill();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '700 13px system-ui, sans-serif';
+          ctx.fillText('PERCENTAGE VISUALIZER (LIVE)', 436, 142);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '800 22px system-ui, sans-serif';
+          ctx.fillText(
+            pMode === 'of'
+              ? `${percent}% of ${base} = ${finalVal}`
+              : `${base} ${pMode === 'increase' ? '+' : '-'} ${percent}% = ${finalVal}`,
+            436,
+            182
+          );
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '600 15px system-ui, sans-serif';
+          ctx.fillText(`Decimal: ${percent}% = ${(percent / 100).toFixed(2)}`, 436, 222);
+          ctx.fillText(`Portion: ${(percent / 100).toFixed(2)} × ${base} = ${partVal} units`, 436, 252);
+          ctx.fillStyle = '#34d399';
+          ctx.font = '700 15px system-ui, sans-serif';
+          ctx.fillText(`Result: ${finalVal} units`, 436, 290);
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '600 12px system-ui, sans-serif';
+          ctx.fillText('Move Percent & Base sliders below to experiment!', 436, 326);
+        } else {
         const n1 = Math.max(0, Number(params.n1 ?? 1));
         const d1 = Math.max(1, Number(params.d1 ?? 2));
         const n2 = Math.max(0, Number(params.n2 ?? 1));
@@ -295,6 +360,7 @@ export const MathInteractiveSimulators: React.FC<MathInteractiveSimulatorsProps>
           W / 2,
           395
         );
+        }
       }
 
       // ================================================================
@@ -707,6 +773,12 @@ export const MathInteractiveSimulators: React.FC<MathInteractiveSimulatorsProps>
       ];
     }
     if (simulation.templateId === 'fraction_visualizer') {
+      if (params.kind === 'percentage') {
+        return [
+          { key: 'percent', label: 'Percentage (%)', min: 5, max: 100, step: 5, val: Number(params.percent ?? 25) },
+          { key: 'base', label: 'Base Total', min: 20, max: 1000, step: 20, val: Number(params.base ?? 200) }
+        ];
+      }
       return [
         { key: 'n1', label: 'Fraction 1 Numerator', min: 1, max: 8, step: 1, val: Number(params.n1 ?? 1) },
         { key: 'd1', label: 'Fraction 1 Denominator', min: 2, max: 10, step: 1, val: Number(params.d1 ?? 2) },

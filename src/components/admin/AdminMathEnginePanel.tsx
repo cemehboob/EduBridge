@@ -171,6 +171,8 @@ export const AdminMathEnginePanel: React.FC = () => {
               { key: 'requireTeacherApproval', label: 'Require Teacher Approval Before Publish' },
               { key: 'studentSimulationEnabled', label: 'Allow Interactive Math Sims for Students' },
               { key: 'teacherSimulationEnabled', label: 'Allow Interactive Math Sims for Teachers' },
+              { key: 'allowFileUpload', label: 'Allow Question File Upload (PDF / Image OCR)' },
+              { key: 'allowCameraScan', label: 'Allow Camera Question Scanning' },
               { key: 'videoExportEnabled', label: 'Allow Optional Browser Snapshot / Video Export' }
             ].map((item) => (
               <label key={item.key} className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 cursor-pointer">

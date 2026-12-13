@@ -496,7 +496,7 @@ export function validateMathQuestionDeterministically(
 
   // 4. MCQ option integrity (must contain exact 1 correct option, no duplicate correct options)
   if (input.questionType === 'mcq' && Array.isArray(input.options) && input.options.length > 0 && computedAnswerStr) {
-    const matchingOpts = input.options.filter((opt) => answersAreEquivalent(opt, computedAnswerStr, 0.08));
+    const matchingOpts = input.options.filter((opt) => answersAreEquivalent(opt, computedAnswerStr, 0.015));
     const exactOne = matchingOpts.length === 1;
     checks.push({
       checkName: 'mcq_single_correct_option',
