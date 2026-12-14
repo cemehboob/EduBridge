@@ -1,0 +1,489 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8" />
+<title>EduBridge – AI Ustad Administrator User Guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 2.0cm 2.0cm 2.0cm 2.0cm;
+  }
+  body {
+    font-family: "Calibri", "Segoe UI", Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    color: #1e293b;
+  }
+  .cover {
+    border: 2pt solid #065f46;
+    background-color: #ecfdf5;
+    padding: 36pt 28pt;
+    margin-bottom: 24pt;
+    page-break-after: always;
+  }
+  .cover-tag {
+    font-size: 10pt;
+    font-weight: bold;
+    color: #047857;
+    letter-spacing: 1.5pt;
+    text-transform: uppercase;
+  }
+  .cover-title {
+    font-size: 26pt;
+    font-weight: bold;
+    color: #064e3b;
+    margin: 10pt 0 6pt 0;
+  }
+  .cover-subtitle {
+    font-size: 13pt;
+    color: #334155;
+    margin-bottom: 18pt;
+  }
+  h1 {
+    font-size: 16pt;
+    color: #065f46;
+    border-bottom: 1.5pt solid #10b981;
+    padding-bottom: 4pt;
+    margin-top: 20pt;
+    margin-bottom: 10pt;
+    page-break-after: avoid;
+  }
+  h2 {
+    font-size: 12.5pt;
+    color: #0f766e;
+    margin-top: 14pt;
+    margin-bottom: 6pt;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11pt;
+    color: #1e293b;
+    margin-top: 10pt;
+    margin-bottom: 4pt;
+  }
+  p {
+    margin: 5pt 0 8pt 0;
+  }
+  ul, ol {
+    margin: 4pt 0 10pt 18pt;
+  }
+  li {
+    margin-bottom: 4pt;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10pt 0 14pt 0;
+    font-size: 9.5pt;
+  }
+  th {
+    background-color: #065f46;
+    color: #ffffff;
+    font-weight: bold;
+    text-align: left;
+    padding: 6pt 8pt;
+    border: 1pt solid #065f46;
+  }
+  td {
+    padding: 6pt 8pt;
+    border: 1pt solid #cbd5e1;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td {
+    background-color: #f8fafc;
+  }
+  .callout {
+    background-color: #fef3c7;
+    border-left: 4pt solid #d97706;
+    padding: 10pt 12pt;
+    margin: 10pt 0;
+    font-size: 9.8pt;
+  }
+  .callout-green {
+    background-color: #ecfdf5;
+    border-left: 4pt solid #059669;
+    padding: 10pt 12pt;
+    margin: 10pt 0;
+    font-size: 9.8pt;
+  }
+  .callout-red {
+    background-color: #fef2f2;
+    border-left: 4pt solid #dc2626;
+    padding: 10pt 12pt;
+    margin: 10pt 0;
+    font-size: 9.8pt;
+  }
+  pre {
+    background-color: #0f172a;
+    color: #f8fafc;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 8.5pt;
+    padding: 10pt 12pt;
+    border: 1pt solid #334155;
+    white-space: pre-wrap;
+    margin: 8pt 0 12pt 0;
+  }
+  code {
+    font-family: "Consolas", "Courier New", monospace;
+    background-color: #f1f5f9;
+    padding: 1pt 3pt;
+    font-size: 9pt;
+    color: #0f172a;
+  }
+  .urdu {
+    direction: rtl;
+    text-align: right;
+    font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Tahoma", Arial, sans-serif;
+    font-size: 11pt;
+  }
+  .footer-note {
+    font-size: 8.5pt;
+    color: #64748b;
+    border-top: 1pt solid #cbd5e1;
+    padding-top: 6pt;
+    margin-top: 24pt;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== COVER PAGE ==================== -->
+<div class="cover">
+  <div class="cover-tag">EduBridge Educational Platform · Official Operations Manual</div>
+  <div class="cover-title">AI Ustad — Administrator User Guide</div>
+  <div class="cover-subtitle">
+    End-to-End Setup, Federal Board Curriculum (Classes 1–5) Publishing, Textbooks, Syllabus, MySQL RAG Knowledge Base, Question Banks &amp; Pakistan-Only Access Governance
+  </div>
+
+  <table>
+    <tr><th style="width:32%;">Document Field</th><th>Details</th></tr>
+    <tr><td><strong>Document ID</strong></td><td>EDUBRIDGE-ADMIN-AI-USTAD-001</td></tr>
+    <tr><td><strong>Version &amp; Date</strong></td><td>Version 1.0 · December 15, 2026</td></tr>
+    <tr><td><strong>Target Audience</strong></td><td>EduBridge System Administrators, Curriculum Managers &amp; Content Reviewers</td></tr>
+    <tr><td><strong>Curriculum Scope</strong></td><td>Pakistan Federal Board / National Curriculum of Pakistan (NCP) — Classes 1–5 Only</td></tr>
+    <tr><td><strong>Access Policy</strong></td><td>Non-Admin Users: Pakistan (PK) Registered Accounts Only · Admin Users: Unrestricted (Any Country)</td></tr>
+    <tr><td><strong>Infrastructure</strong></td><td>Existing EduBridge Node.js + Hostinger MySQL (Zero External AI APIs · Zero Vector DB Cost)</td></tr>
+    <tr><td><strong>Application URL</strong></td><td>https://helpandeducate.com</td></tr>
+  </table>
+</div>
+
+<!-- ==================== SECTION 1 ==================== -->
+<h1>1. Executive Overview &amp; How AI Ustad Works</h1>
+<p>
+  <strong>EduBridge – AI Ustad</strong> is a dedicated, self-paced foundational learning programme built inside EduBridge specifically for out-of-school children in Pakistan following the <strong>Pakistan Federal Curriculum (Classes 1–5)</strong>.
+</p>
+<p>
+  Unlike open-ended chatbots that rely on paid external generative AI APIs, AI Ustad operates as a <strong>zero-additional-cost, curriculum-grounded digital tutor</strong> running entirely on your existing Node.js server and Hostinger MySQL database:
+</p>
+<ul>
+  <li><strong>MySQL-Based Lexical &amp; Metadata RAG:</strong> Retrieves only Admin-approved Federal curriculum chunks filtered strictly by curriculum (<code>cur_fed_pk</code>), class (1–5), subject, chapter, topic, and language (English &amp; Urdu) with full textbook page/section traceability.</li>
+  <li><strong>Deterministic Primary Mathematics Engine:</strong> Solves and validates Classes 1–5 arithmetic, place value, multiplication/division, and like/unlike fractions directly in Node.js — zero hallucinated math answers.</li>
+  <li><strong>Bilingual + Roman Urdu Support:</strong> Supports English, right-to-left Urdu script, and Roman Urdu student queries (e.g., <em>"jama samjhao"</em>, <em>"kasar"</em>, <em>"misaal do"</em>).</li>
+  <li><strong>Guided Self-Paced Cycle:</strong> Guides children step by step through <strong>Warm-Up Placement → LEARN → UNDERSTAND → ASK USTAD → PRACTICE → CHECK → ADVANCE</strong>.</li>
+  <li><strong>Strict Pakistan-Only Non-Admin Access:</strong> Enforced server-side on every API endpoint and hidden in frontend navigation for non-admin users outside Pakistan, while Administrators can manage AI Ustad from any country.</li>
+</ul>
+
+<!-- ==================== SECTION 2 ==================== -->
+<h1>2. Phase 1 — Database Setup on Hostinger MySQL</h1>
+<p>
+  Although the EduBridge Node.js server auto-creates core tables on startup, running the official SQL migration scripts directly on Hostinger MySQL ensures all 20 AI Ustad tables, foreign keys, <code>utf8mb4_unicode_ci</code> Urdu collations, and the MySQL <code>FULLTEXT</code> search index are created cleanly.
+</p>
+
+<h2>2.1 Step-by-Step Database Execution</h2>
+<ol>
+  <li>Log in to your <strong>Hostinger hPanel</strong> → <strong>Databases</strong> → <strong>phpMyAdmin</strong> and select your EduBridge MySQL database.</li>
+  <li>Open the <strong>SQL</strong> tab and run Migration Script #1 (adds the mandatory <code>country</code> column to the existing <code>users</code> table):<br />
+      <code>database/migrations/2026_12_15_add_user_country.sql</code></li>
+  <li>Next, run Migration Script #2 (creates all 20 additive <code>edu_*</code> AI Ustad tables and the MySQL FULLTEXT index):<br />
+      <code>database/migrations/2026_12_15_ai_ustad_federal_rag.sql</code></li>
+  <li>Keep the rollback script archived safely in case you ever need to remove AI Ustad tables without touching any other EduBridge data:<br />
+      <code>database/migrations/2026_12_15_ai_ustad_federal_rag_rollback.sql</code></li>
+</ol>
+
+<h2>2.2 Verify Database Installation</h2>
+<p>Run the following verification query in phpMyAdmin after executing both scripts:</p>
+<pre>-- 1. Confirm users.country column exists
+SHOW COLUMNS FROM users LIKE 'country';
+
+-- 2. Confirm all 20 AI Ustad tables exist
+SHOW TABLES LIKE 'edu_%';
+
+-- 3. Confirm FULLTEXT index on edu_content_chunks for MySQL RAG
+SHOW INDEX FROM edu_content_chunks WHERE Index_type = 'FULLTEXT';</pre>
+
+<div class="callout-green">
+  <strong>Zero Impact Guarantee:</strong> All AI Ustad tables use the dedicated <code>edu_*</code> prefix. Existing EduBridge tables (<code>users</code>, <code>sessions</code>, <code>mlc_*</code>, <code>activities</code>, exams, games, rewards) remain 100% intact.
+</div>
+
+<!-- ==================== SECTION 3 ==================== -->
+<h1>3. Accessing the AI Ustad Admin Portal (From Any Country)</h1>
+<ol>
+  <li>Sign in to EduBridge with an <strong>Administrator</strong> account (your Admin account can be registered in Pakistan, Bahrain, UK, USA, or any other country — the Admin Country Exception always applies).</li>
+  <li>Open the <strong>Admin Portal</strong> from the top navigation bar.</li>
+  <li>Click the <strong><code>AI Ustad (PK)</code></strong> tab (Book icon, located right next to <em>Daily Topics</em>).</li>
+</ol>
+
+<h2>3.1 Overview of the 6 Admin Sub-Tabs</h2>
+<table>
+  <tr><th style="width:24%;">Admin Sub-Tab</th><th>Purpose &amp; Operational Tasks</th></tr>
+  <tr><td><strong>1. Reports &amp; Coverage</strong></td><td>View eligible Pakistan users, Federal Classes 1–5 topic counts, approved vs pending RAG chunks, validated questions, and flagged textbooks awaiting verified content.</td></tr>
+  <tr><td><strong>2. Pakistan Access Policy</strong></td><td>Inspect the locked Pakistan-only non-admin rule, view live counts of Eligible (PK), Ineligible (Foreign), Missing Country, and Admin accounts, and review recent Access-Denied audit events.</td></tr>
+  <tr><td><strong>3. RAG Chunks</strong></td><td>Add new Federal syllabus lessons/explanations/worked examples into MySQL, review pending entries, and Approve or Reject chunks before students can see them.</td></tr>
+  <tr><td><strong>4. Questions</strong></td><td>Add validated MCQ, True/False, Fill-in-the-Blank, and Short-Answer questions with answer keys, explanations, and automatic duplicate detection.</td></tr>
+  <tr><td><strong>5. Test MySQL RAG</strong></td><td>Test English, Urdu script, and Roman Urdu student queries live against approved chunks and inspect relevance scores and textbook source citations.</td></tr>
+  <tr><td><strong>6. Learning Config</strong></td><td>Enable/disable AI Ustad globally, toggle Student/Parent/Teacher roles, configure Mastery Pass %, Checkpoint Question Count, Sequential Topic Unlocking, and Placement Warm-Up.</td></tr>
+</table>
+
+<!-- ==================== SECTION 4 ==================== -->
+<h1>4. Managing Pakistan-Only Country Access &amp; User Eligibility</h1>
+<p>
+  AI Ustad uses the authoritative <code>users.country</code> database column — <strong>never</strong> IP geolocation, browser language, or client-submitted headers.
+</p>
+
+<table>
+  <tr><th>User Role</th><th>Registered Country</th><th>AI Ustad Access</th><th>UI Menu Visibility</th></tr>
+  <tr><td>Student</td><td>Pakistan (<code>PK</code>)</td><td><strong>Allowed</strong> (when Student role enabled)</td><td>Visible in Student Portal</td></tr>
+  <tr><td>Student</td><td>Any Other Country (e.g., Bahrain, UK, KSA)</td><td><strong>Blocked (HTTP 403)</strong></td><td>Completely Hidden</td></tr>
+  <tr><td>Student / Parent / Teacher</td><td>Empty / Missing</td><td><strong>Blocked (HTTP 403)</strong> until set</td><td>Completely Hidden</td></tr>
+  <tr><td>Parent / Teacher</td><td>Pakistan (<code>PK</code>)</td><td>Allowed per Admin Role Toggle</td><td>Controlled by Role Policy</td></tr>
+  <tr><td><strong>Administrator</strong></td><td><strong>Any Country</strong></td><td><strong>Always Allowed</strong></td><td>Always Visible in Admin Portal</td></tr>
+</table>
+
+<h2>4.1 Handling Existing Users with Missing Country</h2>
+<ul>
+  <li><strong>New Users:</strong> Both the public Sign-Up form and the Admin Portal <em>Add New User</em> modal require selecting a mandatory <strong>Country</strong> before the account can be created.</li>
+  <li><strong>Existing Users (created prior to migration):</strong> When an existing user opens <strong>User Preferences (Profile Setup)</strong>, the Country dropdown is editable <strong>once</strong> if currently empty. As soon as they save it, it becomes permanently locked (Read-Only).</li>
+  <li><strong>Admin Override:</strong> If a user mistakenly selected the wrong country, only an <strong>Administrator</strong> can update their country via the Admin Users management interface or <code>PUT /api/users/:id</code>. Eligibility re-evaluates immediately on the next request.</li>
+</ul>
+
+<!-- ==================== SECTION 5 ==================== -->
+<h1>5. End-to-End Publishing Guide: Syllabus, Textbooks, Chapters, Topics &amp; Lessons</h1>
+<p>
+  Every educational item in AI Ustad follows the strict <strong>Federal Curriculum Hierarchy</strong> so no unverified or provincial content ever leaks into student lessons:
+</p>
+<p style="text-align:center; font-weight:bold; color:#065f46; background:#ecfdf5; padding:8pt; border:1pt solid #a7f3d0;">
+  Federal Curriculum (cur_fed_pk) → Class (1–5) → Subject → Approved Textbook / Edition → Chapter → Topic → Learning Objective → Approved RAG Content Chunks &amp; Explanations → Validated Checkpoint Questions
+</p>
+
+<h2>5.1 Pre-Publishing Rules (Federal Board &amp; Copyright Compliance)</h2>
+<div class="callout-red">
+  <strong>Mandatory Governance Rules:</strong>
+  <ul>
+    <li><strong>Federal Curriculum Only:</strong> Publish only official National Curriculum of Pakistan (NCP) / Federal Directorate of Education (Islamabad) / National Book Foundation (NBF) aligned material for <strong>Classes 1–5</strong>. Do <strong>not</strong> mix Punjab, Sindh, KPK, or Balochistan board content.</li>
+    <li><strong>No Copyright Infringement:</strong> Never upload pirated textbook scans. Record the official textbook title, publisher, edition, publication year, <code>usage_permission</code>, and <code>licence_reference</code>, and author original, concise curriculum-aligned summaries and worked examples.</li>
+    <li><strong>Flag Missing Content:</strong> If an official chapter/book is not yet verified (e.g., General Science Grade 4), keep its <code>approval_status = 'pending_review'</code> rather than inventing placeholder facts.</li>
+  </ul>
+</div>
+
+<h2>5.2 Publishing Lessons &amp; RAG Content Chunks via Admin Portal UI (Recommended Daily Workflow)</h2>
+<ol>
+  <li>Open <strong>Admin Portal → AI Ustad (PK) → <code>RAG Chunks</code></strong> tab.</li>
+  <li>In the <strong>Add Federal Curriculum Content Chunk</strong> form:
+    <ul>
+      <li><strong>Select Topic:</strong> Choose the exact Federal Class &amp; Topic (e.g., <em>Counting &amp; Place Value</em> or <em>Adding Unlike Fractions Using LCM</em>).</li>
+      <li><strong>Select Language:</strong> Choose <code>English (EN)</code> or <code>Urdu (UR)</code>. For best student accessibility, publish paired EN and UR chunks for every topic!</li>
+      <li><strong>Source Page:</strong> Enter the verifiable Federal textbook reference (e.g., <code>Page 14</code> or <code>صفحہ 14</code>).</li>
+      <li><strong>Chunk Title:</strong> Enter a clear, child-friendly heading (e.g., <em>Tens and Ones — Bundling Sticks</em>).</li>
+      <li><strong>Original Content:</strong> Write a crisp, self-contained explanation or worked example (recommended <strong>300–650 characters</strong>). Never split a mathematical formula or definition across two chunks.</li>
+    </ul>
+  </li>
+  <li>Click <strong><code>Save Chunk to MySQL (Pending Approval)</code></strong>. The chunk is saved safely in <code>pending_review</code> status and is <strong>not yet visible to students</strong>.</li>
+  <li>Review the newly added chunk in the list below (check spelling, Urdu RTL flow, math accuracy, and page reference).</li>
+  <li>Click the green <strong><code>Approve</code></strong> button. The chunk immediately becomes live in both the Student Lesson view and the MySQL RAG retrieval engine, and the approval is recorded in <code>edu_content_audit</code>.</li>
+</ol>
+
+<h2>5.3 Adding New Federal Textbooks, Chapters, Topics &amp; Learning Objectives (SQL Bulk Publishing)</h2>
+<p>
+  When onboarding a new Federal textbook (for example, <strong>General Science Grade 4 — NBF</strong> or additional chapters of Class 2–5 English/Urdu), use the structured SQL template below in phpMyAdmin inside a single transaction. Always verify IDs and keep <code>curriculum_id = 'cur_fed_pk'</code>:
+</p>
+
+<pre>START TRANSACTION;
+
+-- STEP 1: Register & Approve Official Federal Textbook
+INSERT INTO edu_textbooks (
+  id, curriculum_id, class_id, subject_id, title, publisher, edition,
+  publication_year, source_url, usage_permission, licence_reference,
+  source_document_reference, approval_status, approved_by, approved_at
+) VALUES (
+  'tb_fed_c4_sci_v1', 'cur_fed_pk', 'cls_fed_4', 'sub_sci',
+  'General Science Grade 4 (Federal Curriculum — NBF)',
+  'National Book Foundation, Islamabad', 'NCP 2022-2024', 2023,
+  'https://www.nbf.org.pk', 'authorized_educational_summary',
+  'Federal NCP Public Curriculum Outcomes', 'NBF-GSCI-G4-NCP2022',
+  'approved', 'admin', NOW()
+) ON DUPLICATE KEY UPDATE approval_status = 'approved', approved_at = NOW();
+
+-- STEP 2: Add Chapter under the Textbook
+INSERT INTO edu_chapters (
+  id, textbook_id, chapter_number, chapter_title, description, display_order, status
+) VALUES (
+  'ch_c4_sci_1', 'tb_fed_c4_sci_v1', 1,
+  'Characteristics and Life Processes of Organisms',
+  'Learn how living things grow, breathe, move, and need food and water.',
+  1, 'active'
+);
+
+-- STEP 3: Add Sequential Topic under the Chapter
+INSERT INTO edu_topics (
+  id, chapter_id, parent_topic_id, topic_title, topic_description,
+  display_order, estimated_duration, status
+) VALUES (
+  'top_c4_sci_living', 'ch_c4_sci_1', NULL,
+  'Living and Non-Living Things',
+  'Distinguish living organisms from non-living objects using observable traits.',
+  1, 15, 'active'
+);
+
+-- STEP 4: Add Official Federal Learning Objective
+INSERT INTO edu_learning_objectives (
+  id, topic_id, objective_code, objective_description, expected_outcome, difficulty_level, status
+) VALUES (
+  'obj_c4_sci_01', 'top_c4_sci_living', 'FED-S4-01',
+  'Compare characteristics of living and non-living things.',
+  'Student classifies everyday objects and explains why plants and animals are living.',
+  'foundational', 'active'
+);
+
+-- STEP 5: Add Approved Bilingual RAG Content Chunks (English + Urdu)
+INSERT INTO edu_content_chunks (
+  id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+  language_code, content_type, chunk_title, original_content, normalized_content,
+  source_page, source_section, content_version, approval_status, approved_by, approved_at
+) VALUES
+(
+  'chk_c4_sci_1_en', 'cur_fed_pk', 'cls_fed_4', 'sub_sci', 'tb_fed_c4_sci_v1', 'ch_c4_sci_1',
+  'top_c4_sci_living', 'obj_c4_sci_01', 'en', 'explanation',
+  'Living Things Grow, Breathe and Need Food',
+  'Living things include plants, animals, and humans. All living things breathe air, need food and water, grow in size, and can reproduce. Non-living things like stones, chairs, and water do not grow or breathe.',
+  'living things non living plants animals humans breathe food water grow reproduce jaandar bejaan',
+  'Page 4', 'Unit 1.1 Living Organisms', 1, 'approved', 'admin', NOW()
+),
+(
+  'chk_c4_sci_1_ur', 'cur_fed_pk', 'cls_fed_4', 'sub_sci', 'tb_fed_c4_sci_v1', 'ch_c4_sci_1',
+  'top_c4_sci_living', 'obj_c4_sci_01', 'ur', 'explanation',
+  'جاندار اور بے جان اشیاء میں فرق',
+  'جاندار چیزوں میں پودے، جانور اور انسان شامل ہیں۔ تمام جاندار سانس لیتے ہیں، خوراک اور پانی حاصل کرتے ہیں اور وقت کے ساتھ بڑھتے ہیں۔ بے جان اشیاء جیسے پتھر اور کرسی نہ سانس لیتی ہیں اور نہ بڑھتی ہیں۔',
+  'جاندار بے جان پودے جانور انسان سانس خوراک living non living jaandar bejaan',
+  'صفحہ 4', 'باب 1.1 جاندار اشیاء', 1, 'approved', 'admin', NOW()
+);
+
+-- STEP 6: Add Structured 7-Type Explanations for Ask Ustad Quick Buttons
+INSERT INTO edu_topic_explanations (
+  id, topic_id, language_code, explanation_type, explanation_content, source_chunk_ids, approval_status
+) VALUES
+('exp_c4s1_simple', 'top_c4_sci_living', 'en', 'simple_explanation',
+ 'Ask 3 easy questions: Does it grow? Does it breathe? Does it need food/water? If YES, it is a living thing!',
+ '["chk_c4_sci_1_en"]', 'approved'),
+('exp_c4s1_rev', 'top_c4_sci_living', 'en', 'revision_summary',
+ 'Quick Revision: Living = plants, animals, humans (grow, breathe, eat). Non-living = rocks, tables (do not grow or breathe).',
+ '["chk_c4_sci_1_en"]', 'approved');
+
+COMMIT;</pre>
+
+<div class="callout">
+  <strong>Tip for Urdu &amp; Roman Urdu Searchability:</strong> In <code>normalized_content</code>, include both the Urdu/English keywords AND common Roman Urdu words children type on mobile keyboards (e.g., <code>jaandar bejaan</code>, <code>jama tafreeq</code>, <code>zarb taqseem</code>, <code>kasar</code>). This dramatically boosts MySQL RAG recall at zero extra cost.
+</div>
+
+<!-- ==================== SECTION 6 ==================== -->
+<h1>6. Publishing Practice &amp; Checkpoint Questions</h1>
+<p>
+  Students master a topic by passing its server-graded checkpoint assessment. Every topic should have at least <strong>4 to 6 validated questions</strong> so repeated attempts serve fresh questions.
+</p>
+<ol>
+  <li>Open <strong>Admin Portal → AI Ustad (PK) → <code>Questions</code></strong> tab.</li>
+  <li>Select the target <strong>Topic</strong>, <strong>Question Type</strong> (<code>MCQ</code>, <code>True/False</code>, <code>Fill in the Blank</code>, or <code>Short Answer</code>), and <strong>Language</strong> (<code>EN</code> or <code>UR</code>).</li>
+  <li>Enter the <strong>Question Text</strong>. The backend automatically blocks duplicate questions with the same text inside a topic.</li>
+  <li>For MCQ / True-False, enter one option per line in the <strong>Options</strong> box.</li>
+  <li>Enter the <strong>Exact Answer Key</strong> (for MCQ, match the exact option text; for Fill-in-the-Blank, enter the canonical number or word such as <code>42</code> or <code>5/7</code>).</li>
+  <li>Enter a clear, encouraging <strong>Explanation</strong> (shown to the student only <em>after</em> they submit their answers — answer keys are never exposed prematurely).</li>
+  <li>Click <strong><code>Save Verified Question</code></strong>.</li>
+</ol>
+
+<!-- ==================== SECTION 7 ==================== -->
+<h1>7. Testing MySQL RAG Retrieval Before Releasing to Students</h1>
+<p>
+  After approving new content chunks, always validate retrieval quality using the built-in <strong><code>Test MySQL RAG</code></strong> tab:
+</p>
+<table>
+  <tr><th>Test Type</th><th>Sample Query</th><th>Expected Result</th></tr>
+  <tr><td><strong>English Lexical</strong></td><td><code>tens and ones place value</code></td><td>Returns Class 1 Math chunk with high score &amp; Page 14 citation.</td></tr>
+  <tr><td><strong>Urdu Script</strong></td><td class="urdu">دہائی اور اکائی مقامی قیمت</td><td>Returns Urdu chunk with RTL text &amp; صفحہ 14 citation.</td></tr>
+  <tr><td><strong>Roman Urdu</strong></td><td><code>jama samjhao</code> or <code>kasar</code></td><td>Shows <strong>Roman Urdu detected: Yes</strong> and retrieves Addition / Fractions chunk.</td></tr>
+  <tr><td><strong>Out-of-Syllabus Safety</strong></td><td><code>quantum black hole string theory</code></td><td>Returns 0 chunks → confirms AI Ustad safely refuses instead of hallucinating.</td></tr>
+</table>
+
+<!-- ==================== SECTION 8 ==================== -->
+<h1>8. Configuring Learning, Mastery &amp; Role Rules</h1>
+<p>Navigate to <strong>Admin Portal → AI Ustad (PK) → <code>Learning Config</code></strong> to tune programme behavior in real time (persisted in <code>edu_curriculum_settings</code> and logged in <code>edu_content_audit</code>):</p>
+<ul>
+  <li><strong>AI Ustad Globally Enabled:</strong> Master kill-switch for non-admin access (Admin can still configure content while disabled for maintenance).</li>
+  <li><strong>Allow Pakistan Students / Parents / Teachers:</strong> Fine-grained role visibility for Pakistan-registered accounts.</li>
+  <li><strong>Mastery Pass Percentage (Default: <code>70%</code>):</strong> Minimum checkpoint score required to mark a topic <em>Mastered</em> and unlock the next topic.</li>
+  <li><strong>Checkpoint Question Count (Default: <code>4</code>):</strong> Number of questions served per checkpoint (configurable 3–10).</li>
+  <li><strong>Sequential Topic Unlocking (Default: <code>Enabled</code>):</strong> Keeps learners progressing in order through Federal syllabus chapters without skipping foundational prerequisites.</li>
+  <li><strong>Foundational Placement Enabled (Default: <code>Enabled</code>):</strong> Offers the 7-question non-shaming warm-up check to recommend the right starting Class (1–5).</li>
+</ul>
+
+<!-- ==================== SECTION 9 ==================== -->
+<h1>9. Monitoring, Reports &amp; Troubleshooting</h1>
+<table>
+  <tr><th style="width:28%;">Symptom / Scenario</th><th style="width:32%;">Likely Cause</th><th>Admin Resolution</th></tr>
+  <tr>
+    <td>Pakistani student cannot see <em>AI Ustad (Federal 1–5)</em> in Student Portal</td>
+    <td>User's <code>users.country</code> is empty or set to another country, or AI Ustad is globally disabled.</td>
+    <td>Ask student to set Country = <strong>Pakistan</strong> once in User Preferences, or verify in <strong>Admin → Users</strong> and check <strong>Learning Config → Globally Enabled</strong>.</td>
+  </tr>
+  <tr>
+    <td>Newly added lesson chunk does not appear in Student Lesson or RAG Test</td>
+    <td>Chunk is still in <code>pending_review</code> status.</td>
+    <td>Open <strong>AI Ustad (PK) → RAG Chunks</strong> and click <strong>Approve</strong> on the chunk.</td>
+  </tr>
+  <tr>
+    <td>Ask Ustad responds <em>"I could not find a verified explanation..."</em></td>
+    <td>No approved chunk matches the student's topic/keywords, or Roman Urdu alias is missing.</td>
+    <td>Check <strong>Reports &amp; Coverage</strong> for recent RAG misses, add/approve a verified chunk with clear English/Urdu/Roman Urdu keywords, and re-test in <strong>Test MySQL RAG</strong>.</td>
+  </tr>
+  <tr>
+    <td>Foreign student gets HTTP 403 when opening AI Ustad API directly</td>
+    <td>Expected security behavior (Pakistan-only policy).</td>
+    <td>No action required; event is logged automatically under <strong>Pakistan Access Policy → Recent Access &amp; Audit Events</strong>.</td>
+  </tr>
+  <tr>
+    <td>Checkpoint says <em>"No approved checkpoint questions available"</em></td>
+    <td>Topic has 0 questions in the question bank.</td>
+    <td>Add at least 4 validated questions for that topic under <strong>AI Ustad (PK) → Questions</strong>.</td>
+  </tr>
+</table>
+
+<!-- ==================== SECTION 10 ==================== -->
+<h1>10. Pre-Launch Publishing Checklist &amp; Admin API Quick Reference</h1>
+
+<h2>10.1 Administrator Publishing Sign-Off Checklist</h2>
+<ul>
+  <li>[ ] Both Hostinger MySQL migrations executed (<code>add_user_country.sql</code> and <code>ai_ustad_federal_rag.sql</code>).</li>
+  <li>[ ] Official Federal textbook metadata &amp; edition recorded (no provincial boards mixed).</li>
+  <li>[ ] Bilingual (English + Urdu) RAG chunks reviewed for accuracy and marked <strong>Approved</strong>.</li>
+  <li>[ ] At least 4–6 validated checkpoint questions added per topic (no duplicates).</li>
+  <li>[ ] Verified English, Urdu, Roman Urdu, and out-of-syllabus safe refusal in <strong>Test MySQL RAG</strong>.</li>
+  <li>[ ] Verified Pakistan student sees AI Ustad, foreign student is blocked (403 &amp; hidden menu), and Admin accesses from any country.</li>
+</ul>
+
+<h2>10.2 Admin REST API Quick Reference (All Protected by <code>authenticateToken</code> + <code>requireAdmin</code>)</h2>
+<table>
+  <tr><th>Method &amp; Endpoint</th><th>Description</th></tr>
+  <tr><td><code>GET /api/ai-ustad/admin/overview</code></td><td>Loads settings, Federal curriculum tree, all chunks, questions, country eligibility stats, reporting KPIs, and audit logs.</td></tr>
+  <tr><td><code>PUT /api/ai-ustad/admin/settings</code></td><td>Updates AI Ustad global toggle, role toggles, pass %, question count, and unlock rules (Pakistan-only invariant stays locked).</td></tr>
+  <tr><td><code>POST /api/ai-ustad/admin/chunks</code></td><td>Creates a new Federal curriculum content chunk (defaults to <code>pending_review</code>).</td></tr>
+  <tr><td><code>PUT /api/ai-ustad/admin/chunks/:chunkId/approve</code></td><td>Approves or rejects a content chunk and records the action in <code>edu_content_audit</code>.</td></tr>
+  <tr><td><code>POST /api/ai-ustad/admin/questions</code></td><td>Adds a validated question to a Federal topic with automatic duplicate checking.</td></tr>
+  <tr><td><code>POST /api/ai-ustad/admin/rag/test</code></td><td>Runs a live MySQL RAG test query (English, Urdu, or Roman Urdu) and returns ranked chunks &amp; scores.</td></tr>
+</table>
+
+<div class="footer-note">
+  EduBridge – AI Ustad Administrator User Guide (Version 1.0) · Pakistan Federal Board Curriculum (Classes 1–5) · Zero-Cost Node.js + MySQL Architecture
+</div>
+
+</body>
+</html>
