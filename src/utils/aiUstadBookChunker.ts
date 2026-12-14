@@ -177,7 +177,13 @@ export async function extractBookFileInBrowser(
   }
 
   if (ext === 'pdf') {
-    const pdfjsLib: any = await import('pdfjs-dist');
+    const [pdfjsLib, workerMod] = await Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+    ]);
+    if (pdfjsLib.GlobalWorkerOptions && workerMod?.default) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
+    }
     const arrBuf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: arrBuf }).promise;
     const totalPages = Math.min(250, Number(pdf.numPages || 1)); // Safety cap 250 pages per book

@@ -309,7 +309,13 @@ export const MathQuestionSolverSection: React.FC<MathQuestionSolverSectionProps>
       setExtracting(true);
       setExtractStatus(`Reading PDF document (${file.name})...`);
       try {
-        const pdfjsLib: any = await import('pdfjs-dist');
+        const [pdfjsLib, workerMod]: any[] = await Promise.all([
+          import('pdfjs-dist'),
+          import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+        ]);
+        if (pdfjsLib.GlobalWorkerOptions && workerMod?.default) {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
+        }
         const arrBuf = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: arrBuf }).promise;
         let combined = '';

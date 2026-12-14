@@ -15,6 +15,7 @@ import {
   Award,
   AlertCircle
 } from 'lucide-react';
+import { StorageService } from '../../services/storage';
 import type {
   AiUstadAskAction,
   AiUstadAskResponse,
@@ -109,7 +110,11 @@ export const AiUstadPortal: React.FC<AiUstadPortalProps> = ({ userId }) => {
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
-    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    const activeUser = StorageService.getActiveUser();
+    const h: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-User-Id': activeUser?.id || userId
+    };
     if (token) h.Authorization = `Bearer ${token}`;
     return h;
   };

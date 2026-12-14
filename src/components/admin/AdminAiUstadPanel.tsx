@@ -15,6 +15,7 @@ import {
   Upload,
   Trash2
 } from 'lucide-react';
+import { StorageService } from '../../services/storage';
 import {
   chunkPagesIntoRagChunks,
   extractBookFileInBrowser,
@@ -72,7 +73,11 @@ export const AdminAiUstadPanel: React.FC = () => {
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
-    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    const activeUser = StorageService.getActiveUser();
+    const h: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'X-User-Id': activeUser?.id || 'usr_admin_04'
+    };
     if (token) h.Authorization = `Bearer ${token}`;
     return h;
   };
