@@ -1083,17 +1083,17 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             <button
               type="button"
               onClick={() => { sound.playClick(); setActiveAdminTab('database'); }}
-              className={`flex-1 min-w-[130px] px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`flex-1 min-w-[130px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeAdminTab === 'database'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-indigo-100/80 hover:bg-indigo-200/80 text-indigo-800 border border-indigo-200'
+                  ? 'bg-white text-indigo-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
               }`}
               title="MySQL Database Objects, Views & Central Configuration Setup"
             >
               <Database className="w-3.5 h-3.5 shrink-0" />
               <span>Database &amp; Setup</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                activeAdminTab === 'database' ? 'bg-white/20 text-white' : 'bg-indigo-200 text-indigo-900'
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                activeAdminTab === 'database' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200 text-slate-700'
               }`}>
                 20
               </span>
