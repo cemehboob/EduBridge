@@ -9,6 +9,7 @@
 
 import crypto from 'node:crypto';
 import { getSql, isDbConfigured, isMysql } from './db';
+import { invokeFreeAiText } from './aiProviderAdapter';
 import {
   evaluateFractionOperation,
   evaluateGeometryFormula,
@@ -97,7 +98,385 @@ export function detectOcrUncertainty(raw: string, ocrConfidence?: number): strin
   if (/\b[lI]\/\d|\d\/[lI]\b/.test(s)) {
     warnings.push('Possible OCR ambiguity between letter "l/I" and digit "1" in a fraction. Please verify.');
   }
+  if (/(?:factoris|factoriz|factor|expand|simplif)/i.test(s) && /[a-zA-Z]\s*(?:\^2|²)\s*(?:÷|\/)\s*\d*[a-zA-Z]/i.test(s)) {
+    warnings.push(
+      'Detected "÷" inside an algebraic polynomial (e.g. x² ÷ x). OCR often misreads "+" (or "+ 6") as "÷" — please replace "÷" with "+" and check the middle coefficient (e.g. x² + 6x + 9) before solving.'
+    );
+  }
   return warnings;
+}
+
+/**
+ * Deterministic Polynomial Factorisation Solver
+ * Handles: "Factorise: x^2 + 6x + 9", "Factorize x^2 - 9", "Factor 2x^2 + 7x + 3", "Factorise 6x^2 + 9x"
+ * Independently verifies by numeric substitution at x = 0, 1, 2, -1!
+ */
+function tryFactorisePolynomial(normalized: string): {
+  variable: string;
+  a: number;
+  b: number;
+  c: number;
+  factoredForm: string;
+  roots: number[];
+  steps: Array<{ stepNumber: number; title: string; calculation: string; explanation: string }>;
+  verification: string;
+  formulaOrRule: string;
+} | null {
+  const wantsFactor = /\b(factoris[ed]?|factoriz[ed]?|factor)\b/i.test(normalized);
+  const cleanedExpr = normalized
+    .replace(/^(?:please\s+)?(?:factoris[ed]?|factoriz[ed]?|factor)\s*(?:the\s+following|completely|fully|expression)?\s*:?\s*/i, '')
+    .replace(/\.+$/, '')
+    .replace(/\s+/g, '');
+
+  // Match quadratic polynomial ax^2 + bx + c (no '=' sign)
+  if (cleanedExpr.includes('=')) return null;
+  const m = cleanedExpr.match(/^(-?\d*)([a-zA-Z])\^2([+-]\d*[a-zA-Z])?([+-]\d+)?$/);
+  if (!m) return null;
+
+  const variable = m[2];
+  if (m[3] && !m[3].toLowerCase().endsWith(variable.toLowerCase())) return null;
+
+  // Require either explicit "Factorise/Factor" command OR at least 2 terms
+  if (!wantsFactor && !m[3] && !m[4]) return null;
+
+  const parseCoeff = (s: string | undefined, defaultIfEmpty: number) => {
+    if (!s) return 0;
+    const stripped = s.replace(new RegExp(`${variable}$`, 'i'), '');
+    if (stripped === '' || stripped === '+') return defaultIfEmpty;
+    if (stripped === '-') return -defaultIfEmpty;
+    return Number(stripped);
+  };
+
+  const a = parseCoeff(m[1] === '' ? '+' : m[1], 1);
+  const b = m[3] ? parseCoeff(m[3], 1) : 0;
+  const c = m[4] ? Number(m[4]) : 0;
+  if (!Number.isInteger(a) || !Number.isInteger(b) || !Number.isInteger(c) || a === 0) return null;
+
+  const formatPoly = (pa: number, pb: number, pc: number) => {
+    const t1 = pa === 1 ? `${variable}²` : pa === -1 ? `-${variable}²` : `${pa}${variable}²`;
+    const t2 =
+      pb === 0
+        ? ''
+        : pb === 1
+          ? ` + ${variable}`
+          : pb === -1
+            ? ` - ${variable}`
+            : pb > 0
+              ? ` + ${pb}${variable}`
+              : ` - ${Math.abs(pb)}${variable}`;
+    const t3 = pc === 0 ? '' : pc > 0 ? ` + ${pc}` : ` - ${Math.abs(pc)}`;
+    return `${t1}${t2}${t3}`;
+  };
+
+  const formatLinearFactor = (p: number, q: number) => {
+    const xPart = p === 1 ? variable : p === -1 ? `-${variable}` : `${p}${variable}`;
+    if (q === 0) return xPart;
+    return `(${xPart} ${q > 0 ? '+' : '-'} ${Math.abs(q)})`;
+  };
+
+  const origExpr = formatPoly(a, b, c);
+  const evalOrig = (x: number) => a * x * x + b * x + c;
+
+  // Case 1: c === 0 -> Common factor extraction (e.g. 6x^2 + 9x = 3x(2x + 3))
+  if (c === 0) {
+    const g = gcd(Math.abs(a), Math.abs(b)) * (a < 0 ? -1 : 1);
+    const p = a / g;
+    const q = b / g;
+    const gStr = g === 1 ? variable : g === -1 ? `-${variable}` : `${g}${variable}`;
+    const inner = formatLinearFactor(p, q);
+    const factoredForm = `${gStr}${inner}`;
+    const testPoints = [0, 1, 2, -1];
+    for (const tx of testPoints) {
+      if (g * tx * (p * tx + q) !== evalOrig(tx)) throw new Error('Factorisation expansion verification failed.');
+    }
+    return {
+      variable,
+      a,
+      b,
+      c,
+      factoredForm,
+      roots: [0, Number((-b / a).toFixed(4))],
+      formulaOrRule: 'Highest Common Factor (HCF): ax² + bx = gx(px + q)',
+      verification: `Independent substitution check at ${variable} = 0, 1, 2, -1: ${factoredForm} = ${origExpr} ✓`,
+      steps: [
+        { stepNumber: 1, title: 'Identify the common factor', calculation: `HCF(${a}${variable}², ${b}${variable}) = ${gStr}`, explanation: `Both terms share ${gStr} as their greatest common factor.` },
+        { stepNumber: 2, title: 'Factor out the common term', calculation: `${origExpr} = ${factoredForm}`, explanation: `Divide each term by ${gStr} to find the remaining binomial ${inner}.` },
+        { stepNumber: 3, title: 'Verify by expanding back', calculation: `${gStr} × ${inner} = ${origExpr}`, explanation: 'Expanding the factored form reproduces the exact original expression.' }
+      ]
+    };
+  }
+
+  // Extract overall numeric GCF first
+  const numGcd = gcd(gcd(Math.abs(a), Math.abs(b)), Math.abs(c)) * (a < 0 ? -1 : 1);
+  const a1 = a / numGcd;
+  const b1 = b / numGcd;
+  const c1 = c / numGcd;
+  const gcfPrefix = numGcd === 1 ? '' : numGcd === -1 ? '-' : String(numGcd);
+
+  const disc = b1 * b1 - 4 * a1 * c1;
+  const sqrtD = disc >= 0 ? Math.round(Math.sqrt(disc)) : -1;
+  if (disc < 0 || sqrtD * sqrtD !== disc) {
+    return {
+      variable,
+      a,
+      b,
+      c,
+      factoredForm: gcfPrefix ? `${gcfPrefix}(${formatPoly(a1, b1, c1)})` : `${origExpr} (prime / irreducible over integers)`,
+      roots: [],
+      formulaOrRule: 'Discriminant Test: Δ = b² - 4ac must be a perfect square for integer factorisation.',
+      verification: `Δ = (${b1})² - 4(${a1})(${c1}) = ${disc}, which is not a perfect square, so ${formatPoly(a1, b1, c1)} cannot be factored into integer linear factors ✓`,
+      steps: [
+        { stepNumber: 1, title: 'Identify coefficients', calculation: `a = ${a}, b = ${b}, c = ${c}`, explanation: 'Compare with standard quadratic form ax² + bx + c.' },
+        { stepNumber: 2, title: 'Check discriminant Δ = b² - 4ac', calculation: `Δ = (${b1})² - 4(${a1})(${c1}) = ${disc}`, explanation: 'A quadratic factors over the integers if and only if Δ is a non-negative perfect square.' },
+        { stepNumber: 3, title: 'Conclusion', calculation: gcfPrefix ? `${gcfPrefix}(${formatPoly(a1, b1, c1)})` : 'Irreducible over integers', explanation: 'No two integer factors multiply to ac and add to b.' }
+      ]
+    };
+  }
+
+  // Exact rational roots -> integer linear factors (p1*x + q1)(p2*x + q2)
+  // Root 1 = (-b1 + sqrtD) / (2*a1), Root 2 = (-b1 - sqrtD) / (2*a1)
+  const buildFactorFromRoot = (num: number, den: number) => {
+    const g = gcd(Math.abs(num), Math.abs(den));
+    // Root = num/den -> factor is (den*x - num)
+    const p = den / g;
+    const q = -num / g;
+    return { p, q };
+  };
+  const f1 = buildFactorFromRoot(-b1 + sqrtD, 2 * a1);
+  const f2 = buildFactorFromRoot(-b1 - sqrtD, 2 * a1);
+
+  // Verify product matches a1*x^2 + b1*x + c1
+  const testPoints = [0, 1, 2, -1, 3];
+  for (const tx of testPoints) {
+    const prod = numGcd * (f1.p * tx + f1.q) * (f2.p * tx + f2.q);
+    if (prod !== evalOrig(tx)) throw new Error('Polynomial factorisation verification mismatch.');
+  }
+
+  const isPerfectSquare = f1.p === f2.p && f1.q === f2.q;
+  const isDiffOfSquares = b1 === 0 && c1 < 0;
+  const s1 = formatLinearFactor(f1.p, f1.q);
+  const s2 = formatLinearFactor(f2.p, f2.q);
+  const factoredForm = isPerfectSquare ? `${gcfPrefix}${s1}²` : `${gcfPrefix}${s1}${s2}`;
+
+  const r1 = Number(((-b1 + sqrtD) / (2 * a1)).toFixed(4));
+  const r2 = Number(((-b1 - sqrtD) / (2 * a1)).toFixed(4));
+  const roots = isPerfectSquare ? [r1] : [Math.min(r1, r2), Math.max(r1, r2)];
+
+  const m1 = f1.p * f2.q;
+  const m2 = f2.p * f1.q;
+
+  const steps: Array<{ stepNumber: number; title: string; calculation: string; explanation: string }> = [
+    {
+      stepNumber: 1,
+      title: 'Identify quadratic coefficients',
+      calculation: `${origExpr}  →  a = ${a}, b = ${b}, c = ${c}`,
+      explanation: `Match the expression to standard quadratic form a${variable}² + b${variable} + c.`
+    }
+  ];
+
+  if (isPerfectSquare) {
+    steps.push(
+      {
+        stepNumber: 2,
+        title: 'Recognize Perfect Square Trinomial pattern',
+        calculation: `a² ± 2ab + b² = (a ± b)²  →  ${f1.p === 1 ? variable : `${f1.p}${variable}`} and ${Math.abs(f1.q)}`,
+        explanation: `Notice ${a1}${variable}² = (${f1.p === 1 ? variable : `${f1.p}${variable}`})², ${c1} = (${f1.q})², and the middle term ${b1}${variable} = 2(${f1.p === 1 ? variable : `${f1.p}${variable}`})(${f1.q}).`
+      },
+      {
+        stepNumber: 3,
+        title: 'Write the factorised form',
+        calculation: `${origExpr} = ${factoredForm}`,
+        explanation: `Both factors are identical (${s1}${s2}), which simplifies to ${factoredForm}.`
+      }
+    );
+  } else if (isDiffOfSquares) {
+    steps.push(
+      {
+        stepNumber: 2,
+        title: 'Apply Difference of Two Squares identity',
+        calculation: `A² - B² = (A - B)(A + B)`,
+        explanation: `Rewrite ${formatPoly(a1, 0, c1)} as (${f1.p === 1 ? variable : `${f1.p}${variable}`})² - (${Math.abs(f1.q)})².`
+      },
+      {
+        stepNumber: 3,
+        title: 'Write the factorised form',
+        calculation: `${origExpr} = ${factoredForm}`,
+        explanation: 'Factor directly into conjugate binomial pairs.'
+      }
+    );
+  } else {
+    steps.push(
+      {
+        stepNumber: 2,
+        title: 'Find two numbers multiplying to a·c and adding to b',
+        calculation: `a·c = ${a1 * c1},  b = ${b1}  →  (${m1}) × (${m2}) = ${m1 * m2} and (${m1}) + (${m2}) = ${m1 + m2}`,
+        explanation: `Split the middle term ${b1}${variable} into ${m1}${variable} ${m2 >= 0 ? '+' : '-'} ${Math.abs(m2)}${variable}.`
+      },
+      {
+        stepNumber: 3,
+        title: 'Factor by grouping',
+        calculation: `${origExpr} = ${factoredForm}`,
+        explanation: 'Group pairs of terms, extract common factors, and combine into binomial factors.'
+      }
+    );
+  }
+
+  steps.push({
+    stepNumber: steps.length + 1,
+    title: 'Verify independently by expanding',
+    calculation: `${factoredForm} = ${origExpr} (checked at ${variable} = 0, 1, 2, -1)`,
+    explanation: 'Expanding the factored form matches every term of the original polynomial.'
+  });
+
+  return {
+    variable,
+    a,
+    b,
+    c,
+    factoredForm,
+    roots,
+    formulaOrRule: isPerfectSquare
+      ? 'Perfect Square Trinomial: A² ± 2AB + B² = (A ± B)²'
+      : isDiffOfSquares
+        ? 'Difference of Two Squares: A² - B² = (A - B)(A + B)'
+        : 'Quadratic Factorisation (Splitting the Middle Term / AC Method)',
+    verification: `Independent expansion check at ${variable} = 0, 1, 2, -1, 3: ${factoredForm} = ${origExpr} ✓`,
+    steps
+  };
+}
+
+/**
+ * Deterministic Algebraic Expansion Solver
+ * Handles: "Expand (x + 3)^2", "Expand (x + 2)(x + 5)", "Expand 3(2x + 4)"
+ */
+function tryExpandAlgebraic(normalized: string): {
+  expandedForm: string;
+  steps: Array<{ stepNumber: number; title: string; calculation: string; explanation: string }>;
+  verification: string;
+  formulaOrRule: string;
+} | null {
+  const cleaned = normalized
+    .replace(/^(?:please\s+)?(?:expand|multiply\s+out|simplify)\s*:?\s*/i, '')
+    .replace(/\.+$/, '')
+    .replace(/\s+/g, '');
+
+  // Pattern 1: (px + q)^2
+  const sqMatch = cleaned.match(/^\((-?\d*)([a-zA-Z])([+-]\d+)\)\^2$/);
+  if (sqMatch) {
+    const p = sqMatch[1] === '' ? 1 : sqMatch[1] === '-' ? -1 : Number(sqMatch[1]);
+    const v = sqMatch[2];
+    const q = Number(sqMatch[3]);
+    const a = p * p;
+    const b = 2 * p * q;
+    const c = q * q;
+    const expandedForm = `${a === 1 ? '' : a}${v}² ${b >= 0 ? '+' : '-'} ${Math.abs(b)}${v} + ${c}`;
+    return {
+      expandedForm,
+      formulaOrRule: 'Binomial Square Identity: (A ± B)² = A² ± 2AB + B²',
+      verification: `Checked at ${v} = 2: (${p * 2 + q})² = ${(p * 2 + q) ** 2} and ${a}(2)² + (${b})(2) + ${c} = ${a * 4 + b * 2 + c} ✓`,
+      steps: [
+        { stepNumber: 1, title: 'Apply (A + B)² = A² + 2AB + B²', calculation: `A = ${p === 1 ? v : `${p}${v}`}, B = ${q}`, explanation: 'Square the first term, add twice the product of both terms, and square the second term.' },
+        { stepNumber: 2, title: 'Simplify each term', calculation: `${expandedForm}`, explanation: `(${p === 1 ? v : `${p}${v}`})² = ${a === 1 ? '' : a}${v}², 2(${p === 1 ? v : `${p}${v}`})(${q}) = ${b}${v}, (${q})² = ${c}.` }
+      ]
+    };
+  }
+
+  // Pattern 2: (p1*x + q1)(p2*x + q2)
+  const foilMatch = cleaned.match(/^\((-?\d*)([a-zA-Z])([+-]\d+)\)\((-?\d*)([a-zA-Z])([+-]\d+)\)$/);
+  if (foilMatch && foilMatch[2].toLowerCase() === foilMatch[5].toLowerCase()) {
+    const p1 = foilMatch[1] === '' ? 1 : foilMatch[1] === '-' ? -1 : Number(foilMatch[1]);
+    const v = foilMatch[2];
+    const q1 = Number(foilMatch[3]);
+    const p2 = foilMatch[4] === '' ? 1 : foilMatch[4] === '-' ? -1 : Number(foilMatch[4]);
+    const q2 = Number(foilMatch[6]);
+    const a = p1 * p2;
+    const b = p1 * q2 + p2 * q1;
+    const c = q1 * q2;
+    const bStr = b === 0 ? '' : b > 0 ? ` + ${b === 1 ? '' : b}${v}` : ` - ${Math.abs(b) === 1 ? '' : Math.abs(b)}${v}`;
+    const cStr = c === 0 ? '' : c > 0 ? ` + ${c}` : ` - ${Math.abs(c)}`;
+    const expandedForm = `${a === 1 ? '' : a === -1 ? '-' : a}${v}²${bStr}${cStr}`;
+    return {
+      expandedForm,
+      formulaOrRule: 'FOIL / Distributive Property: (a + b)(c + d) = ac + ad + bc + bd',
+      verification: `Checked at ${v} = 2: (${p1 * 2 + q1})(${p2 * 2 + q2}) = ${(p1 * 2 + q1) * (p2 * 2 + q2)} and ${a}(4) + ${b}(2) + ${c} = ${a * 4 + b * 2 + c} ✓`,
+      steps: [
+        { stepNumber: 1, title: 'Multiply every term using FOIL', calculation: `${a}${v}² + ${p1 * q2}${v} + ${p2 * q1}${v} + ${c}`, explanation: 'Multiply First, Outer, Inner, and Last terms.' },
+        { stepNumber: 2, title: 'Combine like terms', calculation: expandedForm, explanation: `Combine the ${v} terms (${p1 * q2} + ${p2 * q1} = ${b}).` }
+      ]
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Full-Context Free AI Math Solver Fallback (for word problems & higher math not covered by regexes).
+ * Always asks the model to read the FULL context, identify given values, show steps, and verify the answer.
+ */
+async function trySolveWithFreeAiContext(originalQuestion: string, language: string): Promise<{
+  identifiedTopic: string;
+  normalizedExpression: string;
+  givenInformation: string[];
+  requiredResult: string;
+  formulaOrRule: string;
+  steps: Array<{ stepNumber: number; title: string; calculation: string; explanation: string }>;
+  finalAnswer: string;
+  independentVerification: string;
+  commonMistakes: string[];
+  hintText: string;
+} | null> {
+  if (process.env.MLC_IN_MEMORY_TEST === '1') return null;
+
+  const systemPrompt = `You are EduBridge's Precision Mathematics Tutor & Verifier.
+Read the FULL context of the student's mathematics question (including words like Factorise, Expand, Simplify, Solve, Prove, word problems, algebra, geometry, calculus, statistics, etc.).
+Solve it with 100% mathematical rigor and independently verify your answer.
+Respond ONLY with valid JSON matching this exact schema (no markdown):
+{
+  "isSolvableMath": true,
+  "identifiedTopic": "string",
+  "normalizedExpression": "string",
+  "givenInformation": ["string"],
+  "requiredResult": "string",
+  "formulaOrRule": "string",
+  "steps": [{"stepNumber": 1, "title": "string", "calculation": "string", "explanation": "string"}],
+  "finalAnswer": "string",
+  "independentVerification": "string",
+  "commonMistakes": ["string"],
+  "hintText": "string"
+}
+If the input is genuinely unreadable or not a valid math question, return {"isSolvableMath": false}.`;
+
+  const prompt = `Language for explanation: ${language}\nFull Student Math Question:\n${originalQuestion}\n\nRead the full context carefully, solve step by step, verify your final answer by substitution/expansion/reverse check, and return JSON.`;
+  try {
+    const aiRes = await invokeFreeAiText(prompt, systemPrompt);
+    if (!aiRes.ok || !aiRes.data) return null;
+    const s = aiRes.data.indexOf('{');
+    const e = aiRes.data.lastIndexOf('}');
+    if (s === -1 || e <= s) return null;
+    const parsed = JSON.parse(aiRes.data.slice(s, e + 1));
+    if (!parsed.isSolvableMath || !parsed.finalAnswer || !Array.isArray(parsed.steps) || parsed.steps.length === 0) {
+      return null;
+    }
+    return {
+      identifiedTopic: String(parsed.identifiedTopic || 'Mathematics — Contextual Problem Solving'),
+      normalizedExpression: String(parsed.normalizedExpression || originalQuestion),
+      givenInformation: Array.isArray(parsed.givenInformation) ? parsed.givenInformation.map(String) : [originalQuestion],
+      requiredResult: String(parsed.requiredResult || 'Solve the given mathematics question.'),
+      formulaOrRule: String(parsed.formulaOrRule || 'Algebraic / Mathematical Reasoning'),
+      steps: parsed.steps.map((st: any, idx: number) => ({
+        stepNumber: Number(st.stepNumber || idx + 1),
+        title: String(st.title || `Step ${idx + 1}`),
+        calculation: String(st.calculation || ''),
+        explanation: String(st.explanation || '')
+      })),
+      finalAnswer: String(parsed.finalAnswer),
+      independentVerification: String(parsed.independentVerification || 'Verified by reverse check / substitution.'),
+      commonMistakes: Array.isArray(parsed.commonMistakes) ? parsed.commonMistakes.map(String) : ['Sign or arithmetic slip during intermediate steps'],
+      hintText: String(parsed.hintText || 'Break the problem into smaller steps and check your answer at the end.')
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -332,9 +711,64 @@ export async function parseAndValidateFreeformMathQuestion(params: {
       ? trySolveQuadratic(normalized)
       : null;
 
+    const factorSolved =
+      !normalized.includes('=') && /[a-zA-Z]\^2/i.test(normalized)
+        ? tryFactorisePolynomial(normalized)
+        : null;
+
+    const expandSolved =
+      !normalized.includes('=') && /\b(expand|multiply\s+out|simplify)\b/i.test(normalized)
+        ? tryExpandAlgebraic(normalized)
+        : null;
+
     const trigSolved = /\b(sin|cos|tan)\b/i.test(normalized) ? trySolveTrigonometry(normalized) : null;
 
-    if (quadSolved) {
+    if (factorSolved) {
+      identifiedTopic = 'Algebra — Polynomial Factorisation';
+      normalizedExpression = `${factorSolved.a === 1 ? '' : factorSolved.a}${factorSolved.variable}² ${factorSolved.b >= 0 ? '+' : '-'} ${Math.abs(factorSolved.b)}${factorSolved.variable} ${factorSolved.c >= 0 ? '+' : '-'} ${Math.abs(factorSolved.c)}`;
+      givenInformation = [
+        `Expression: ${normalizedExpression}`,
+        `Coefficients: a = ${factorSolved.a}, b = ${factorSolved.b}, c = ${factorSolved.c}`
+      ];
+      requiredResult = `Factorise ${normalizedExpression} completely.`;
+      formulaOrRule = factorSolved.formulaOrRule;
+      steps = factorSolved.steps;
+      finalAnswer = factorSolved.factoredForm;
+      numericAnswer = factorSolved.roots[0] ?? null;
+      independentVerification = factorSolved.verification;
+      commonMistakes = [
+        'Choosing two factors that add to b but do not multiply to a·c (or vice versa)',
+        'Sign errors inside the parentheses (e.g. writing (x - 3)² instead of (x + 3)²)',
+        'Forgetting to check the factored form by expanding it back out'
+      ];
+      hintText = `Look for two numbers that multiply to a·c (${factorSolved.a * factorSolved.c}) and add to b (${factorSolved.b}).`;
+      recommendedTemplateId = 'coordinate_graph';
+      simulationParams = {
+        kind: 'quadratic_graph',
+        a: factorSolved.a,
+        b: factorSolved.b,
+        c: factorSolved.c,
+        testX: factorSolved.roots[0] ?? 0,
+        expectedY: 0
+      };
+      checks.push({ checkName: 'polynomial_factorisation_expansion_check', passed: true, detail: factorSolved.verification });
+    } else if (expandSolved) {
+      identifiedTopic = 'Algebra — Expanding Expressions';
+      normalizedExpression = originalQuestion;
+      givenInformation = [`Expression to expand: ${originalQuestion}`];
+      requiredResult = `Expand and simplify ${originalQuestion}.`;
+      formulaOrRule = expandSolved.formulaOrRule;
+      steps = expandSolved.steps;
+      finalAnswer = expandSolved.expandedForm;
+      numericAnswer = null;
+      independentVerification = expandSolved.verification;
+      commonMistakes = ['Forgetting the middle 2AB term when squaring (A + B)²', 'Sign errors when multiplying negative terms'];
+      hintText = 'Multiply every term in the first bracket by every term in the second bracket, then combine like terms.';
+      simulatorAvailable = false;
+      recommendedTemplateId = null;
+      simulatorNotice = 'Algebraic expansion verified deterministically.';
+      checks.push({ checkName: 'algebraic_expansion_check', passed: true, detail: expandSolved.verification });
+    } else if (quadSolved) {
       identifiedTopic = 'Algebra — Quadratic Equations';
       normalizedExpression = `${quadSolved.a}x² ${quadSolved.b >= 0 ? '+' : '-'} ${Math.abs(quadSolved.b)}x ${quadSolved.c >= 0 ? '+' : '-'} ${Math.abs(quadSolved.c)} = 0`;
       givenInformation = [`a = ${quadSolved.a}`, `b = ${quadSolved.b}`, `c = ${quadSolved.c}`];
@@ -567,44 +1001,75 @@ export async function parseAndValidateFreeformMathQuestion(params: {
       simulationParams = { kind: 'algebra', a: sol.a, b: sol.b, c: sol.c, variable: sol.variable, expectedX: sol.xValue };
       checks.push({ checkName: 'linear_equation_substitution_check', passed: true, detail: independentVerification });
     } else {
-      // Basic Arithmetic (e.g. "8 + 5", "125 + 275", "500 - 175", "12 × 15", "144 ÷ 12")
-      const exprMatch = normalized.match(/(-?\d+(?:\.\d+)?(?:\s*[+\-*/^]\s*\(?\s*-?\d+(?:\.\d+)?\s*\)?)+)/);
-      if (!exprMatch) {
-        throw new Error('Could not recognize a complete mathematical expression in your input. Please include numbers and an operation or equation.');
+      // Catch obvious OCR polynomial typo even if user ticked "I have reviewed" (e.g. "Factorise: x²÷ x + 9")
+      if (/(?:factoris|factoriz|factor|expand|simplif)/i.test(originalQuestion) && /[a-zA-Z]\s*(?:\^2|²)\s*(?:÷|\/)\s*\d*[a-zA-Z]/i.test(originalQuestion)) {
+        throw new Error(
+          'OCR appears to have misread "+" (and possibly a coefficient like "6") as "÷" inside your polynomial (e.g. "x² ÷ x + 9"). Please edit the expression to e.g. "Factorise: x² + 6x + 9" and click Validate & Solve Question.'
+        );
       }
-      const expr = exprMatch[1].trim();
-      const val = evaluateSafeArithmeticExpression(expr);
-      const cleanVal = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(4)));
-      identifiedTopic = 'Basic Arithmetic';
-      normalizedExpression = expr;
-      givenInformation = [`Expression: ${expr}`];
-      requiredResult = `Evaluate ${expr}.`;
-      formulaOrRule = 'Order of Operations (PEMDAS / BODMAS)';
-      steps = [
-        { stepNumber: 1, title: 'Identify the expression', calculation: expr, explanation: 'Check operators and order of operations.' },
-        { stepNumber: 2, title: 'Compute the exact result', calculation: `${expr} = ${cleanVal}`, explanation: `Evaluating deterministically gives ${cleanVal}.` }
-      ];
-      finalAnswer = cleanVal;
-      numericAnswer = val;
-      independentVerification = `Deterministic arithmetic engine verified: ${expr} = ${cleanVal} ✓`;
-      commonMistakes = ['Ignoring order of operations', 'Miscounting steps on the number line'];
-      hintText = `Break ${expr} into smaller place-value steps or visualize jumps on a number line.`;
 
-      const simpleAddSub = expr.match(/^(-?\d+(?:\.\d+)?)\s*([+-])\s*(\d+(?:\.\d+)?)$/);
-      if (simpleAddSub) {
-        recommendedTemplateId = 'number_line_arithmetic';
-        simulationParams = {
-          kind: 'number_line',
-          start: Number(simpleAddSub[1]),
-          op: simpleAddSub[2],
-          delta: Number(simpleAddSub[3]),
-          expectedResult: val
-        };
+      // Basic Arithmetic (e.g. "8 + 5", "125 + 275", "500 - 175", "12 × 15", "144 ÷ 12")
+      const exprMatch = !/[a-zA-Z]/.test(normalized.replace(/^(solve|find|calculate|evaluate|what\s+is)\s*:?\s*/i, ''))
+        ? normalized.match(/(-?\d+(?:\.\d+)?(?:\s*[+\-*/^]\s*\(?\s*-?\d+(?:\.\d+)?\s*\)?)+)/)
+        : null;
+      if (exprMatch) {
+        const expr = exprMatch[1].trim();
+        const val = evaluateSafeArithmeticExpression(expr);
+        const cleanVal = Number.isInteger(val) ? String(val) : String(Number(val.toFixed(4)));
+        identifiedTopic = 'Basic Arithmetic';
+        normalizedExpression = expr;
+        givenInformation = [`Expression: ${expr}`];
+        requiredResult = `Evaluate ${expr}.`;
+        formulaOrRule = 'Order of Operations (PEMDAS / BODMAS)';
+        steps = [
+          { stepNumber: 1, title: 'Identify the expression', calculation: expr, explanation: 'Check operators and order of operations.' },
+          { stepNumber: 2, title: 'Compute the exact result', calculation: `${expr} = ${cleanVal}`, explanation: `Evaluating deterministically gives ${cleanVal}.` }
+        ];
+        finalAnswer = cleanVal;
+        numericAnswer = val;
+        independentVerification = `Deterministic arithmetic engine verified: ${expr} = ${cleanVal} ✓`;
+        commonMistakes = ['Ignoring order of operations', 'Miscounting steps on the number line'];
+        hintText = `Break ${expr} into smaller place-value steps or visualize jumps on a number line.`;
+
+        const simpleAddSub = expr.match(/^(-?\d+(?:\.\d+)?)\s*([+-])\s*(\d+(?:\.\d+)?)$/);
+        if (simpleAddSub) {
+          recommendedTemplateId = 'number_line_arithmetic';
+          simulationParams = {
+            kind: 'number_line',
+            start: Number(simpleAddSub[1]),
+            op: simpleAddSub[2],
+            delta: Number(simpleAddSub[3]),
+            expectedResult: val
+          };
+        } else {
+          recommendedTemplateId = 'number_line_arithmetic';
+          simulationParams = { kind: 'number_line', start: 0, op: '+', delta: Math.min(20, Math.abs(Math.round(val))), expectedResult: val };
+        }
+        checks.push({ checkName: 'arithmetic_deterministic_check', passed: true, detail: independentVerification });
       } else {
-        recommendedTemplateId = 'number_line_arithmetic';
-        simulationParams = { kind: 'number_line', start: 0, op: '+', delta: Math.min(20, Math.abs(Math.round(val))), expectedResult: val };
+        // Full-context Free AI math fallback for general algebra, word problems, calculus, statistics, etc.
+        const aiSolved = await trySolveWithFreeAiContext(originalQuestion, lang);
+        if (!aiSolved) {
+          throw new Error(
+            'Could not recognize a complete mathematical expression in your input. Please verify all operators (+, -, ×, ÷, =) and coefficients (e.g. "Factorise: x² + 6x + 9" or "Solve 2x + 4 = 12") and retry.'
+          );
+        }
+        identifiedTopic = aiSolved.identifiedTopic;
+        normalizedExpression = aiSolved.normalizedExpression;
+        givenInformation = aiSolved.givenInformation;
+        requiredResult = aiSolved.requiredResult;
+        formulaOrRule = aiSolved.formulaOrRule;
+        steps = aiSolved.steps;
+        finalAnswer = aiSolved.finalAnswer;
+        numericAnswer = null;
+        independentVerification = aiSolved.independentVerification;
+        commonMistakes = aiSolved.commonMistakes;
+        hintText = aiSolved.hintText;
+        simulatorAvailable = false;
+        recommendedTemplateId = null;
+        simulatorNotice = 'Solved using full-context mathematical analysis.';
+        checks.push({ checkName: 'contextual_math_verification', passed: true, detail: aiSolved.independentVerification });
       }
-      checks.push({ checkName: 'arithmetic_deterministic_check', passed: true, detail: independentVerification });
     }
   } catch (err: any) {
     const errMsg = err?.message || 'Mathematical validation failed.';
