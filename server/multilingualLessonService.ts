@@ -1,7 +1,13 @@
 import crypto from 'crypto';
 import { getSql, isDbConfigured, isMysql } from './db';
 import { invokeFreeAiText } from './aiProviderAdapter';
+import {
+  consumeDailyLessonQuota,
+  ensureMlcQuotaTables,
+  getUserDailyQuotaStatus
+} from './mlcQuotaAndContextService';
 import type {
+  MlcDailyQuotaStatus,
   MlcDifficulty,
   MlcGlobalSettings,
   MlcInteractionRecord,
@@ -45,7 +51,13 @@ export const DEFAULT_MLC_SETTINGS: MlcGlobalSettings = {
     'History',
     'Geography',
     'General Knowledge'
-  ]
+  ],
+  dailyLessonLimit: 10,
+  requireTopicClarification: true,
+  quotaRecoveryEnabled: true,
+  quotaRecoveryBonus: 3,
+  quotaRecoveryMinPassPercent: 60,
+  quotaRecoveryMaxDailyClaims: 3
 };
 
 export const SEED_MLC_LANGUAGES: MlcLanguageConfig[] = [
@@ -338,6 +350,7 @@ function makeId(prefix: string): string {
 }
 
 export async function ensureMultilingualLessonTables(): Promise<void> {
+  await ensureMlcQuotaTables();
   if (mlcTablesReady || !useLiveDb()) {
     mlcTablesReady = true;
     return;
@@ -1839,9 +1852,10 @@ async function generateLessonContentWithFreeAi(params: {
   ageCohort: string;
   questionCount: number;
   sourceText?: string;
+  focusContext?: string;
   includePracticeQuestions?: boolean;
 }): Promise<{ content: MlcStructuredLessonContent; provider: string; model: string }> {
-  const { subject, topic, language, difficulty, ageCohort, questionCount, sourceText, includePracticeQuestions = false } = params;
+  const { subject, topic, language, difficulty, ageCohort, questionCount, sourceText, focusContext, includePracticeQuestions = false } = params;
 
   // In offline unit test mode, use deterministic multilingual generator directly
   if (process.env.MLC_IN_MEMORY_TEST === '1') {
@@ -1890,9 +1904,13 @@ Rules:
 - Use natural, grammatically accurate ${language.name} script.
 - Keep "practiceQuestions" as an empty array [] because practice questions are generated separately on user request.`;
 
+  const focusLine = focusContext?.trim()
+    ? `\nSPECIFIC LEARNING FOCUS & CONTEXT (MANDATORY — tailor the entire lesson, examples, and vocabulary directly to this focus):\n${focusContext.trim()}\n`
+    : '';
+
   const prompt = sourceText
-    ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4000)}\n\nCompose a richly detailed, teacher-explained JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.`
-    : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}\n\nCompose a richly detailed, teacher-explained JSON educational lesson up to Lesson Summary in ${language.name} with full explanations, detailed learning steps, concrete real-world examples, and vocabulary.`;
+    ? `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}${focusLine}\nSUPPLIED ORIGINAL SOURCE MATERIAL:\n${sourceText.slice(0, 4000)}\n\nCompose a richly detailed, teacher-explained JSON lesson up to Lesson Summary in ${language.name} grounded in this source material.`
+    : `Subject: ${subject}\nTopic: ${topic}\nTarget Language: ${language.name} (${language.code})\nDifficulty: ${difficulty}\nAge Cohort: ${ageCohort}${focusLine}\nCompose a richly detailed, teacher-explained JSON educational lesson up to Lesson Summary in ${language.name} with full explanations, detailed learning steps, concrete real-world examples, and vocabulary.`;
 
   try {
     const res = await invokeFreeAiText(prompt, systemInstruction);
@@ -2135,6 +2153,7 @@ export interface ComposeLessonInput {
   learningLanguage: string;
   difficulty: MlcDifficulty;
   idempotencyKey?: string;
+  focusContext?: string;
   sourceTitle?: string;
   sourceText?: string;
   sourceType?: 'pasted_text' | 'edubridge_lesson' | 'uploaded_document';
@@ -2150,6 +2169,7 @@ export async function composeAndSaveLesson(input: ComposeLessonInput): Promise<{
   reusedExisting: boolean;
   lesson: MlcLessonRecord;
   version: MlcLessonLanguageVersion;
+  quotaStatus?: MlcDailyQuotaStatus;
 }> {
   await ensureMultilingualLessonTables();
   const settings = await getMlcSettings();
@@ -2181,13 +2201,26 @@ export async function composeAndSaveLesson(input: ComposeLessonInput): Promise<{
   if (idempotencyKey) {
     const existingByIdemp = await findLessonByIdempotency(input.userId, idempotencyKey);
     if (existingByIdemp && existingByIdemp.activeVersion) {
+      const quotaStatus = await getUserDailyQuotaStatus(input.userId, settings);
       return {
         saved: true,
         reusedExisting: true,
         lesson: existingByIdemp,
-        version: existingByIdemp.activeVersion
+        version: existingByIdemp.activeVersion,
+        quotaStatus
       };
     }
+  }
+
+  // Enforce Admin-controlled daily quota BEFORE invoking AI generation (resets daily)
+  const preQuota = await getUserDailyQuotaStatus(input.userId, settings);
+  if (preQuota.exhausted) {
+    const err: any = new Error(
+      `Daily AI Lesson quota reached (${preQuota.usedCount}/${preQuota.totalAllowed}). Complete an age-appropriate Quiz or Practice to earn +${preQuota.recoveryBonus} more lessons today, or wait for the daily reset.`
+    );
+    err.quotaExhausted = true;
+    err.quotaStatus = preQuota;
+    throw err;
   }
 
   activeGenLocks.add(lockKey);
@@ -2287,7 +2320,8 @@ export async function composeAndSaveLesson(input: ComposeLessonInput): Promise<{
       difficulty: input.difficulty || 'Beginner',
       ageCohort: input.ageCohort || 'junior',
       questionCount: settings.defaultPracticeQuestions || 4,
-      sourceText: savedMaterial?.originalText
+      sourceText: savedMaterial?.originalText,
+      focusContext: input.focusContext
     });
 
     // 4. Persist Lesson + Language Version permanently to MySQL (or PG/in-memory)
@@ -2375,7 +2409,10 @@ export async function composeAndSaveLesson(input: ComposeLessonInput): Promise<{
       userId: input.userId
     }).catch(() => {});
 
-    return { saved: true, reusedExisting: false, lesson: lessonRecord, version: versionRecord };
+    // Consume 1 daily lesson quota in database (resets daily)
+    const quotaStatus = await consumeDailyLessonQuota(input.userId, lessonId, settings);
+
+    return { saved: true, reusedExisting: false, lesson: lessonRecord, version: versionRecord, quotaStatus };
   } finally {
     activeGenLocks.delete(lockKey);
   }

@@ -19,12 +19,15 @@ import {
   Film
 } from 'lucide-react';
 import type {
+  MlcDailyQuotaStatus,
   MlcDifficulty,
   MlcGlobalSettings,
   MlcInteractionRecord,
   MlcLanguageConfig,
   MlcLearningMode,
-  MlcLessonRecord
+  MlcLessonRecord,
+  MlcQuotaRecoveryChallenge,
+  MlcTopicContextAnalysis
 } from '../../types/multilingualLessons';
 import type {
   LessonSimulationRecord,
@@ -97,6 +100,29 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [lastIdempKey, setLastIdempKey] = useState<string>('');
+
+  // Daily Quota & Topic Context Clarification state
+  const [quotaStatus, setQuotaStatus] = useState<MlcDailyQuotaStatus | null>(null);
+  const [focusContext, setFocusContext] = useState('');
+  const [analyzingTopic, setAnalyzingTopic] = useState(false);
+  const [topicAnalysis, setTopicAnalysis] = useState<MlcTopicContextAnalysis | null>(null);
+  const [selectedFocusOptionId, setSelectedFocusOptionId] = useState<string | null>(null);
+
+  // Age-Appropriate Quiz / Practice Quota Recovery state
+  const [showRecoveryPanel, setShowRecoveryPanel] = useState(false);
+  const [loadingRecovery, setLoadingRecovery] = useState(false);
+  const [recoveryChallenge, setRecoveryChallenge] = useState<MlcQuotaRecoveryChallenge | null>(null);
+  const [recoveryAnswers, setRecoveryAnswers] = useState<Record<string, string>>({});
+  const [submittingRecovery, setSubmittingRecovery] = useState(false);
+  const [recoveryResult, setRecoveryResult] = useState<{
+    passed: boolean;
+    scorePercent: number;
+    correctAnswers: number;
+    totalQuestions: number;
+    bonusAwarded: number;
+    message: string;
+    review: Array<{ id: string; correct: boolean; correctAnswer: string; explanation: string }>;
+  } | null>(null);
 
   // Active lesson & library
   const [activeLesson, setActiveLesson] = useState<MlcLessonRecord | null>(null);
@@ -218,6 +244,9 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
 
       if (metaData.success) {
         setSettings(metaData.settings);
+        if (metaData.quotaStatus) {
+          setQuotaStatus(metaData.quotaStatus);
+        }
         const loadedLangs: MlcLanguageConfig[] =
           Array.isArray(metaData.languages) && metaData.languages.length > 0
             ? metaData.languages
@@ -462,13 +491,129 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
     reader.readAsDataURL(file);
   };
 
-  const handleComposeLesson = async (retryKey?: string) => {
+  const handleStartRecoveryChallenge = async (mode: 'quiz' | 'practice') => {
+    setLoadingRecovery(true);
+    setErrorMsg(null);
+    setRecoveryResult(null);
+    setRecoveryAnswers({});
+    setShowRecoveryPanel(true);
+    try {
+      const res = await fetch('/api/multilingual-lessons/quota/recovery/start', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ ageCohort, mode })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.challenge) {
+        setErrorMsg(data.error || 'Could not start recovery challenge.');
+        return;
+      }
+      setRecoveryChallenge(data.challenge);
+    } catch {
+      setErrorMsg('Network error starting recovery challenge.');
+    } finally {
+      setLoadingRecovery(false);
+    }
+  };
+
+  const handleSubmitRecoveryChallenge = async () => {
+    if (!recoveryChallenge) return;
+    const unanswered = recoveryChallenge.questions.filter((q) => !recoveryAnswers[q.id]).length;
+    if (unanswered > 0) {
+      setErrorMsg(`Please answer all ${recoveryChallenge.questions.length} questions before submitting (${unanswered} remaining).`);
+      return;
+    }
+    setSubmittingRecovery(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/multilingual-lessons/quota/recovery/submit', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          challengeId: recoveryChallenge.challengeId,
+          answers: recoveryAnswers
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Could not submit recovery challenge.');
+        return;
+      }
+      if (data.quotaStatus) setQuotaStatus(data.quotaStatus);
+      setRecoveryResult({
+        passed: Boolean(data.passed),
+        scorePercent: Number(data.scorePercent || 0),
+        correctAnswers: Number(data.correctAnswers || 0),
+        totalQuestions: Number(data.totalQuestions || 0),
+        bonusAwarded: Number(data.bonusAwarded || 0),
+        message: String(data.message || ''),
+        review: Array.isArray(data.review) ? data.review : []
+      });
+      if (data.passed) {
+        sound.playSuccess();
+        setStatusBanner(data.message);
+      }
+    } catch {
+      setErrorMsg('Network error submitting recovery challenge.');
+    } finally {
+      setSubmittingRecovery(false);
+    }
+  };
+
+  const handleComposeLesson = async (retryKey?: string, bypassContextCheck = false) => {
     const chosenSubject = (newSubjectInput.trim() || subject.trim());
     const chosenTopic = (customTopic.trim() || topic.trim());
     if (!chosenSubject || !chosenTopic) {
       setErrorMsg('Please select or enter both a Subject and a Topic.');
       return;
     }
+
+    // 1. Check daily quota before consuming any AI call
+    if (quotaStatus?.exhausted) {
+      setShowRecoveryPanel(true);
+      setErrorMsg(
+        `Daily AI Lesson quota reached (${quotaStatus.usedCount}/${quotaStatus.totalAllowed}). Complete an age-appropriate Quiz or Practice below to earn +${quotaStatus.recoveryBonus} more lessons today.`
+      );
+      return;
+    }
+
+    // 2. Analyze topic context first (Mode A) so vague topics don't waste AI tokens
+    if (
+      !retryKey &&
+      !bypassContextCheck &&
+      learningMode === 'ai_generated' &&
+      settings?.requireTopicClarification !== false &&
+      focusContext.trim().length < 12
+    ) {
+      setAnalyzingTopic(true);
+      setErrorMsg(null);
+      try {
+        const aRes = await fetch('/api/multilingual-lessons/analyze-topic', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            subject: chosenSubject,
+            topic: chosenTopic,
+            difficulty,
+            ageCohort,
+            languageCode: learningLanguage,
+            focusContext: focusContext.trim()
+          })
+        });
+        const aData = await aRes.json().catch(() => ({}));
+        if (aRes.ok && aData?.success && aData.analysis && !aData.analysis.isWellDefined) {
+          setTopicAnalysis(aData.analysis);
+          setSelectedFocusOptionId(null);
+          setAnalyzingTopic(false);
+          return;
+        }
+      } catch {
+        // Proceed cleanly if analyzer is temporarily unreachable
+      } finally {
+        setAnalyzingTopic(false);
+      }
+    }
+
     setGenerating(true);
     setErrorMsg(null);
     setStatusBanner(null);
@@ -488,6 +633,7 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
           learningLanguage,
           difficulty,
           idempotencyKey,
+          focusContext: focusContext.trim() || undefined,
           sourceTitle: sourceTitle.trim() || `${chosenTopic} Source`,
           sourceText: sourceText.trim(),
           sourceType: attachment ? 'uploaded_document' : 'pasted_text',
@@ -497,6 +643,14 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
         })
       });
       const data = await res.json().catch(() => ({}));
+      if (data.quotaStatus) {
+        setQuotaStatus(data.quotaStatus);
+      }
+      if (res.status === 429 || data.quotaExhausted) {
+        setShowRecoveryPanel(true);
+        setErrorMsg(data.error || 'Daily AI Lesson quota exhausted. Complete a Quiz or Practice below to earn more quota.');
+        return;
+      }
       if (!res.ok || !data.success || !data.saved) {
         setErrorMsg(data.error || 'Lesson could not be saved. You can safely retry without losing your inputs.');
         return;
@@ -511,6 +665,9 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
       setTopic(chosenTopic);
       setNewSubjectInput('');
       setCustomTopic('');
+      setFocusContext('');
+      setTopicAnalysis(null);
+      setSelectedFocusOptionId(null);
       setStatusBanner(
         data.reusedExisting
           ? 'Opened your existing saved lesson.'
@@ -892,10 +1049,40 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
           {/* TOP OF SECTION: Language Selection (Links Subjects & Topics below) */}
           <div className="p-4 rounded-2xl bg-[#DAE4E7]/45 border border-[#00535E]/25 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="mlc-top-language-select" className="text-xs font-bold uppercase tracking-wider text-[#00535E] flex items-center gap-1.5">
-                <Globe2 className="w-4 h-4" />
-                <span>Step 1 · Select Learning / Explanation Language</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label htmlFor="mlc-top-language-select" className="text-xs font-bold uppercase tracking-wider text-[#00535E] flex items-center gap-1.5">
+                  <Globe2 className="w-4 h-4" />
+                  <span>Step 1 · Select Learning / Explanation Language</span>
+                </label>
+                {quotaStatus && (
+                  <div
+                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold ${
+                      quotaStatus.exhausted
+                        ? 'bg-rose-50 border-rose-300 text-rose-800'
+                        : quotaStatus.remainingCount <= 2
+                          ? 'bg-amber-50 border-amber-300 text-amber-800'
+                          : 'bg-white border-[#00535E]/30 text-[#00535E]'
+                    }`}
+                    title={`Daily AI Lesson Composer quota resets automatically each day (${quotaStatus.quotaDate}). Base limit: ${quotaStatus.dailyLimit}${quotaStatus.bonusGranted > 0 ? ` + ${quotaStatus.bonusGranted} earned bonus` : ''}.`}
+                  >
+                    <span>
+                      Daily Quota: {quotaStatus.usedCount} / {quotaStatus.totalAllowed} used
+                    </span>
+                    <span className="opacity-60">·</span>
+                    <span>{quotaStatus.remainingCount} left</span>
+                    <span className="hidden sm:inline text-[10px] font-semibold opacity-75">(Resets daily)</span>
+                    {quotaStatus.exhausted && quotaStatus.canRecoverMore && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoveryPanel(true)}
+                        className="ml-1 px-2 py-0.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold cursor-pointer"
+                      >
+                        Earn +{quotaStatus.recoveryBonus}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               <span className="text-[11px] font-semibold text-[#3F484A]">
                 Subjects &amp; topics below link to this language
               </span>
@@ -999,6 +1186,8 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                   const first = suggestedTopics[nextSubj]?.[0] || '';
                   setTopic(first);
                   setCustomTopic('');
+                  setTopicAnalysis(null);
+                  setSelectedFocusOptionId(null);
                 }}
                 className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D]"
               >
@@ -1024,6 +1213,8 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 onChange={(e) => {
                   setTopic(e.target.value);
                   setCustomTopic('');
+                  setTopicAnalysis(null);
+                  setSelectedFocusOptionId(null);
                 }}
                 className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] text-xs font-bold text-[#181C1D]"
               >
@@ -1039,7 +1230,11 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                 <input
                   type="text"
                   value={customTopic}
-                  onChange={(e) => setCustomTopic(e.target.value)}
+                  onChange={(e) => {
+                    setCustomTopic(e.target.value);
+                    setTopicAnalysis(null);
+                    setSelectedFocusOptionId(null);
+                  }}
                   placeholder="Enter new topic (saved to list for this language)..."
                   className="flex-1 px-3 py-2 min-h-[40px] rounded-xl border border-[#BEC8CB] bg-white text-xs text-[#181C1D]"
                 />
@@ -1130,16 +1325,299 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
             </div>
           )}
 
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              disabled={generating}
-              onClick={() => handleComposeLesson()}
-              className="px-6 py-3 min-h-[48px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer"
-            >
-              {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              <span>{generating ? 'Composing & Saving Lesson...' : 'Generate My Lesson'}</span>
-            </button>
+          {/* Quota Exhausted -> Age-Appropriate Quiz / Practice Recovery Panel */}
+          {(quotaStatus?.exhausted || showRecoveryPanel) && quotaStatus && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/80 border-2 border-amber-300 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4" />
+                    <span>
+                      {quotaStatus.exhausted
+                        ? `Daily Quota Reached (${quotaStatus.usedCount}/${quotaStatus.totalAllowed})`
+                        : `Earn Bonus Lesson Quota (${quotaStatus.remainingCount} left today)`}
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-900 mt-1">
+                    {quotaStatus.canRecoverMore
+                      ? `Complete an age-appropriate Quiz or Guided Practice (pass at ≥ ${quotaStatus.recoveryMinPassPercent}%) to unlock +${quotaStatus.recoveryBonus} extra AI Lesson generations today (${quotaStatus.recoveryClaimsToday}/${quotaStatus.recoveryMaxDailyClaims} recoveries used today). Quota resets automatically every day.`
+                      : `You have used all ${quotaStatus.recoveryMaxDailyClaims} daily quota recoveries. Your daily quota of ${quotaStatus.dailyLimit} lessons will reset automatically tomorrow.`}
+                  </p>
+                </div>
+                {!quotaStatus.exhausted && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowRecoveryPanel(false);
+                      setRecoveryChallenge(null);
+                      setRecoveryResult(null);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                )}
+              </div>
+
+              {quotaStatus.canRecoverMore && !recoveryChallenge && (
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    disabled={loadingRecovery}
+                    onClick={() => handleStartRecoveryChallenge('quiz')}
+                    className="px-4 py-2.5 rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {loadingRecovery ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                    <span>Take Age-Matched Quiz (+{quotaStatus.recoveryBonus} Quota)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loadingRecovery}
+                    onClick={() => handleStartRecoveryChallenge('practice')}
+                    className="px-4 py-2.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4 text-amber-700" />
+                    <span>Complete Guided Practice (+{quotaStatus.recoveryBonus} Quota)</span>
+                  </button>
+                </div>
+              )}
+
+              {recoveryChallenge && (
+                <div className="bg-white rounded-2xl p-4 border border-amber-200 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div>
+                      <h4 className="text-sm font-black text-[#00535E]">{recoveryChallenge.title}</h4>
+                      <p className="text-[11px] text-slate-600">
+                        Score ≥ {recoveryChallenge.passingPercent}% to earn +{recoveryChallenge.bonusQuota} extra AI Lesson generations today.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecoveryChallenge(null);
+                        setRecoveryResult(null);
+                      }}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {recoveryChallenge.questions.map((q, idx) => {
+                      const rev = recoveryResult?.review.find((r) => r.id === q.id);
+                      return (
+                        <div key={q.id} className="p-3 rounded-xl bg-[#F7FAFA] border border-[#BEC8CB]/70 space-y-2">
+                          <div className="text-xs font-bold text-[#181C1D]">
+                            {idx + 1}. {q.question}
+                          </div>
+                          {q.hint && !recoveryResult && (
+                            <div className="text-[11px] text-[#00535E] bg-[#DAE4E7]/50 px-2.5 py-1 rounded-lg">
+                              Hint: {q.hint}
+                            </div>
+                          )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {q.options.map((opt) => {
+                              const picked = recoveryAnswers[q.id] === opt;
+                              const isCorrectOpt = rev && rev.correctAnswer === opt;
+                              const isWrongPicked = rev && picked && !rev.correct;
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  disabled={Boolean(recoveryResult)}
+                                  onClick={() => setRecoveryAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                                  className={`text-left px-3 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                                    isCorrectOpt
+                                      ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                                      : isWrongPicked
+                                        ? 'bg-rose-50 border-rose-400 text-rose-900'
+                                        : picked
+                                          ? 'bg-[#00535E] border-[#00535E] text-white'
+                                          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {rev && (
+                            <div className={`text-[11px] font-semibold ${rev.correct ? 'text-emerald-700' : 'text-rose-700'}`}>
+                              {rev.correct ? '✓ Correct — ' : `✗ Correct answer: ${rev.correctAnswer} — `}
+                              {rev.explanation}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {recoveryResult ? (
+                    <div
+                      className={`p-3 rounded-xl border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                        recoveryResult.passed
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : 'bg-rose-50 border-rose-300 text-rose-900'
+                      }`}
+                    >
+                      <span>{recoveryResult.message}</span>
+                      {recoveryResult.passed ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowRecoveryPanel(false);
+                            setRecoveryChallenge(null);
+                            setRecoveryResult(null);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Continue to Lesson Composer
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleStartRecoveryChallenge(recoveryChallenge.mode)}
+                          className="px-3 py-1.5 rounded-lg bg-[#00535E] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Try Another Set
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={submittingRecovery}
+                        onClick={handleSubmitRecoveryChallenge}
+                        className="px-5 py-2.5 rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {submittingRecovery ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                        <span>Submit &amp; Claim +{recoveryChallenge.bonusQuota} Quota</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Bottom Row: Topic Context & Focus Assistant (left empty area) + Generate My Lesson button (right) */}
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-4 pt-2 border-t border-[#BEC8CB]/40">
+            {/* Left side: Topic Context / Clarification Assistant beside Generate My Lesson */}
+            <div className="flex-1 space-y-2.5">
+              {topicAnalysis && !topicAnalysis.isWellDefined ? (
+                <div className="p-3.5 rounded-2xl bg-amber-50/90 border-2 border-amber-300 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                      <span>Clarify Topic Context Before Generating (Saves Your Daily Quota)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleComposeLesson(undefined, true)}
+                      disabled={generating}
+                      className="text-[11px] font-bold text-[#00535E] underline hover:text-[#0F6D7A] shrink-0 cursor-pointer"
+                    >
+                      Generate broad overview anyway
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-amber-900/90 leading-relaxed">{topicAnalysis.reason}</p>
+
+                  {/* Suggested Focused Topic Options */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {topicAnalysis.suggestedOptions.map((opt) => {
+                      const active = selectedFocusOptionId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setSelectedFocusOptionId(opt.id);
+                            setFocusContext(opt.focusContext);
+                          }}
+                          className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#00535E] border-[#00535E] text-white shadow-xs'
+                              : 'bg-white border-amber-200 hover:border-[#00535E] text-[#181C1D]'
+                          }`}
+                        >
+                          <div className="text-xs font-bold flex items-center justify-between gap-1">
+                            <span>{opt.label}</span>
+                            {active && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                          </div>
+                          <div className={`text-[10px] mt-0.5 ${active ? 'text-white/85' : 'text-slate-600'}`}>
+                            {opt.description}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-amber-950 mb-1">
+                      Or Enter Your Own Specific Context / Learning Goal:
+                    </label>
+                    <input
+                      type="text"
+                      value={focusContext}
+                      onChange={(e) => {
+                        setFocusContext(e.target.value);
+                        setSelectedFocusOptionId(null);
+                      }}
+                      placeholder="e.g., Focus on Mars rovers and how rockets escape gravity for Grade 5..."
+                      className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs text-[#181C1D]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-[#3F484A] block">
+                    D. Specific Focus / Context <span className="font-normal text-slate-500">(Optional — helps AI generate exact context on first try)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={focusContext}
+                    onChange={(e) => setFocusContext(e.target.value)}
+                    placeholder="e.g., Focus on real-world examples, key formulas, or a specific sub-topic..."
+                    className="w-full px-3 py-2.5 min-h-[44px] rounded-xl border border-[#BEC8CB] bg-[#F7FAFA] focus:bg-white text-xs text-[#181C1D]"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Right side: Generate My Lesson CTA */}
+            <div className="flex flex-col items-end gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={generating || analyzingTopic || Boolean(quotaStatus?.exhausted)}
+                onClick={() => handleComposeLesson()}
+                className="w-full lg:w-auto px-6 py-3 min-h-[48px] rounded-xl bg-[#00535E] hover:bg-[#0F6D7A] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+              >
+                {generating || analyzingTopic ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                <span>
+                  {analyzingTopic
+                    ? 'Analyzing Topic Context...'
+                    : generating
+                      ? 'Composing & Saving Lesson...'
+                      : quotaStatus?.exhausted
+                        ? 'Daily Quota Reached'
+                        : focusContext.trim().length >= 12
+                          ? 'Confirm & Generate Focused Lesson'
+                          : 'Generate My Lesson'}
+                </span>
+              </button>
+              {topicAnalysis && !topicAnalysis.isWellDefined && focusContext.trim().length >= 12 && (
+                <span className="text-[10px] font-bold text-emerald-700">
+                  ✓ Context selected — ready to generate!
+                </span>
+              )}
+            </div>
           </div>
         </div>
       )}

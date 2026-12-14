@@ -14,6 +14,7 @@ import type {
   MlcGlobalSettings,
   MlcLanguageConfig,
   MlcLessonRecord,
+  MlcQuotaRecoveryLog,
   MlcStorageMonitoringReport
 } from '../../types/multilingualLessons';
 
@@ -29,6 +30,21 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
   const [languages, setLanguages] = useState<MlcLanguageConfig[]>([]);
   const [storage, setStorage] = useState<MlcStorageMonitoringReport | null>(null);
   const [lessons, setLessons] = useState<MlcLessonRecord[]>([]);
+  const [quotaOverview, setQuotaOverview] = useState<{
+    quotaDate: string;
+    dailyLimit: number;
+    todayUsage: Array<{
+      userId: string;
+      quotaDate: string;
+      usedCount: number;
+      bonusGranted: number;
+      totalAllowed: number;
+      remainingCount: number;
+      recoveryClaims: number;
+      updatedAt: string;
+    }>;
+    recentRecoveries: MlcQuotaRecoveryLog[];
+  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const authHeaders = () => {
@@ -42,19 +58,51 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
   const loadAll = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/multilingual-lessons/admin/overview', {
-        headers: authHeaders(),
-        cache: 'no-store'
-      });
+      const [res, qRes] = await Promise.all([
+        fetch('/api/multilingual-lessons/admin/overview', {
+          headers: authHeaders(),
+          cache: 'no-store'
+        }),
+        fetch('/api/multilingual-lessons/admin/quota-overview', {
+          headers: authHeaders(),
+          cache: 'no-store'
+        })
+      ]);
       const data = await res.json().catch(() => ({}));
+      const qData = await qRes.json().catch(() => ({}));
       if (res.ok && data.success) {
         setSettings(data.settings);
         setLanguages(data.languages || []);
         setStorage(data.storage || null);
         setLessons(data.lessons || []);
       }
+      if (qRes.ok && qData.success) {
+        setQuotaOverview({
+          quotaDate: qData.quotaDate,
+          dailyLimit: qData.dailyLimit,
+          todayUsage: qData.todayUsage || [],
+          recentRecoveries: qData.recentRecoveries || []
+        });
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const adjustUserQuota = async (targetUserId: string, opts: { bonusDelta?: number; resetUsed?: boolean }) => {
+    const res = await fetch('/api/multilingual-lessons/admin/quota-adjust', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ targetUserId, ...opts })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      setNotice(
+        opts.resetUsed
+          ? `Reset today's used quota for user '${targetUserId}'.`
+          : `Granted +${opts.bonusDelta} bonus quota to user '${targetUserId}'.`
+      );
+      loadAll();
     }
   };
 
@@ -192,7 +240,9 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
                 ['customTopicsAllowed', 'Allow Custom Topics'],
                 ['sharedLibraryEnabled', 'Shared Library'],
                 ['requireTeacherApproval', 'Require Teacher Approval'],
-                ['studentsCanChangeDifficulty', 'Student Difficulty Select']
+                ['studentsCanChangeDifficulty', 'Student Difficulty Select'],
+                ['requireTopicClarification', 'Require Topic Clarification'],
+                ['quotaRecoveryEnabled', 'Quiz/Practice Quota Recovery']
               ] as Array<[keyof MlcGlobalSettings, string]>
             ).map(([k, label]) => (
               <label
@@ -209,6 +259,116 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
               </label>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Daily Quota & Age-Based Quiz/Practice Recovery Controls */}
+      {settings && (
+        <div className="space-y-3 p-4 rounded-2xl bg-amber-50/60 border border-amber-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-amber-700" />
+              <span>Daily Lesson Quota &amp; Quiz/Practice Recovery Rules (Resets Daily)</span>
+            </h4>
+            {quotaOverview && (
+              <span className="text-[11px] font-bold text-amber-800">
+                Active Quota Date (UTC): {quotaOverview.quotaDate}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
+              <span className="font-bold text-slate-700 block">Daily Lesson Limit (Default: 10)</span>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={settings.dailyLessonLimit ?? 10}
+                onChange={(e) => toggleSetting('dailyLessonLimit', Math.max(1, Number(e.target.value || 10)))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+              />
+            </label>
+            <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
+              <span className="font-bold text-slate-700 block">Bonus Quota per Passed Quiz</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={settings.quotaRecoveryBonus ?? 3}
+                onChange={(e) => toggleSetting('quotaRecoveryBonus', Math.max(1, Number(e.target.value || 3)))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+              />
+            </label>
+            <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
+              <span className="font-bold text-slate-700 block">Min Passing Score (%)</span>
+              <input
+                type="number"
+                min={40}
+                max={100}
+                value={settings.quotaRecoveryMinPassPercent ?? 60}
+                onChange={(e) =>
+                  toggleSetting('quotaRecoveryMinPassPercent', Math.max(40, Math.min(100, Number(e.target.value || 60))))
+                }
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+              />
+            </label>
+            <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
+              <span className="font-bold text-slate-700 block">Max Recoveries / Day</span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={settings.quotaRecoveryMaxDailyClaims ?? 3}
+                onChange={(e) => toggleSetting('quotaRecoveryMaxDailyClaims', Math.max(1, Number(e.target.value || 3)))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+              />
+            </label>
+          </div>
+
+          {quotaOverview && quotaOverview.todayUsage.length > 0 && (
+            <div className="overflow-x-auto bg-white rounded-xl border border-amber-200">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-amber-100/70 text-amber-950 text-left">
+                    <th className="p-2">User ID</th>
+                    <th className="p-2">Used / Allowed</th>
+                    <th className="p-2">Bonus Earned</th>
+                    <th className="p-2">Recoveries</th>
+                    <th className="p-2">Admin Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-amber-100">
+                  {quotaOverview.todayUsage.map((u) => (
+                    <tr key={u.userId}>
+                      <td className="p-2 font-mono text-[11px] font-bold text-slate-800">{u.userId}</td>
+                      <td className="p-2 font-bold text-slate-900">
+                        {u.usedCount} / {u.totalAllowed} ({u.remainingCount} left)
+                      </td>
+                      <td className="p-2 text-emerald-700 font-bold">+{u.bonusGranted}</td>
+                      <td className="p-2 text-slate-600">{u.recoveryClaims}</td>
+                      <td className="p-2 flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => adjustUserQuota(u.userId, { bonusDelta: 5 })}
+                          className="px-2 py-1 rounded-lg bg-teal-700 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          +5 Bonus
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => adjustUserQuota(u.userId, { resetUsed: true })}
+                          className="px-2 py-1 rounded-lg bg-slate-200 text-slate-800 text-[10px] font-bold cursor-pointer"
+                        >
+                          Reset Used
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

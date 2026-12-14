@@ -204,6 +204,14 @@ import {
   synthesizeMultilingualTtsMp3
 } from './multilingualLessonService';
 import {
+  getUserDailyQuotaStatus,
+  analyzeTopicContext,
+  startAgeMatchedRecoveryChallenge,
+  submitAgeMatchedRecoveryChallenge,
+  getAdminMlcQuotaOverview,
+  adminAdjustUserMlcQuota
+} from './mlcQuotaAndContextService';
+import {
   listAiModels,
   upsertAiModel,
   deleteAiModel,
@@ -6797,11 +6805,13 @@ serverApp.get('/api/multilingual-lessons/meta', authenticateToken, async (req: A
       getLanguageLinkedCatalog(langCode),
       getUserLanguagePreferences(String(req.user!.id))
     ]);
+    const quotaStatus = await getUserDailyQuotaStatus(String(req.user!.id), settings);
     res.json({
       success: true,
       settings,
       languages,
       userPreferences,
+      quotaStatus,
       catalog,
       suggestedTopics: catalog.topicsBySubject
     });
@@ -6940,6 +6950,91 @@ serverApp.get('/api/multilingual-lessons/library', authenticateToken, async (req
   }
 });
 
+serverApp.get('/api/multilingual-lessons/quota', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await getMlcSettings();
+    const quotaStatus = await getUserDailyQuotaStatus(String(req.user!.id), settings);
+    res.json({ success: true, quotaStatus });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load daily quota status.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/analyze-topic', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const body = req.body || {};
+    const analysis = await analyzeTopicContext({
+      subject: String(body.subject || ''),
+      topic: String(body.topic || ''),
+      difficulty: body.difficulty || 'Beginner',
+      ageCohort: body.ageCohort ? String(body.ageCohort) : 'junior',
+      languageCode: body.languageCode ? String(body.languageCode) : 'en',
+      focusContext: body.focusContext ? String(body.focusContext) : undefined
+    });
+    res.json({ success: true, analysis });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to analyze topic context.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/quota/recovery/start', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await getMlcSettings();
+    const mode = req.body?.mode === 'practice' ? 'practice' : 'quiz';
+    const challenge = await startAgeMatchedRecoveryChallenge({
+      userId: String(req.user!.id),
+      ageCohort: req.body?.ageCohort ? String(req.body.ageCohort) : 'junior',
+      mode,
+      settings
+    });
+    res.json({ success: true, challenge });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Could not start quota recovery challenge.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/quota/recovery/submit', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await getMlcSettings();
+    const result = await submitAgeMatchedRecoveryChallenge({
+      userId: String(req.user!.id),
+      challengeId: String(req.body?.challengeId || ''),
+      answers: (req.body?.answers && typeof req.body.answers === 'object') ? req.body.answers : {},
+      settings
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Could not submit quota recovery challenge.' });
+  }
+});
+
+serverApp.get('/api/multilingual-lessons/admin/quota-overview', authenticateToken, requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await getMlcSettings();
+    const overview = await getAdminMlcQuotaOverview(settings);
+    res.json({ success: true, ...overview });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err?.message || 'Failed to load quota overview.' });
+  }
+});
+
+serverApp.post('/api/multilingual-lessons/admin/quota-adjust', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const settings = await getMlcSettings();
+    const targetUserId = String(req.body?.targetUserId || '').trim();
+    if (!targetUserId) return res.status(400).json({ success: false, error: 'targetUserId is required.' });
+    const quotaStatus = await adminAdjustUserMlcQuota({
+      targetUserId,
+      bonusDelta: Number(req.body?.bonusDelta || 0),
+      resetUsed: Boolean(req.body?.resetUsed),
+      settings
+    });
+    res.json({ success: true, quotaStatus });
+  } catch (err: any) {
+    res.status(400).json({ success: false, error: err?.message || 'Failed to adjust user quota.' });
+  }
+});
+
 serverApp.post('/api/multilingual-lessons/compose', authenticateToken, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const body = req.body || {};
@@ -6954,6 +7049,7 @@ serverApp.post('/api/multilingual-lessons/compose', authenticateToken, async (re
       learningLanguage: String(body.learningLanguage || 'en'),
       difficulty: body.difficulty || 'Beginner',
       idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
+      focusContext: body.focusContext ? String(body.focusContext) : undefined,
       sourceTitle: body.sourceTitle ? String(body.sourceTitle) : undefined,
       sourceText: body.sourceText ? String(body.sourceText) : undefined,
       sourceType: body.sourceType,
@@ -6961,6 +7057,14 @@ serverApp.post('/api/multilingual-lessons/compose', authenticateToken, async (re
     });
     res.json({ success: true, ...result });
   } catch (err: any) {
+    if (err?.quotaExhausted) {
+      return res.status(429).json({
+        success: false,
+        quotaExhausted: true,
+        quotaStatus: err.quotaStatus,
+        error: err?.message || 'Daily AI Lesson quota exhausted.'
+      });
+    }
     res.status(400).json({ success: false, error: err?.message || 'Failed to compose and save lesson.' });
   }
 });

@@ -40,6 +40,82 @@ export interface MlcGlobalSettings {
   historyRetentionDays: number;
   allowedDocumentTypes: string[];
   supportedSubjects: string[];
+  /** Daily lesson generation limit per user (resets daily, default 10) */
+  dailyLessonLimit: number;
+  /** Prompt user with focused options when a topic lacks clear context */
+  requireTopicClarification: boolean;
+  /** Allow students to earn extra daily quota via age-appropriate quiz/practice */
+  quotaRecoveryEnabled: boolean;
+  /** Extra lessons granted per passed recovery quiz/practice (default 3) */
+  quotaRecoveryBonus: number;
+  /** Minimum percentage score required to earn bonus quota (default 60) */
+  quotaRecoveryMinPassPercent: number;
+  /** Maximum recovery claims allowed per user per day (default 3) */
+  quotaRecoveryMaxDailyClaims: number;
+}
+
+export interface MlcDailyQuotaStatus {
+  userId: string;
+  quotaDate: string;
+  dailyLimit: number;
+  bonusGranted: number;
+  totalAllowed: number;
+  usedCount: number;
+  remainingCount: number;
+  exhausted: boolean;
+  resetsAtUtc: string;
+  recoveryEnabled: boolean;
+  recoveryBonus: number;
+  recoveryMinPassPercent: number;
+  recoveryClaimsToday: number;
+  recoveryMaxDailyClaims: number;
+  canRecoverMore: boolean;
+}
+
+export interface MlcTopicFocusOption {
+  id: string;
+  label: string;
+  focusContext: string;
+  description: string;
+}
+
+export interface MlcTopicContextAnalysis {
+  isWellDefined: boolean;
+  clarityScore: number;
+  reason: string;
+  suggestedOptions: MlcTopicFocusOption[];
+}
+
+export interface MlcRecoveryQuestionPublic {
+  id: string;
+  question: string;
+  options: string[];
+  hint?: string;
+}
+
+export interface MlcQuotaRecoveryChallenge {
+  challengeId: string;
+  ageCohort: string;
+  ageLabel: string;
+  mode: 'quiz' | 'practice';
+  title: string;
+  passingPercent: number;
+  bonusQuota: number;
+  questions: MlcRecoveryQuestionPublic[];
+}
+
+export interface MlcQuotaRecoveryLog {
+  id: string;
+  userId: string;
+  quotaDate: string;
+  ageCohort: string;
+  activityMode: 'quiz' | 'practice';
+  totalQuestions: number;
+  correctAnswers: number;
+  scorePercent: number;
+  passed: boolean;
+  bonusAwarded: number;
+  createdAt: string;
 }
 
 export interface MlcVocabularyItem {
