@@ -22,6 +22,7 @@ import {
   Volume2
 } from 'lucide-react';
 import { UserAccount, AgeCohortId, FontScale, VisibleModulesConfig, VoicePersona, ColorSchemeConfig } from '../../types';
+import { COUNTRIES_LIST } from '../../data/countries';
 import { sound, GENTLE_BEEP_PRESETS, BeepToneId } from '../../utils/audio';
 import { calculateAge, calculateCohortFromDob, calculateEducationLevel } from '../../utils/userProfile';
 import { VoicePersonaSelector } from '../common/VoicePersonaSelector';
@@ -48,10 +49,12 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [dob, setDob] = useState(user.dateOfBirth);
+  const [country, setCountry] = useState(user.country || '');
 
-  // Identity Lock: Name and Date of Birth are disabled if already filled by user while user creation
+  // Identity Lock: Name, Date of Birth, and Country are disabled if already filled
   const isNameDisabled = Boolean(user.name && user.name.trim().length > 0);
   const isDobDisabled = Boolean(user.dateOfBirth && user.dateOfBirth.trim().length > 0);
+  const isCountryDisabled = Boolean(user.country && user.country.trim().length > 0);
   const [ageCohort, setAgeCohort] = useState<AgeCohortId>(
     user.preferences.ageCohort || calculateCohortFromDob(user.dateOfBirth)
   );
@@ -62,8 +65,9 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setFontScale(user.preferences.fontScale || StorageService.getFontScale() || 'standard');
+      setCountry(user.country || '');
     }
-  }, [isOpen, user.preferences.fontScale]);
+  }, [isOpen, user.preferences.fontScale, user.country]);
   const [simplifiedInterface, setSimplifiedInterface] = useState<boolean>(
     user.preferences.simplifiedInterface !== undefined
       ? user.preferences.simplifiedInterface
@@ -191,11 +195,13 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
 
     sound.playSuccess();
 
-    // Preserve original name and date of birth if already filled by user during creation
+    // Preserve original name, date of birth, and country if already filled
     const isNameDisabled = Boolean(user.name && user.name.trim().length > 0);
     const isDobDisabled = Boolean(user.dateOfBirth && user.dateOfBirth.trim().length > 0);
+    const isCountryDisabled = Boolean(user.country && user.country.trim().length > 0);
     const finalName = isNameDisabled ? user.name : (name.trim() || user.name);
     const finalDob = isDobDisabled ? user.dateOfBirth : (dob || user.dateOfBirth);
+    const finalCountry = isCountryDisabled ? (user.country || '') : country.trim();
 
     const calculatedEdu = calculateEducationLevel(finalDob);
 
@@ -204,6 +210,7 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
       name: finalName,
       password: isChangingPassword && newPassword.trim() ? newPassword.trim() : user.password,
       dateOfBirth: finalDob,
+      country: finalCountry,
       preferences: {
         ...user.preferences,
         preferredLanguage: prefLanguage,
@@ -369,6 +376,50 @@ export const ProfileSetupModal: React.FC<ProfileSetupModalProps> = ({
               <span>•</span>
               <span className="text-slate-600">{calculateEducationLevel(dob)}</span>
             </div>
+          </div>
+
+          {/* Country (Editable ONLY if currently empty; locked once set) */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-bold text-slate-700">
+                Country {isCountryDisabled && <span className="text-[10px] font-normal text-slate-400">(Read-Only)</span>}
+              </label>
+              {isCountryDisabled ? (
+                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 flex items-center gap-1">
+                  🔒 Locked · Already Set
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  Editable Once (Currently Empty)
+                </span>
+              )}
+            </div>
+            <div className="relative">
+              <Globe className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+              <select
+                disabled={isCountryDisabled}
+                value={country}
+                onChange={(e) => {
+                  if (!isCountryDisabled) setCountry(e.target.value);
+                }}
+                className={`w-full pl-9 pr-3 py-2 rounded-xl text-xs transition-all ${
+                  isCountryDisabled
+                    ? 'border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed select-none'
+                    : 'border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500'
+                }`}
+                title={isCountryDisabled ? 'Country is already set and cannot be modified in user preferences' : 'Select your country (will be locked after saving)'}
+              >
+                <option value="">Select your country...</option>
+                {COUNTRIES_LIST.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1">
+              {isCountryDisabled
+                ? 'Your country is locked once set. Contact an administrator if a correction is needed.'
+                : 'Your country is currently empty — you may select and save it once here. After saving, it will be locked.'}
+            </p>
           </div>
 
           {/* Account Security & Password Management (Password is never exposed) */}

@@ -70837,6 +70837,19 @@ serverApp.put("/api/users/:id", authenticateToken, async (req, res) => {
 			return;
 		}
 		if (req.body.preferences && req.body.preferences.enableQuickUserSwitch !== void 0 && req.user?.role !== "admin") delete req.body.preferences.enableQuickUserSwitch;
+		if (req.user?.role !== "admin" && req.body.country !== void 0) {
+			const existingUser = await DbStorage.getUserById(id);
+			const currentCountry = String(existingUser?.country || "").trim();
+			const incomingCountry = String(req.body.country || "").trim();
+			if (currentCountry && incomingCountry !== currentCountry) {
+				res.status(403).json({
+					success: false,
+					error: "Country is already set and cannot be modified. Contact an administrator if a correction is needed."
+				});
+				return;
+			}
+			req.body.country = currentCountry || incomingCountry;
+		}
 		const updated = await DbStorage.updateUser(id, req.body);
 		res.json({
 			success: true,
