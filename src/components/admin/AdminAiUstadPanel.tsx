@@ -11,8 +11,15 @@ import {
   Search,
   ShieldCheck,
   Sliders,
-  AlertTriangle
+  AlertTriangle,
+  Upload,
+  Trash2
 } from 'lucide-react';
+import {
+  chunkPagesIntoRagChunks,
+  extractBookFileInBrowser,
+  type GeneratedDraftChunk
+} from '../../utils/aiUstadBookChunker';
 import type {
   AiUstadAccessAuditEvent,
   AiUstadContentChunk,
@@ -20,7 +27,7 @@ import type {
 } from '../../types/aiUstad';
 
 export const AdminAiUstadPanel: React.FC = () => {
-  const [subTab, setSubTab] = useState<'overview' | 'chunks' | 'questions' | 'rag_test' | 'access' | 'settings'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'upload_book' | 'chunks' | 'questions' | 'rag_test' | 'access' | 'settings'>('overview');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +56,19 @@ export const AdminAiUstadPanel: React.FC = () => {
   const [ragLang, setRagLang] = useState<'en' | 'ur'>('en');
   const [ragResults, setRagResults] = useState<any[] | null>(null);
   const [ragMeta, setRagMeta] = useState<{ detectedRomanUrdu: boolean; normalizedQuery: string } | null>(null);
+
+  // Full Book / Chapter Upload & Auto-Chunker state
+  const [bookTopicId, setBookTopicId] = useState('top_c1_math_counting');
+  const [bookLang, setBookLang] = useState<'en' | 'ur'>('en');
+  const [bookChunkSize, setBookChunkSize] = useState(650);
+  const [bookChunkOverlap, setBookChunkOverlap] = useState(80);
+  const [bookAutoApprove, setBookAutoApprove] = useState(false);
+  const [bookFileName, setBookFileName] = useState<string | null>(null);
+  const [bookExtracting, setBookExtracting] = useState(false);
+  const [bookProgressMsg, setBookProgressMsg] = useState<string | null>(null);
+  const [bookScannedPages, setBookScannedPages] = useState<number[]>([]);
+  const [draftChunks, setDraftChunks] = useState<GeneratedDraftChunk[]>([]);
+  const [importingChunks, setImportingChunks] = useState(false);
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
@@ -139,6 +159,123 @@ export const AdminAiUstadPanel: React.FC = () => {
     if (res.ok) {
       setNotice(`Chunk ${chunkId} marked as ${approvalStatus}.`);
       loadOverview();
+    }
+  };
+
+  const handleBulkApproveAllPending = async () => {
+    setNotice(null);
+    setError(null);
+    const res = await fetch('/api/ai-ustad/admin/chunks/bulk-approve', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ approvalStatus: 'approved' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      setNotice(`Approved ${data.updatedCount} pending Federal curriculum chunks into MySQL RAG!`);
+      loadOverview();
+    } else {
+      setError(data.error || 'Bulk approval failed.');
+    }
+  };
+
+  const handleBookFileSelected = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    setBookFileName(file.name);
+    setBookExtracting(true);
+    setBookScannedPages([]);
+    setDraftChunks([]);
+    setBookProgressMsg(`Reading ${file.name} in browser...`);
+    try {
+      const extracted = await extractBookFileInBrowser(file, ({ currentPage, totalPages }) => {
+        setBookProgressMsg(`Extracting Page ${currentPage} of ${totalPages} from ${file.name}...`);
+      });
+      setBookScannedPages(extracted.scannedPages);
+      const topicsList: any[] = overview?.curriculumTree?.topics || [];
+      const selectedTop = topicsList.find((t) => t.id === bookTopicId);
+      const generated = chunkPagesIntoRagChunks({
+        pages: extracted.pages,
+        chunkSizeChars: bookChunkSize,
+        chunkOverlapChars: bookChunkOverlap,
+        defaultSection: selectedTop?.topicTitle || file.name.replace(/\.[^.]+$/, '')
+      });
+      setDraftChunks(generated);
+      if (generated.length === 0) {
+        setError(
+          extracted.scannedPages.length > 0
+            ? `All ${extracted.totalPages} page(s) in "${file.name}" appear to be scanned images with no selectable text layer. Please use a digital text PDF/TXT or paste verified text manually under RAG Chunks.`
+            : `No extractable curriculum text was found in "${file.name}".`
+        );
+      } else {
+        setNotice(
+          `Generated ${generated.length} formula-safe RAG chunks from ${extracted.totalPages} page(s) of "${file.name}". Review below and click Import to save into MySQL.`
+        );
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Failed to extract book file.');
+    } finally {
+      setBookExtracting(false);
+      setBookProgressMsg(null);
+    }
+  };
+
+  const handleImportDraftChunks = async () => {
+    if (draftChunks.length === 0) return;
+    setImportingChunks(true);
+    setError(null);
+    setNotice(null);
+    const topicsList: any[] = overview?.curriculumTree?.topics || [];
+    const top = topicsList.find((t) => t.id === bookTopicId);
+    const BATCH_SIZE = 15; // Hostinger-safe small batches
+    let totalImported = 0;
+    let totalSkipped = 0;
+
+    try {
+      for (let i = 0; i < draftChunks.length; i += BATCH_SIZE) {
+        const slice = draftChunks.slice(i, i + BATCH_SIZE);
+        setBookProgressMsg(
+          `Uploading batch ${Math.floor(i / BATCH_SIZE) + 1} of ${Math.ceil(draftChunks.length / BATCH_SIZE)} (${Math.min(i + BATCH_SIZE, draftChunks.length)}/${draftChunks.length} chunks)...`
+        );
+        const res = await fetch('/api/ai-ustad/admin/chunks/bulk-import', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            autoApprove: bookAutoApprove,
+            chunks: slice.map((c) => ({
+              classId: top?.classId || 'cls_fed_1',
+              subjectId: top?.subjectId || 'sub_math',
+              chapterId: top?.chapterId || 'ch_c1_math_1',
+              topicId: bookTopicId,
+              languageCode: bookLang,
+              contentType: c.contentType,
+              chunkTitle: c.chunkTitle,
+              originalContent: c.originalContent,
+              sourcePage: c.sourcePage,
+              sourceSection: c.sourceSection
+            }))
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Batch upload failed at chunk ${i + 1}.`);
+        }
+        totalImported += Number(data.importedCount || 0);
+        totalSkipped += Number(data.skippedDuplicates || 0);
+      }
+
+      setDraftChunks([]);
+      setBookFileName(null);
+      setNotice(
+        `Successfully imported ${totalImported} Federal curriculum chunks into MySQL${totalSkipped > 0 ? ` (${totalSkipped} duplicates skipped)` : ''}${bookAutoApprove ? ' — Approved & live in MySQL RAG!' : ' — saved as Pending Review in RAG Chunks tab.'}`
+      );
+      loadOverview();
+    } catch (e: any) {
+      setError(e?.message || 'Bulk chunk import failed.');
+    } finally {
+      setImportingChunks(false);
+      setBookProgressMsg(null);
     }
   };
 
@@ -236,6 +373,7 @@ export const AdminAiUstadPanel: React.FC = () => {
       <div className="flex flex-wrap gap-1.5">
         {[
           { id: 'overview', label: 'Reports & Coverage', icon: <Database className="w-3.5 h-3.5" /> },
+          { id: 'upload_book', label: 'Upload Book / Auto-Chunk', icon: <Upload className="w-3.5 h-3.5" /> },
           { id: 'access', label: 'Pakistan Access Policy', icon: <Globe className="w-3.5 h-3.5" /> },
           { id: 'chunks', label: `RAG Chunks (${chunks.length})`, icon: <BookOpen className="w-3.5 h-3.5" /> },
           { id: 'questions', label: `Questions (${questions.length})`, icon: <HelpCircle className="w-3.5 h-3.5" /> },
@@ -296,6 +434,182 @@ export const AdminAiUstadPanel: React.FC = () => {
                   • <strong>{tb.title}</strong> ({tb.edition}) — {tb.licenceReference}
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 1B. UPLOAD FULL BOOK / CHAPTER -> FORMULA-SAFE AUTO-CHUNKER */}
+      {subTab === 'upload_book' && (
+        <div className="space-y-4 text-xs">
+          <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
+            <div className="font-black text-emerald-900 flex items-center gap-1.5">
+              <Upload className="w-4 h-4" />
+              <span>Upload Authorized Federal Book or Chapter (PDF / TXT / MD) → Automatic Smart Chunker</span>
+            </div>
+            <p className="text-emerald-800">
+              Extracts text page-by-page inside your browser (zero heavy RAM load on Hostinger), preserves exact page numbers, flags any scanned image-only pages automatically, splits cleanly without cutting math formulas, and uploads in safe batches to MySQL.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700 block">Target Federal Topic</span>
+              <select
+                value={bookTopicId}
+                onChange={(e) => setBookTopicId(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                {topics.map((t) => (
+                  <option key={t.id} value={t.id}>{t.topicTitle}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700 block">Book Language</span>
+              <select
+                value={bookLang}
+                onChange={(e) => setBookLang(e.target.value as 'en' | 'ur')}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                <option value="en">English (EN)</option>
+                <option value="ur">Urdu (UR)</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700 block">Chunk Size (Chars)</span>
+              <input
+                type="number"
+                min={250}
+                max={1500}
+                value={bookChunkSize}
+                onChange={(e) => setBookChunkSize(Number(e.target.value || 650))}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700 block">Overlap (Chars)</span>
+              <input
+                type="number"
+                min={0}
+                max={300}
+                value={bookChunkOverlap}
+                onChange={(e) => setBookChunkOverlap(Number(e.target.value || 80))}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold"
+              />
+            </label>
+          </div>
+
+          <label className="flex flex-col items-center justify-center p-6 rounded-2xl border-2 border-dashed border-emerald-300 bg-slate-50 hover:bg-emerald-50/40 transition-colors cursor-pointer text-center gap-1.5">
+            <Upload className="w-6 h-6 text-emerald-700" />
+            <span className="font-black text-slate-800">
+              {bookExtracting ? (bookProgressMsg || 'Extracting pages...') : bookFileName ? `Selected: ${bookFileName} (click to choose another)` : 'Click to Select Federal Book / Chapter File (.PDF, .TXT, .MD)'}
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Digital text PDFs &amp; TXT files extract automatically · Scanned image-only pages are detected and flagged for manual entry
+            </span>
+            <input
+              type="file"
+              accept=".pdf,.txt,.md"
+              disabled={bookExtracting || importingChunks}
+              onChange={(e) => {
+                handleBookFileSelected(e.target.files?.[0]);
+                e.currentTarget.value = '';
+              }}
+              className="hidden"
+            />
+          </label>
+
+          {bookProgressMsg && (
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-bold flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>{bookProgressMsg}</span>
+            </div>
+          )}
+
+          {bookScannedPages.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 space-y-1">
+              <div className="font-black flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Scanned / Image-Only Pages Detected ({bookScannedPages.length} page(s))</span>
+              </div>
+              <p>
+                Page(s) <strong>{bookScannedPages.slice(0, 20).join(', ')}{bookScannedPages.length > 20 ? '…' : ''}</strong> had no selectable text layer and were skipped automatically to protect MySQL RAG quality. Enter text for those pages manually in <em>RAG Chunks</em> if needed.
+              </p>
+            </div>
+          )}
+
+          {draftChunks.length > 0 && (
+            <div className="space-y-3 border border-slate-200 rounded-2xl p-4 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                  <div className="font-black text-slate-900 text-sm">
+                    Preview Generated Chunks ({draftChunks.length} ready)
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Edit any title/text or remove unwanted cover/table-of-contents chunks before importing into MySQL.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={bookAutoApprove}
+                      onChange={(e) => setBookAutoApprove(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-700"
+                    />
+                    <span>Approve immediately on import</span>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={importingChunks}
+                    onClick={handleImportDraftChunks}
+                    className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {importingChunks ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                    <span>Import {draftChunks.length} Chunks to MySQL</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {draftChunks.map((dc, idx) => (
+                  <div key={dc.tempId} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        value={dc.chunkTitle}
+                        onChange={(e) =>
+                          setDraftChunks((prev) =>
+                            prev.map((x) => (x.tempId === dc.tempId ? { ...x, chunkTitle: e.target.value } : x))
+                          )
+                        }
+                        className="flex-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-900"
+                      />
+                      <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                        #{idx + 1} · {dc.sourcePage} · {dc.contentType} · {dc.originalContent.length}c
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDraftChunks((prev) => prev.filter((x) => x.tempId !== dc.tempId))}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        title="Remove this chunk"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={dc.originalContent}
+                      onChange={(e) =>
+                        setDraftChunks((prev) =>
+                          prev.map((x) => (x.tempId === dc.tempId ? { ...x, originalContent: e.target.value, charCount: e.target.value.length } : x))
+                        )
+                      }
+                      className="w-full p-2 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-700"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -386,6 +700,20 @@ export const AdminAiUstadPanel: React.FC = () => {
               Save Chunk to MySQL (Pending Approval)
             </button>
           </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-black text-slate-800">Stored Federal Curriculum Chunks ({chunks.length})</div>
+            {chunks.some((c) => c.approvalStatus !== 'approved') && (
+              <button
+                type="button"
+                onClick={handleBulkApproveAllPending}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Approve All Pending ({chunks.filter((c) => c.approvalStatus !== 'approved').length})</span>
+              </button>
+            )}
+          </div>
 
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {chunks.map((c) => (

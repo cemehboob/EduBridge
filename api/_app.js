@@ -67983,6 +67983,103 @@ async function adminUpdateChunkApproval(chunkId, approvalStatus, adminUserId) {
 	});
 	return local || null;
 }
+async function adminBulkImportChunks(params) {
+	await ensureAiUstadTables();
+	const batch = (params.chunks || []).slice(0, 50);
+	const approvalStatus = params.autoApprove ? "approved" : "pending_review";
+	const importedIds = [];
+	let skippedDuplicates = 0;
+	for (const item of batch) {
+		const title = String(item.chunkTitle || "").trim();
+		const body = String(item.originalContent || "").trim();
+		const topic = FEDERAL_TOPICS.find((t) => t.id === item.topicId);
+		if (!title || !body || !topic) continue;
+		const normBody = body.toLowerCase().replace(/\s+/g, " ");
+		if (dynamicChunks.some((existing) => existing.topicId === topic.id && existing.originalContent.toLowerCase().replace(/\s+/g, " ") === normBody)) {
+			skippedDuplicates += 1;
+			continue;
+		}
+		const chapter = FEDERAL_CHAPTERS.find((c) => c.id === (item.chapterId || topic.chapterId));
+		const chunk = {
+			id: makeId$3("chk"),
+			curriculumId: FEDERAL_CURRICULUM_ID,
+			classId: item.classId || topic.classId,
+			subjectId: item.subjectId || topic.subjectId,
+			textbookId: chapter?.textbookId || "tb_fed_c1_math",
+			chapterId: item.chapterId || topic.chapterId,
+			topicId: topic.id,
+			objectiveId: FEDERAL_OBJECTIVES.find((o) => o.topicId === topic.id)?.id || null,
+			languageCode: item.languageCode === "ur" ? "ur" : "en",
+			contentType: item.contentType || "explanation",
+			chunkTitle: title.slice(0, 240),
+			originalContent: body,
+			normalizedContent: `${title} ${body}`.toLowerCase(),
+			sourcePage: String(item.sourcePage || "Book Import").slice(0, 60),
+			sourceSection: String(item.sourceSection || chapter?.chapterTitle || "Federal Syllabus").slice(0, 120),
+			contentVersion: 1,
+			approvalStatus,
+			keywords: []
+		};
+		dynamicChunks.unshift(chunk);
+		importedIds.push(chunk.id);
+		if (useLiveDb$2()) await getSql()`
+        INSERT INTO edu_content_chunks (
+          id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+          language_code, content_type, chunk_title, original_content, normalized_content,
+          source_page, source_section, content_version, approval_status, approved_by, approved_at
+        ) VALUES (
+          ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId}, ${chunk.objectiveId},
+          ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
+          ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus},
+          ${approvalStatus === "approved" ? params.adminUserId : null},
+          ${approvalStatus === "approved" ? /* @__PURE__ */ new Date() : null}
+        )
+      `;
+	}
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "BULK_IMPORT_CONTENT_CHUNKS",
+		outcome: "admin_change",
+		reasonCode: "book_chunks_imported",
+		detail: `Imported ${importedIds.length} Federal chunks (${approvalStatus}), skipped ${skippedDuplicates} duplicates.`
+	});
+	return {
+		importedCount: importedIds.length,
+		skippedDuplicates,
+		importedIds
+	};
+}
+async function adminBulkApproveChunks(params) {
+	await ensureAiUstadTables();
+	const targetIds = params.chunkIds && params.chunkIds.length > 0 ? params.chunkIds : dynamicChunks.filter((c) => c.approvalStatus !== "approved").map((c) => c.id);
+	let updatedCount = 0;
+	for (const id of targetIds) {
+		const local = dynamicChunks.find((c) => c.id === id);
+		if (local) {
+			local.approvalStatus = params.approvalStatus;
+			updatedCount += 1;
+		}
+		if (useLiveDb$2()) await getSql()`
+        UPDATE edu_content_chunks
+        SET approval_status = ${params.approvalStatus},
+            approved_by = ${params.approvalStatus === "approved" ? params.adminUserId : null},
+            approved_at = ${params.approvalStatus === "approved" ? /* @__PURE__ */ new Date() : null}
+        WHERE id = ${id}
+      `;
+	}
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "BULK_APPROVE_CHUNKS",
+		outcome: "admin_change",
+		reasonCode: "bulk_approval_updated",
+		detail: `Bulk set ${updatedCount} chunks -> ${params.approvalStatus}`
+	});
+	return { updatedCount };
+}
 async function adminCreateQuestion(params) {
 	const topic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
 	if (!topic) throw new Error("Invalid Federal curriculum topicId.");
@@ -68352,6 +68449,49 @@ function registerAiUstadRoutes(serverApp, authenticateToken, requireAdmin) {
 			res.status(400).json({
 				success: false,
 				error: err?.message || "Failed to update chunk approval."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/chunks/bulk-import", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const chunks = Array.isArray(req.body?.chunks) ? req.body.chunks : [];
+			if (chunks.length === 0) return res.status(400).json({
+				success: false,
+				error: "At least one chunk is required for bulk import."
+			});
+			const result = await adminBulkImportChunks({
+				adminUserId: String(req.user.id),
+				chunks,
+				autoApprove: Boolean(req.body?.autoApprove)
+			});
+			res.json({
+				success: true,
+				...result
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Bulk chunk import failed."
+			});
+		}
+	});
+	serverApp.put("/api/ai-ustad/admin/chunks/bulk-approve", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const status = req.body?.approvalStatus === "rejected" ? "rejected" : "approved";
+			const chunkIds = Array.isArray(req.body?.chunkIds) ? req.body.chunkIds.map(String) : void 0;
+			const result = await adminBulkApproveChunks({
+				adminUserId: String(req.user.id),
+				chunkIds,
+				approvalStatus: status
+			});
+			res.json({
+				success: true,
+				...result
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Bulk approval failed."
 			});
 		}
 	});

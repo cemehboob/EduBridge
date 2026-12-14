@@ -1366,6 +1366,152 @@ export async function adminUpdateChunkApproval(
   return local || null;
 }
 
+export async function adminBulkImportChunks(params: {
+  adminUserId: string;
+  chunks: Array<{
+    classId?: string;
+    subjectId?: string;
+    chapterId?: string;
+    topicId: string;
+    languageCode: AiUstadLanguageCode;
+    contentType?: string;
+    chunkTitle: string;
+    originalContent: string;
+    sourcePage?: string;
+    sourceSection?: string;
+  }>;
+  autoApprove?: boolean;
+}): Promise<{
+  importedCount: number;
+  skippedDuplicates: number;
+  importedIds: string[];
+}> {
+  await ensureAiUstadTables();
+  const batch = (params.chunks || []).slice(0, 50); // Hostinger-safe max 50 chunks per batch
+  const approvalStatus: 'approved' | 'pending_review' = params.autoApprove ? 'approved' : 'pending_review';
+  const importedIds: string[] = [];
+  let skippedDuplicates = 0;
+
+  for (const item of batch) {
+    const title = String(item.chunkTitle || '').trim();
+    const body = String(item.originalContent || '').trim();
+    const topic = FEDERAL_TOPICS.find((t) => t.id === item.topicId);
+    if (!title || !body || !topic) continue;
+
+    const normBody = body.toLowerCase().replace(/\s+/g, ' ');
+    const isDup = dynamicChunks.some(
+      (existing) =>
+        existing.topicId === topic.id &&
+        existing.originalContent.toLowerCase().replace(/\s+/g, ' ') === normBody
+    );
+    if (isDup) {
+      skippedDuplicates += 1;
+      continue;
+    }
+
+    const chapter = FEDERAL_CHAPTERS.find((c) => c.id === (item.chapterId || topic.chapterId));
+    const chunk: AiUstadContentChunk = {
+      id: makeId('chk'),
+      curriculumId: FEDERAL_CURRICULUM_ID,
+      classId: item.classId || topic.classId,
+      subjectId: item.subjectId || topic.subjectId,
+      textbookId: chapter?.textbookId || 'tb_fed_c1_math',
+      chapterId: item.chapterId || topic.chapterId,
+      topicId: topic.id,
+      objectiveId: FEDERAL_OBJECTIVES.find((o) => o.topicId === topic.id)?.id || null,
+      languageCode: item.languageCode === 'ur' ? 'ur' : 'en',
+      contentType: item.contentType || 'explanation',
+      chunkTitle: title.slice(0, 240),
+      originalContent: body,
+      normalizedContent: `${title} ${body}`.toLowerCase(),
+      sourcePage: String(item.sourcePage || 'Book Import').slice(0, 60),
+      sourceSection: String(item.sourceSection || chapter?.chapterTitle || 'Federal Syllabus').slice(0, 120),
+      contentVersion: 1,
+      approvalStatus,
+      keywords: []
+    };
+
+    dynamicChunks.unshift(chunk);
+    importedIds.push(chunk.id);
+
+    if (useLiveDb()) {
+      const sql = getSql();
+      await sql`
+        INSERT INTO edu_content_chunks (
+          id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+          language_code, content_type, chunk_title, original_content, normalized_content,
+          source_page, source_section, content_version, approval_status, approved_by, approved_at
+        ) VALUES (
+          ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId}, ${chunk.objectiveId},
+          ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
+          ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus},
+          ${approvalStatus === 'approved' ? params.adminUserId : null},
+          ${approvalStatus === 'approved' ? new Date() : null}
+        )
+      `;
+    }
+  }
+
+  await logAiUstadAudit({
+    userId: params.adminUserId,
+    userRole: 'admin',
+    registeredCountry: 'ANY',
+    action: 'BULK_IMPORT_CONTENT_CHUNKS',
+    outcome: 'admin_change',
+    reasonCode: 'book_chunks_imported',
+    detail: `Imported ${importedIds.length} Federal chunks (${approvalStatus}), skipped ${skippedDuplicates} duplicates.`
+  });
+
+  return {
+    importedCount: importedIds.length,
+    skippedDuplicates,
+    importedIds
+  };
+}
+
+export async function adminBulkApproveChunks(params: {
+  adminUserId: string;
+  chunkIds?: string[];
+  approvalStatus: 'approved' | 'rejected';
+}): Promise<{ updatedCount: number }> {
+  await ensureAiUstadTables();
+  const targetIds =
+    params.chunkIds && params.chunkIds.length > 0
+      ? params.chunkIds
+      : dynamicChunks.filter((c) => c.approvalStatus !== 'approved').map((c) => c.id);
+
+  let updatedCount = 0;
+  for (const id of targetIds) {
+    const local = dynamicChunks.find((c) => c.id === id);
+    if (local) {
+      local.approvalStatus = params.approvalStatus;
+      updatedCount += 1;
+    }
+    if (useLiveDb()) {
+      const sql = getSql();
+      await sql`
+        UPDATE edu_content_chunks
+        SET approval_status = ${params.approvalStatus},
+            approved_by = ${params.approvalStatus === 'approved' ? params.adminUserId : null},
+            approved_at = ${params.approvalStatus === 'approved' ? new Date() : null}
+        WHERE id = ${id}
+      `;
+    }
+  }
+
+  await logAiUstadAudit({
+    userId: params.adminUserId,
+    userRole: 'admin',
+    registeredCountry: 'ANY',
+    action: 'BULK_APPROVE_CHUNKS',
+    outcome: 'admin_change',
+    reasonCode: 'bulk_approval_updated',
+    detail: `Bulk set ${updatedCount} chunks -> ${params.approvalStatus}`
+  });
+
+  return { updatedCount };
+}
+
 export async function adminCreateQuestion(params: {
   adminUserId: string;
   topicId: string;

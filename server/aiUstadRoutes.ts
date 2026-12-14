@@ -6,6 +6,8 @@ import {
   updateAiUstadSettings
 } from './aiUstadAccessService';
 import {
+  adminBulkApproveChunks,
+  adminBulkImportChunks,
   adminCreateContentChunk,
   adminCreateQuestion,
   adminUpdateChunkApproval,
@@ -265,6 +267,38 @@ export function registerAiUstadRoutes(
       res.json({ success: true, chunk });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'Failed to update chunk approval.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/chunks/bulk-import', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const chunks = Array.isArray(req.body?.chunks) ? req.body.chunks : [];
+      if (chunks.length === 0) {
+        return res.status(400).json({ success: false, error: 'At least one chunk is required for bulk import.' });
+      }
+      const result = await adminBulkImportChunks({
+        adminUserId: String(req.user!.id),
+        chunks,
+        autoApprove: Boolean(req.body?.autoApprove)
+      });
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Bulk chunk import failed.' });
+    }
+  });
+
+  serverApp.put('/api/ai-ustad/admin/chunks/bulk-approve', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const status = req.body?.approvalStatus === 'rejected' ? 'rejected' : 'approved';
+      const chunkIds = Array.isArray(req.body?.chunkIds) ? req.body.chunkIds.map(String) : undefined;
+      const result = await adminBulkApproveChunks({
+        adminUserId: String(req.user!.id),
+        chunkIds,
+        approvalStatus: status
+      });
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Bulk approval failed.' });
     }
   });
 
