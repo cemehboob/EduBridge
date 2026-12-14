@@ -50,8 +50,10 @@ export interface MlcGlobalSettings {
   quotaRecoveryBonus: number;
   /** Minimum percentage score required to earn bonus quota (default 60) */
   quotaRecoveryMinPassPercent: number;
-  /** Maximum recovery claims allowed per user per day (default 3) */
+  /** Maximum successful recovery claims allowed per user per day (default 3) */
   quotaRecoveryMaxDailyClaims: number;
+  /** Maximum total recovery quiz/practice attempts (tries) allowed per user per day (default 5) */
+  quotaRecoveryMaxDailyTries: number;
 }
 
 export interface MlcDailyQuotaStatus {
@@ -69,6 +71,9 @@ export interface MlcDailyQuotaStatus {
   recoveryMinPassPercent: number;
   recoveryClaimsToday: number;
   recoveryMaxDailyClaims: number;
+  recoveryTriesToday: number;
+  recoveryMaxDailyTries: number;
+  remainingRecoveryTries: number;
   canRecoverMore: boolean;
 }
 

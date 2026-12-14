@@ -1340,8 +1340,8 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                   </div>
                   <p className="text-xs text-amber-900 mt-1">
                     {quotaStatus.canRecoverMore
-                      ? `Complete an age-appropriate Quiz or Guided Practice (pass at ≥ ${quotaStatus.recoveryMinPassPercent}%) to unlock +${quotaStatus.recoveryBonus} extra AI Lesson generations today (${quotaStatus.recoveryClaimsToday}/${quotaStatus.recoveryMaxDailyClaims} recoveries used today). Quota resets automatically every day.`
-                      : `You have used all ${quotaStatus.recoveryMaxDailyClaims} daily quota recoveries. Your daily quota of ${quotaStatus.dailyLimit} lessons will reset automatically tomorrow.`}
+                      ? `Complete an age-appropriate Quiz or Guided Practice (pass at ≥ ${quotaStatus.recoveryMinPassPercent}%) to unlock +${quotaStatus.recoveryBonus} extra AI Lesson generations today. Tries used today: ${quotaStatus.recoveryTriesToday}/${quotaStatus.recoveryMaxDailyTries} · Claims earned: ${quotaStatus.recoveryClaimsToday}/${quotaStatus.recoveryMaxDailyClaims}. Every attempt generates brand-new questions. Quota resets automatically every day.`
+                      : `You have reached today's recovery limit (${quotaStatus.recoveryTriesToday}/${quotaStatus.recoveryMaxDailyTries} tries · ${quotaStatus.recoveryClaimsToday}/${quotaStatus.recoveryMaxDailyClaims} claims). Your daily quota of ${quotaStatus.dailyLimit} lessons resets automatically tomorrow.`}
                   </p>
                 </div>
                 {!quotaStatus.exhausted && (
@@ -1474,14 +1474,18 @@ export const MultilingualLessonComposer: React.FC<MultilingualLessonComposerProp
                         >
                           Continue to Lesson Composer
                         </button>
-                      ) : (
+                      ) : quotaStatus.canRecoverMore ? (
                         <button
                           type="button"
                           onClick={() => handleStartRecoveryChallenge(recoveryChallenge.mode)}
                           className="px-3 py-1.5 rounded-lg bg-[#00535E] text-white text-xs font-bold cursor-pointer"
                         >
-                          Try Another Set
+                          Try Brand-New Set ({quotaStatus.remainingRecoveryTries} {quotaStatus.remainingRecoveryTries === 1 ? 'try' : 'tries'} left)
                         </button>
+                      ) : (
+                        <span className="text-[11px] font-bold text-rose-800">
+                          Max daily tries reached ({quotaStatus.recoveryMaxDailyTries}/{quotaStatus.recoveryMaxDailyTries}) · Resets tomorrow
+                        </span>
                       )}
                     </div>
                   ) : (

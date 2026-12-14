@@ -57,7 +57,8 @@ export const DEFAULT_MLC_SETTINGS: MlcGlobalSettings = {
   quotaRecoveryEnabled: true,
   quotaRecoveryBonus: 3,
   quotaRecoveryMinPassPercent: 60,
-  quotaRecoveryMaxDailyClaims: 3
+  quotaRecoveryMaxDailyClaims: 3,
+  quotaRecoveryMaxDailyTries: 5
 };
 
 export const SEED_MLC_LANGUAGES: MlcLanguageConfig[] = [

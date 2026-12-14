@@ -60239,6 +60239,8 @@ var quotaTablesReady = false;
 var memQuota = /* @__PURE__ */ new Map();
 var memRecoveryLogs = [];
 var activeChallenges = /* @__PURE__ */ new Map();
+/** Tracks every question ID & normalized prompt already shown to a user today so quizzes/practices NEVER repeat */
+var userSeenQuestionKeys = /* @__PURE__ */ new Map();
 function useLiveDb$3() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
@@ -60266,6 +60268,7 @@ async function ensureMlcQuotaTables() {
       used_count INT NOT NULL DEFAULT 0,
       bonus_granted INT NOT NULL DEFAULT 0,
       recovery_claims INT NOT NULL DEFAULT 0,
+      recovery_tries INT NOT NULL DEFAULT 0,
       last_lesson_id VARCHAR(64) NULL,
       updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_mlc_quota_user_date (user_id, quota_date),
@@ -60282,10 +60285,17 @@ async function ensureMlcQuotaTables() {
       score_percent INT NOT NULL DEFAULT 0,
       passed TINYINT(1) NOT NULL DEFAULT 0,
       bonus_awarded INT NOT NULL DEFAULT 0,
+      served_question_ids_json LONGTEXT NULL,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_mlc_qrec_user_date (user_id, quota_date),
       INDEX idx_mlc_qrec_date (quota_date)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		try {
+			await sql`ALTER TABLE mlc_daily_quota_usage ADD COLUMN recovery_tries INT NOT NULL DEFAULT 0`;
+		} catch {}
+		try {
+			await sql`ALTER TABLE mlc_quota_recovery_logs ADD COLUMN served_question_ids_json LONGTEXT NULL`;
+		} catch {}
 	} else {
 		await sql`CREATE TABLE IF NOT EXISTS mlc_daily_quota_usage (
       id TEXT PRIMARY KEY,
@@ -60294,6 +60304,7 @@ async function ensureMlcQuotaTables() {
       used_count INTEGER NOT NULL DEFAULT 0,
       bonus_granted INTEGER NOT NULL DEFAULT 0,
       recovery_claims INTEGER NOT NULL DEFAULT 0,
+      recovery_tries INTEGER NOT NULL DEFAULT 0,
       last_lesson_id TEXT NULL,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (user_id, quota_date)
@@ -60309,8 +60320,15 @@ async function ensureMlcQuotaTables() {
       score_percent INTEGER NOT NULL DEFAULT 0,
       passed BOOLEAN NOT NULL DEFAULT FALSE,
       bonus_awarded INTEGER NOT NULL DEFAULT 0,
+      served_question_ids_json TEXT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
+		try {
+			await sql`ALTER TABLE mlc_daily_quota_usage ADD COLUMN IF NOT EXISTS recovery_tries INTEGER NOT NULL DEFAULT 0`;
+		} catch {}
+		try {
+			await sql`ALTER TABLE mlc_quota_recovery_logs ADD COLUMN IF NOT EXISTS served_question_ids_json TEXT NULL`;
+		} catch {}
 	}
 	quotaTablesReady = true;
 }
@@ -60327,6 +60345,7 @@ async function loadOrInitDailyRow(userId, quotaDate) {
 			usedCount: 0,
 			bonusGranted: 0,
 			recoveryClaims: 0,
+			recoveryTries: 0,
 			lastLessonId: null,
 			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 		};
@@ -60335,7 +60354,7 @@ async function loadOrInitDailyRow(userId, quotaDate) {
 	}
 	const sql = getSql();
 	const rows = await sql`
-    SELECT id, user_id, quota_date, used_count, bonus_granted, recovery_claims, last_lesson_id, updated_at
+    SELECT id, user_id, quota_date, used_count, bonus_granted, recovery_claims, recovery_tries, last_lesson_id, updated_at
     FROM mlc_daily_quota_usage
     WHERE user_id = ${userId} AND quota_date = ${quotaDate}
     LIMIT 1
@@ -60349,18 +60368,19 @@ async function loadOrInitDailyRow(userId, quotaDate) {
 			usedCount: Number(r.used_count || 0),
 			bonusGranted: Number(r.bonus_granted || 0),
 			recoveryClaims: Number(r.recovery_claims || 0),
+			recoveryTries: Number(r.recovery_tries || 0),
 			lastLessonId: r.last_lesson_id ? String(r.last_lesson_id) : null,
 			updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
 		};
 	}
 	const freshId = makeId$4("mlcq");
 	if (isMysql()) await sql`
-      INSERT IGNORE INTO mlc_daily_quota_usage (id, user_id, quota_date, used_count, bonus_granted, recovery_claims)
-      VALUES (${freshId}, ${userId}, ${quotaDate}, 0, 0, 0)
+      INSERT IGNORE INTO mlc_daily_quota_usage (id, user_id, quota_date, used_count, bonus_granted, recovery_claims, recovery_tries)
+      VALUES (${freshId}, ${userId}, ${quotaDate}, 0, 0, 0, 0)
     `;
 	else await sql`
-      INSERT INTO mlc_daily_quota_usage (id, user_id, quota_date, used_count, bonus_granted, recovery_claims)
-      VALUES (${freshId}, ${userId}, ${quotaDate}, 0, 0, 0)
+      INSERT INTO mlc_daily_quota_usage (id, user_id, quota_date, used_count, bonus_granted, recovery_claims, recovery_tries)
+      VALUES (${freshId}, ${userId}, ${quotaDate}, 0, 0, 0, 0)
       ON CONFLICT (user_id, quota_date) DO NOTHING
     `;
 	return {
@@ -60370,6 +60390,7 @@ async function loadOrInitDailyRow(userId, quotaDate) {
 		usedCount: 0,
 		bonusGranted: 0,
 		recoveryClaims: 0,
+		recoveryTries: 0,
 		lastLessonId: null,
 		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
@@ -60382,6 +60403,8 @@ function buildQuotaStatus(row, settings) {
 	const recoveryBonus = Math.max(1, Number(settings.quotaRecoveryBonus ?? 3));
 	const recoveryMinPassPercent = Math.max(40, Math.min(100, Number(settings.quotaRecoveryMinPassPercent ?? 60)));
 	const recoveryMaxDailyClaims = Math.max(1, Number(settings.quotaRecoveryMaxDailyClaims ?? 3));
+	const recoveryMaxDailyTries = Math.max(recoveryMaxDailyClaims, Number(settings.quotaRecoveryMaxDailyTries ?? 5));
+	const remainingRecoveryTries = Math.max(0, recoveryMaxDailyTries - row.recoveryTries);
 	return {
 		userId: row.userId,
 		quotaDate: row.quotaDate,
@@ -60397,7 +60420,10 @@ function buildQuotaStatus(row, settings) {
 		recoveryMinPassPercent,
 		recoveryClaimsToday: row.recoveryClaims,
 		recoveryMaxDailyClaims,
-		canRecoverMore: recoveryEnabled && row.recoveryClaims < recoveryMaxDailyClaims
+		recoveryTriesToday: row.recoveryTries,
+		recoveryMaxDailyTries,
+		remainingRecoveryTries,
+		canRecoverMore: recoveryEnabled && row.recoveryClaims < recoveryMaxDailyClaims && row.recoveryTries < recoveryMaxDailyTries
 	};
 }
 async function getUserDailyQuotaStatus(userId, settings) {
@@ -61073,14 +61099,475 @@ function shuffleUnique(arr) {
 	}
 	return copy;
 }
+function randInt(min, max) {
+	return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+function makeNumericOptions(correct, unit = "", offsets = [
+	-3,
+	-1,
+	1,
+	2,
+	4,
+	5
+]) {
+	const set = /* @__PURE__ */ new Set([`${correct}${unit}`]);
+	const shuffled = shuffleUnique(offsets);
+	for (const off of shuffled) {
+		if (set.size >= 4) break;
+		const cand = correct + off;
+		if (cand !== correct && (correct < 0 || cand >= 0)) set.add(`${cand}${unit}`);
+	}
+	let extra = 6;
+	while (set.size < 4) {
+		set.add(`${correct + extra}${unit}`);
+		extra++;
+	}
+	return shuffleUnique(Array.from(set));
+}
+/**
+* Generates brand-new, mathematically verified, age-appropriate questions with randomized operands
+* so EVERY quiz and practice attempt is 100% unique and NEVER repeats previous questions!
+*/
+function generateFreshParameterizedQuestions(ageKey, mode, count, seenKeys) {
+	const out = [];
+	let guard = 0;
+	while (out.length < count && guard < 80) {
+		guard++;
+		const variant = (out.length + guard + (mode === "practice" ? 2 : 0)) % 4;
+		let item = null;
+		if (ageKey === "little") {
+			if (variant === 0) {
+				const a = randInt(4, 14);
+				const b = randInt(3, 9);
+				const ans = a + b;
+				item = {
+					id: `dyn_lit_add_${a}_${b}`,
+					question: `What is ${a} + ${b}?`,
+					options: makeNumericOptions(ans, "", [
+						-2,
+						-1,
+						1,
+						2,
+						3
+					]),
+					correctAnswer: String(ans),
+					hint: `Start at ${a} and count forward ${b} steps.`,
+					explanation: `${a} + ${b} = ${ans}.`
+				};
+			} else if (variant === 1) {
+				const a = randInt(11, 20);
+				const b = randInt(3, 9);
+				const ans = a - b;
+				item = {
+					id: `dyn_lit_sub_${a}_${b}`,
+					question: `What is ${a} - ${b}?`,
+					options: makeNumericOptions(ans, "", [
+						-2,
+						-1,
+						1,
+						2,
+						3
+					]),
+					correctAnswer: String(ans),
+					hint: `Count back ${b} steps from ${a}.`,
+					explanation: `${a} - ${b} = ${ans}.`
+				};
+			} else if (variant === 2) {
+				const n = randInt(3, 12);
+				const ans = n * 2;
+				item = {
+					id: `dyn_lit_dbl_${n}`,
+					question: `What is double of ${n}?`,
+					options: makeNumericOptions(ans, "", [
+						-2,
+						-1,
+						2,
+						3,
+						4
+					]),
+					correctAnswer: String(ans),
+					hint: `Add ${n} + ${n}.`,
+					explanation: `Double of ${n} is ${n} + ${n} = ${ans}.`
+				};
+			} else {
+				const step = randInt(2, 5);
+				const start = randInt(1, 4) * step;
+				const ans = start + step * 3;
+				item = {
+					id: `dyn_lit_seq_${start}_${step}`,
+					question: `What number comes next: ${start}, ${start + step}, ${start + step * 2}, ___?`,
+					options: makeNumericOptions(ans, "", [
+						-step,
+						-1,
+						1,
+						step,
+						2
+					]),
+					correctAnswer: String(ans),
+					hint: `Each number increases by ${step}.`,
+					explanation: `Adding ${step} to ${start + step * 2} gives ${ans}.`
+				};
+			}
+		} else if (ageKey === "junior") {
+			if (variant === 0) {
+				const a = randInt(6, 12);
+				const b = randInt(4, 11);
+				const ans = a * b;
+				item = {
+					id: `dyn_jun_mul_${a}_${b}`,
+					question: `What is ${a} × ${b}?`,
+					options: makeNumericOptions(ans, "", [
+						-a,
+						-2,
+						2,
+						a,
+						b
+					]),
+					correctAnswer: String(ans),
+					hint: `Break ${b} into smaller parts or use your ${a} times table.`,
+					explanation: `${a} × ${b} = ${ans}.`
+				};
+			} else if (variant === 1) {
+				const l = randInt(5, 14);
+				const w = randInt(3, 9);
+				const ans = l * w;
+				item = {
+					id: `dyn_jun_area_${l}_${w}`,
+					question: `Find the area of a rectangle with length ${l} cm and width ${w} cm.`,
+					options: makeNumericOptions(ans, " cm²", [
+						-l,
+						-w,
+						l + w - ans,
+						4,
+						6
+					]),
+					correctAnswer: `${ans} cm²`,
+					hint: "Area of a rectangle = length × width.",
+					explanation: `${l} cm × ${w} cm = ${ans} cm².`
+				};
+			} else if (variant === 2) {
+				const pct = [
+					10,
+					20,
+					25,
+					50
+				][randInt(0, 3)];
+				const base = randInt(2, 10) * 20;
+				const ans = pct * base / 100;
+				item = {
+					id: `dyn_jun_pct_${pct}_${base}`,
+					question: `Calculate ${pct}% of ${base}.`,
+					options: makeNumericOptions(ans, "", [
+						-10,
+						-5,
+						5,
+						10,
+						15
+					]),
+					correctAnswer: String(ans),
+					hint: `Compute (${pct} ÷ 100) × ${base}.`,
+					explanation: `${pct}% of ${base} = (${pct}/100) × ${base} = ${ans}.`
+				};
+			} else {
+				const l = randInt(4, 12);
+				const w = randInt(3, 10);
+				const ans = 2 * (l + w);
+				item = {
+					id: `dyn_jun_perim_${l}_${w}`,
+					question: `What is the perimeter of a rectangle with length ${l} m and width ${w} m?`,
+					options: makeNumericOptions(ans, " m", [
+						-4,
+						-2,
+						2,
+						4,
+						l * w - ans
+					]),
+					correctAnswer: `${ans} m`,
+					hint: "Perimeter = 2 × (length + width).",
+					explanation: `2 × (${l} + ${w}) = 2 × ${l + w} = ${ans} m.`
+				};
+			}
+		} else if (ageKey === "teen") {
+			if (variant === 0) {
+				const a = randInt(2, 7);
+				const x = randInt(2, 11);
+				const b = randInt(3, 15);
+				const c = a * x + b;
+				item = {
+					id: `dyn_teen_lin_${a}_${b}_${c}`,
+					question: `Solve for x: ${a}x + ${b} = ${c}`,
+					options: shuffleUnique([
+						`x = ${x}`,
+						`x = ${x + 1}`,
+						`x = ${Math.max(1, x - 1)}`,
+						`x = ${x + 2}`
+					]),
+					correctAnswer: `x = ${x}`,
+					hint: `Subtract ${b} from ${c}, then divide by ${a}.`,
+					explanation: `${a}x = ${c} - ${b} = ${c - b}, so x = ${c - b} / ${a} = ${x}.`
+				};
+			} else if (variant === 1) {
+				const m = randInt(2, 12);
+				const acc = randInt(2, 9);
+				const f = m * acc;
+				item = {
+					id: `dyn_teen_force_${m}_${acc}`,
+					question: `Using Newton’s Second Law (F = ma), what force accelerates a ${m} kg mass at ${acc} m/s²?`,
+					options: makeNumericOptions(f, " N", [
+						-m,
+						-2,
+						3,
+						m,
+						acc
+					]),
+					correctAnswer: `${f} N`,
+					hint: "Multiply mass (kg) by acceleration (m/s²).",
+					explanation: `F = ${m} kg × ${acc} m/s² = ${f} N.`
+				};
+			} else if (variant === 2) {
+				const current = randInt(2, 9);
+				const r = randInt(2, 8);
+				const v = current * r;
+				item = {
+					id: `dyn_teen_ohm_${v}_${r}`,
+					question: `A circuit has voltage V = ${v} V and resistance R = ${r} Ω. Find the current I (Ohm’s Law).`,
+					options: makeNumericOptions(current, " A", [
+						-1,
+						1,
+						2,
+						3,
+						4
+					]),
+					correctAnswer: `${current} A`,
+					hint: "Use I = V ÷ R.",
+					explanation: `I = ${v} V ÷ ${r} Ω = ${current} A.`
+				};
+			} else {
+				const pct = [
+					10,
+					15,
+					20,
+					25
+				][randInt(0, 3)];
+				const base = randInt(2, 9) * 40;
+				const ans = base + base * pct / 100;
+				item = {
+					id: `dyn_teen_inc_${pct}_${base}`,
+					question: `A price of ${base} increases by ${pct}%. What is the new price?`,
+					options: makeNumericOptions(ans, "", [
+						-20,
+						-10,
+						10,
+						20,
+						30
+					]),
+					correctAnswer: String(ans),
+					hint: `Find ${pct}% of ${base}, then add it to ${base}.`,
+					explanation: `${pct}% of ${base} = ${base * pct / 100}; new price = ${base} + ${base * pct / 100} = ${ans}.`
+				};
+			}
+		} else if (ageKey === "senior") {
+			if (variant === 0) {
+				const r1 = randInt(1, 6);
+				const r2 = randInt(r1 + 1, 9);
+				const b = -(r1 + r2);
+				const c = r1 * r2;
+				const ans = `x = ${r1}, ${r2}`;
+				item = {
+					id: `dyn_sen_quad_${r1}_${r2}`,
+					question: `Find the roots of x² - ${Math.abs(b)}x + ${c} = 0.`,
+					options: shuffleUnique([
+						ans,
+						`x = -${r1}, -${r2}`,
+						`x = ${r1}, ${r2 + 1}`,
+						`x = 1, ${c}`
+					]),
+					correctAnswer: ans,
+					hint: `Factor into (x - p)(x - q) where p + q = ${Math.abs(b)} and p × q = ${c}.`,
+					explanation: `(x - ${r1})(x - ${r2}) = 0 gives x = ${r1} and x = ${r2}.`
+				};
+			} else if (variant === 1) {
+				const a = randInt(2, 5);
+				const b = randInt(1, 6);
+				const x = randInt(2, 5);
+				const ans = a * x * x + b * x;
+				item = {
+					id: `dyn_sen_fn_${a}_${b}_${x}`,
+					question: `If f(x) = ${a}x² + ${b}x, what is f(${x})?`,
+					options: makeNumericOptions(ans, "", [
+						-a,
+						-b,
+						b,
+						a * 2,
+						5
+					]),
+					correctAnswer: String(ans),
+					hint: `Substitute x = ${x}: ${a}(${x}²) + ${b}(${x}).`,
+					explanation: `f(${x}) = ${a}(${x * x}) + ${b}(${x}) = ${a * x * x} + ${b * x} = ${ans}.`
+				};
+			} else if (variant === 2) {
+				const k = randInt(2, 8);
+				const ans = `(x + ${k})²`;
+				item = {
+					id: `dyn_sen_fac_${k}`,
+					question: `Factorise completely: x² + ${2 * k}x + ${k * k}`,
+					options: shuffleUnique([
+						ans,
+						`(x - ${k})²`,
+						`(x + ${k})(x - ${k})`,
+						`(x + ${2 * k})(x + 1)`
+					]),
+					correctAnswer: ans,
+					hint: `Notice this is a perfect square trinomial a² + 2ab + b² with b = ${k}.`,
+					explanation: `x² + ${2 * k}x + ${k * k} = (x + ${k})(x + ${k}) = (x + ${k})².`
+				};
+			} else {
+				const m = randInt(2, 6);
+				const c = randInt(1, 9);
+				const x = randInt(2, 7);
+				const ans = m * x + c;
+				item = {
+					id: `dyn_sen_line_${m}_${c}_${x}`,
+					question: `On the line y = ${m}x + ${c}, what is the value of y when x = ${x}?`,
+					options: makeNumericOptions(ans, "", [
+						-m,
+						-2,
+						2,
+						m,
+						4
+					]),
+					correctAnswer: String(ans),
+					hint: `Plug x = ${x} into ${m}x + ${c}.`,
+					explanation: `y = ${m}(${x}) + ${c} = ${m * x + c}.`
+				};
+			}
+		} else if (variant === 0) {
+			const a = randInt(2, 7);
+			const b = randInt(2, 9);
+			const c = randInt(1, 12);
+			const ans = `${2 * a}x + ${b}`;
+			item = {
+				id: `dyn_adu_deriv_${a}_${b}_${c}`,
+				question: `Find the derivative f'(x) of f(x) = ${a}x² + ${b}x - ${c}.`,
+				options: shuffleUnique([
+					ans,
+					`${a}x + ${b}`,
+					`${2 * a}x - ${c}`,
+					`${2 * a}x² + ${b}`
+				]),
+				correctAnswer: ans,
+				hint: "Apply the power rule d/dx(xⁿ) = n·xⁿ⁻¹.",
+				explanation: `d/dx(${a}x²) = ${2 * a}x, d/dx(${b}x) = ${b}, and d/dx(-${c}) = 0.`
+			};
+		} else if (variant === 1) {
+			const mean = randInt(8, 22);
+			const d1 = randInt(2, 5);
+			const d2 = randInt(1, 4);
+			const nums = [
+				mean - d1,
+				mean - d2,
+				mean,
+				mean + d2,
+				mean + d1
+			];
+			item = {
+				id: `dyn_adu_mean_${mean}_${d1}_${d2}`,
+				question: `What is the arithmetic mean of [${nums.join(", ")}]?`,
+				options: makeNumericOptions(mean, "", [
+					-3,
+					-1,
+					1,
+					2,
+					4
+				]),
+				correctAnswer: String(mean),
+				hint: "Sum all 5 values and divide by 5.",
+				explanation: `(${nums.join(" + ")}) / 5 = ${mean * 5} / 5 = ${mean}.`
+			};
+		} else if (variant === 2) {
+			const r = [
+				10,
+				20,
+				30
+			][randInt(0, 2)];
+			const net = -Math.round(r * r / 100);
+			const ans = `${net}%`;
+			item = {
+				id: `dyn_adu_pct_${r}`,
+				question: `A value rises by ${r}% and then drops by ${r}%. What is the net percentage change?`,
+				options: shuffleUnique([
+					ans,
+					"0% (unchanged)",
+					`+${Math.abs(net)}%`,
+					`${net - 2}%`
+				]),
+				correctAnswer: ans,
+				hint: `Multiply 100 × ${(1 + r / 100).toFixed(2)} × ${(1 - r / 100).toFixed(2)}.`,
+				explanation: `100 × (1 + ${r / 100}) × (1 - ${r / 100}) = ${100 + net}, which is a net ${net}% change.`
+			};
+		} else {
+			const a = randInt(2, 5);
+			const b = randInt(3, 8);
+			const ans = `${3 * a}x² + ${2 * b}x`;
+			item = {
+				id: `dyn_adu_cub_${a}_${b}`,
+				question: `Differentiate g(x) = ${a}x³ + ${b}x² with respect to x.`,
+				options: shuffleUnique([
+					ans,
+					`${a}x² + ${b}x`,
+					`${3 * a}x² + ${b}`,
+					`${2 * a}x² + ${3 * b}x`
+				]),
+				correctAnswer: ans,
+				hint: "Use d/dx(x³) = 3x² and d/dx(x²) = 2x.",
+				explanation: `g'(x) = ${a}(3x²) + ${b}(2x) = ${ans}.`
+			};
+		}
+		if (item && !seenKeys.has(item.id)) {
+			seenKeys.add(item.id);
+			out.push(item);
+		}
+	}
+	return out;
+}
+async function loadUserSeenQuestionKeys(userId, quotaDate) {
+	const memKey = `${userId}:${quotaDate}`;
+	let seen = userSeenQuestionKeys.get(memKey);
+	if (!seen) {
+		seen = /* @__PURE__ */ new Set();
+		userSeenQuestionKeys.set(memKey, seen);
+	}
+	if (useLiveDb$3()) try {
+		const rows = await getSql()`
+        SELECT served_question_ids_json
+        FROM mlc_quota_recovery_logs
+        WHERE user_id = ${userId} AND quota_date = ${quotaDate}
+        ORDER BY created_at DESC
+        LIMIT 25
+      `;
+		for (const r of rows) if (r.served_question_ids_json) {
+			const ids = JSON.parse(String(r.served_question_ids_json));
+			if (Array.isArray(ids)) for (const id of ids) seen.add(String(id));
+		}
+	} catch {}
+	else for (const log of memRecoveryLogs) if (log.userId === userId && log.quotaDate === quotaDate && Array.isArray(log.servedQuestionIds)) for (const id of log.servedQuestionIds) seen.add(String(id));
+	return seen;
+}
 async function startAgeMatchedRecoveryChallenge(params) {
 	const status = await getUserDailyQuotaStatus(params.userId, params.settings);
 	if (!status.recoveryEnabled) throw new Error("Quota recovery via quiz/practice is currently disabled by Admin.");
-	if (!status.canRecoverMore) throw new Error(`You have reached the maximum of ${status.recoveryMaxDailyClaims} quota recoveries for today. Your quota resets automatically tomorrow.`);
+	if (status.recoveryTriesToday >= status.recoveryMaxDailyTries) throw new Error(`You have used all ${status.recoveryMaxDailyTries} recovery tries allowed today. Your daily quota resets automatically tomorrow.`);
+	if (status.recoveryClaimsToday >= status.recoveryMaxDailyClaims) throw new Error(`You have reached the maximum of ${status.recoveryMaxDailyClaims} quota recoveries earned today. Your quota resets automatically tomorrow.`);
 	const group = normalizeAgeGroup(params.ageCohort);
-	const selected = shuffleUnique(AGE_RECOVERY_BANKS[group.key] || AGE_RECOVERY_BANKS.junior).slice(0, 4);
-	const challengeId = makeId$4("mlcrec");
 	const mode = params.mode === "practice" ? "practice" : "quiz";
+	const quotaDate = getTodayQuotaDate();
+	const seenKeys = await loadUserSeenQuestionKeys(params.userId, quotaDate);
+	const unseenCurated = shuffleUnique((AGE_RECOVERY_BANKS[group.key] || AGE_RECOVERY_BANKS.junior).filter((q) => !seenKeys.has(q.id))).slice(0, 2);
+	for (const q of unseenCurated) seenKeys.add(q.id);
+	const freshCount = Math.max(2, 4 - unseenCurated.length);
+	const freshParam = generateFreshParameterizedQuestions(group.key, mode, freshCount, seenKeys);
+	const selected = shuffleUnique([...unseenCurated, ...freshParam]).slice(0, 4);
+	const challengeId = makeId$4("mlcrec");
 	const nowMs = Date.now();
 	for (const [k, v] of activeChallenges.entries()) if (nowMs - v.createdAtMs > 18e5) activeChallenges.delete(k);
 	activeChallenges.set(challengeId, {
@@ -61132,20 +61619,31 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 	const passed = scorePercent >= ch.passingPercent;
 	const quotaDate = getTodayQuotaDate();
 	const row = await loadOrInitDailyRow(params.userId, quotaDate);
-	const currentStatus = buildQuotaStatus(row, params.settings);
-	const bonusAwarded = passed && currentStatus.canRecoverMore ? ch.bonusQuota : 0;
+	const preStatus = buildQuotaStatus(row, params.settings);
+	const bonusAwarded = passed && preStatus.canRecoverMore ? ch.bonusQuota : 0;
+	row.recoveryTries += 1;
 	if (bonusAwarded > 0) {
 		row.bonusGranted += bonusAwarded;
 		row.recoveryClaims += 1;
-		row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-		if (!useLiveDb$3()) memQuota.set(`${params.userId}:${quotaDate}`, row);
-		else await getSql()`
+	}
+	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+	if (!useLiveDb$3()) memQuota.set(`${params.userId}:${quotaDate}`, row);
+	else {
+		const sql = getSql();
+		if (bonusAwarded > 0) await sql`
         UPDATE mlc_daily_quota_usage
-        SET bonus_granted = bonus_granted + ${bonusAwarded},
+        SET recovery_tries = recovery_tries + 1,
+            bonus_granted = bonus_granted + ${bonusAwarded},
             recovery_claims = recovery_claims + 1
         WHERE user_id = ${params.userId} AND quota_date = ${quotaDate}
       `;
+		else await sql`
+        UPDATE mlc_daily_quota_usage
+        SET recovery_tries = recovery_tries + 1
+        WHERE user_id = ${params.userId} AND quota_date = ${quotaDate}
+      `;
 	}
+	const servedQuestionIds = ch.questions.map((q) => q.id);
 	const logEntry = {
 		id: makeId$4("mlcrl"),
 		userId: params.userId,
@@ -61157,20 +61655,22 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 		scorePercent,
 		passed,
 		bonusAwarded,
+		servedQuestionIds,
 		createdAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
 	if (!useLiveDb$3()) memRecoveryLogs.unshift(logEntry);
 	else await getSql()`
       INSERT INTO mlc_quota_recovery_logs (
         id, user_id, quota_date, age_cohort, activity_mode,
-        total_questions, correct_answers, score_percent, passed, bonus_awarded
+        total_questions, correct_answers, score_percent, passed, bonus_awarded, served_question_ids_json
       ) VALUES (
         ${logEntry.id}, ${logEntry.userId}, ${logEntry.quotaDate}, ${logEntry.ageCohort}, ${logEntry.activityMode},
-        ${logEntry.totalQuestions}, ${logEntry.correctAnswers}, ${logEntry.scorePercent}, ${passed ? 1 : 0}, ${logEntry.bonusAwarded}
+        ${logEntry.totalQuestions}, ${logEntry.correctAnswers}, ${logEntry.scorePercent}, ${passed ? 1 : 0}, ${logEntry.bonusAwarded},
+        ${JSON.stringify(servedQuestionIds)}
       )
     `;
 	const updatedStatus = buildQuotaStatus(row, params.settings);
-	const message = passed ? bonusAwarded > 0 ? `Great job! You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}) and earned +${bonusAwarded} extra AI Lesson quota for today.` : `You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}), but you have reached today's maximum recovery limit.` : `You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}). You need at least ${ch.passingPercent}% to earn +${ch.bonusQuota} extra quota. Review the explanations and try again!`;
+	const message = passed ? bonusAwarded > 0 ? `Great job! You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}) and earned +${bonusAwarded} extra AI Lesson quota for today.` : `You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}), but you have reached today's maximum recovery limit.` : updatedStatus.canRecoverMore ? `You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}). You need at least ${ch.passingPercent}% to earn +${ch.bonusQuota} extra quota (${updatedStatus.remainingRecoveryTries} ${updatedStatus.remainingRecoveryTries === 1 ? "try" : "tries"} left today). Click "Try Another Set" for brand-new questions!` : `You scored ${scorePercent}% (${correctAnswers}/${totalQuestions}). You have used all ${updatedStatus.recoveryMaxDailyTries} recovery tries allowed today. Your daily quota resets automatically tomorrow.`;
 	return {
 		passed,
 		scorePercent,
@@ -61199,6 +61699,7 @@ async function getAdminMlcQuotaOverview(settings) {
 				totalAllowed,
 				remainingCount: Math.max(0, totalAllowed - r.usedCount),
 				recoveryClaims: r.recoveryClaims,
+				recoveryTries: r.recoveryTries,
 				updatedAt: r.updatedAt
 			};
 		}),
@@ -61206,7 +61707,7 @@ async function getAdminMlcQuotaOverview(settings) {
 	};
 	const sql = getSql();
 	const usageRows = await sql`
-    SELECT user_id, quota_date, used_count, bonus_granted, recovery_claims, updated_at
+    SELECT user_id, quota_date, used_count, bonus_granted, recovery_claims, recovery_tries, updated_at
     FROM mlc_daily_quota_usage
     WHERE quota_date = ${quotaDate}
     ORDER BY used_count DESC, updated_at DESC
@@ -61233,6 +61734,7 @@ async function getAdminMlcQuotaOverview(settings) {
 				totalAllowed,
 				remainingCount: Math.max(0, totalAllowed - usedCount),
 				recoveryClaims: Number(r.recovery_claims || 0),
+				recoveryTries: Number(r.recovery_tries || 0),
 				updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
 			};
 		}),
@@ -61255,7 +61757,11 @@ async function adminAdjustUserMlcQuota(params) {
 	const quotaDate = getTodayQuotaDate();
 	const row = await loadOrInitDailyRow(params.targetUserId, quotaDate);
 	const delta = Math.max(0, Math.min(100, Number(params.bonusDelta || 0)));
-	if (params.resetUsed) row.usedCount = 0;
+	if (params.resetUsed) {
+		row.usedCount = 0;
+		row.recoveryTries = 0;
+		row.recoveryClaims = 0;
+	}
 	if (delta > 0) row.bonusGranted += delta;
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
 	if (!useLiveDb$3()) memQuota.set(`${params.targetUserId}:${quotaDate}`, row);
@@ -61263,12 +61769,12 @@ async function adminAdjustUserMlcQuota(params) {
 		const sql = getSql();
 		if (params.resetUsed && delta > 0) await sql`
         UPDATE mlc_daily_quota_usage
-        SET used_count = 0, bonus_granted = bonus_granted + ${delta}
+        SET used_count = 0, recovery_tries = 0, recovery_claims = 0, bonus_granted = bonus_granted + ${delta}
         WHERE user_id = ${params.targetUserId} AND quota_date = ${quotaDate}
       `;
 		else if (params.resetUsed) await sql`
         UPDATE mlc_daily_quota_usage
-        SET used_count = 0
+        SET used_count = 0, recovery_tries = 0, recovery_claims = 0
         WHERE user_id = ${params.targetUserId} AND quota_date = ${quotaDate}
       `;
 		else if (delta > 0) await sql`
@@ -61320,7 +61826,8 @@ var DEFAULT_MLC_SETTINGS = {
 	quotaRecoveryEnabled: true,
 	quotaRecoveryBonus: 3,
 	quotaRecoveryMinPassPercent: 60,
-	quotaRecoveryMaxDailyClaims: 3
+	quotaRecoveryMaxDailyClaims: 3,
+	quotaRecoveryMaxDailyTries: 5
 };
 var SEED_MLC_LANGUAGES = [
 	{

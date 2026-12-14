@@ -41,6 +41,7 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
       totalAllowed: number;
       remainingCount: number;
       recoveryClaims: number;
+      recoveryTries: number;
       updatedAt: string;
     }>;
     recentRecoveries: MlcQuotaRecoveryLog[];
@@ -277,7 +278,7 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
               <span className="font-bold text-slate-700 block">Daily Lesson Limit (Default: 10)</span>
               <input
@@ -290,7 +291,7 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
               />
             </label>
             <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
-              <span className="font-bold text-slate-700 block">Bonus Quota per Passed Quiz</span>
+              <span className="font-bold text-slate-700 block">Bonus Quota per Pass</span>
               <input
                 type="number"
                 min={1}
@@ -314,7 +315,18 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
               />
             </label>
             <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
-              <span className="font-bold text-slate-700 block">Max Recoveries / Day</span>
+              <span className="font-bold text-slate-700 block">Max Recovery Tries / Day</span>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={settings.quotaRecoveryMaxDailyTries ?? 5}
+                onChange={(e) => toggleSetting('quotaRecoveryMaxDailyTries', Math.max(1, Number(e.target.value || 5)))}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+              />
+            </label>
+            <label className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
+              <span className="font-bold text-slate-700 block">Max Successful Claims / Day</span>
               <input
                 type="number"
                 min={1}
@@ -334,7 +346,7 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
                     <th className="p-2">User ID</th>
                     <th className="p-2">Used / Allowed</th>
                     <th className="p-2">Bonus Earned</th>
-                    <th className="p-2">Recoveries</th>
+                    <th className="p-2">Tries / Claims</th>
                     <th className="p-2">Admin Actions</th>
                   </tr>
                 </thead>
@@ -346,7 +358,7 @@ export const AdminMultilingualLessonsPanel: React.FC<AdminMultilingualLessonsPan
                         {u.usedCount} / {u.totalAllowed} ({u.remainingCount} left)
                       </td>
                       <td className="p-2 text-emerald-700 font-bold">+{u.bonusGranted}</td>
-                      <td className="p-2 text-slate-600">{u.recoveryClaims}</td>
+                      <td className="p-2 text-slate-600">{u.recoveryTries ?? 0} tries · {u.recoveryClaims} claims</td>
                       <td className="p-2 flex flex-wrap gap-1.5">
                         <button
                           type="button"
