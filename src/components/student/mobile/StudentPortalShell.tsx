@@ -40,6 +40,7 @@ interface StudentPortalShellProps {
   profile: UserProfile;
   currentUser?: UserAccount | null;
   activeTab: StudentTab;
+  aiUstadEligible?: boolean;
   unreadNotificationsCount?: number;
   notificationItems?: PortalNotificationItem[];
   headerTitle: string;
@@ -58,6 +59,7 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   profile,
   currentUser,
   activeTab,
+  aiUstadEligible = false,
   unreadNotificationsCount = 0,
   notificationItems = [],
   headerTitle,
@@ -112,6 +114,9 @@ export const StudentPortalShell: React.FC<StudentPortalShellProps> = ({
   ];
 
   const additionalDestinations: Array<{ label: string; icon: React.ReactNode; onClick: () => void }> = [
+    ...(aiUstadEligible
+      ? [{ label: 'AI Ustad (Federal 1–5)', icon: <BookOpen className="w-5 h-5 text-emerald-700" />, onClick: () => onSelectTab('ai_ustad') }]
+      : []),
     { label: 'AI Lesson Composer', icon: <Languages className="w-5 h-5 text-[#00535E]" />, onClick: () => onSelectTab('lesson_composer') },
     { label: 'Student Tasks', icon: <ListChecks className="w-5 h-5 text-[#00535E]" />, onClick: () => onSelectTab('planner') },
     {

@@ -1,0 +1,309 @@
+import type { Express, Response } from 'express';
+import {
+  evaluateAiUstadEligibility,
+  getAiUstadSettings,
+  requireAiUstadAccess,
+  updateAiUstadSettings
+} from './aiUstadAccessService';
+import {
+  adminCreateContentChunk,
+  adminCreateQuestion,
+  adminUpdateChunkApproval,
+  askAiUstad,
+  ensureAiUstadTables,
+  getAdminAiUstadOverview,
+  getFederalCurriculumTree,
+  getFoundationalPlacementQuestions,
+  getStudentPlacement,
+  getTopicLessonBundle,
+  listStudentTopicProgress,
+  retrieveApprovedFederalChunks,
+  startTopicCheckpoint,
+  submitFoundationalPlacement,
+  submitTopicCheckpoint
+} from './aiUstadService';
+
+/**
+ * Registers all EduBridge – AI Ustad API endpoints.
+ * Every student/learning endpoint enforces BOTH `authenticateToken` AND `requireAiUstadAccess`
+ * (authoritative DB country === PK for non-admins; unrestricted Admin exception).
+ */
+export function registerAiUstadRoutes(
+  serverApp: Express,
+  authenticateToken: any,
+  requireAdmin: any
+): void {
+  // 1. Authoritative Eligibility Check (never trusts browser-supplied country or role)
+  serverApp.get('/api/ai-ustad/eligibility', authenticateToken, async (req: any, res: Response) => {
+    try {
+      await ensureAiUstadTables();
+      const eligibility = await evaluateAiUstadEligibility({
+        userId: String(req.user?.id || ''),
+        action: 'eligibility_check',
+        logDenials: false
+      });
+      res.json({ success: true, eligibility });
+    } catch {
+      res.status(403).json({
+        success: false,
+        eligibility: { eligible: false, reasonCode: 'denied_unauthenticated' }
+      });
+    }
+  });
+
+  // 2. Student Dashboard & Progress (Pakistan-only non-admin, Admin any country)
+  serverApp.get('/api/ai-ustad/dashboard', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const studentId = String(req.user!.id);
+      const [settings, placement, progress] = await Promise.all([
+        getAiUstadSettings(),
+        getStudentPlacement(studentId),
+        listStudentTopicProgress(studentId)
+      ]);
+      const tree = getFederalCurriculumTree();
+      const masteredCount = progress.filter((p) => p.status === 'mastered').length;
+      const needsRevision = progress.filter((p) => p.status === 'needs_revision');
+      const continueTopic =
+        progress.find((p) => p.status === 'in_progress' || p.status === 'needs_revision') ||
+        progress.find((p) => p.status === 'available') ||
+        progress[0] ||
+        null;
+
+      res.json({
+        success: true,
+        eligibility: req.aiUstadEligibility,
+        settings: {
+          masteryPassPercentage: settings.masteryPassPercentage,
+          placementAssessmentEnabled: settings.placementAssessmentEnabled,
+          enabledLanguages: settings.enabledLanguages
+        },
+        placement,
+        curriculum: tree,
+        progress,
+        summary: {
+          totalTopics: tree.topics.length,
+          masteredTopics: masteredCount,
+          needsRevisionCount: needsRevision.length,
+          continueTopicId: continueTopic?.topicId || null
+        }
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load AI Ustad dashboard.' });
+    }
+  });
+
+  serverApp.get('/api/ai-ustad/curriculum', authenticateToken, requireAiUstadAccess, async (_req: any, res: Response) => {
+    res.json({ success: true, ...getFederalCurriculumTree() });
+  });
+
+  serverApp.get('/api/ai-ustad/topics/:topicId/lesson', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const bundle = await getTopicLessonBundle({
+        studentId: String(req.user!.id),
+        topicId: String(req.params.topicId),
+        languageCode: req.query.lang === 'ur' ? 'ur' : 'en'
+      });
+      res.json({ success: true, ...bundle });
+    } catch (err: any) {
+      res.status(404).json({ success: false, error: err?.message || 'Lesson topic not found.' });
+    }
+  });
+
+  // 3. MySQL Lexical + Metadata RAG Search
+  serverApp.post('/api/ai-ustad/rag/search', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const body = req.body || {};
+      const result = await retrieveApprovedFederalChunks({
+        query: String(body.query || ''),
+        classId: body.classId ? String(body.classId) : undefined,
+        subjectId: body.subjectId ? String(body.subjectId) : undefined,
+        chapterId: body.chapterId ? String(body.chapterId) : undefined,
+        topicId: body.topicId ? String(body.topicId) : undefined,
+        languageCode: body.languageCode === 'ur' ? 'ur' : 'en',
+        limit: Number(body.limit || 4)
+      });
+      res.json({ success: true, ...result });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'RAG search failed.' });
+    }
+  });
+
+  // 4. Ask Ustad (Structured Templates + MySQL RAG + Deterministic Math)
+  serverApp.post('/api/ai-ustad/ask', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const body = req.body || {};
+      const answer = await askAiUstad({
+        studentId: String(req.user!.id),
+        topicId: body.topicId ? String(body.topicId) : undefined,
+        classId: body.classId ? String(body.classId) : undefined,
+        subjectId: body.subjectId ? String(body.subjectId) : undefined,
+        languageCode: body.languageCode === 'ur' ? 'ur' : 'en',
+        action: body.action,
+        questionText: body.questionText ? String(body.questionText) : ''
+      });
+      res.json({ success: true, ...answer });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Ask Ustad could not process your question.' });
+    }
+  });
+
+  // 5. Foundational Placement Assessment
+  serverApp.get('/api/ai-ustad/placement', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const existing = await getStudentPlacement(String(req.user!.id));
+      res.json({
+        success: true,
+        existingPlacement: existing,
+        questions: getFoundationalPlacementQuestions()
+      });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load placement assessment.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/placement/submit', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const body = req.body || {};
+      const out = await submitFoundationalPlacement({
+        studentId: String(req.user!.id),
+        answers: body.answers && typeof body.answers === 'object' ? body.answers : {},
+        languagePreference: body.languagePreference === 'ur' ? 'ur' : 'en',
+        chosenClassId: body.chosenClassId ? String(body.chosenClassId) : undefined
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Could not save placement result.' });
+    }
+  });
+
+  // 6. Topic Checkpoint Assessment (Server-Side Scoring & Mastery Unlocking)
+  serverApp.post('/api/ai-ustad/topics/:topicId/checkpoint/start', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const data = await startTopicCheckpoint({
+        studentId: String(req.user!.id),
+        topicId: String(req.params.topicId)
+      });
+      res.json({ success: true, ...data });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Could not start checkpoint.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/topics/:topicId/checkpoint/submit', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const body = req.body || {};
+      const data = await submitTopicCheckpoint({
+        studentId: String(req.user!.id),
+        topicId: String(req.params.topicId),
+        checkpointId: String(body.checkpointId || ''),
+        answers: body.answers && typeof body.answers === 'object' ? body.answers : {}
+      });
+      res.json({ success: true, ...data });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Could not evaluate checkpoint.' });
+    }
+  });
+
+  serverApp.get('/api/ai-ustad/progress', authenticateToken, requireAiUstadAccess, async (req: any, res: Response) => {
+    try {
+      const progress = await listStudentTopicProgress(String(req.user!.id));
+      res.json({ success: true, progress });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load student progress.' });
+    }
+  });
+
+  // 7. ADMIN PORTAL ENDPOINTS (Always accessible to Admin from ANY country!)
+  serverApp.get('/api/ai-ustad/admin/overview', authenticateToken, requireAdmin, async (_req: any, res: Response) => {
+    try {
+      const overview = await getAdminAiUstadOverview();
+      res.json({ success: true, ...overview });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load AI Ustad Admin overview.' });
+    }
+  });
+
+  serverApp.put('/api/ai-ustad/admin/settings', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const settings = await updateAiUstadSettings(req.body || {}, String(req.user!.id));
+      res.json({ success: true, settings });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to update AI Ustad settings.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/chunks', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      if (!b.topicId || !b.chunkTitle || !b.originalContent) {
+        return res.status(400).json({ success: false, error: 'topicId, chunkTitle, and originalContent are required.' });
+      }
+      const chunk = await adminCreateContentChunk({
+        adminUserId: String(req.user!.id),
+        classId: String(b.classId || 'cls_fed_1'),
+        subjectId: String(b.subjectId || 'sub_math'),
+        chapterId: String(b.chapterId || 'ch_c1_math_1'),
+        topicId: String(b.topicId),
+        languageCode: b.languageCode === 'ur' ? 'ur' : 'en',
+        contentType: String(b.contentType || 'explanation'),
+        chunkTitle: String(b.chunkTitle),
+        originalContent: String(b.originalContent),
+        sourcePage: b.sourcePage ? String(b.sourcePage) : undefined,
+        sourceSection: b.sourceSection ? String(b.sourceSection) : undefined,
+        approvalStatus: b.approvalStatus === 'approved' ? 'approved' : 'pending_review'
+      });
+      res.json({ success: true, chunk });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to create content chunk.' });
+    }
+  });
+
+  serverApp.put('/api/ai-ustad/admin/chunks/:chunkId/approve', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const status = req.body?.approvalStatus === 'rejected' ? 'rejected' : 'approved';
+      const chunk = await adminUpdateChunkApproval(String(req.params.chunkId), status, String(req.user!.id));
+      res.json({ success: true, chunk });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to update chunk approval.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/questions', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      if (!b.topicId || !b.questionText || !b.answerKey) {
+        return res.status(400).json({ success: false, error: 'topicId, questionText, and answerKey are required.' });
+      }
+      const question = await adminCreateQuestion({
+        adminUserId: String(req.user!.id),
+        topicId: String(b.topicId),
+        questionType: b.questionType || 'mcq',
+        questionText: String(b.questionText),
+        options: Array.isArray(b.options) ? b.options.map(String) : undefined,
+        answerKey: String(b.answerKey),
+        explanation: String(b.explanation || 'Verified against Federal curriculum syllabus.'),
+        languageCode: b.languageCode === 'ur' ? 'ur' : 'en'
+      });
+      res.json({ success: true, question });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to create question.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/rag/test', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      const out = await retrieveApprovedFederalChunks({
+        query: String(b.query || ''),
+        classId: b.classId ? String(b.classId) : undefined,
+        subjectId: b.subjectId ? String(b.subjectId) : undefined,
+        topicId: b.topicId ? String(b.topicId) : undefined,
+        languageCode: b.languageCode === 'ur' ? 'ur' : 'en',
+        limit: 5
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'RAG test failed.' });
+    }
+  });
+}

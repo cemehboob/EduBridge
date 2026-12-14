@@ -211,6 +211,7 @@ import {
   getAdminMlcQuotaOverview,
   adminAdjustUserMlcQuota
 } from './mlcQuotaAndContextService';
+import { registerAiUstadRoutes } from './aiUstadRoutes';
 import {
   listAiModels,
   upsertAiModel,
@@ -7515,6 +7516,9 @@ serverApp.post('/api/admin/ai-models/registry/test', authenticateToken, requireA
     res.status(500).json({ success: false, error: err?.message || 'Failed to execute AI model test.' });
   }
 });
+
+// ==================== AI USTAD (PAKISTAN FEDERAL CURRICULUM CLASSES 1–5) ====================
+registerAiUstadRoutes(serverApp, authenticateToken, requireAdmin);
 
 // Server background interval check (runs automatically every 60 seconds on server / daemons at Admin-configured setup time)
 if (

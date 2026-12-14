@@ -1,0 +1,235 @@
+export type AiUstadLanguageCode = 'en' | 'ur';
+export type AiUstadTopicStatus = 'locked' | 'available' | 'in_progress' | 'needs_revision' | 'mastered';
+export type AiUstadApprovalStatus = 'draft' | 'pending_review' | 'approved' | 'rejected';
+export type AiUstadQuestionType = 'mcq' | 'true_false' | 'fill_blank' | 'short_answer';
+export type AiUstadExplanationType =
+  | 'introduction'
+  | 'simple_explanation'
+  | 'detailed_explanation'
+  | 'example'
+  | 'hint'
+  | 'common_mistake'
+  | 'revision_summary';
+
+export type AiUstadAskAction =
+  | 'question'
+  | 'explain_again'
+  | 'easier_words'
+  | 'another_example'
+  | 'give_hint'
+  | 'explain_word'
+  | 'show_steps'
+  | 'short_revision'
+  | 'another_practice';
+
+export interface AiUstadEligibilityResult {
+  eligible: boolean;
+  isAdminBypass: boolean;
+  userId: string;
+  role: string;
+  registeredCountryRaw: string;
+  normalizedCountryCode: string;
+  reasonCode:
+    | 'allowed_pakistan'
+    | 'allowed_admin_any_country'
+    | 'denied_module_disabled'
+    | 'denied_missing_country'
+    | 'denied_country_not_pakistan'
+    | 'denied_role_not_permitted'
+    | 'denied_unauthenticated';
+  message: string;
+}
+
+export interface AiUstadSettings {
+  enabled: boolean;
+  allowedCountryCode: 'PK';
+  adminCountryException: true;
+  allowStudentRole: boolean;
+  allowParentRole: boolean;
+  allowTeacherRole: boolean;
+  masteryPassPercentage: number;
+  checkpointQuestionCount: number;
+  maxCheckpointAttemptsPerSession: number;
+  enforceSequentialUnlock: boolean;
+  placementAssessmentEnabled: boolean;
+  enabledLanguages: AiUstadLanguageCode[];
+  chunkSizeChars: number;
+  chunkOverlapChars: number;
+}
+
+export interface AiUstadClass {
+  id: string;
+  curriculumId: string;
+  classNumber: number;
+  className: string;
+  displayOrder: number;
+  status: 'active' | 'inactive';
+}
+
+export interface AiUstadSubject {
+  id: string;
+  subjectCode: string;
+  subjectName: string;
+  supportedLanguages: AiUstadLanguageCode[];
+  displayOrder: number;
+  status: 'active' | 'inactive';
+}
+
+export interface AiUstadTextbook {
+  id: string;
+  curriculumId: string;
+  classId: string;
+  subjectId: string;
+  title: string;
+  publisher: string;
+  edition: string;
+  publicationYear: number;
+  sourceUrl: string;
+  usagePermission: string;
+  licenceReference: string;
+  sourceDocumentReference: string;
+  approvalStatus: AiUstadApprovalStatus;
+  missingContentFlag?: boolean;
+}
+
+export interface AiUstadChapter {
+  id: string;
+  textbookId: string;
+  classId: string;
+  subjectId: string;
+  chapterNumber: number;
+  chapterTitle: string;
+  description: string;
+  displayOrder: number;
+  status: 'active' | 'inactive';
+}
+
+export interface AiUstadTopic {
+  id: string;
+  chapterId: string;
+  classId: string;
+  subjectId: string;
+  parentTopicId: string | null;
+  topicTitle: string;
+  topicTitleUr?: string;
+  topicDescription: string;
+  displayOrder: number;
+  estimatedDuration: number;
+  status: 'active' | 'inactive';
+}
+
+export interface AiUstadLearningObjective {
+  id: string;
+  topicId: string;
+  objectiveCode: string;
+  objectiveDescription: string;
+  expectedOutcome: string;
+  difficultyLevel: 'foundational' | 'standard' | 'stretch';
+  status: 'active' | 'inactive';
+}
+
+export interface AiUstadContentChunk {
+  id: string;
+  curriculumId: string;
+  classId: string;
+  subjectId: string;
+  textbookId: string;
+  chapterId: string;
+  topicId: string;
+  objectiveId: string | null;
+  languageCode: AiUstadLanguageCode;
+  contentType: string;
+  chunkTitle: string;
+  originalContent: string;
+  normalizedContent: string;
+  sourcePage: string;
+  sourceSection: string;
+  contentVersion: number;
+  approvalStatus: AiUstadApprovalStatus;
+  keywords: string[];
+  sourceReference?: string;
+  relevanceScore?: number;
+}
+
+export interface AiUstadTopicExplanation {
+  id: string;
+  topicId: string;
+  languageCode: AiUstadLanguageCode;
+  explanationType: AiUstadExplanationType;
+  explanationContent: string;
+  sourceChunkIds: string[];
+  approvalStatus: AiUstadApprovalStatus;
+}
+
+export interface AiUstadQuestionOption {
+  id: string;
+  optionCode: string;
+  optionText: string;
+  displayOrder: number;
+}
+
+export interface AiUstadQuestionPublic {
+  id: string;
+  topicId: string;
+  questionType: AiUstadQuestionType;
+  questionText: string;
+  languageCode: AiUstadLanguageCode;
+  difficultyLevel: 'foundational' | 'standard' | 'stretch';
+  options: AiUstadQuestionOption[];
+}
+
+export interface AiUstadTopicProgress {
+  studentId: string;
+  topicId: string;
+  status: AiUstadTopicStatus;
+  attempts: number;
+  correctAnswers: number;
+  incorrectAnswers: number;
+  bestScore: number;
+  latestScore: number;
+  masteryPercentage: number;
+  startedAt: string | null;
+  masteredAt: string | null;
+  updatedAt: string;
+}
+
+export interface AiUstadPlacement {
+  studentId: string;
+  curriculumId: string;
+  selectedClassId: string;
+  recommendedClassId: string;
+  languagePreference: AiUstadLanguageCode;
+  placementStatus: 'not_started' | 'completed';
+  assessmentCompletedAt: string | null;
+}
+
+export interface AiUstadAskResponse {
+  answered: boolean;
+  redirected: boolean;
+  responseText: string;
+  languageCode: AiUstadLanguageCode;
+  detectedRomanUrdu: boolean;
+  normalizedQuery: string;
+  mathCalculationDetail?: string;
+  sources: Array<{
+    chunkId: string;
+    chunkTitle: string;
+    sourcePage: string;
+    sourceSection: string;
+    textbookTitle: string;
+    relevanceScore: number;
+  }>;
+  suggestedFollowUps: Array<{ action: AiUstadAskAction; label: string }>;
+}
+
+export interface AiUstadAccessAuditEvent {
+  id: string;
+  userId: string;
+  userRole: string;
+  registeredCountry: string;
+  action: string;
+  outcome: 'allowed' | 'denied' | 'admin_change';
+  reasonCode: string;
+  detail: string;
+  createdAt: string;
+}

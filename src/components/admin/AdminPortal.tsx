@@ -68,6 +68,7 @@ import { AdminAiReviewLimitsPanel } from './AdminAiReviewLimitsPanel';
 import { AdminDailyLearningPanel } from './AdminDailyLearningPanel';
 import { AdminStandardizedExamsPanel } from './AdminStandardizedExamsPanel';
 import { AdminMultilingualLessonsPanel } from './AdminMultilingualLessonsPanel';
+import { AdminAiUstadPanel } from './AdminAiUstadPanel';
 import { AdminSimulationsPanel } from './AdminSimulationsPanel';
 import { AdminMathEnginePanel } from './AdminMathEnginePanel';
 import { AdminFreeAiTesterPanel } from './AdminFreeAiTesterPanel';
@@ -130,7 +131,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onRespondFeedback
 }) => {
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'dashboard' | 'users' | 'cohorts' | 'activities' | 'feedback' | 'jobs' | 'models' | 'virtual_assistant' | 'ai_video' | 'daily_learning' | 'backup' | 'telemetry' | 'audit' | 'vocab' | 'smtp' | 'database'
+    'dashboard' | 'users' | 'cohorts' | 'activities' | 'feedback' | 'jobs' | 'models' | 'virtual_assistant' | 'ai_video' | 'daily_learning' | 'ai_ustad' | 'backup' | 'telemetry' | 'audit' | 'vocab' | 'smtp' | 'database'
   >('dashboard');
 
   const [dbHealth, setDbHealth] = useState<any>(null);
@@ -1257,6 +1258,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             >
               <Calendar className="w-3.5 h-3.5 shrink-0" />
               <span>Daily Topics</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { sound.playClick(); setActiveAdminTab('ai_ustad'); }}
+              className={`flex-1 min-w-[96px] px-2 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+                activeAdminTab === 'ai_ustad' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+              title="AI Ustad — Pakistan Federal Curriculum (Classes 1–5), MySQL RAG & Country Access Policy"
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span>AI Ustad (PK)</span>
             </button>
 
             <button
@@ -3582,6 +3595,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <AdminStandardizedExamsPanel />
           <AdminDailyLearningPanel />
         </div>
+      )}
+
+      {activeAdminTab === 'ai_ustad' && (
+        <AdminAiUstadPanel />
       )}
 
       {activeAdminTab === 'backup' && (

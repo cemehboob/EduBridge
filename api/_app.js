@@ -60251,10 +60251,10 @@ var memRecoveryLogs = [];
 var activeChallenges = /* @__PURE__ */ new Map();
 /** Tracks every question ID & normalized prompt already shown to a user today so quizzes/practices NEVER repeat */
 var userSeenQuestionKeys = /* @__PURE__ */ new Map();
-function useLiveDb$3() {
+function useLiveDb$5() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId$4(prefix) {
+function makeId$6(prefix) {
 	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
 }
 function getTodayQuotaDate() {
@@ -60265,7 +60265,7 @@ function getNextMidnightUtcIso() {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)).toISOString();
 }
 async function ensureMlcQuotaTables() {
-	if (quotaTablesReady || !useLiveDb$3()) {
+	if (quotaTablesReady || !useLiveDb$5()) {
 		quotaTablesReady = true;
 		return;
 	}
@@ -60345,11 +60345,11 @@ async function ensureMlcQuotaTables() {
 async function loadOrInitDailyRow(userId, quotaDate) {
 	await ensureMlcQuotaTables();
 	const key = `${userId}:${quotaDate}`;
-	if (!useLiveDb$3()) {
+	if (!useLiveDb$5()) {
 		const existing = memQuota.get(key);
 		if (existing) return existing;
 		const fresh = {
-			id: makeId$4("mlcq"),
+			id: makeId$6("mlcq"),
 			userId,
 			quotaDate,
 			usedCount: 0,
@@ -60383,7 +60383,7 @@ async function loadOrInitDailyRow(userId, quotaDate) {
 			updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
 		};
 	}
-	const freshId = makeId$4("mlcq");
+	const freshId = makeId$6("mlcq");
 	if (isMysql()) await sql`
       INSERT IGNORE INTO mlc_daily_quota_usage (id, user_id, quota_date, used_count, bonus_granted, recovery_claims, recovery_tries)
       VALUES (${freshId}, ${userId}, ${quotaDate}, 0, 0, 0, 0)
@@ -60445,7 +60445,7 @@ async function consumeDailyLessonQuota(userId, lessonId, settings) {
 	row.usedCount = row.usedCount + 1;
 	row.lastLessonId = lessonId;
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-	if (!useLiveDb$3()) memQuota.set(`${userId}:${quotaDate}`, row);
+	if (!useLiveDb$5()) memQuota.set(`${userId}:${quotaDate}`, row);
 	else await getSql()`
       UPDATE mlc_daily_quota_usage
       SET used_count = used_count + 1, last_lesson_id = ${lessonId}
@@ -61547,7 +61547,7 @@ async function loadUserSeenQuestionKeys(userId, quotaDate) {
 		seen = /* @__PURE__ */ new Set();
 		userSeenQuestionKeys.set(memKey, seen);
 	}
-	if (useLiveDb$3()) try {
+	if (useLiveDb$5()) try {
 		const rows = await getSql()`
         SELECT served_question_ids_json
         FROM mlc_quota_recovery_logs
@@ -61577,7 +61577,7 @@ async function startAgeMatchedRecoveryChallenge(params) {
 	const freshCount = Math.max(2, 4 - unseenCurated.length);
 	const freshParam = generateFreshParameterizedQuestions(group.key, mode, freshCount, seenKeys);
 	const selected = shuffleUnique([...unseenCurated, ...freshParam]).slice(0, 4);
-	const challengeId = makeId$4("mlcrec");
+	const challengeId = makeId$6("mlcrec");
 	const nowMs = Date.now();
 	for (const [k, v] of activeChallenges.entries()) if (nowMs - v.createdAtMs > 18e5) activeChallenges.delete(k);
 	activeChallenges.set(challengeId, {
@@ -61637,7 +61637,7 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 		row.recoveryClaims += 1;
 	}
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-	if (!useLiveDb$3()) memQuota.set(`${params.userId}:${quotaDate}`, row);
+	if (!useLiveDb$5()) memQuota.set(`${params.userId}:${quotaDate}`, row);
 	else {
 		const sql = getSql();
 		if (bonusAwarded > 0) await sql`
@@ -61655,7 +61655,7 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 	}
 	const servedQuestionIds = ch.questions.map((q) => q.id);
 	const logEntry = {
-		id: makeId$4("mlcrl"),
+		id: makeId$6("mlcrl"),
 		userId: params.userId,
 		quotaDate,
 		ageCohort: ch.ageCohort,
@@ -61668,7 +61668,7 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 		servedQuestionIds,
 		createdAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
-	if (!useLiveDb$3()) memRecoveryLogs.unshift(logEntry);
+	if (!useLiveDb$5()) memRecoveryLogs.unshift(logEntry);
 	else await getSql()`
       INSERT INTO mlc_quota_recovery_logs (
         id, user_id, quota_date, age_cohort, activity_mode,
@@ -61696,7 +61696,7 @@ async function getAdminMlcQuotaOverview(settings) {
 	await ensureMlcQuotaTables();
 	const quotaDate = getTodayQuotaDate();
 	const dailyLimit = Math.max(1, Number(settings.dailyLessonLimit ?? 10));
-	if (!useLiveDb$3()) return {
+	if (!useLiveDb$5()) return {
 		quotaDate,
 		dailyLimit,
 		todayUsage: Array.from(memQuota.values()).filter((r) => r.quotaDate === quotaDate).map((r) => {
@@ -61774,7 +61774,7 @@ async function adminAdjustUserMlcQuota(params) {
 	}
 	if (delta > 0) row.bonusGranted += delta;
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-	if (!useLiveDb$3()) memQuota.set(`${params.targetUserId}:${quotaDate}`, row);
+	if (!useLiveDb$5()) memQuota.set(`${params.targetUserId}:${quotaDate}`, row);
 	else {
 		const sql = getSql();
 		if (params.resetUsed && delta > 0) await sql`
@@ -62149,7 +62149,7 @@ var memMaterials = /* @__PURE__ */ new Map();
 var memLessons = /* @__PURE__ */ new Map();
 var memVersions = /* @__PURE__ */ new Map();
 var memInteractions = /* @__PURE__ */ new Map();
-var memProgress = /* @__PURE__ */ new Map();
+var memProgress$1 = /* @__PURE__ */ new Map();
 var memAudit = [];
 var memSubjectTopics = [];
 var memFailedSaves = 0;
@@ -62158,7 +62158,7 @@ function seedMemorySubjectTopics() {
 	for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) for (const tp of topics) {
 		const lang = subj === "Urdu" ? "ur" : subj === "Arabic" ? "ar" : "en";
 		memSubjectTopics.push({
-			id: makeId$3("mlcst"),
+			id: makeId$5("mlcst"),
 			languageCode: lang,
 			subject: subj,
 			topic: tp,
@@ -62167,18 +62167,18 @@ function seedMemorySubjectTopics() {
 		});
 	}
 }
-function useLiveDb$2() {
+function useLiveDb$4() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
 function nowIso() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
-function makeId$3(prefix) {
+function makeId$5(prefix) {
 	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 async function ensureMultilingualLessonTables() {
 	await ensureMlcQuotaTables();
-	if (mlcTablesReady || !useLiveDb$2()) {
+	if (mlcTablesReady || !useLiveDb$4()) {
 		mlcTablesReady = true;
 		return;
 	}
@@ -62498,7 +62498,7 @@ async function ensureMultilingualLessonTables() {
 		for (const tp of topics) try {
 			await sql`
             INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-            VALUES (${makeId$3("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
+            VALUES (${makeId$5("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
           `;
 		} catch {}
 	}
@@ -62518,7 +62518,7 @@ async function getLanguageLinkedCatalog(languageCode) {
 		if (!topicsBySubject[cleanS]) topicsBySubject[cleanS] = [];
 		if (cleanT && !topicsBySubject[cleanS].includes(cleanT)) topicsBySubject[cleanS].push(cleanT);
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		seedMemorySubjectTopics();
 		for (const row of memSubjectTopics) if (row.languageCode === lang) pushTopic(row.subject, row.topic);
 		if (lang !== "en") {
@@ -62544,10 +62544,10 @@ async function addUserSubjectTopic(params) {
 	const subject = String(params.subject || "").trim();
 	const topic = String(params.topic || "").trim();
 	if (!subject || !topic) throw new Error("Subject and Topic are required.");
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		seedMemorySubjectTopics();
 		if (!memSubjectTopics.some((r) => r.languageCode === languageCode && r.subject.toLowerCase() === subject.toLowerCase() && r.topic.toLowerCase() === topic.toLowerCase())) memSubjectTopics.unshift({
-			id: makeId$3("mlcst"),
+			id: makeId$5("mlcst"),
 			languageCode,
 			subject,
 			topic,
@@ -62559,7 +62559,7 @@ async function addUserSubjectTopic(params) {
 		try {
 			await sql`
         INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-        VALUES (${makeId$3("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
+        VALUES (${makeId$5("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
       `;
 		} catch {}
 	}
@@ -62570,7 +62570,7 @@ async function addUserSubjectTopic(params) {
 }
 async function getMlcSettings() {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$2()) return { ...memSettings };
+	if (!useLiveDb$4()) return { ...memSettings };
 	try {
 		const rows = await getSql()`SELECT config_json FROM mlc_settings WHERE id = 'default' LIMIT 1`;
 		if (rows?.[0]?.config_json) return {
@@ -62586,7 +62586,7 @@ async function updateMlcSettings(patch, actorId) {
 		...await getMlcSettings(),
 		...patch
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		memSettings = merged;
 		return merged;
 	}
@@ -62607,7 +62607,7 @@ async function updateMlcSettings(patch, actorId) {
 async function getMlcLanguages(onlyApprovedEnabled = false) {
 	await ensureMultilingualLessonTables();
 	let list;
-	if (!useLiveDb$2()) list = Array.from(memLanguages.values());
+	if (!useLiveDb$4()) list = Array.from(memLanguages.values());
 	else list = (await getSql()`SELECT * FROM mlc_languages ORDER BY is_default DESC, name ASC` || []).map((r) => ({
 		code: String(r.code),
 		name: String(r.name),
@@ -62632,7 +62632,7 @@ async function updateMlcLanguage(code, patch, actorId) {
 		...patch,
 		code
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		memLanguages.set(code, next);
 		return next;
 	}
@@ -62657,8 +62657,8 @@ async function updateMlcLanguage(code, patch, actorId) {
 	return next;
 }
 async function logAudit(lessonId, versionId, actorId, actorRole, action, details) {
-	const id = makeId$3("mlcaud");
-	if (!useLiveDb$2()) {
+	const id = makeId$5("mlcaud");
+	if (!useLiveDb$4()) {
 		memAudit.unshift({
 			id,
 			lessonId,
@@ -63810,7 +63810,7 @@ Generate ${count} unique practice questions and explanations in ${targetLang.nam
 	const updatedJson = JSON.stringify(updatedContent);
 	const contentBytes = Buffer.byteLength(updatedJson, "utf8");
 	const now = nowIso();
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const v = memVersions.get(activeVersion.id);
 		if (v) {
 			v.content = updatedContent;
@@ -63887,14 +63887,14 @@ async function composeAndSaveLesson(input) {
 			const rawBuf = Buffer.from(input.attachment.base64Data, "base64");
 			const maxBytes = settings.maxAttachmentMb * 1024 * 1024;
 			if (rawBuf.length > maxBytes) throw new Error(`Uploaded file exceeds Admin limit of ${settings.maxAttachmentMb} MB.`);
-			attachmentId = makeId$3("mlcatt");
+			attachmentId = makeId$5("mlcatt");
 			const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
 			attachmentMeta = {
 				fileName: input.attachment.fileName,
 				mimeType: input.attachment.mimeType || "application/octet-stream",
 				sizeBytes: rawBuf.length
 			};
-			if (!useLiveDb$2()) memAttachments.set(attachmentId, {
+			if (!useLiveDb$4()) memAttachments.set(attachmentId, {
 				id: attachmentId,
 				fileName: attachmentMeta.fileName,
 				mimeType: attachmentMeta.mimeType,
@@ -63916,7 +63916,7 @@ async function composeAndSaveLesson(input) {
 		if (input.learningMode === "existing_material") {
 			const sourceText = String(input.sourceText || "").trim();
 			if (!sourceText && !attachmentId) throw new Error("Please paste lesson text or upload a supported document for Mode B.");
-			materialId = makeId$3("mlcmat");
+			materialId = makeId$5("mlcmat");
 			const matTitle = (input.sourceTitle || `${topic} (Original Source)`).trim();
 			const now = nowIso();
 			savedMaterial = {
@@ -63938,7 +63938,7 @@ async function composeAndSaveLesson(input) {
 				createdAt: now,
 				updatedAt: now
 			};
-			if (!useLiveDb$2()) memMaterials.set(materialId, savedMaterial);
+			if (!useLiveDb$4()) memMaterials.set(materialId, savedMaterial);
 			else await getSql()`
           INSERT INTO mlc_learning_materials (id, title, subject, topic, source_language, source_type, original_text, content_version, creator_id, visibility, approval_status, attachment_id)
           VALUES (${savedMaterial.id}, ${savedMaterial.title}, ${savedMaterial.subject}, ${savedMaterial.topic}, ${savedMaterial.sourceLanguage}, ${savedMaterial.sourceType}, ${savedMaterial.originalText}, 1, ${savedMaterial.creatorId}, ${savedMaterial.visibility}, ${savedMaterial.approvalStatus}, ${attachmentId})
@@ -63954,8 +63954,8 @@ async function composeAndSaveLesson(input) {
 			sourceText: savedMaterial?.originalText,
 			focusContext: input.focusContext
 		});
-		const lessonId = makeId$3("mlcles");
-		const versionId = makeId$3("mlcver");
+		const lessonId = makeId$5("mlcles");
+		const versionId = makeId$5("mlcver");
 		const now = nowIso();
 		const contentJson = JSON.stringify(generated.content);
 		const contentBytes = Buffer.byteLength(contentJson, "utf8");
@@ -64001,7 +64001,7 @@ async function composeAndSaveLesson(input) {
 			originalMaterial: savedMaterial
 		};
 		try {
-			if (!useLiveDb$2()) {
+			if (!useLiveDb$4()) {
 				memLessons.set(lessonId, lessonRecord);
 				memVersions.set(versionId, versionRecord);
 			} else {
@@ -64043,7 +64043,7 @@ async function composeAndSaveLesson(input) {
 	}
 }
 async function findLessonByIdempotency(userId, key) {
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		for (const l of memLessons.values()) if (l.creatorId === userId && l.idempotencyKey === key) return l;
 		return null;
 	}
@@ -64059,7 +64059,7 @@ function canUserReadLesson(lesson, userId, userRole) {
 }
 async function getLessonById(lessonId, userId, userRole, preferredLanguage) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const l = memLessons.get(lessonId);
 		if (!l || !canUserReadLesson(l, userId, userRole)) return null;
 		const versions = Array.from(memVersions.values()).filter((v) => v.lessonId === lessonId);
@@ -64073,7 +64073,7 @@ async function getLessonById(lessonId, userId, userRole, preferredLanguage) {
 			availableLanguages: langs,
 			activeVersion,
 			originalMaterial,
-			progress: memProgress.get(progKey) || null
+			progress: memProgress$1.get(progKey) || null
 		};
 	}
 	const sql = getSql();
@@ -64205,7 +64205,7 @@ async function getOrCreateLanguageVersion(params) {
 	const contentJson = JSON.stringify(generated.content);
 	const contentBytes = Buffer.byteLength(contentJson, "utf8");
 	let nextVerNum = 1;
-	if (!useLiveDb$2()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
+	if (!useLiveDb$4()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
 	else {
 		const rows = await getSql()`
       SELECT MAX(version_number) AS max_ver FROM mlc_lesson_versions
@@ -64214,7 +64214,7 @@ async function getOrCreateLanguageVersion(params) {
 		nextVerNum = Number(rows?.[0]?.max_ver || 0) + 1;
 	}
 	const versionRecord = {
-		id: makeId$3("mlcver"),
+		id: makeId$5("mlcver"),
 		lessonId: lesson.id,
 		languageCode: targetLang.code,
 		versionNumber: nextVerNum,
@@ -64231,7 +64231,7 @@ async function getOrCreateLanguageVersion(params) {
 		createdAt: now,
 		updatedAt: now
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		memVersions.set(versionRecord.id, versionRecord);
 		const updatedLesson = memLessons.get(lesson.id);
 		if (updatedLesson && !updatedLesson.availableLanguages.includes(targetLang.code)) updatedLesson.availableLanguages = [...updatedLesson.availableLanguages, targetLang.code];
@@ -64251,7 +64251,7 @@ async function getOrCreateLanguageVersion(params) {
 async function listLessonsForUser(params) {
 	await ensureMultilingualLessonTables();
 	const scope = params.scope || "mine";
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		let items = Array.from(memLessons.values());
 		if (scope === "mine") items = items.filter((l) => l.creatorId === params.userId);
 		else if (scope === "shared") items = items.filter((l) => l.visibility === "approved_shared" && (l.status === "approved" || l.status === "published"));
@@ -64327,7 +64327,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		else answerText = `Great question about "${lesson.topic}" (${lesson.subject})! ${lesson.activeVersion.content.summary} Try reviewing the step-by-step examples above or ask me for another real-world example.`;
 	}
 	const record = {
-		id: makeId$3("mlcint"),
+		id: makeId$5("mlcint"),
 		lessonId: lesson.id,
 		versionNumber: lesson.activeVersion.versionNumber,
 		studentId: params.studentId,
@@ -64338,7 +64338,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		aiProviderUsed: providerUsed,
 		createdAt: nowIso()
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const key = `${lesson.id}:${params.studentId}`;
 		const prev = memInteractions.get(key) || [];
 		memInteractions.set(key, [...prev, record]);
@@ -64350,7 +64350,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 }
 async function getLessonInteractions(lessonId, studentId) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$2()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
+	if (!useLiveDb$4()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
 	return (await getSql()`
     SELECT * FROM mlc_lesson_interactions
     WHERE lesson_id = ${lessonId} AND student_id = ${studentId}
@@ -64374,11 +64374,11 @@ async function saveStudentProgress(params) {
 	const status = params.completed ? "completed" : "in_progress";
 	const progKey = `${params.studentId}:${params.lessonId}:${params.languageCode}`;
 	if (params.completed && (!params.savedAnswers || Object.keys(params.savedAnswers).length === 0)) throw new Error("Please select an answer for every practice question before saving.");
-	if (!useLiveDb$2()) {
-		const prev = memProgress.get(progKey);
+	if (!useLiveDb$4()) {
+		const prev = memProgress$1.get(progKey);
 		if (prev?.completionStatus === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
 		const rec = {
-			id: prev?.id || makeId$3("mlcprg"),
+			id: prev?.id || makeId$5("mlcprg"),
 			studentId: params.studentId,
 			lessonId: params.lessonId,
 			languageCode: params.languageCode,
@@ -64392,7 +64392,7 @@ async function saveStudentProgress(params) {
 			lastAccessedAt: now,
 			completedAt: params.completed ? now : prev?.completedAt || null
 		};
-		memProgress.set(progKey, rec);
+		memProgress$1.set(progKey, rec);
 		return rec;
 	}
 	const sql = getSql();
@@ -64401,7 +64401,7 @@ async function saveStudentProgress(params) {
     WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
     LIMIT 1
   `)?.[0]?.completion_status === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
-	const id = makeId$3("mlcprg");
+	const id = makeId$5("mlcprg");
 	const savedJson = JSON.stringify(params.savedAnswers || {});
 	const completedAt = params.completed ? /* @__PURE__ */ new Date() : null;
 	if (isMysql()) await sql`
@@ -64457,7 +64457,7 @@ async function updateLessonStatusAndPublish(params) {
 	if (!existing) throw new Error("Lesson not found or access denied.");
 	if (params.actorRole === "teacher" && existing.creatorId !== params.actorId) throw new Error("Teachers can only approve or publish their own created lessons.");
 	const nextVisibility = params.publishToShared && (params.nextStatus === "approved" || params.nextStatus === "published") ? "approved_shared" : existing.visibility;
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const rec = memLessons.get(params.lessonId);
 		rec.status = params.nextStatus;
 		rec.visibility = nextVisibility;
@@ -64487,9 +64487,9 @@ async function updateLessonStatusAndPublish(params) {
 }
 async function getChildMultilingualProgress(childId) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const out = [];
-		for (const p of memProgress.values()) {
+		for (const p of memProgress$1.values()) {
 			if (p.studentId !== childId) continue;
 			const l = memLessons.get(p.lessonId);
 			if (!l) continue;
@@ -64528,7 +64528,7 @@ async function getChildMultilingualProgress(childId) {
 }
 async function getStorageMonitoringReport() {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const lessons = Array.from(memLessons.values());
 		const versions = Array.from(memVersions.values());
 		const attachments = Array.from(memAttachments.values());
@@ -64625,7 +64625,7 @@ async function getUserLanguagePreferences(userId) {
 		voicePersona: "friendly_teacher",
 		updatedAt: nowIso()
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		const existing = memUserLangPrefs.get(userId);
 		if (!existing) return fallbackDefault;
 		const preferredLanguages = normalizePreferredLanguageCodes(existing.preferredLanguages, validCodes);
@@ -64677,7 +64677,7 @@ async function updateUserLanguagePreferences(userId, patch) {
 		voicePersona,
 		updatedAt: nowIso()
 	};
-	if (!useLiveDb$2()) {
+	if (!useLiveDb$4()) {
 		memUserLangPrefs.set(userId, record);
 		return record;
 	}
@@ -64774,6 +64774,3637 @@ async function synthesizeMultilingualTtsMp3(text, langCode) {
 	}
 	if (audioBuffers.length === 0) throw new Error("No audio generated for the selected language.");
 	return Buffer.concat(audioBuffers);
+}
+// server/aiUstadAccessService.ts
+var DEFAULT_AI_USTAD_SETTINGS = {
+	enabled: true,
+	allowedCountryCode: "PK",
+	adminCountryException: true,
+	allowStudentRole: true,
+	allowParentRole: true,
+	allowTeacherRole: true,
+	masteryPassPercentage: 70,
+	checkpointQuestionCount: 4,
+	maxCheckpointAttemptsPerSession: 5,
+	enforceSequentialUnlock: true,
+	placementAssessmentEnabled: true,
+	enabledLanguages: ["en", "ur"],
+	chunkSizeChars: 650,
+	chunkOverlapChars: 80
+};
+var cachedSettings = { ...DEFAULT_AI_USTAD_SETTINGS };
+var memAuditEvents = [];
+function useLiveDb$3() {
+	return process.env.AI_USTAD_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function makeId$4(prefix) {
+	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
+}
+/**
+* Authoritative Country Normalizer.
+* Standardizes Pakistan variants ("Pakistan", "PK", "PAK", "Islamic Republic of Pakistan") -> "PK".
+* Returns "" for missing/empty/whitespace values.
+*/
+function normalizeCountryCode(rawCountry) {
+	const clean = String(rawCountry || "").trim().toLowerCase().replace(/\s+/g, " ");
+	if (!clean) return "";
+	if (clean === "pk" || clean === "pak" || clean === "pakistan" || clean === "islamic republic of pakistan" || clean === "pk - pakistan" || clean === "pakistan (pk)") return "PK";
+	return clean.toUpperCase().slice(0, 64);
+}
+async function getAiUstadSettings() {
+	if (!useLiveDb$3()) return { ...cachedSettings };
+	try {
+		const rows = await getSql()`
+      SELECT config_json FROM edu_curriculum_settings WHERE id = 'ai_ustad_global' LIMIT 1
+    `;
+		if (rows.length > 0 && rows[0].config_json) {
+			const parsed = JSON.parse(String(rows[0].config_json));
+			cachedSettings = {
+				...DEFAULT_AI_USTAD_SETTINGS,
+				...parsed,
+				allowedCountryCode: "PK",
+				adminCountryException: true
+			};
+		}
+	} catch {}
+	return { ...cachedSettings };
+}
+async function updateAiUstadSettings(patch, adminUserId) {
+	const current = await getAiUstadSettings();
+	const next = {
+		...current,
+		...patch,
+		allowedCountryCode: "PK",
+		adminCountryException: true,
+		masteryPassPercentage: Math.max(40, Math.min(100, Number(patch.masteryPassPercentage ?? current.masteryPassPercentage))),
+		checkpointQuestionCount: Math.max(3, Math.min(10, Number(patch.checkpointQuestionCount ?? current.checkpointQuestionCount))),
+		maxCheckpointAttemptsPerSession: Math.max(1, Math.min(20, Number(patch.maxCheckpointAttemptsPerSession ?? current.maxCheckpointAttemptsPerSession)))
+	};
+	cachedSettings = next;
+	if (useLiveDb$3()) {
+		const sql = getSql();
+		const json = JSON.stringify(next);
+		if (isMysql()) await sql`
+        INSERT INTO edu_curriculum_settings (id, config_json, updated_by)
+        VALUES ('ai_ustad_global', ${json}, ${adminUserId})
+        ON DUPLICATE KEY UPDATE config_json = VALUES(config_json), updated_by = VALUES(updated_by)
+      `;
+		else await sql`
+        INSERT INTO edu_curriculum_settings (id, config_json, updated_by)
+        VALUES ('ai_ustad_global', ${json}, ${adminUserId})
+        ON CONFLICT (id) DO UPDATE SET config_json = EXCLUDED.config_json, updated_by = EXCLUDED.updated_by
+      `;
+	}
+	await logAiUstadAudit({
+		userId: adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "UPDATE_AI_USTAD_SETTINGS",
+		outcome: "admin_change",
+		reasonCode: "settings_updated",
+		detail: `Updated AI Ustad configuration (enabled=${next.enabled}, pass=${next.masteryPassPercentage}%, qCount=${next.checkpointQuestionCount})`
+	});
+	return next;
+}
+async function logAiUstadAudit(entry) {
+	const record = {
+		id: makeId$4("eduaud"),
+		...entry,
+		createdAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	memAuditEvents.unshift(record);
+	if (memAuditEvents.length > 300) memAuditEvents.length = 300;
+	if (useLiveDb$3()) try {
+		await getSql()`
+        INSERT INTO edu_content_audit (id, user_id, user_role, registered_country, action, outcome, reason_code, detail)
+        VALUES (
+          ${record.id}, ${record.userId}, ${record.userRole}, ${record.registeredCountry || ""},
+          ${record.action}, ${record.outcome}, ${record.reasonCode}, ${record.detail}
+        )
+      `;
+	} catch {}
+}
+async function listAiUstadAuditEvents(limit = 50) {
+	if (!useLiveDb$3()) return memAuditEvents.slice(0, limit);
+	try {
+		return (await getSql()`
+      SELECT id, user_id, user_role, registered_country, action, outcome, reason_code, detail, created_at
+      FROM edu_content_audit
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `).map((r) => ({
+			id: String(r.id),
+			userId: String(r.user_id),
+			userRole: String(r.user_role),
+			registeredCountry: String(r.registered_country || ""),
+			action: String(r.action),
+			outcome: r.outcome || "allowed",
+			reasonCode: String(r.reason_code),
+			detail: String(r.detail || ""),
+			createdAt: r.created_at ? new Date(r.created_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
+		}));
+	} catch {
+		return memAuditEvents.slice(0, limit);
+	}
+}
+/**
+* Authoritative Server-Side Eligibility Evaluation.
+* ALWAYS reads role & registered country from the authoritative database user record
+* (or optional injected user record in unit tests). NEVER trusts browser-supplied country/role!
+*/
+async function evaluateAiUstadEligibility(params) {
+	const userId = String(params.userId || "").trim();
+	if (!userId) return {
+		eligible: false,
+		isAdminBypass: false,
+		userId: "",
+		role: "anonymous",
+		registeredCountryRaw: "",
+		normalizedCountryCode: "",
+		reasonCode: "denied_unauthenticated",
+		message: "Authentication is required to access AI Ustad."
+	};
+	const dbUser = params.authoritativeUserOverride !== void 0 ? params.authoritativeUserOverride : await DbStorage.getUserById(userId);
+	if (!dbUser) return {
+		eligible: false,
+		isAdminBypass: false,
+		userId,
+		role: "unknown",
+		registeredCountryRaw: "",
+		normalizedCountryCode: "",
+		reasonCode: "denied_unauthenticated",
+		message: "User account could not be verified."
+	};
+	const role = String(dbUser.role || "student").toLowerCase();
+	const rawCountry = String(dbUser.country || "").trim();
+	const normalizedCountry = normalizeCountryCode(rawCountry);
+	const settings = await getAiUstadSettings();
+	if (role === "admin") {
+		if (normalizedCountry !== "PK" && params.action && params.action !== "eligibility_check") await logAiUstadAudit({
+			userId: dbUser.id,
+			userRole: "admin",
+			registeredCountry: rawCountry || "UNSPECIFIED",
+			action: params.action,
+			outcome: "allowed",
+			reasonCode: "allowed_admin_any_country",
+			detail: `Admin accessed AI Ustad from outside Pakistan (${rawCountry || "unspecified country"})`
+		});
+		return {
+			eligible: true,
+			isAdminBypass: true,
+			userId: dbUser.id,
+			role: "admin",
+			registeredCountryRaw: rawCountry,
+			normalizedCountryCode: normalizedCountry,
+			reasonCode: "allowed_admin_any_country",
+			message: "Admin access permitted from any country."
+		};
+	}
+	if (!settings.enabled) {
+		if (params.logDenials) await logAiUstadAudit({
+			userId: dbUser.id,
+			userRole: role,
+			registeredCountry: rawCountry,
+			action: params.action || "access",
+			outcome: "denied",
+			reasonCode: "denied_module_disabled",
+			detail: "AI Ustad is globally disabled by Admin."
+		});
+		return {
+			eligible: false,
+			isAdminBypass: false,
+			userId: dbUser.id,
+			role,
+			registeredCountryRaw: rawCountry,
+			normalizedCountryCode: normalizedCountry,
+			reasonCode: "denied_module_disabled",
+			message: "AI Ustad is currently unavailable."
+		};
+	}
+	if (!normalizedCountry) {
+		if (params.logDenials) await logAiUstadAudit({
+			userId: dbUser.id,
+			userRole: role,
+			registeredCountry: "",
+			action: params.action || "access",
+			outcome: "denied",
+			reasonCode: "denied_missing_country",
+			detail: "Non-admin user attempted AI Ustad access without a registered country."
+		});
+		return {
+			eligible: false,
+			isAdminBypass: false,
+			userId: dbUser.id,
+			role,
+			registeredCountryRaw: "",
+			normalizedCountryCode: "",
+			reasonCode: "denied_missing_country",
+			message: "Access restricted. Please complete your registered country in User Preferences."
+		};
+	}
+	if (normalizedCountry !== "PK") {
+		if (params.logDenials) await logAiUstadAudit({
+			userId: dbUser.id,
+			userRole: role,
+			registeredCountry: rawCountry,
+			action: params.action || "access",
+			outcome: "denied",
+			reasonCode: "denied_country_not_pakistan",
+			detail: `Denied AI Ustad access to non-admin registered in "${rawCountry}" (normalized: ${normalizedCountry}).`
+		});
+		return {
+			eligible: false,
+			isAdminBypass: false,
+			userId: dbUser.id,
+			role,
+			registeredCountryRaw: rawCountry,
+			normalizedCountryCode: normalizedCountry,
+			reasonCode: "denied_country_not_pakistan",
+			message: "AI Ustad is currently restricted to eligible users registered in Pakistan."
+		};
+	}
+	if (!(role === "student" && settings.allowStudentRole || role === "parent" && settings.allowParentRole || role === "teacher" && settings.allowTeacherRole)) {
+		if (params.logDenials) await logAiUstadAudit({
+			userId: dbUser.id,
+			userRole: role,
+			registeredCountry: rawCountry,
+			action: params.action || "access",
+			outcome: "denied",
+			reasonCode: "denied_role_not_permitted",
+			detail: `Role "${role}" is not enabled for AI Ustad by Admin policy.`
+		});
+		return {
+			eligible: false,
+			isAdminBypass: false,
+			userId: dbUser.id,
+			role,
+			registeredCountryRaw: rawCountry,
+			normalizedCountryCode: normalizedCountry,
+			reasonCode: "denied_role_not_permitted",
+			message: "Your current account role is not authorized for AI Ustad."
+		};
+	}
+	return {
+		eligible: true,
+		isAdminBypass: false,
+		userId: dbUser.id,
+		role,
+		registeredCountryRaw: rawCountry,
+		normalizedCountryCode: "PK",
+		reasonCode: "allowed_pakistan",
+		message: "Eligible for AI Ustad (Pakistan Federal Curriculum)."
+	};
+}
+/**
+* Express Middleware enforcing Pakistan-only access (with Admin exception) on EVERY AI Ustad endpoint.
+* Never trusts browser-supplied country/role/userId values.
+*/
+async function requireAiUstadAccess(req, res, next) {
+	try {
+		const result = await evaluateAiUstadEligibility({
+			userId: req.user?.id ? String(req.user.id) : "",
+			action: `${req.method} ${req.path}`,
+			logDenials: true
+		});
+		if (!result.eligible) {
+			res.status(result.reasonCode === "denied_unauthenticated" ? 401 : 403).json({
+				success: false,
+				error: result.message,
+				reasonCode: result.reasonCode
+			});
+			return;
+		}
+		req.aiUstadEligibility = result;
+		next();
+	} catch {
+		res.status(403).json({
+			success: false,
+			error: "Unable to verify AI Ustad access eligibility."
+		});
+	}
+}
+async function getCountryEligibilityStats() {
+	const allUsers = await DbStorage.getUsers();
+	let eligiblePakistanNonAdmin = 0;
+	let ineligibleForeignNonAdmin = 0;
+	let missingCountryNonAdmin = 0;
+	let adminUsersAnyCountry = 0;
+	for (const u of allUsers) {
+		if (String(u.role).toLowerCase() === "admin") {
+			adminUsersAnyCountry += 1;
+			continue;
+		}
+		const code = normalizeCountryCode(u.country);
+		if (!code) missingCountryNonAdmin += 1;
+		else if (code === "PK") eligiblePakistanNonAdmin += 1;
+		else ineligibleForeignNonAdmin += 1;
+	}
+	const audits = await listAiUstadAuditEvents(60);
+	return {
+		totalUsers: allUsers.length,
+		eligiblePakistanNonAdmin,
+		ineligibleForeignNonAdmin,
+		missingCountryNonAdmin,
+		adminUsersAnyCountry,
+		recentDeniedEvents: audits.filter((a) => a.outcome === "denied").slice(0, 25)
+	};
+}
+// server/aiUstadCurriculumSeed.ts
+var FEDERAL_CURRICULUM_ID = "cur_fed_pk";
+var ROMAN_URDU_KEYWORD_MAP = {
+	ginti: [
+		"counting",
+		"numbers",
+		"number",
+		"گنتی"
+	],
+	adad: [
+		"number",
+		"numbers",
+		"عدد"
+	],
+	jama: [
+		"addition",
+		"add",
+		"plus",
+		"sum",
+		"جمع"
+	],
+	tafreeq: [
+		"subtraction",
+		"subtract",
+		"minus",
+		"difference",
+		"تفریق"
+	],
+	zarb: [
+		"multiplication",
+		"multiply",
+		"times",
+		"table",
+		"ضرب"
+	],
+	taqseem: [
+		"division",
+		"divide",
+		"share",
+		"تقسیم"
+	],
+	kasar: [
+		"fraction",
+		"fractions",
+		"numerator",
+		"denominator",
+		"کسر"
+	],
+	hisay: [
+		"fraction",
+		"parts",
+		"equal",
+		"حصے"
+	],
+	maqaam: [
+		"place value",
+		"tens",
+		"ones",
+		"hundreds",
+		"مقامی قیمت"
+	],
+	qimat: [
+		"place value",
+		"value",
+		"قیمت"
+	],
+	pahara: [
+		"multiplication",
+		"table",
+		"times",
+		"پہاڑا"
+	],
+	huroof: [
+		"letters",
+		"alphabet",
+		"alphabets",
+		"حروف",
+		"تہجی"
+	],
+	alfaz: [
+		"words",
+		"vocabulary",
+		"الفاظ"
+	],
+	jumla: [
+		"sentence",
+		"sentences",
+		"جملہ"
+	],
+	ism: [
+		"noun",
+		"nouns",
+		"naming word",
+		"اسم"
+	],
+	fail: [
+		"verb",
+		"verbs",
+		"action word",
+		"فعل"
+	],
+	sifat: [
+		"adjective",
+		"adjectives",
+		"صفت"
+	],
+	kahani: [
+		"story",
+		"comprehension",
+		"reading",
+		"کہانی"
+	],
+	samjhao: [
+		"explain",
+		"explanation",
+		"سمجھائیں"
+	],
+	dobara: [
+		"again",
+		"repeat",
+		"دوبارہ"
+	],
+	asaan: [
+		"simple",
+		"easy",
+		"easier",
+		"آسان"
+	],
+	misaal: [
+		"example",
+		"examples",
+		"مثال"
+	],
+	ishara: [
+		"hint",
+		"clue",
+		"اشارہ"
+	],
+	qadam: [
+		"steps",
+		"step by step",
+		"مرحلہ"
+	],
+	dohrai: [
+		"revision",
+		"summary",
+		"دہرائی"
+	],
+	sawal: [
+		"question",
+		"practice",
+		"سوال"
+	],
+	mashq: [
+		"practice",
+		"exercise",
+		"مشق"
+	],
+	matlab: [
+		"meaning",
+		"definition",
+		"مطلب"
+	]
+};
+var FEDERAL_CLASSES = [
+	{
+		id: "cls_fed_1",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classNumber: 1,
+		className: "Class 1",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "cls_fed_2",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classNumber: 2,
+		className: "Class 2",
+		displayOrder: 2,
+		status: "active"
+	},
+	{
+		id: "cls_fed_3",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classNumber: 3,
+		className: "Class 3",
+		displayOrder: 3,
+		status: "active"
+	},
+	{
+		id: "cls_fed_4",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classNumber: 4,
+		className: "Class 4",
+		displayOrder: 4,
+		status: "active"
+	},
+	{
+		id: "cls_fed_5",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classNumber: 5,
+		className: "Class 5",
+		displayOrder: 5,
+		status: "active"
+	}
+];
+var FEDERAL_SUBJECTS = [
+	{
+		id: "sub_math",
+		subjectCode: "MATH",
+		subjectName: "Mathematics",
+		supportedLanguages: ["en", "ur"],
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "sub_eng",
+		subjectCode: "ENG",
+		subjectName: "English",
+		supportedLanguages: ["en", "ur"],
+		displayOrder: 2,
+		status: "active"
+	},
+	{
+		id: "sub_urdu",
+		subjectCode: "URDU",
+		subjectName: "Urdu (اردو)",
+		supportedLanguages: ["ur", "en"],
+		displayOrder: 3,
+		status: "active"
+	},
+	{
+		id: "sub_sci",
+		subjectCode: "GSCI",
+		subjectName: "General Science (Classes 4–5)",
+		supportedLanguages: ["en", "ur"],
+		displayOrder: 4,
+		status: "active"
+	}
+];
+var FEDERAL_TEXTBOOKS = [
+	{
+		id: "tb_fed_c1_math",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		title: "Mathematics Grade 1 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-MATH-G1-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c1_eng",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		title: "English Grade 1 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-ENG-G1-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c1_urdu",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		title: "اردو جماعت اوّل (وفاقی نصاب — نیشنل بک فاؤنڈیشن)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-URDU-G1-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c2_math",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_2",
+		subjectId: "sub_math",
+		title: "Mathematics Grade 2 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-MATH-G2-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c3_math",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		title: "Mathematics Grade 3 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-MATH-G3-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c3_eng",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_3",
+		subjectId: "sub_eng",
+		title: "English Grade 3 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-ENG-G3-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c4_math",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		title: "Mathematics Grade 4 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-MATH-G4-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c5_math",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		title: "Mathematics Grade 5 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "authorized_educational_summary",
+		licenceReference: "Federal NCP Public Curriculum Outcomes",
+		sourceDocumentReference: "NBF-MATH-G5-NCP2022",
+		approvalStatus: "approved"
+	},
+	{
+		id: "tb_fed_c4_sci",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_4",
+		subjectId: "sub_sci",
+		title: "General Science Grade 4 (Federal Curriculum — NBF)",
+		publisher: "National Book Foundation, Islamabad",
+		edition: "NCP 2022–2024",
+		publicationYear: 2023,
+		sourceUrl: "https://www.nbf.org.pk",
+		usagePermission: "pending_admin_content_verification",
+		licenceReference: "Awaiting Admin verified chapters",
+		sourceDocumentReference: "NBF-GSCI-G4-NCP2022",
+		approvalStatus: "pending_review",
+		missingContentFlag: true
+	}
+];
+var FEDERAL_CHAPTERS = [
+	{
+		id: "ch_c1_math_1",
+		textbookId: "tb_fed_c1_math",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterNumber: 1,
+		chapterTitle: "Whole Numbers & Counting (0–100)",
+		description: "Recognize, count, read, and write numbers from 0 to 100 and understand tens and ones.",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c1_math_2",
+		textbookId: "tb_fed_c1_math",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterNumber: 2,
+		chapterTitle: "Addition & Subtraction (Up to 20)",
+		description: "Add and subtract single-digit and two-digit numbers using objects and number lines.",
+		displayOrder: 2,
+		status: "active"
+	},
+	{
+		id: "ch_c1_eng_1",
+		textbookId: "tb_fed_c1_eng",
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		chapterNumber: 1,
+		chapterTitle: "Alphabet, Phonics & Simple Words",
+		description: "Recognize English letters A–Z, vowel sounds, and everyday naming words.",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c1_urdu_1",
+		textbookId: "tb_fed_c1_urdu",
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		chapterNumber: 1,
+		chapterTitle: "حروفِ تہجی اور سادہ الفاظ (Urdu Alphabet & Simple Words)",
+		description: "حروفِ تہجی کی پہچان، مصوتے اور دو و تین حرفی الفاظ بنانا۔",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c2_math_1",
+		textbookId: "tb_fed_c2_math",
+		classId: "cls_fed_2",
+		subjectId: "sub_math",
+		chapterNumber: 1,
+		chapterTitle: "Place Value & 2-Digit Addition/Subtraction",
+		description: "Understand Hundreds, Tens, Ones and solve 2-digit addition and subtraction.",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c3_math_1",
+		textbookId: "tb_fed_c3_math",
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		chapterNumber: 1,
+		chapterTitle: "Multiplication Tables & Division Basics",
+		description: "Multiply using repeated addition and divide into equal groups.",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c3_eng_1",
+		textbookId: "tb_fed_c3_eng",
+		classId: "cls_fed_3",
+		subjectId: "sub_eng",
+		chapterNumber: 1,
+		chapterTitle: "Nouns, Verbs & Simple Sentences",
+		description: "Identify naming words (nouns), action words (verbs), and build clear sentences.",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c4_math_1",
+		textbookId: "tb_fed_c4_math",
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		chapterNumber: 1,
+		chapterTitle: "Fractions — Equal Parts & Addition",
+		description: "Understand numerator, denominator, equivalent fractions, and adding like fractions.",
+		displayOrder: 1,
+		status: "active"
+	},
+	{
+		id: "ch_c5_math_1",
+		textbookId: "tb_fed_c5_math",
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		chapterNumber: 1,
+		chapterTitle: "Unlike Fractions, Decimals & Word Problems",
+		description: "Add and subtract unlike fractions using LCM and solve daily-life measurement word problems.",
+		displayOrder: 1,
+		status: "active"
+	}
+];
+var FEDERAL_TOPICS = [
+	{
+		id: "top_c1_math_counting",
+		chapterId: "ch_c1_math_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		parentTopicId: null,
+		topicTitle: "Counting & Place Value (Ones and Tens)",
+		topicTitleUr: "گنتی اور مقامی قیمت (اکائی اور دہائی)",
+		topicDescription: "Learn to count objects accurately and break 2-digit numbers into Tens and Ones.",
+		displayOrder: 1,
+		estimatedDuration: 15,
+		status: "active"
+	},
+	{
+		id: "top_c1_math_add",
+		chapterId: "ch_c1_math_2",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		parentTopicId: null,
+		topicTitle: "Addition & Subtraction Within 20",
+		topicTitleUr: "20 تک جمع اور تفریق",
+		topicDescription: "Combine two groups (addition) and take away objects (subtraction) step by step.",
+		displayOrder: 2,
+		estimatedDuration: 15,
+		status: "active"
+	},
+	{
+		id: "top_c1_eng_phonics",
+		chapterId: "ch_c1_eng_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		parentTopicId: null,
+		topicTitle: "Vowels, Consonants & Everyday Words",
+		topicTitleUr: "انگریزی حروفِ علت اور روزمرہ الفاظ",
+		topicDescription: "Identify the 5 vowels (A, E, I, O, U) and read simple 3-letter words.",
+		displayOrder: 1,
+		estimatedDuration: 15,
+		status: "active"
+	},
+	{
+		id: "top_c1_urdu_huroof",
+		chapterId: "ch_c1_urdu_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		parentTopicId: null,
+		topicTitle: "حروفِ تہجی اور مصوتے (ا، و، ی، ے)",
+		topicTitleUr: "حروفِ تہجی اور مصوتے (ا، و، ی، ے)",
+		topicDescription: "اردو کے بنیادی حروف اور چار مصوتوں کی مدد سے سادہ الفاظ پڑھنا اور لکھنا۔",
+		displayOrder: 1,
+		estimatedDuration: 15,
+		status: "active"
+	},
+	{
+		id: "top_c2_math_placevalue",
+		chapterId: "ch_c2_math_1",
+		classId: "cls_fed_2",
+		subjectId: "sub_math",
+		parentTopicId: null,
+		topicTitle: "Hundreds, Tens & Ones (3-Digit Place Value)",
+		topicTitleUr: "سینکڑہ، دہائی اور اکائی",
+		topicDescription: "Read 3-digit numbers and solve 2-digit addition with carrying.",
+		displayOrder: 1,
+		estimatedDuration: 15,
+		status: "active"
+	},
+	{
+		id: "top_c3_math_muldiv",
+		chapterId: "ch_c3_math_1",
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		parentTopicId: null,
+		topicTitle: "Multiplication as Repeated Addition & Equal Sharing (Division)",
+		topicTitleUr: "ضرب اور تقسیم کے بنیادی اصول",
+		topicDescription: "Use multiplication tables (2–10) and divide objects into equal groups.",
+		displayOrder: 1,
+		estimatedDuration: 20,
+		status: "active"
+	},
+	{
+		id: "top_c3_eng_grammar",
+		chapterId: "ch_c3_eng_1",
+		classId: "cls_fed_3",
+		subjectId: "sub_eng",
+		parentTopicId: null,
+		topicTitle: "Nouns (Naming Words) & Verbs (Action Words)",
+		topicTitleUr: "اسم اور فعل کی پہچان",
+		topicDescription: "Identify nouns and verbs in simple sentences and form grammatically correct statements.",
+		displayOrder: 1,
+		estimatedDuration: 15,
+		status: "active"
+	},
+	{
+		id: "top_c4_math_fractions",
+		chapterId: "ch_c4_math_1",
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		parentTopicId: null,
+		topicTitle: "Understanding Fractions & Adding Like Fractions",
+		topicTitleUr: "کسور اور ہم مخرج کسور کی جمع",
+		topicDescription: "Identify numerator and denominator and add fractions with the same denominator.",
+		displayOrder: 1,
+		estimatedDuration: 20,
+		status: "active"
+	},
+	{
+		id: "top_c5_math_unlike_frac",
+		chapterId: "ch_c5_math_1",
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		parentTopicId: null,
+		topicTitle: "Adding & Subtracting Unlike Fractions Using LCM",
+		topicTitleUr: "مختلف مخرج والی کسور کی جمع اور تفریق",
+		topicDescription: "Find the Least Common Multiple (LCM) of denominators to add and subtract unlike fractions accurately.",
+		displayOrder: 1,
+		estimatedDuration: 20,
+		status: "active"
+	}
+];
+var FEDERAL_OBJECTIVES = [
+	{
+		id: "obj_c1_m1",
+		topicId: "top_c1_math_counting",
+		objectiveCode: "FED-M1-01",
+		objectiveDescription: "Identify place value of digits in 2-digit numbers (Tens and Ones).",
+		expectedOutcome: "Student splits numbers 10–99 into tens and ones.",
+		difficultyLevel: "foundational",
+		status: "active"
+	},
+	{
+		id: "obj_c1_m2",
+		topicId: "top_c1_math_add",
+		objectiveCode: "FED-M1-02",
+		objectiveDescription: "Add and subtract whole numbers up to 20 accurately.",
+		expectedOutcome: "Student solves single-step addition and subtraction.",
+		difficultyLevel: "foundational",
+		status: "active"
+	},
+	{
+		id: "obj_c1_e1",
+		topicId: "top_c1_eng_phonics",
+		objectiveCode: "FED-E1-01",
+		objectiveDescription: "Distinguish vowels (A, E, I, O, U) from consonants and read CVC words.",
+		expectedOutcome: "Student identifies vowels and simple naming words.",
+		difficultyLevel: "foundational",
+		status: "active"
+	},
+	{
+		id: "obj_c1_u1",
+		topicId: "top_c1_urdu_huroof",
+		objectiveCode: "FED-U1-01",
+		objectiveDescription: "اردو مصوتوں (ا، و، ی، ے) کی پہچان اور سادہ الفاظ بنانا۔",
+		expectedOutcome: "طالب علم سادہ الفاظ پڑھ اور پہچان سکے۔",
+		difficultyLevel: "foundational",
+		status: "active"
+	},
+	{
+		id: "obj_c2_m1",
+		topicId: "top_c2_math_placevalue",
+		objectiveCode: "FED-M2-01",
+		objectiveDescription: "Identify Hundreds, Tens, and Ones in 3-digit numbers.",
+		expectedOutcome: "Student writes expanded form of 3-digit numbers.",
+		difficultyLevel: "foundational",
+		status: "active"
+	},
+	{
+		id: "obj_c3_m1",
+		topicId: "top_c3_math_muldiv",
+		objectiveCode: "FED-M3-01",
+		objectiveDescription: "Solve basic multiplication and equal-group division problems.",
+		expectedOutcome: "Student applies tables 2–10 and divides evenly.",
+		difficultyLevel: "standard",
+		status: "active"
+	},
+	{
+		id: "obj_c3_e1",
+		topicId: "top_c3_eng_grammar",
+		objectiveCode: "FED-E3-01",
+		objectiveDescription: "Distinguish nouns and verbs in everyday sentences.",
+		expectedOutcome: "Student selects nouns and verbs accurately.",
+		difficultyLevel: "standard",
+		status: "active"
+	},
+	{
+		id: "obj_c4_m1",
+		topicId: "top_c4_math_fractions",
+		objectiveCode: "FED-M4-01",
+		objectiveDescription: "Identify numerator/denominator and add like fractions.",
+		expectedOutcome: "Student adds fractions sharing a denominator.",
+		difficultyLevel: "standard",
+		status: "active"
+	},
+	{
+		id: "obj_c5_m1",
+		topicId: "top_c5_math_unlike_frac",
+		objectiveCode: "FED-M5-01",
+		objectiveDescription: "Add and subtract unlike fractions using LCM.",
+		expectedOutcome: "Student converts to common denominators and simplifies.",
+		difficultyLevel: "stretch",
+		status: "active"
+	}
+];
+var FEDERAL_CONTENT_CHUNKS = [
+	{
+		id: "chk_c1_m1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c1_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		languageCode: "en",
+		contentType: "explanation",
+		chunkTitle: "Tens and Ones (Place Value)",
+		originalContent: "Every two-digit number has two places: Tens (left digit) and Ones (right digit). For example, in 24 there are 2 Tens (20) and 4 Ones (4), so 20 + 4 = 24. Bundling 10 sticks together makes 1 Ten.",
+		normalizedContent: "two digit number places tens ones place value 24 2 tens 4 ones counting ginti maqaam qimat",
+		sourcePage: "Page 14",
+		sourceSection: "Unit 1.2 Place Value",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"place value",
+			"tens",
+			"ones",
+			"counting",
+			"ginti",
+			"maqaam"
+		]
+	},
+	{
+		id: "chk_c1_m1_ur",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c1_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		languageCode: "ur",
+		contentType: "explanation",
+		chunkTitle: "دہائی اور اکائی (مقامی قیمت)",
+		originalContent: "ہر دو ہندسی عدد میں دو مقام ہوتے ہیں: دائیں طرف اکائی اور بائیں طرف دہائی۔ مثال کے طور پر 24 میں 2 دہائیاں (20) اور 4 اکائیاں (4) ہیں، یعنی 20 + 4 = 24۔ دس چیزوں کا ایک گٹھا ایک دہائی کہلاتا ہے۔",
+		normalizedContent: "دہائی اکائی مقامی قیمت گنتی عدد tens ones place value ginti maqaam",
+		sourcePage: "صفحہ 14",
+		sourceSection: "باب 1.2 مقامی قیمت",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"دہائی",
+			"اکائی",
+			"مقامی قیمت",
+			"گنتی",
+			"ginti",
+			"maqaam"
+		]
+	},
+	{
+		id: "chk_c1_m2_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c1_math",
+		chapterId: "ch_c1_math_2",
+		topicId: "top_c1_math_add",
+		objectiveId: "obj_c1_m2",
+		languageCode: "en",
+		contentType: "worked_example",
+		chunkTitle: "Addition (+) and Subtraction (-) Within 20",
+		originalContent: "Addition (+) means putting groups together to find the total. Example: 8 mangoes + 5 mangoes = 13 mangoes. Subtraction (-) means taking away to find what is left. Example: 14 pencils - 6 pencils = 8 pencils.",
+		normalizedContent: "addition plus sum total subtraction minus take away 8 + 5 = 13 14 - 6 = 8 jama tafreeq",
+		sourcePage: "Page 29",
+		sourceSection: "Unit 2.1 Addition & Subtraction",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"addition",
+			"subtraction",
+			"plus",
+			"minus",
+			"jama",
+			"tafreeq"
+		]
+	},
+	{
+		id: "chk_c1_m2_ur",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c1_math",
+		chapterId: "ch_c1_math_2",
+		topicId: "top_c1_math_add",
+		objectiveId: "obj_c1_m2",
+		languageCode: "ur",
+		contentType: "worked_example",
+		chunkTitle: "جمع (+) اور تفریق (-) کے آسان طریقے",
+		originalContent: "جمع (+) کا مطلب چیزوں کو ملا کر کل تعداد معلوم کرنا ہے۔ مثال: 8 آم + 5 آم = 13 آم۔ تفریق (-) کا مطلب کچھ چیزیں نکال کر باقی بچ جانے والی تعداد معلوم کرنا ہے۔ مثال: 14 پنسلیں - 6 پنسلیں = 8 پنسلیں۔",
+		normalizedContent: "جمع تفریق کل تعداد باقی addition subtraction jama tafreeq",
+		sourcePage: "صفحہ 29",
+		sourceSection: "باب 2.1 جمع اور تفریق",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"جمع",
+			"تفریق",
+			"jama",
+			"tafreeq",
+			"addition",
+			"subtraction"
+		]
+	},
+	{
+		id: "chk_c1_e1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		textbookId: "tb_fed_c1_eng",
+		chapterId: "ch_c1_eng_1",
+		topicId: "top_c1_eng_phonics",
+		objectiveId: "obj_c1_e1",
+		languageCode: "en",
+		contentType: "explanation",
+		chunkTitle: "Five English Vowels (A, E, I, O, U)",
+		originalContent: "The English alphabet has 26 letters. Five special letters are called Vowels: A, E, I, O, U. Almost every English word has a vowel sound (like c-a-t, p-e-n, s-u-n). The remaining 21 letters are called Consonants.",
+		normalizedContent: "english alphabet 26 letters five vowels a e i o u consonants cat pen sun huroof alfaz",
+		sourcePage: "Page 8",
+		sourceSection: "Unit 1.1 Letters & Sounds",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"vowels",
+			"consonants",
+			"alphabet",
+			"letters",
+			"huroof"
+		]
+	},
+	{
+		id: "chk_c1_u1_ur",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		textbookId: "tb_fed_c1_urdu",
+		chapterId: "ch_c1_urdu_1",
+		topicId: "top_c1_urdu_huroof",
+		objectiveId: "obj_c1_u1",
+		languageCode: "ur",
+		contentType: "explanation",
+		chunkTitle: "اردو کے چار مصوتے (ا، و، ی، ے)",
+		originalContent: "اردو میں چار بنیادی مصوتے ہیں: الف (ا)، واؤ (و)، چھوٹی ی (ی) اور بڑی ے (ے)۔ جب کسی حرف کے ساتھ مصوتہ ملتا ہے تو آواز بنتی ہے، جیسے ب + ا = با (بابا)، د + و = دو، چ + ا + ب + ی = چابی۔",
+		normalizedContent: "اردو حروف تہجی مصوتے الف واؤ ی ے الفاظ huroof alfaz urdu vowels",
+		sourcePage: "صفحہ 11",
+		sourceSection: "سبق 1 حروف اور مصوتے",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"حروف",
+			"مصوتے",
+			"الفاظ",
+			"huroof",
+			"alfaz"
+		]
+	},
+	{
+		id: "chk_c2_m1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_2",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c2_math",
+		chapterId: "ch_c2_math_1",
+		topicId: "top_c2_math_placevalue",
+		objectiveId: "obj_c2_m1",
+		languageCode: "en",
+		contentType: "explanation",
+		chunkTitle: "Hundreds, Tens, and Ones (Expanded Form)",
+		originalContent: "A three-digit number has Hundreds (H), Tens (T), and Ones (O). For example, 357 = 3 Hundreds + 5 Tens + 7 Ones = 300 + 50 + 7. When adding two-digit numbers, always start from the Ones column; if Ones add up to 10 or more, carry 1 Ten to the Tens column.",
+		normalizedContent: "hundreds tens ones 3 digit place value expanded form carrying addition maqaam qimat jama",
+		sourcePage: "Page 18",
+		sourceSection: "Unit 1.3 Place Value up to 999",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"hundreds",
+			"tens",
+			"ones",
+			"expanded form",
+			"carrying",
+			"maqaam"
+		]
+	},
+	{
+		id: "chk_c3_m1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c3_math",
+		chapterId: "ch_c3_math_1",
+		topicId: "top_c3_math_muldiv",
+		objectiveId: "obj_c3_m1",
+		languageCode: "en",
+		contentType: "explanation",
+		chunkTitle: "Multiplication (Repeated Addition) & Division (Equal Sharing)",
+		originalContent: "Multiplication (×) is fast repeated addition. Example: 4 × 3 means adding 3 four times (3 + 3 + 3 + 3 = 12). Division (÷) means sharing equally into groups. Example: 12 apples shared equally among 3 children gives 12 ÷ 3 = 4 apples each.",
+		normalizedContent: "multiplication repeated addition times table division equal sharing groups 4 x 3 = 12 12 / 3 = 4 zarb taqseem pahara",
+		sourcePage: "Page 42",
+		sourceSection: "Unit 3.1 Multiplication & Division",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"multiplication",
+			"division",
+			"repeated addition",
+			"equal sharing",
+			"zarb",
+			"taqseem",
+			"pahara"
+		]
+	},
+	{
+		id: "chk_c3_m1_ur",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c3_math",
+		chapterId: "ch_c3_math_1",
+		topicId: "top_c3_math_muldiv",
+		objectiveId: "obj_c3_m1",
+		languageCode: "ur",
+		contentType: "explanation",
+		chunkTitle: "ضرب (بار بار جمع) اور تقسیم (برابر بانٹنا)",
+		originalContent: "ضرب (×) ایک ہی عدد کو بار بار جمع کرنے کا تیز طریقہ ہے۔ مثال: 4 × 3 کا مطلب 3 کو چار بار جمع کرنا ہے (3 + 3 + 3 + 3 = 12)۔ تقسیم (÷) کا مطلب چیزوں کو برابر حصوں میں بانٹنا ہے۔ مثال: 12 سیب 3 بچوں میں برابر بانٹیں تو ہر بچے کو 12 ÷ 3 = 4 سیب ملیں گے۔",
+		normalizedContent: "ضرب تقسیم برابر بانٹنا پہاڑا multiplication division zarb taqseem pahara",
+		sourcePage: "صفحہ 42",
+		sourceSection: "باب 3.1 ضرب اور تقسیم",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"ضرب",
+			"تقسیم",
+			"پہاڑا",
+			"zarb",
+			"taqseem"
+		]
+	},
+	{
+		id: "chk_c3_e1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_3",
+		subjectId: "sub_eng",
+		textbookId: "tb_fed_c3_eng",
+		chapterId: "ch_c3_eng_1",
+		topicId: "top_c3_eng_grammar",
+		objectiveId: "obj_c3_e1",
+		languageCode: "en",
+		contentType: "explanation",
+		chunkTitle: "Nouns and Verbs in Simple Sentences",
+		originalContent: "A Noun is a naming word for a person, place, animal, or thing (examples: Ali, Islamabad, cat, book). A Verb is an action word that tells what someone or something does (examples: reads, runs, writes, eats). In \"Ali reads a book\", Ali and book are nouns, and reads is the verb.",
+		normalizedContent: "noun naming word person place animal thing verb action word sentence ali reads book ism fail jumla",
+		sourcePage: "Page 21",
+		sourceSection: "Unit 2.2 Grammar — Nouns & Verbs",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"noun",
+			"verb",
+			"sentence",
+			"grammar",
+			"ism",
+			"fail",
+			"jumla"
+		]
+	},
+	{
+		id: "chk_c4_m1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c4_math",
+		chapterId: "ch_c4_math_1",
+		topicId: "top_c4_math_fractions",
+		objectiveId: "obj_c4_m1",
+		languageCode: "en",
+		contentType: "explanation",
+		chunkTitle: "Numerator, Denominator & Adding Like Fractions",
+		originalContent: "A fraction represents equal parts of a whole. The top number is the Numerator (parts taken) and the bottom number is the Denominator (total equal parts). Like fractions have the same denominator. To add like fractions, add the numerators and keep the denominator the same: 2/7 + 3/7 = (2 + 3)/7 = 5/7.",
+		normalizedContent: "fraction equal parts numerator denominator like fractions add 2/7 + 3/7 = 5/7 kasar hisay jama",
+		sourcePage: "Page 56",
+		sourceSection: "Unit 4.1 Fractions",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"fraction",
+			"numerator",
+			"denominator",
+			"like fractions",
+			"kasar",
+			"hisay"
+		]
+	},
+	{
+		id: "chk_c5_m1_en",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c5_math",
+		chapterId: "ch_c5_math_1",
+		topicId: "top_c5_math_unlike_frac",
+		objectiveId: "obj_c5_m1",
+		languageCode: "en",
+		contentType: "worked_example",
+		chunkTitle: "Adding Unlike Fractions Using LCM",
+		originalContent: "Unlike fractions have different denominators (for example, 3/5 + 2/3). Step 1: Find the LCM of 5 and 3, which is 15. Step 2: Convert both fractions to denominator 15: 3/5 = 9/15 and 2/3 = 10/15. Step 3: Add numerators: 9/15 + 10/15 = 19/15 (or 1 whole and 4/15). Never add denominators directly!",
+		normalizedContent: "unlike fractions different denominators lcm common denominator 3/5 + 2/3 = 19/15 kasar jama",
+		sourcePage: "Page 48",
+		sourceSection: "Unit 3.2 Addition of Unlike Fractions",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"unlike fractions",
+			"lcm",
+			"common denominator",
+			"fraction",
+			"kasar"
+		]
+	},
+	{
+		id: "chk_c5_m1_ur",
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		textbookId: "tb_fed_c5_math",
+		chapterId: "ch_c5_math_1",
+		topicId: "top_c5_math_unlike_frac",
+		objectiveId: "obj_c5_m1",
+		languageCode: "ur",
+		contentType: "worked_example",
+		chunkTitle: "مختلف مخرج والی کسور کی جمع (ذو اضعافِ اقل کے ذریعے)",
+		originalContent: "مختلف مخرج والی کسور (جیسے 3/5 + 2/3) کو جمع کرنے کے لیے پہلے دونوں مخرجوں (5 اور 3) کا ذو اضعافِ اقل (LCM = 15) معلوم کریں۔ پھر دونوں کسور کو ہم مخرج بنائیں: 3/5 = 9/15 اور 2/3 = 10/15۔ اب شمار کنندہ جمع کریں: 9/15 + 10/15 = 19/15۔ یاد رکھیں: مخرج کو کبھی آپس میں جمع نہ کریں!",
+		normalizedContent: "کسور مخرج شمار کنندہ ذو اضعاف اقل جمع unlike fractions lcm kasar",
+		sourcePage: "صفحہ 48",
+		sourceSection: "باب 3.2 مختلف مخرج والی کسور",
+		contentVersion: 1,
+		approvalStatus: "approved",
+		keywords: [
+			"کسور",
+			"مخرج",
+			"شمار کنندہ",
+			"kasar"
+		]
+	}
+];
+var FEDERAL_TOPIC_EXPLANATIONS = [
+	{
+		id: "exp_c1m1_intro",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "introduction",
+		explanationContent: "Welcome! Today we will learn how to count objects and group them into Tens and Ones.",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_simple",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "simple_explanation",
+		explanationContent: "When you have 10 pencils, tie them in 1 bundle — that is 1 Ten! Extra single pencils are Ones. So 1 bundle and 4 pencils = 14.",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_detail",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "detailed_explanation",
+		explanationContent: "In any 2-digit number, the digit on the right shows Ones (1s) and the digit on the left shows Tens (10s). For 36, 3 is in the Tens place (value 30) and 6 is in the Ones place (value 6).",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_ex",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "example",
+		explanationContent: "Example: 42 = 4 Tens (40) + 2 Ones (2). 50 = 5 Tens (50) + 0 Ones (0).",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_hint",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "hint",
+		explanationContent: "Hint: Look at the LEFT digit for Tens and the RIGHT digit for Ones.",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_mistake",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "common_mistake",
+		explanationContent: "Common Mistake: Mixing up 24 (2 Tens, 4 Ones) with 42 (4 Tens, 2 Ones). Always check which digit is on the left!",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_rev",
+		topicId: "top_c1_math_counting",
+		languageCode: "en",
+		explanationType: "revision_summary",
+		explanationContent: "Quick Revision: 10 Ones = 1 Ten. Left digit = Tens, Right digit = Ones. Example: 27 = 20 + 7.",
+		sourceChunkIds: ["chk_c1_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c1m1_ur_simple",
+		topicId: "top_c1_math_counting",
+		languageCode: "ur",
+		explanationType: "simple_explanation",
+		explanationContent: "جب 10 پنسلیں جمع ہو جائیں تو ایک گٹھا بن جاتا ہے — اسے 1 دہائی کہتے ہیں۔ باقی الگ پنسلیں اکائی ہوتی ہیں۔ جیسے 24 میں 2 دہائیاں اور 4 اکائیاں ہیں۔",
+		sourceChunkIds: ["chk_c1_m1_ur"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c5m1_intro",
+		topicId: "top_c5_math_unlike_frac",
+		languageCode: "en",
+		explanationType: "introduction",
+		explanationContent: "In Class 5 Federal Mathematics, we learn to add and subtract fractions that have different denominators using the Least Common Multiple (LCM).",
+		sourceChunkIds: ["chk_c5_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c5m1_simple",
+		topicId: "top_c5_math_unlike_frac",
+		languageCode: "en",
+		explanationType: "simple_explanation",
+		explanationContent: "You can only add pieces of the same size! First make the bottom numbers (denominators) equal using their LCM, then add the top numbers (numerators).",
+		sourceChunkIds: ["chk_c5_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c5m1_ex",
+		topicId: "top_c5_math_unlike_frac",
+		languageCode: "en",
+		explanationType: "example",
+		explanationContent: "Worked Example: 3/5 + 2/3 → LCM(5, 3) = 15 → (3×3)/15 + (2×5)/15 = 9/15 + 10/15 = 19/15.",
+		sourceChunkIds: ["chk_c5_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c5m1_mistake",
+		topicId: "top_c5_math_unlike_frac",
+		languageCode: "en",
+		explanationType: "common_mistake",
+		explanationContent: "Common Mistake: Adding 3/5 + 2/3 as (3+2)/(5+3) = 5/8. Never add denominators directly!",
+		sourceChunkIds: ["chk_c5_m1_en"],
+		approvalStatus: "approved"
+	},
+	{
+		id: "exp_c5m1_rev",
+		topicId: "top_c5_math_unlike_frac",
+		languageCode: "en",
+		explanationType: "revision_summary",
+		explanationContent: "3-Step Rule: (1) Find LCM of denominators, (2) Convert to equivalent fractions, (3) Add or subtract numerators only.",
+		sourceChunkIds: ["chk_c5_m1_en"],
+		approvalStatus: "approved"
+	}
+];
+var FEDERAL_SEED_QUESTIONS = [
+	{
+		id: "q_c1_m1_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		questionType: "mcq",
+		questionText: "In the number 35, how many Tens are there?",
+		options: [
+			{
+				code: "A",
+				text: "3 Tens",
+				isCorrect: true
+			},
+			{
+				code: "B",
+				text: "5 Tens",
+				isCorrect: false
+			},
+			{
+				code: "C",
+				text: "8 Tens",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "35 Tens",
+				isCorrect: false
+			}
+		],
+		answerKey: "3 Tens",
+		explanation: "In 35, the left digit 3 is in the Tens place (30) and 5 is in the Ones place.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m1_2",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		questionType: "true_false",
+		questionText: "True or False: 10 Ones make 1 Ten.",
+		options: [{
+			code: "T",
+			text: "True",
+			isCorrect: true
+		}, {
+			code: "F",
+			text: "False",
+			isCorrect: false
+		}],
+		answerKey: "True",
+		explanation: "Yes! Bundling 10 Ones together always makes 1 Ten.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m1_3",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		questionType: "fill_blank",
+		questionText: "Fill in the blank: 4 Tens and 2 Ones make the number ____.",
+		answerKey: "42",
+		acceptedAliases: [
+			"42",
+			"forty two",
+			"forty-two"
+		],
+		explanation: "4 Tens = 40 and 2 Ones = 2; 40 + 2 = 42.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m1_4",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		questionType: "mcq",
+		questionText: "Which number has 6 Tens and 0 Ones?",
+		options: [
+			{
+				code: "A",
+				text: "6",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "60",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "16",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "66",
+				isCorrect: false
+			}
+		],
+		answerKey: "60",
+		explanation: "6 Tens = 60 and 0 Ones = 0, giving 60.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m1_5",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_1",
+		topicId: "top_c1_math_counting",
+		objectiveId: "obj_c1_m1",
+		questionType: "short_answer",
+		questionText: "Write the Ones digit of the number 78.",
+		answerKey: "8",
+		acceptedAliases: ["8", "eight"],
+		explanation: "In 78, the right-hand digit is 8, which is in the Ones place.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m2_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_2",
+		topicId: "top_c1_math_add",
+		objectiveId: "obj_c1_m2",
+		questionType: "mcq",
+		questionText: "What is 8 + 5?",
+		options: [
+			{
+				code: "A",
+				text: "12",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "13",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "14",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "3",
+				isCorrect: false
+			}
+		],
+		answerKey: "13",
+		explanation: "Counting 5 forward from 8 gives 13.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m2_2",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_2",
+		topicId: "top_c1_math_add",
+		objectiveId: "obj_c1_m2",
+		questionType: "fill_blank",
+		questionText: "Ali had 14 pencils and gave away 6. How many pencils are left? ____",
+		answerKey: "8",
+		acceptedAliases: [
+			"8",
+			"8 pencils",
+			"eight"
+		],
+		explanation: "14 - 6 = 8 pencils left.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m2_3",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_2",
+		topicId: "top_c1_math_add",
+		objectiveId: "obj_c1_m2",
+		questionType: "true_false",
+		questionText: "True or False: 9 + 6 = 15.",
+		options: [{
+			code: "T",
+			text: "True",
+			isCorrect: true
+		}, {
+			code: "F",
+			text: "False",
+			isCorrect: false
+		}],
+		answerKey: "True",
+		explanation: "9 + 6 = 15 is mathematically true.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_m2_4",
+		classId: "cls_fed_1",
+		subjectId: "sub_math",
+		chapterId: "ch_c1_math_2",
+		topicId: "top_c1_math_add",
+		objectiveId: "obj_c1_m2",
+		questionType: "mcq",
+		questionText: "What is 17 - 9?",
+		options: [
+			{
+				code: "A",
+				text: "7",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "8",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "9",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "10",
+				isCorrect: false
+			}
+		],
+		answerKey: "8",
+		explanation: "8 + 9 = 17, so 17 - 9 = 8.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_e1_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		chapterId: "ch_c1_eng_1",
+		topicId: "top_c1_eng_phonics",
+		objectiveId: "obj_c1_e1",
+		questionType: "mcq",
+		questionText: "Which of the following is an English Vowel?",
+		options: [
+			{
+				code: "A",
+				text: "B",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "E",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "T",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "M",
+				isCorrect: false
+			}
+		],
+		answerKey: "E",
+		explanation: "The five English vowels are A, E, I, O, and U.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_e1_2",
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		chapterId: "ch_c1_eng_1",
+		topicId: "top_c1_eng_phonics",
+		objectiveId: "obj_c1_e1",
+		questionType: "fill_blank",
+		questionText: "How many letters are in the English alphabet? ____",
+		answerKey: "26",
+		acceptedAliases: [
+			"26",
+			"twenty six",
+			"twenty-six"
+		],
+		explanation: "There are 26 letters in the English alphabet (5 vowels + 21 consonants).",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_e1_3",
+		classId: "cls_fed_1",
+		subjectId: "sub_eng",
+		chapterId: "ch_c1_eng_1",
+		topicId: "top_c1_eng_phonics",
+		objectiveId: "obj_c1_e1",
+		questionType: "mcq",
+		questionText: "Which vowel is in the word \"SUN\"?",
+		options: [
+			{
+				code: "A",
+				text: "A",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "I",
+				isCorrect: false
+			},
+			{
+				code: "C",
+				text: "U",
+				isCorrect: true
+			},
+			{
+				code: "D",
+				text: "O",
+				isCorrect: false
+			}
+		],
+		answerKey: "U",
+		explanation: "In S-U-N, the middle letter U is the vowel.",
+		languageCode: "en",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_u1_1",
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		chapterId: "ch_c1_urdu_1",
+		topicId: "top_c1_urdu_huroof",
+		objectiveId: "obj_c1_u1",
+		questionType: "mcq",
+		questionText: "اردو میں بنیادی مصوتے کتنے ہیں؟",
+		options: [
+			{
+				code: "A",
+				text: "2",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "4 (ا، و، ی، ے)",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "6",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "8",
+				isCorrect: false
+			}
+		],
+		answerKey: "4 (ا، و، ی، ے)",
+		explanation: "اردو کے چار بنیادی مصوتے الف (ا)، واؤ (و)، چھوٹی ی (ی) اور بڑی ے (ے) ہیں۔",
+		languageCode: "ur",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_u1_2",
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		chapterId: "ch_c1_urdu_1",
+		topicId: "top_c1_urdu_huroof",
+		objectiveId: "obj_c1_u1",
+		questionType: "mcq",
+		questionText: "ب + ا مل کر کون سی آواز بناتے ہیں؟",
+		options: [
+			{
+				code: "A",
+				text: "با",
+				isCorrect: true
+			},
+			{
+				code: "B",
+				text: "بو",
+				isCorrect: false
+			},
+			{
+				code: "C",
+				text: "بی",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "بے",
+				isCorrect: false
+			}
+		],
+		answerKey: "با",
+		explanation: "ب اور ا مل کر \"با\" بناتے ہیں، جیسے \"بابا\"۔",
+		languageCode: "ur",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c1_u1_3",
+		classId: "cls_fed_1",
+		subjectId: "sub_urdu",
+		chapterId: "ch_c1_urdu_1",
+		topicId: "top_c1_urdu_huroof",
+		objectiveId: "obj_c1_u1",
+		questionType: "true_false",
+		questionText: "درست یا غلط: لفظ \"چابی\" میں مصوتہ \"ا\" اور \"ی\" شامل ہیں۔",
+		options: [{
+			code: "T",
+			text: "درست (True)",
+			isCorrect: true
+		}, {
+			code: "F",
+			text: "غلط (False)",
+			isCorrect: false
+		}],
+		answerKey: "درست (True)",
+		explanation: "چ + ا + ب + ی = چابی، جس میں ا اور ی دونوں مصوتے ہیں۔",
+		languageCode: "ur",
+		difficultyLevel: "foundational"
+	},
+	{
+		id: "q_c3_m1_1",
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		chapterId: "ch_c3_math_1",
+		topicId: "top_c3_math_muldiv",
+		objectiveId: "obj_c3_m1",
+		questionType: "mcq",
+		questionText: "What is 6 × 4?",
+		options: [
+			{
+				code: "A",
+				text: "20",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "24",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "10",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "28",
+				isCorrect: false
+			}
+		],
+		answerKey: "24",
+		explanation: "6 × 4 = 4 + 4 + 4 + 4 + 4 + 4 = 24.",
+		languageCode: "en",
+		difficultyLevel: "standard"
+	},
+	{
+		id: "q_c3_m1_2",
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		chapterId: "ch_c3_math_1",
+		topicId: "top_c3_math_muldiv",
+		objectiveId: "obj_c3_m1",
+		questionType: "fill_blank",
+		questionText: "20 mangoes are shared equally among 5 children. Each child gets ____ mangoes.",
+		answerKey: "4",
+		acceptedAliases: [
+			"4",
+			"4 mangoes",
+			"four"
+		],
+		explanation: "20 ÷ 5 = 4 mangoes for each child.",
+		languageCode: "en",
+		difficultyLevel: "standard"
+	},
+	{
+		id: "q_c3_m1_3",
+		classId: "cls_fed_3",
+		subjectId: "sub_math",
+		chapterId: "ch_c3_math_1",
+		topicId: "top_c3_math_muldiv",
+		objectiveId: "obj_c3_m1",
+		questionType: "true_false",
+		questionText: "True or False: Multiplication is repeated addition.",
+		options: [{
+			code: "T",
+			text: "True",
+			isCorrect: true
+		}, {
+			code: "F",
+			text: "False",
+			isCorrect: false
+		}],
+		answerKey: "True",
+		explanation: "Yes! For example, 3 × 5 = 5 + 5 + 5 = 15.",
+		languageCode: "en",
+		difficultyLevel: "standard"
+	},
+	{
+		id: "q_c4_m1_1",
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		chapterId: "ch_c4_math_1",
+		topicId: "top_c4_math_fractions",
+		objectiveId: "obj_c4_m1",
+		questionType: "mcq",
+		questionText: "In the fraction 3/7, which number is the denominator?",
+		options: [
+			{
+				code: "A",
+				text: "3",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "7",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "10",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "4",
+				isCorrect: false
+			}
+		],
+		answerKey: "7",
+		explanation: "The bottom number (7) is the denominator; it shows total equal parts.",
+		languageCode: "en",
+		difficultyLevel: "standard"
+	},
+	{
+		id: "q_c4_m1_2",
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		chapterId: "ch_c4_math_1",
+		topicId: "top_c4_math_fractions",
+		objectiveId: "obj_c4_m1",
+		questionType: "fill_blank",
+		questionText: "Calculate: 2/7 + 3/7 = ____",
+		answerKey: "5/7",
+		acceptedAliases: ["5/7"],
+		explanation: "Keep the same denominator (7) and add the numerators: 2 + 3 = 5 → 5/7.",
+		languageCode: "en",
+		difficultyLevel: "standard"
+	},
+	{
+		id: "q_c4_m1_3",
+		classId: "cls_fed_4",
+		subjectId: "sub_math",
+		chapterId: "ch_c4_math_1",
+		topicId: "top_c4_math_fractions",
+		objectiveId: "obj_c4_m1",
+		questionType: "true_false",
+		questionText: "True or False: When adding like fractions, we add both numerators and denominators.",
+		options: [{
+			code: "T",
+			text: "True",
+			isCorrect: false
+		}, {
+			code: "F",
+			text: "False",
+			isCorrect: true
+		}],
+		answerKey: "False",
+		explanation: "False! We only add the numerators and keep the common denominator unchanged.",
+		languageCode: "en",
+		difficultyLevel: "standard"
+	},
+	{
+		id: "q_c5_m1_1",
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		chapterId: "ch_c5_math_1",
+		topicId: "top_c5_math_unlike_frac",
+		objectiveId: "obj_c5_m1",
+		questionType: "mcq",
+		questionText: "What is the Least Common Multiple (LCM) of 5 and 3?",
+		options: [
+			{
+				code: "A",
+				text: "8",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "15",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "10",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "30",
+				isCorrect: false
+			}
+		],
+		answerKey: "15",
+		explanation: "Multiples of 5: 5, 10, 15... Multiples of 3: 3, 6, 9, 12, 15... The smallest common multiple is 15.",
+		languageCode: "en",
+		difficultyLevel: "stretch"
+	},
+	{
+		id: "q_c5_m1_2",
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		chapterId: "ch_c5_math_1",
+		topicId: "top_c5_math_unlike_frac",
+		objectiveId: "obj_c5_m1",
+		questionType: "fill_blank",
+		questionText: "Calculate: 3/5 + 2/3 = ____ (write as an improper fraction like 19/15)",
+		answerKey: "19/15",
+		acceptedAliases: ["19/15", "1 4/15"],
+		explanation: "3/5 = 9/15 and 2/3 = 10/15. Adding numerators: 9/15 + 10/15 = 19/15.",
+		languageCode: "en",
+		difficultyLevel: "stretch"
+	},
+	{
+		id: "q_c5_m1_3",
+		classId: "cls_fed_5",
+		subjectId: "sub_math",
+		chapterId: "ch_c5_math_1",
+		topicId: "top_c5_math_unlike_frac",
+		objectiveId: "obj_c5_m1",
+		questionType: "mcq",
+		questionText: "What is 1/2 + 1/4?",
+		options: [
+			{
+				code: "A",
+				text: "2/6",
+				isCorrect: false
+			},
+			{
+				code: "B",
+				text: "3/4",
+				isCorrect: true
+			},
+			{
+				code: "C",
+				text: "1/6",
+				isCorrect: false
+			},
+			{
+				code: "D",
+				text: "2/4",
+				isCorrect: false
+			}
+		],
+		answerKey: "3/4",
+		explanation: "LCM(2, 4) = 4. 1/2 = 2/4, so 2/4 + 1/4 = 3/4.",
+		languageCode: "en",
+		difficultyLevel: "stretch"
+	}
+];
+// server/aiUstadService.ts
+/**
+* EduBridge – AI Ustad Core Service
+*
+* Zero-cost, curriculum-grounded tutoring engine running strictly on Node.js + MySQL:
+* - MySQL FULLTEXT + metadata-filtered lexical RAG (with Urdu & Roman Urdu normalization)
+* - Deterministic Node.js Mathematics Validator (Classes 1–5 syllabus: counting, place value, +, -, ×, ÷, fractions)
+* - Foundational Placement Assessment (7 non-shaming diagnostic questions)
+* - Self-Paced Mastery Engine: LEARN -> UNDERSTAND -> PRACTICE -> CHECK -> ADVANCE
+* - Admin Curriculum, Chunk Approval/Versioning, Question Bank & Reporting
+*/
+var NO_VERIFIED_ANSWER_MSG = "I could not find a verified explanation for this question in your current lesson. Please select the topic again or ask your teacher.";
+var UNSAFE_OR_OFFTOPIC_PATTERN = /\b(weapon|gun|bomb|hack|password|credit card|porn|sex|drugs|gambling|violence|politics|election|movie download|cheat)\b/i;
+var tablesBootstrapped = false;
+var dynamicChunks = FEDERAL_CONTENT_CHUNKS.map((c) => ({ ...c }));
+var dynamicQuestions = FEDERAL_SEED_QUESTIONS.map((q) => ({ ...q }));
+var memPlacements = /* @__PURE__ */ new Map();
+var memProgress = /* @__PURE__ */ new Map();
+var memSeenTopicQuestions = /* @__PURE__ */ new Map();
+var memRagFailures = [];
+var activeCheckpoints = /* @__PURE__ */ new Map();
+function useLiveDb$2() {
+	return process.env.AI_USTAD_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function makeId$3(prefix) {
+	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
+}
+async function ensureAiUstadTables() {
+	if (tablesBootstrapped || !useLiveDb$2()) {
+		tablesBootstrapped = true;
+		return;
+	}
+	const sql = getSql();
+	if (isMysql()) {
+		await sql`CREATE TABLE IF NOT EXISTS edu_curriculum_settings (
+      id VARCHAR(64) PRIMARY KEY,
+      config_json LONGTEXT NOT NULL,
+      updated_by VARCHAR(128) NOT NULL DEFAULT 'system',
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_content_audit (
+      id VARCHAR(64) PRIMARY KEY,
+      user_id VARCHAR(191) NOT NULL,
+      user_role VARCHAR(32) NOT NULL,
+      registered_country VARCHAR(128) NULL,
+      action VARCHAR(64) NOT NULL,
+      outcome VARCHAR(32) NOT NULL DEFAULT 'allowed',
+      reason_code VARCHAR(64) NOT NULL,
+      detail TEXT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_edu_audit_outcome (outcome, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_student_placement (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(191) NOT NULL,
+      curriculum_id VARCHAR(64) NOT NULL DEFAULT 'cur_fed_pk',
+      selected_class_id VARCHAR(64) NOT NULL,
+      recommended_class_id VARCHAR(64) NOT NULL,
+      language_preference VARCHAR(16) NOT NULL DEFAULT 'en',
+      placement_status VARCHAR(32) NOT NULL DEFAULT 'completed',
+      assessment_completed_at DATETIME NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_edu_placement_student (student_id, curriculum_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_student_topic_progress (
+      id VARCHAR(64) PRIMARY KEY,
+      student_id VARCHAR(191) NOT NULL,
+      topic_id VARCHAR(64) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'available',
+      attempts INT NOT NULL DEFAULT 0,
+      correct_answers INT NOT NULL DEFAULT 0,
+      incorrect_answers INT NOT NULL DEFAULT 0,
+      best_score INT NOT NULL DEFAULT 0,
+      latest_score INT NOT NULL DEFAULT 0,
+      mastery_percentage INT NOT NULL DEFAULT 0,
+      started_at DATETIME NULL,
+      mastered_at DATETIME NULL,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_edu_progress_student_topic (student_id, topic_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_content_chunks (
+      id VARCHAR(64) PRIMARY KEY,
+      curriculum_id VARCHAR(64) NOT NULL,
+      class_id VARCHAR(64) NOT NULL,
+      subject_id VARCHAR(64) NOT NULL,
+      textbook_id VARCHAR(64) NOT NULL,
+      chapter_id VARCHAR(64) NOT NULL,
+      topic_id VARCHAR(64) NOT NULL,
+      objective_id VARCHAR(64) NULL,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      content_type VARCHAR(48) NOT NULL DEFAULT 'explanation',
+      chunk_title VARCHAR(255) NOT NULL,
+      original_content LONGTEXT NOT NULL,
+      normalized_content LONGTEXT NOT NULL,
+      source_page VARCHAR(64) NULL,
+      source_section VARCHAR(128) NULL,
+      content_version INT NOT NULL DEFAULT 1,
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'approved',
+      approved_by VARCHAR(128) NULL,
+      approved_at DATETIME NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_edu_chunks_scope (curriculum_id, class_id, subject_id, chapter_id, topic_id, language_code, approval_status),
+      FULLTEXT INDEX ft_edu_chunks_search (chunk_title, original_content, normalized_content)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+	} else {
+		await sql`CREATE TABLE IF NOT EXISTS edu_curriculum_settings (
+      id TEXT PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      updated_by TEXT NOT NULL DEFAULT 'system',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_content_audit (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      user_role TEXT NOT NULL,
+      registered_country TEXT NULL,
+      action TEXT NOT NULL,
+      outcome TEXT NOT NULL DEFAULT 'allowed',
+      reason_code TEXT NOT NULL,
+      detail TEXT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_student_placement (
+      id TEXT PRIMARY KEY,
+      student_id TEXT NOT NULL,
+      curriculum_id TEXT NOT NULL DEFAULT 'cur_fed_pk',
+      selected_class_id TEXT NOT NULL,
+      recommended_class_id TEXT NOT NULL,
+      language_preference TEXT NOT NULL DEFAULT 'en',
+      placement_status TEXT NOT NULL DEFAULT 'completed',
+      assessment_completed_at TIMESTAMPTZ NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (student_id, curriculum_id)
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_student_topic_progress (
+      id TEXT PRIMARY KEY,
+      student_id TEXT NOT NULL,
+      topic_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'available',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      correct_answers INTEGER NOT NULL DEFAULT 0,
+      incorrect_answers INTEGER NOT NULL DEFAULT 0,
+      best_score INTEGER NOT NULL DEFAULT 0,
+      latest_score INTEGER NOT NULL DEFAULT 0,
+      mastery_percentage INTEGER NOT NULL DEFAULT 0,
+      started_at TIMESTAMPTZ NULL,
+      mastered_at TIMESTAMPTZ NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (student_id, topic_id)
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_content_chunks (
+      id TEXT PRIMARY KEY,
+      curriculum_id TEXT NOT NULL,
+      class_id TEXT NOT NULL,
+      subject_id TEXT NOT NULL,
+      textbook_id TEXT NOT NULL,
+      chapter_id TEXT NOT NULL,
+      topic_id TEXT NOT NULL,
+      objective_id TEXT NULL,
+      language_code TEXT NOT NULL DEFAULT 'en',
+      content_type TEXT NOT NULL DEFAULT 'explanation',
+      chunk_title TEXT NOT NULL,
+      original_content TEXT NOT NULL,
+      normalized_content TEXT NOT NULL,
+      source_page TEXT NULL,
+      source_section TEXT NULL,
+      content_version INTEGER NOT NULL DEFAULT 1,
+      approval_status TEXT NOT NULL DEFAULT 'approved',
+      approved_by TEXT NULL,
+      approved_at TIMESTAMPTZ NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+	}
+	try {
+		const countRows = await sql`SELECT COUNT(*) AS cnt FROM edu_content_chunks`;
+		if (Number(countRows?.[0]?.cnt || 0) === 0) for (const ch of FEDERAL_CONTENT_CHUNKS) if (isMysql()) await sql`
+            INSERT IGNORE INTO edu_content_chunks (
+              id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+              language_code, content_type, chunk_title, original_content, normalized_content,
+              source_page, source_section, content_version, approval_status, approved_by
+            ) VALUES (
+              ${ch.id}, ${ch.curriculumId}, ${ch.classId}, ${ch.subjectId}, ${ch.textbookId}, ${ch.chapterId}, ${ch.topicId}, ${ch.objectiveId},
+              ${ch.languageCode}, ${ch.contentType}, ${ch.chunkTitle}, ${ch.originalContent}, ${ch.normalizedContent},
+              ${ch.sourcePage}, ${ch.sourceSection}, ${ch.contentVersion}, ${ch.approvalStatus}, 'system_seed'
+            )
+          `;
+		else await sql`
+            INSERT INTO edu_content_chunks (
+              id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+              language_code, content_type, chunk_title, original_content, normalized_content,
+              source_page, source_section, content_version, approval_status, approved_by
+            ) VALUES (
+              ${ch.id}, ${ch.curriculumId}, ${ch.classId}, ${ch.subjectId}, ${ch.textbookId}, ${ch.chapterId}, ${ch.topicId}, ${ch.objectiveId},
+              ${ch.languageCode}, ${ch.contentType}, ${ch.chunkTitle}, ${ch.originalContent}, ${ch.normalizedContent},
+              ${ch.sourcePage}, ${ch.sourceSection}, ${ch.contentVersion}, ${ch.approvalStatus}, 'system_seed'
+            ) ON CONFLICT (id) DO NOTHING
+          `;
+	} catch {}
+	tablesBootstrapped = true;
+}
+function normalizeQueryAndDetectRomanUrdu(rawQuery) {
+	const lower = String(rawQuery || "").trim().toLowerCase().replace(/[^\p{L}\p{N}\s+\-*/÷×=]/gu, " ").replace(/\s+/g, " ").trim();
+	const rawTokens = lower.split(" ").filter((t) => t.length >= 2);
+	let detectedRomanUrdu = false;
+	const expanded = new Set(rawTokens);
+	for (const tok of rawTokens) if (ROMAN_URDU_KEYWORD_MAP[tok]) {
+		detectedRomanUrdu = true;
+		for (const alias of ROMAN_URDU_KEYWORD_MAP[tok]) expanded.add(alias.toLowerCase());
+	}
+	let inferredAction = "question";
+	if (/\b(again|dobara|repeat)\b|دوبارہ/i.test(lower)) inferredAction = "explain_again";
+	else if (/\b(easier|easy|simple|asaan)\b|آسان/i.test(lower)) inferredAction = "easier_words";
+	else if (/\b(example|misaal)\b|مثال/i.test(lower)) inferredAction = "another_example";
+	else if (/\b(hint|clue|ishara)\b|اشارہ/i.test(lower)) inferredAction = "give_hint";
+	else if (/\b(step|steps|qadam)\b|مرحلہ/i.test(lower)) inferredAction = "show_steps";
+	else if (/\b(revision|summary|revise|dohrai)\b|دہرائی/i.test(lower)) inferredAction = "short_revision";
+	else if (/\b(practice|question|sawal|mashq)\b|مشق|سوال/i.test(lower)) inferredAction = "another_practice";
+	else if (/\b(meaning|define|matlab)\b|مطلب/i.test(lower)) inferredAction = "explain_word";
+	return {
+		normalizedText: Array.from(expanded).join(" "),
+		expandedTokens: Array.from(expanded),
+		detectedRomanUrdu,
+		inferredAction
+	};
+}
+function getTextbookTitle(textbookId) {
+	return FEDERAL_TEXTBOOKS.find((t) => t.id === textbookId)?.title || "Federal Curriculum Reference (Classes 1–5)";
+}
+/**
+* MySQL FULLTEXT + Metadata-Filtered Lexical RAG Retrieval Pipeline.
+* Strictly returns ONLY approved Federal Curriculum (Classes 1–5) chunks with traceable sources.
+*/
+async function retrieveApprovedFederalChunks(params) {
+	await ensureAiUstadTables();
+	const { normalizedText, expandedTokens, detectedRomanUrdu } = normalizeQueryAndDetectRomanUrdu(params.query);
+	const limit = Math.max(1, Math.min(8, Number(params.limit || 4)));
+	let candidates = [];
+	if (useLiveDb$2()) try {
+		const sql = getSql();
+		const rows = isMysql() ? await sql`
+            SELECT id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+                   language_code, content_type, chunk_title, original_content, normalized_content,
+                   source_page, source_section, content_version, approval_status
+            FROM edu_content_chunks
+            WHERE curriculum_id = ${FEDERAL_CURRICULUM_ID}
+              AND approval_status = 'approved'
+              AND (${params.classId || ""} = '' OR class_id = ${params.classId || ""})
+              AND (${params.subjectId || ""} = '' OR subject_id = ${params.subjectId || ""})
+            LIMIT 60
+          ` : await sql`
+            SELECT id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+                   language_code, content_type, chunk_title, original_content, normalized_content,
+                   source_page, source_section, content_version, approval_status
+            FROM edu_content_chunks
+            WHERE curriculum_id = ${FEDERAL_CURRICULUM_ID}
+              AND approval_status = 'approved'
+              AND (${params.classId || ""} = '' OR class_id = ${params.classId || ""})
+              AND (${params.subjectId || ""} = '' OR subject_id = ${params.subjectId || ""})
+            LIMIT 60
+          `;
+		if (rows.length > 0) candidates = rows.map((r) => ({
+			id: String(r.id),
+			curriculumId: String(r.curriculum_id),
+			classId: String(r.class_id),
+			subjectId: String(r.subject_id),
+			textbookId: String(r.textbook_id),
+			chapterId: String(r.chapter_id),
+			topicId: String(r.topic_id),
+			objectiveId: r.objective_id ? String(r.objective_id) : null,
+			languageCode: r.language_code === "ur" ? "ur" : "en",
+			contentType: String(r.content_type || "explanation"),
+			chunkTitle: String(r.chunk_title),
+			originalContent: String(r.original_content),
+			normalizedContent: String(r.normalized_content),
+			sourcePage: String(r.source_page || ""),
+			sourceSection: String(r.source_section || ""),
+			contentVersion: Number(r.content_version || 1),
+			approvalStatus: "approved",
+			keywords: []
+		}));
+	} catch {}
+	if (candidates.length === 0) candidates = dynamicChunks.filter((c) => c.curriculumId === "cur_fed_pk" && c.approvalStatus === "approved" && (!params.classId || c.classId === params.classId) && (!params.subjectId || c.subjectId === params.subjectId));
+	const scored = [];
+	for (const chunk of candidates) {
+		const paddedHaystack = ` ${`${chunk.chunkTitle} ${chunk.originalContent} ${chunk.normalizedContent} ${(chunk.keywords || []).join(" ")}`.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ")} `;
+		const paddedTitle = ` ${chunk.chunkTitle.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ")} `;
+		let score = 0;
+		if (params.topicId && chunk.topicId === params.topicId) score += 28;
+		if (params.chapterId && chunk.chapterId === params.chapterId) score += 12;
+		if (params.languageCode && chunk.languageCode === params.languageCode) score += 8;
+		let lexicalHits = 0;
+		for (const tok of expandedTokens) {
+			if (tok.length < 2) continue;
+			if (paddedHaystack.includes(` ${tok} `)) {
+				lexicalHits += 1;
+				score += paddedTitle.includes(` ${tok} `) ? 18 : 10;
+			} else if (tok.length >= 6) {
+				const prefix = tok.slice(0, 5);
+				if (paddedHaystack.includes(` ${prefix}`)) {
+					lexicalHits += .5;
+					score += 5;
+				}
+			}
+		}
+		if (expandedTokens.length === 0 && params.topicId && chunk.topicId === params.topicId) scored.push({
+			...chunk,
+			textbookTitle: getTextbookTitle(chunk.textbookId),
+			relevanceScore: score
+		});
+		else if (lexicalHits >= 1 || params.topicId && chunk.topicId === params.topicId && lexicalHits >= .5) scored.push({
+			...chunk,
+			textbookTitle: getTextbookTitle(chunk.textbookId),
+			relevanceScore: Math.round(score)
+		});
+	}
+	const seen = /* @__PURE__ */ new Set();
+	return {
+		chunks: scored.sort((a, b) => b.relevanceScore - a.relevanceScore).filter((c) => {
+			if (seen.has(c.id)) return false;
+			seen.add(c.id);
+			return true;
+		}).slice(0, limit),
+		detectedRomanUrdu,
+		normalizedQuery: normalizedText
+	};
+}
+function gcd$1(a, b) {
+	let x = Math.abs(Math.round(a));
+	let y = Math.abs(Math.round(b));
+	while (y !== 0) {
+		const t = y;
+		y = x % y;
+		x = t;
+	}
+	return x || 1;
+}
+function tryDeterministicPrimaryMathTutor(query, lang) {
+	const q = String(query || "").replace(/[×✕]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-");
+	const fracM = q.match(/(\d+)\s*\/\s*(\d+)\s*([+-])\s*(\d+)\s*\/\s*(\d+)/);
+	if (fracM) {
+		const n1 = Number(fracM[1]);
+		const d1 = Number(fracM[2]);
+		const op = fracM[3];
+		const n2 = Number(fracM[4]);
+		const d2 = Number(fracM[5]);
+		if (d1 > 0 && d2 > 0) {
+			const lcm = d1 * d2 / gcd$1(d1, d2);
+			const eq1 = n1 * (lcm / d1);
+			const eq2 = n2 * (lcm / d2);
+			const rawNum = op === "+" ? eq1 + eq2 : eq1 - eq2;
+			const g = gcd$1(rawNum, lcm);
+			const simpN = rawNum / g;
+			const simpD = lcm / g;
+			const ans = simpD === 1 ? String(simpN) : `${simpN}/${simpD}`;
+			return {
+				answer: ans,
+				steps: lang === "ur" ? `مرحلہ 1: مخرج ${d1} اور ${d2} کا ذو اضعافِ اقل (LCM) = ${lcm}۔\nمرحلہ 2: ہم مخرج بنائیں: ${n1}/${d1} = ${eq1}/${lcm} اور ${n2}/${d2} = ${eq2}/${lcm}۔\nمرحلہ 3: شمار کنندہ ${op === "+" ? "جمع" : "تفریق"} کریں: (${eq1} ${op} ${eq2}) / ${lcm} = ${rawNum}/${lcm}${g > 1 ? ` = ${ans}` : ""}۔` : `Step 1: Find LCM of denominators ${d1} and ${d2} → LCM = ${lcm}.\nStep 2: Convert to equivalent fractions: ${n1}/${d1} = ${eq1}/${lcm} and ${n2}/${d2} = ${eq2}/${lcm}.\nStep 3: ${op === "+" ? "Add" : "Subtract"} numerators only: (${eq1} ${op} ${eq2}) / ${lcm} = ${rawNum}/${lcm}${g > 1 ? ` = ${ans}` : ""}.`
+			};
+		}
+	}
+	const arithM = q.match(/\b(\d{1,5})\s*([+\-*/])\s*(\d{1,5})\b/);
+	if (arithM) {
+		const a = Number(arithM[1]);
+		const op = arithM[2];
+		const b = Number(arithM[3]);
+		if (op === "/" && b === 0) return null;
+		const res = op === "+" ? a + b : op === "-" ? a - b : op === "*" ? a * b : Number((a / b).toFixed(4));
+		const sym = op === "*" ? "×" : op === "/" ? "÷" : op;
+		const steps = lang === "ur" ? `حساب: ${a} ${sym} ${b} = ${res}۔` : `Step-by-Step Calculation: ${a} ${sym} ${b} = ${res}.`;
+		return {
+			answer: String(res),
+			steps
+		};
+	}
+	const pvM = q.match(/(?:place\s*value|tens\s*and\s*ones|maqaam|مقامی\s*قیمت).*?(\d{2,3})/i);
+	if (pvM) {
+		const num = Number(pvM[1]);
+		const hundreds = Math.floor(num / 100);
+		const tens = Math.floor(num % 100 / 10);
+		const ones = num % 10;
+		const steps = hundreds > 0 ? `${num} = ${hundreds} Hundreds (${hundreds * 100}) + ${tens} Tens (${tens * 10}) + ${ones} Ones (${ones}).` : `${num} = ${tens} Tens (${tens * 10}) + ${ones} Ones (${ones}).`;
+		return {
+			answer: steps,
+			steps
+		};
+	}
+	return null;
+}
+async function askAiUstad(params) {
+	await ensureAiUstadTables();
+	const lang = params.languageCode === "ur" ? "ur" : "en";
+	const rawQ = String(params.questionText || "").trim();
+	if (rawQ && UNSAFE_OR_OFFTOPIC_PATTERN.test(rawQ)) return {
+		answered: false,
+		redirected: true,
+		responseText: lang === "ur" ? "میں صرف آپ کے وفاقی نصاب (جماعت 1 تا 5) کے سبق میں مدد کر سکتا ہوں۔ براہِ کرم اپنے موجودہ سبق سے متعلق سوال پوچھیں۔" : "I am AI Ustad for your Pakistan Federal Curriculum (Classes 1–5). Let us stay focused on your current lesson! Please ask a question about your topic.",
+		languageCode: lang,
+		detectedRomanUrdu: false,
+		normalizedQuery: "",
+		sources: [],
+		suggestedFollowUps: [
+			{
+				action: "easier_words",
+				label: "Explain in easier words"
+			},
+			{
+				action: "another_example",
+				label: "Give another example"
+			},
+			{
+				action: "short_revision",
+				label: "Give a short revision"
+			}
+		]
+	};
+	const parsed = normalizeQueryAndDetectRomanUrdu(rawQ);
+	const action = params.action && params.action !== "question" ? params.action : parsed.inferredAction;
+	const topic = params.topicId ? FEDERAL_TOPICS.find((t) => t.id === params.topicId) : void 0;
+	const effClassId = params.classId || topic?.classId;
+	const effSubjectId = params.subjectId || topic?.subjectId;
+	const mathCalc = rawQ ? tryDeterministicPrimaryMathTutor(rawQ, lang) : null;
+	const topicExps = topic ? FEDERAL_TOPIC_EXPLANATIONS.filter((e) => e.topicId === topic.id && e.approvalStatus === "approved") : [];
+	const pickExp = (type) => topicExps.find((e) => e.explanationType === type && e.languageCode === lang) || topicExps.find((e) => e.explanationType === type);
+	const rag = await retrieveApprovedFederalChunks({
+		query: rawQ || topic?.topicTitle || "",
+		classId: effClassId,
+		subjectId: effSubjectId,
+		chapterId: topic?.chapterId,
+		topicId: topic?.id,
+		languageCode: lang,
+		limit: 3
+	});
+	const sources = rag.chunks.map((c) => ({
+		chunkId: c.id,
+		chunkTitle: c.chunkTitle,
+		sourcePage: c.sourcePage,
+		sourceSection: c.sourceSection,
+		textbookTitle: c.textbookTitle,
+		relevanceScore: c.relevanceScore
+	}));
+	const defaultFollowUps = [
+		{
+			action: "easier_words",
+			label: lang === "ur" ? "آسان الفاظ میں سمجھائیں" : "Explain in easier words"
+		},
+		{
+			action: "another_example",
+			label: lang === "ur" ? "ایک اور مثال دیں" : "Give another example"
+		},
+		{
+			action: "show_steps",
+			label: lang === "ur" ? "مرحلہ وار دکھائیں" : "Show the steps"
+		},
+		{
+			action: "short_revision",
+			label: lang === "ur" ? "مختصر دہرائی" : "Give a short revision"
+		}
+	];
+	if (action !== "question" && topic) {
+		const matchedExp = pickExp({
+			explain_again: "detailed_explanation",
+			easier_words: "simple_explanation",
+			another_example: "example",
+			give_hint: "hint",
+			show_steps: "example",
+			short_revision: "revision_summary",
+			explain_word: "simple_explanation",
+			another_practice: "hint"
+		}[action] || "simple_explanation");
+		if (matchedExp || rag.chunks.length > 0) {
+			const baseText = matchedExp ? matchedExp.explanationContent : rag.chunks[0].originalContent;
+			return {
+				answered: true,
+				redirected: false,
+				responseText: mathCalc ? `${mathCalc.steps}\n\n${baseText}` : baseText,
+				languageCode: lang,
+				detectedRomanUrdu: parsed.detectedRomanUrdu,
+				normalizedQuery: parsed.normalizedText,
+				mathCalculationDetail: mathCalc?.steps,
+				sources,
+				suggestedFollowUps: defaultFollowUps
+			};
+		}
+	}
+	if (mathCalc) {
+		const refNote = rag.chunks[0] ? `\n\nCurriculum Reference (${rag.chunks[0].chunkTitle}): ${rag.chunks[0].originalContent}` : "";
+		return {
+			answered: true,
+			redirected: false,
+			responseText: `${mathCalc.steps}${refNote}`,
+			languageCode: lang,
+			detectedRomanUrdu: parsed.detectedRomanUrdu,
+			normalizedQuery: parsed.normalizedText,
+			mathCalculationDetail: mathCalc.steps,
+			sources,
+			suggestedFollowUps: defaultFollowUps
+		};
+	}
+	if (rag.chunks.length > 0 && rag.chunks[0].relevanceScore >= 18) {
+		const top = rag.chunks[0];
+		return {
+			answered: true,
+			redirected: false,
+			responseText: `${top.chunkTitle}\n\n${top.originalContent}`,
+			languageCode: top.languageCode,
+			detectedRomanUrdu: parsed.detectedRomanUrdu,
+			normalizedQuery: parsed.normalizedText,
+			sources,
+			suggestedFollowUps: defaultFollowUps
+		};
+	}
+	memRagFailures.unshift({
+		query: rawQ,
+		topicId: topic?.id || "none",
+		createdAt: (/* @__PURE__ */ new Date()).toISOString()
+	});
+	if (memRagFailures.length > 100) memRagFailures.length = 100;
+	return {
+		answered: false,
+		redirected: false,
+		responseText: NO_VERIFIED_ANSWER_MSG,
+		languageCode: lang,
+		detectedRomanUrdu: parsed.detectedRomanUrdu,
+		normalizedQuery: parsed.normalizedText,
+		sources: [],
+		suggestedFollowUps: defaultFollowUps
+	};
+}
+var PLACEMENT_QUESTIONS = [
+	{
+		id: "pl_1",
+		skill: "Number Recognition",
+		question: "Which number comes right after 19?",
+		options: [
+			"18",
+			"20",
+			"21",
+			"10"
+		],
+		correct: "20",
+		weightClass: 1
+	},
+	{
+		id: "pl_2",
+		skill: "Basic Addition & Subtraction",
+		question: "What is 8 + 5?",
+		options: [
+			"12",
+			"13",
+			"14",
+			"11"
+		],
+		correct: "13",
+		weightClass: 1
+	},
+	{
+		id: "pl_3",
+		skill: "English Letters & Words",
+		question: "Which of these is a Vowel in English?",
+		options: [
+			"B",
+			"A",
+			"T",
+			"K"
+		],
+		correct: "A",
+		weightClass: 1
+	},
+	{
+		id: "pl_4",
+		skill: "Urdu Reading (اردو پڑھائی)",
+		question: "ب + ا مل کر کون سا لفظ/آواز بنتی ہے؟",
+		options: [
+			"با",
+			"بو",
+			"بی",
+			"بے"
+		],
+		correct: "با",
+		weightClass: 2
+	},
+	{
+		id: "pl_5",
+		skill: "Multiplication & Division",
+		question: "If 12 mangoes are shared equally among 3 children, how many does each child get?",
+		options: [
+			"3",
+			"4",
+			"6",
+			"9"
+		],
+		correct: "4",
+		weightClass: 3
+	},
+	{
+		id: "pl_6",
+		skill: "Reading Comprehension",
+		question: "\"Amina reads a story book every evening.\" Which word is the action word (Verb)?",
+		options: [
+			"Amina",
+			"reads",
+			"book",
+			"evening"
+		],
+		correct: "reads",
+		weightClass: 3
+	},
+	{
+		id: "pl_7",
+		skill: "Fractions (Class 4–5)",
+		question: "What is 2/7 + 3/7?",
+		options: [
+			"5/14",
+			"5/7",
+			"6/7",
+			"1/7"
+		],
+		correct: "5/7",
+		weightClass: 4
+	}
+];
+function getFoundationalPlacementQuestions() {
+	return PLACEMENT_QUESTIONS.map((q) => ({
+		id: q.id,
+		skill: q.skill,
+		question: q.question,
+		options: q.options
+	}));
+}
+async function getStudentPlacement(studentId) {
+	await ensureAiUstadTables();
+	if (!useLiveDb$2()) return memPlacements.get(studentId) || null;
+	try {
+		const rows = await getSql()`
+      SELECT student_id, curriculum_id, selected_class_id, recommended_class_id,
+             language_preference, placement_status, assessment_completed_at
+      FROM edu_student_placement
+      WHERE student_id = ${studentId} AND curriculum_id = ${FEDERAL_CURRICULUM_ID}
+      LIMIT 1
+    `;
+		if (rows.length === 0) return null;
+		const r = rows[0];
+		return {
+			studentId: String(r.student_id),
+			curriculumId: String(r.curriculum_id),
+			selectedClassId: String(r.selected_class_id),
+			recommendedClassId: String(r.recommended_class_id),
+			languagePreference: r.language_preference === "ur" ? "ur" : "en",
+			placementStatus: r.placement_status === "completed" ? "completed" : "not_started",
+			assessmentCompletedAt: r.assessment_completed_at ? new Date(r.assessment_completed_at).toISOString() : null
+		};
+	} catch {
+		return memPlacements.get(studentId) || null;
+	}
+}
+async function submitFoundationalPlacement(params) {
+	await ensureAiUstadTables();
+	let score = 0;
+	for (const q of PLACEMENT_QUESTIONS) if (String(params.answers?.[q.id] || "").trim() === q.correct) score += 1;
+	const recommendedClassId = score <= 2 ? "cls_fed_1" : score <= 4 ? "cls_fed_2" : score === 5 ? "cls_fed_3" : score === 6 ? "cls_fed_4" : "cls_fed_5";
+	const validChosen = params.chosenClassId && FEDERAL_CLASSES.some((c) => c.id === params.chosenClassId) ? params.chosenClassId : recommendedClassId;
+	const lang = params.languagePreference === "ur" ? "ur" : "en";
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	const placement = {
+		studentId: params.studentId,
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		selectedClassId: validChosen,
+		recommendedClassId,
+		languagePreference: lang,
+		placementStatus: "completed",
+		assessmentCompletedAt: now
+	};
+	memPlacements.set(params.studentId, placement);
+	if (useLiveDb$2()) {
+		const sql = getSql();
+		const id = makeId$3("edupl");
+		if (isMysql()) await sql`
+        INSERT INTO edu_student_placement (id, student_id, curriculum_id, selected_class_id, recommended_class_id, language_preference, placement_status, assessment_completed_at)
+        VALUES (${id}, ${params.studentId}, ${FEDERAL_CURRICULUM_ID}, ${validChosen}, ${recommendedClassId}, ${lang}, 'completed', NOW())
+        ON DUPLICATE KEY UPDATE
+          selected_class_id = VALUES(selected_class_id),
+          recommended_class_id = VALUES(recommended_class_id),
+          language_preference = VALUES(language_preference),
+          placement_status = 'completed',
+          assessment_completed_at = NOW()
+      `;
+		else await sql`
+        INSERT INTO edu_student_placement (id, student_id, curriculum_id, selected_class_id, recommended_class_id, language_preference, placement_status, assessment_completed_at)
+        VALUES (${id}, ${params.studentId}, ${FEDERAL_CURRICULUM_ID}, ${validChosen}, ${recommendedClassId}, ${lang}, 'completed', NOW())
+        ON CONFLICT (student_id, curriculum_id) DO UPDATE SET
+          selected_class_id = EXCLUDED.selected_class_id,
+          recommended_class_id = EXCLUDED.recommended_class_id,
+          language_preference = EXCLUDED.language_preference,
+          placement_status = 'completed',
+          assessment_completed_at = NOW()
+      `;
+	}
+	const clsName = FEDERAL_CLASSES.find((c) => c.id === recommendedClassId)?.className || "Class 1";
+	return {
+		score,
+		total: PLACEMENT_QUESTIONS.length,
+		recommendedClassId,
+		recommendedClassName: clsName,
+		encouragementMessage: `Well done for completing the warm-up! We recommend starting at ${clsName} (Federal Curriculum) so every concept feels clear and comfortable. You can learn at your own pace!`,
+		placement
+	};
+}
+async function listStudentTopicProgress(studentId) {
+	await ensureAiUstadTables();
+	const map = /* @__PURE__ */ new Map();
+	if (useLiveDb$2()) try {
+		const rows = await getSql()`
+        SELECT student_id, topic_id, status, attempts, correct_answers, incorrect_answers,
+               best_score, latest_score, mastery_percentage, started_at, mastered_at, updated_at
+        FROM edu_student_topic_progress
+        WHERE student_id = ${studentId}
+      `;
+		for (const r of rows) map.set(String(r.topic_id), {
+			studentId: String(r.student_id),
+			topicId: String(r.topic_id),
+			status: r.status || "available",
+			attempts: Number(r.attempts || 0),
+			correctAnswers: Number(r.correct_answers || 0),
+			incorrectAnswers: Number(r.incorrect_answers || 0),
+			bestScore: Number(r.best_score || 0),
+			latestScore: Number(r.latest_score || 0),
+			masteryPercentage: Number(r.mastery_percentage || 0),
+			startedAt: r.started_at ? new Date(r.started_at).toISOString() : null,
+			masteredAt: r.mastered_at ? new Date(r.mastered_at).toISOString() : null,
+			updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
+		});
+	} catch {}
+	else for (const [k, v] of memProgress.entries()) if (k.startsWith(`${studentId}:`)) map.set(v.topicId, v);
+	const settings = await getAiUstadSettings();
+	const result = [];
+	for (const cls of FEDERAL_CLASSES) for (const subj of FEDERAL_SUBJECTS) {
+		const topics = FEDERAL_TOPICS.filter((t) => t.classId === cls.id && t.subjectId === subj.id).sort((a, b) => a.displayOrder - b.displayOrder);
+		let prevMastered = true;
+		for (let i = 0; i < topics.length; i++) {
+			const top = topics[i];
+			const existing = map.get(top.id);
+			if (existing) {
+				result.push(existing);
+				prevMastered = existing.status === "mastered";
+			} else {
+				const unlocked = !settings.enforceSequentialUnlock || i === 0 || prevMastered;
+				result.push({
+					studentId,
+					topicId: top.id,
+					status: unlocked ? "available" : "locked",
+					attempts: 0,
+					correctAnswers: 0,
+					incorrectAnswers: 0,
+					bestScore: 0,
+					latestScore: 0,
+					masteryPercentage: 0,
+					startedAt: null,
+					masteredAt: null,
+					updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+				});
+				prevMastered = false;
+			}
+		}
+	}
+	return result;
+}
+async function upsertTopicProgress(rec) {
+	memProgress.set(`${rec.studentId}:${rec.topicId}`, rec);
+	if (!useLiveDb$2()) return;
+	const sql = getSql();
+	const id = makeId$3("edupr");
+	if (isMysql()) await sql`
+      INSERT INTO edu_student_topic_progress (
+        id, student_id, topic_id, status, attempts, correct_answers, incorrect_answers,
+        best_score, latest_score, mastery_percentage, started_at, mastered_at
+      ) VALUES (
+        ${id}, ${rec.studentId}, ${rec.topicId}, ${rec.status}, ${rec.attempts}, ${rec.correctAnswers},
+        ${rec.incorrectAnswers}, ${rec.bestScore}, ${rec.latestScore}, ${rec.masteryPercentage},
+        NOW(), ${rec.status === "mastered" ? /* @__PURE__ */ new Date() : null}
+      )
+      ON DUPLICATE KEY UPDATE
+        status = VALUES(status),
+        attempts = VALUES(attempts),
+        correct_answers = VALUES(correct_answers),
+        incorrect_answers = VALUES(incorrect_answers),
+        best_score = VALUES(best_score),
+        latest_score = VALUES(latest_score),
+        mastery_percentage = VALUES(mastery_percentage),
+        mastered_at = IF(VALUES(status) = 'mastered', COALESCE(mastered_at, NOW()), mastered_at)
+    `;
+	else await sql`
+      INSERT INTO edu_student_topic_progress (
+        id, student_id, topic_id, status, attempts, correct_answers, incorrect_answers,
+        best_score, latest_score, mastery_percentage, started_at, mastered_at
+      ) VALUES (
+        ${id}, ${rec.studentId}, ${rec.topicId}, ${rec.status}, ${rec.attempts}, ${rec.correctAnswers},
+        ${rec.incorrectAnswers}, ${rec.bestScore}, ${rec.latestScore}, ${rec.masteryPercentage},
+        NOW(), ${rec.status === "mastered" ? /* @__PURE__ */ new Date() : null}
+      )
+      ON CONFLICT (student_id, topic_id) DO UPDATE SET
+        status = EXCLUDED.status,
+        attempts = EXCLUDED.attempts,
+        correct_answers = EXCLUDED.correct_answers,
+        incorrect_answers = EXCLUDED.incorrect_answers,
+        best_score = EXCLUDED.best_score,
+        latest_score = EXCLUDED.latest_score,
+        mastery_percentage = EXCLUDED.mastery_percentage,
+        mastered_at = CASE WHEN EXCLUDED.status = 'mastered' THEN COALESCE(edu_student_topic_progress.mastered_at, NOW()) ELSE edu_student_topic_progress.mastered_at END
+    `;
+}
+async function startTopicCheckpoint(params) {
+	await ensureAiUstadTables();
+	const settings = await getAiUstadSettings();
+	const pool = dynamicQuestions.filter((q) => q.topicId === params.topicId);
+	if (pool.length === 0) throw new Error("No approved checkpoint questions are currently available for this topic.");
+	const seenKey = `${params.studentId}:${params.topicId}`;
+	let seen = memSeenTopicQuestions.get(seenKey);
+	if (!seen) {
+		seen = /* @__PURE__ */ new Set();
+		memSeenTopicQuestions.set(seenKey, seen);
+	}
+	let unseen = pool.filter((q) => !seen.has(q.id));
+	if (unseen.length < Math.min(3, pool.length)) {
+		seen.clear();
+		unseen = [...pool];
+	}
+	const chosen = [...unseen].sort(() => Math.random() - .5).slice(0, Math.min(settings.checkpointQuestionCount, pool.length));
+	for (const q of chosen) seen.add(q.id);
+	const checkpointId = makeId$3("educhk");
+	activeCheckpoints.set(checkpointId, {
+		checkpointId,
+		studentId: params.studentId,
+		topicId: params.topicId,
+		questions: chosen,
+		createdAtMs: Date.now(),
+		submitted: false
+	});
+	return {
+		checkpointId,
+		topicId: params.topicId,
+		passPercentage: settings.masteryPassPercentage,
+		questions: chosen.map((q) => ({
+			id: q.id,
+			topicId: q.topicId,
+			questionType: q.questionType,
+			questionText: q.questionText,
+			languageCode: q.languageCode,
+			difficultyLevel: q.difficultyLevel,
+			options: (q.options || []).map((o, idx) => ({
+				id: `${q.id}_opt_${idx}`,
+				optionCode: o.code,
+				optionText: o.text,
+				displayOrder: idx + 1
+			}))
+		}))
+	};
+}
+async function submitTopicCheckpoint(params) {
+	const cp = activeCheckpoints.get(params.checkpointId);
+	if (!cp || cp.studentId !== params.studentId || cp.topicId !== params.topicId) throw new Error("Checkpoint session not found or does not belong to this student.");
+	if (cp.submitted) throw new Error("This checkpoint attempt has already been submitted.");
+	cp.submitted = true;
+	const settings = await getAiUstadSettings();
+	let correctCount = 0;
+	const review = cp.questions.map((q) => {
+		const submitted = String(params.answers?.[q.id] || "").trim().toLowerCase();
+		const ok = [q.answerKey, ...q.acceptedAliases || []].map((a) => a.trim().toLowerCase()).includes(submitted);
+		if (ok) correctCount += 1;
+		return {
+			questionId: q.id,
+			correct: ok,
+			correctAnswer: q.answerKey,
+			explanation: q.explanation
+		};
+	});
+	const totalQuestions = cp.questions.length;
+	const scorePercent = totalQuestions > 0 ? Math.round(correctCount / totalQuestions * 100) : 0;
+	const passed = scorePercent >= settings.masteryPassPercentage;
+	const allProgress = await listStudentTopicProgress(params.studentId);
+	const prev = allProgress.find((p) => p.topicId === params.topicId);
+	const newStatus = passed ? "mastered" : prev?.status === "mastered" ? "mastered" : "needs_revision";
+	const now = (/* @__PURE__ */ new Date()).toISOString();
+	await upsertTopicProgress({
+		studentId: params.studentId,
+		topicId: params.topicId,
+		status: newStatus,
+		attempts: (prev?.attempts || 0) + 1,
+		correctAnswers: (prev?.correctAnswers || 0) + correctCount,
+		incorrectAnswers: (prev?.incorrectAnswers || 0) + (totalQuestions - correctCount),
+		bestScore: Math.max(prev?.bestScore || 0, scorePercent),
+		latestScore: scorePercent,
+		masteryPercentage: Math.max(prev?.masteryPercentage || 0, scorePercent),
+		startedAt: prev?.startedAt || now,
+		masteredAt: newStatus === "mastered" ? prev?.masteredAt || now : null,
+		updatedAt: now
+	});
+	let unlockedNextTopicId = null;
+	if (passed) {
+		const curTopic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
+		if (curTopic) {
+			const siblings = FEDERAL_TOPICS.filter((t) => t.classId === curTopic.classId && t.subjectId === curTopic.subjectId).sort((a, b) => a.displayOrder - b.displayOrder);
+			const idx = siblings.findIndex((t) => t.id === curTopic.id);
+			if (idx >= 0 && idx + 1 < siblings.length) {
+				const nextTopic = siblings[idx + 1];
+				const nextPrev = allProgress.find((p) => p.topicId === nextTopic.id);
+				if (!nextPrev || nextPrev.status === "locked") {
+					unlockedNextTopicId = nextTopic.id;
+					await upsertTopicProgress({
+						studentId: params.studentId,
+						topicId: nextTopic.id,
+						status: "available",
+						attempts: 0,
+						correctAnswers: 0,
+						incorrectAnswers: 0,
+						bestScore: 0,
+						latestScore: 0,
+						masteryPercentage: 0,
+						startedAt: null,
+						masteredAt: null,
+						updatedAt: now
+					});
+				}
+			}
+		}
+	}
+	return {
+		passed,
+		scorePercent,
+		correctCount,
+		totalQuestions,
+		newStatus,
+		unlockedNextTopicId,
+		feedbackSummary: passed ? `Shabash! You scored ${scorePercent}% (${correctCount}/${totalQuestions}) and mastered this topic!${unlockedNextTopicId ? " The next topic is now unlocked." : ""}` : `Good effort! You scored ${scorePercent}% (${correctCount}/${totalQuestions}). Review the explanations below, ask AI Ustad for a simpler explanation, and try another fresh set whenever you are ready.`,
+		review
+	};
+}
+function getFederalCurriculumTree() {
+	return {
+		curriculum: {
+			id: FEDERAL_CURRICULUM_ID,
+			code: "FED_PK_2022",
+			name: "Pakistan Federal Curriculum (NCP / Federal Directorate of Education)",
+			boardName: "Federal Board / National Book Foundation (Islamabad)",
+			countryCode: "PK",
+			classesRange: "Classes 1–5 Only",
+			provincialBoardsDisabled: true
+		},
+		classes: FEDERAL_CLASSES,
+		subjects: FEDERAL_SUBJECTS,
+		textbooks: FEDERAL_TEXTBOOKS,
+		chapters: FEDERAL_CHAPTERS,
+		topics: FEDERAL_TOPICS,
+		objectives: FEDERAL_OBJECTIVES
+	};
+}
+async function getTopicLessonBundle(params) {
+	await ensureAiUstadTables();
+	const topic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
+	if (!topic) throw new Error("Topic not found in the Federal Curriculum (Classes 1–5).");
+	const chapter = FEDERAL_CHAPTERS.find((c) => c.id === topic.chapterId) || null;
+	const textbook = chapter ? FEDERAL_TEXTBOOKS.find((t) => t.id === chapter.textbookId) || null : null;
+	const objectives = FEDERAL_OBJECTIVES.filter((o) => o.topicId === topic.id);
+	const explanations = FEDERAL_TOPIC_EXPLANATIONS.filter((e) => e.topicId === topic.id && e.approvalStatus === "approved");
+	const rag = await retrieveApprovedFederalChunks({
+		query: "",
+		classId: topic.classId,
+		subjectId: topic.subjectId,
+		chapterId: topic.chapterId,
+		topicId: topic.id,
+		languageCode: params.languageCode,
+		limit: 6
+	});
+	const progress = (await listStudentTopicProgress(params.studentId)).find((p) => p.topicId === topic.id) || null;
+	return {
+		topic,
+		chapter,
+		textbook,
+		objectives,
+		explanations,
+		approvedChunks: rag.chunks,
+		progress
+	};
+}
+async function adminCreateContentChunk(params) {
+	await ensureAiUstadTables();
+	const chapter = FEDERAL_CHAPTERS.find((c) => c.id === params.chapterId);
+	const chunk = {
+		id: makeId$3("chk"),
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: params.classId,
+		subjectId: params.subjectId,
+		textbookId: chapter?.textbookId || "tb_fed_c1_math",
+		chapterId: params.chapterId,
+		topicId: params.topicId,
+		objectiveId: null,
+		languageCode: params.languageCode === "ur" ? "ur" : "en",
+		contentType: params.contentType || "explanation",
+		chunkTitle: params.chunkTitle.trim(),
+		originalContent: params.originalContent.trim(),
+		normalizedContent: `${params.chunkTitle} ${params.originalContent}`.toLowerCase(),
+		sourcePage: params.sourcePage || "Admin Entry",
+		sourceSection: params.sourceSection || "Federal Syllabus",
+		contentVersion: 1,
+		approvalStatus: params.approvalStatus || "pending_review",
+		keywords: []
+	};
+	dynamicChunks.unshift(chunk);
+	if (useLiveDb$2()) await getSql()`
+      INSERT INTO edu_content_chunks (
+        id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id,
+        language_code, content_type, chunk_title, original_content, normalized_content,
+        source_page, source_section, content_version, approval_status, approved_by
+      ) VALUES (
+        ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId},
+        ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
+        ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus}, ${chunk.approvalStatus === "approved" ? params.adminUserId : null}
+      )
+    `;
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "CREATE_CONTENT_CHUNK",
+		outcome: "admin_change",
+		reasonCode: "content_created",
+		detail: `Created chunk "${chunk.chunkTitle}" (${chunk.approvalStatus}) for topic ${chunk.topicId}`
+	});
+	return chunk;
+}
+async function adminUpdateChunkApproval(chunkId, approvalStatus, adminUserId) {
+	await ensureAiUstadTables();
+	const local = dynamicChunks.find((c) => c.id === chunkId);
+	if (local) local.approvalStatus = approvalStatus;
+	if (useLiveDb$2()) await getSql()`
+      UPDATE edu_content_chunks
+      SET approval_status = ${approvalStatus},
+          approved_by = ${approvalStatus === "approved" ? adminUserId : null},
+          approved_at = ${approvalStatus === "approved" ? /* @__PURE__ */ new Date() : null}
+      WHERE id = ${chunkId}
+    `;
+	await logAiUstadAudit({
+		userId: adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "APPROVE_CONTENT_CHUNK",
+		outcome: "admin_change",
+		reasonCode: "content_approval_updated",
+		detail: `Set chunk ${chunkId} status -> ${approvalStatus}`
+	});
+	return local || null;
+}
+async function adminCreateQuestion(params) {
+	const topic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
+	if (!topic) throw new Error("Invalid Federal curriculum topicId.");
+	const norm = params.questionText.trim().toLowerCase();
+	if (dynamicQuestions.some((q) => q.topicId === params.topicId && q.questionText.trim().toLowerCase() === norm)) throw new Error("A duplicate question with the same text already exists in this topic.");
+	const item = {
+		id: makeId$3("q_adm"),
+		classId: topic.classId,
+		subjectId: topic.subjectId,
+		chapterId: topic.chapterId,
+		topicId: topic.id,
+		objectiveId: FEDERAL_OBJECTIVES.find((o) => o.topicId === topic.id)?.id || "obj_custom",
+		questionType: params.questionType,
+		questionText: params.questionText.trim(),
+		options: (params.options || []).map((txt, idx) => ({
+			code: String.fromCharCode(65 + idx),
+			text: txt.trim(),
+			isCorrect: txt.trim().toLowerCase() === params.answerKey.trim().toLowerCase()
+		})),
+		answerKey: params.answerKey.trim(),
+		acceptedAliases: [params.answerKey.trim()],
+		explanation: params.explanation.trim(),
+		languageCode: params.languageCode === "ur" ? "ur" : "en",
+		difficultyLevel: "standard"
+	};
+	dynamicQuestions.unshift(item);
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "CREATE_QUESTION",
+		outcome: "admin_change",
+		reasonCode: "question_created",
+		detail: `Added verified ${item.questionType} question to topic ${item.topicId}`
+	});
+	return item;
+}
+async function getAdminAiUstadOverview() {
+	await ensureAiUstadTables();
+	const [settings, countryStats, recentAudits] = await Promise.all([
+		getAiUstadSettings(),
+		getCountryEligibilityStats(),
+		listAiUstadAuditEvents(40)
+	]);
+	const missingContentTextbooks = FEDERAL_TEXTBOOKS.filter((t) => t.missingContentFlag || t.approvalStatus !== "approved");
+	const pendingChunks = dynamicChunks.filter((c) => c.approvalStatus !== "approved");
+	return {
+		settings,
+		curriculumTree: getFederalCurriculumTree(),
+		chunks: dynamicChunks,
+		questions: dynamicQuestions.map((q) => ({
+			id: q.id,
+			topicId: q.topicId,
+			classId: q.classId,
+			subjectId: q.subjectId,
+			questionType: q.questionType,
+			questionText: q.questionText,
+			answerKey: q.answerKey,
+			languageCode: q.languageCode,
+			difficultyLevel: q.difficultyLevel
+		})),
+		countryStats,
+		recentAudits,
+		reporting: {
+			totalClassesEnabled: FEDERAL_CLASSES.length,
+			totalTopics: FEDERAL_TOPICS.length,
+			totalApprovedChunks: dynamicChunks.filter((c) => c.approvalStatus === "approved").length,
+			chunksAwaitingApproval: pendingChunks.length,
+			totalValidatedQuestions: dynamicQuestions.length,
+			missingContentTextbooksCount: missingContentTextbooks.length,
+			missingContentTextbooks,
+			recentRagFailures: memRagFailures.slice(0, 15)
+		}
+	};
+}
+// server/aiUstadRoutes.ts
+/**
+* Registers all EduBridge – AI Ustad API endpoints.
+* Every student/learning endpoint enforces BOTH `authenticateToken` AND `requireAiUstadAccess`
+* (authoritative DB country === PK for non-admins; unrestricted Admin exception).
+*/
+function registerAiUstadRoutes(serverApp, authenticateToken, requireAdmin) {
+	serverApp.get("/api/ai-ustad/eligibility", authenticateToken, async (req, res) => {
+		try {
+			await ensureAiUstadTables();
+			const eligibility = await evaluateAiUstadEligibility({
+				userId: String(req.user?.id || ""),
+				action: "eligibility_check",
+				logDenials: false
+			});
+			res.json({
+				success: true,
+				eligibility
+			});
+		} catch {
+			res.status(403).json({
+				success: false,
+				eligibility: {
+					eligible: false,
+					reasonCode: "denied_unauthenticated"
+				}
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/dashboard", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const studentId = String(req.user.id);
+			const [settings, placement, progress] = await Promise.all([
+				getAiUstadSettings(),
+				getStudentPlacement(studentId),
+				listStudentTopicProgress(studentId)
+			]);
+			const tree = getFederalCurriculumTree();
+			const masteredCount = progress.filter((p) => p.status === "mastered").length;
+			const needsRevision = progress.filter((p) => p.status === "needs_revision");
+			const continueTopic = progress.find((p) => p.status === "in_progress" || p.status === "needs_revision") || progress.find((p) => p.status === "available") || progress[0] || null;
+			res.json({
+				success: true,
+				eligibility: req.aiUstadEligibility,
+				settings: {
+					masteryPassPercentage: settings.masteryPassPercentage,
+					placementAssessmentEnabled: settings.placementAssessmentEnabled,
+					enabledLanguages: settings.enabledLanguages
+				},
+				placement,
+				curriculum: tree,
+				progress,
+				summary: {
+					totalTopics: tree.topics.length,
+					masteredTopics: masteredCount,
+					needsRevisionCount: needsRevision.length,
+					continueTopicId: continueTopic?.topicId || null
+				}
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load AI Ustad dashboard."
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/curriculum", authenticateToken, requireAiUstadAccess, async (_req, res) => {
+		res.json({
+			success: true,
+			...getFederalCurriculumTree()
+		});
+	});
+	serverApp.get("/api/ai-ustad/topics/:topicId/lesson", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const bundle = await getTopicLessonBundle({
+				studentId: String(req.user.id),
+				topicId: String(req.params.topicId),
+				languageCode: req.query.lang === "ur" ? "ur" : "en"
+			});
+			res.json({
+				success: true,
+				...bundle
+			});
+		} catch (err) {
+			res.status(404).json({
+				success: false,
+				error: err?.message || "Lesson topic not found."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/rag/search", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const body = req.body || {};
+			const result = await retrieveApprovedFederalChunks({
+				query: String(body.query || ""),
+				classId: body.classId ? String(body.classId) : void 0,
+				subjectId: body.subjectId ? String(body.subjectId) : void 0,
+				chapterId: body.chapterId ? String(body.chapterId) : void 0,
+				topicId: body.topicId ? String(body.topicId) : void 0,
+				languageCode: body.languageCode === "ur" ? "ur" : "en",
+				limit: Number(body.limit || 4)
+			});
+			res.json({
+				success: true,
+				...result
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "RAG search failed."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/ask", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const body = req.body || {};
+			const answer = await askAiUstad({
+				studentId: String(req.user.id),
+				topicId: body.topicId ? String(body.topicId) : void 0,
+				classId: body.classId ? String(body.classId) : void 0,
+				subjectId: body.subjectId ? String(body.subjectId) : void 0,
+				languageCode: body.languageCode === "ur" ? "ur" : "en",
+				action: body.action,
+				questionText: body.questionText ? String(body.questionText) : ""
+			});
+			res.json({
+				success: true,
+				...answer
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Ask Ustad could not process your question."
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/placement", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const existing = await getStudentPlacement(String(req.user.id));
+			res.json({
+				success: true,
+				existingPlacement: existing,
+				questions: getFoundationalPlacementQuestions()
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load placement assessment."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/placement/submit", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const body = req.body || {};
+			const out = await submitFoundationalPlacement({
+				studentId: String(req.user.id),
+				answers: body.answers && typeof body.answers === "object" ? body.answers : {},
+				languagePreference: body.languagePreference === "ur" ? "ur" : "en",
+				chosenClassId: body.chosenClassId ? String(body.chosenClassId) : void 0
+			});
+			res.json({
+				success: true,
+				...out
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Could not save placement result."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/topics/:topicId/checkpoint/start", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const data = await startTopicCheckpoint({
+				studentId: String(req.user.id),
+				topicId: String(req.params.topicId)
+			});
+			res.json({
+				success: true,
+				...data
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Could not start checkpoint."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/topics/:topicId/checkpoint/submit", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const body = req.body || {};
+			const data = await submitTopicCheckpoint({
+				studentId: String(req.user.id),
+				topicId: String(req.params.topicId),
+				checkpointId: String(body.checkpointId || ""),
+				answers: body.answers && typeof body.answers === "object" ? body.answers : {}
+			});
+			res.json({
+				success: true,
+				...data
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Could not evaluate checkpoint."
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/progress", authenticateToken, requireAiUstadAccess, async (req, res) => {
+		try {
+			const progress = await listStudentTopicProgress(String(req.user.id));
+			res.json({
+				success: true,
+				progress
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load student progress."
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/admin/overview", authenticateToken, requireAdmin, async (_req, res) => {
+		try {
+			const overview = await getAdminAiUstadOverview();
+			res.json({
+				success: true,
+				...overview
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load AI Ustad Admin overview."
+			});
+		}
+	});
+	serverApp.put("/api/ai-ustad/admin/settings", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const settings = await updateAiUstadSettings(req.body || {}, String(req.user.id));
+			res.json({
+				success: true,
+				settings
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to update AI Ustad settings."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/chunks", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const b = req.body || {};
+			if (!b.topicId || !b.chunkTitle || !b.originalContent) return res.status(400).json({
+				success: false,
+				error: "topicId, chunkTitle, and originalContent are required."
+			});
+			const chunk = await adminCreateContentChunk({
+				adminUserId: String(req.user.id),
+				classId: String(b.classId || "cls_fed_1"),
+				subjectId: String(b.subjectId || "sub_math"),
+				chapterId: String(b.chapterId || "ch_c1_math_1"),
+				topicId: String(b.topicId),
+				languageCode: b.languageCode === "ur" ? "ur" : "en",
+				contentType: String(b.contentType || "explanation"),
+				chunkTitle: String(b.chunkTitle),
+				originalContent: String(b.originalContent),
+				sourcePage: b.sourcePage ? String(b.sourcePage) : void 0,
+				sourceSection: b.sourceSection ? String(b.sourceSection) : void 0,
+				approvalStatus: b.approvalStatus === "approved" ? "approved" : "pending_review"
+			});
+			res.json({
+				success: true,
+				chunk
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to create content chunk."
+			});
+		}
+	});
+	serverApp.put("/api/ai-ustad/admin/chunks/:chunkId/approve", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const status = req.body?.approvalStatus === "rejected" ? "rejected" : "approved";
+			const chunk = await adminUpdateChunkApproval(String(req.params.chunkId), status, String(req.user.id));
+			res.json({
+				success: true,
+				chunk
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to update chunk approval."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/questions", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const b = req.body || {};
+			if (!b.topicId || !b.questionText || !b.answerKey) return res.status(400).json({
+				success: false,
+				error: "topicId, questionText, and answerKey are required."
+			});
+			const question = await adminCreateQuestion({
+				adminUserId: String(req.user.id),
+				topicId: String(b.topicId),
+				questionType: b.questionType || "mcq",
+				questionText: String(b.questionText),
+				options: Array.isArray(b.options) ? b.options.map(String) : void 0,
+				answerKey: String(b.answerKey),
+				explanation: String(b.explanation || "Verified against Federal curriculum syllabus."),
+				languageCode: b.languageCode === "ur" ? "ur" : "en"
+			});
+			res.json({
+				success: true,
+				question
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to create question."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/rag/test", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const b = req.body || {};
+			const out = await retrieveApprovedFederalChunks({
+				query: String(b.query || ""),
+				classId: b.classId ? String(b.classId) : void 0,
+				subjectId: b.subjectId ? String(b.subjectId) : void 0,
+				topicId: b.topicId ? String(b.topicId) : void 0,
+				languageCode: b.languageCode === "ur" ? "ur" : "en",
+				limit: 5
+			});
+			res.json({
+				success: true,
+				...out
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "RAG test failed."
+			});
+		}
+	});
 }
 // server/lessonSimulationService.ts
 var SIMULATION_DIMENSIONS_CATALOG = [
@@ -77552,6 +81183,7 @@ serverApp.post("/api/admin/ai-models/registry/test", authenticateToken, requireA
 		});
 	}
 });
+registerAiUstadRoutes(serverApp, authenticateToken, requireAdmin);
 if (process.env.NODE_ENV !== "test" && !process.env.npm_lifecycle_event?.includes("build") && !process.argv.some((a) => a.includes("build"))) {
 	const schedulerTimer = setInterval(async () => {
 		try {

@@ -70,13 +70,14 @@ import { StitchLearningHub } from './mobile/StitchLearningHub';
 import { StitchExaminationSelection } from './mobile/StitchExaminationSelection';
 import { StitchStudentProfile } from './mobile/StitchStudentProfile';
 import { MultilingualLessonComposer } from '../multilingual/MultilingualLessonComposer';
+import { AiUstadPortal } from './AiUstadPortal';
 import { calculateAge } from '../../utils/userProfile';
 import { BadgeService } from '../../services/badgeService';
 import { StorageService } from '../../services/storage';
 import { AIService } from '../../services/aiService';
 import { sound } from '../../utils/audio';
 
-export type StudentTab = 'dashboard' | 'profile' | 'lesson_composer' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
+export type StudentTab = 'dashboard' | 'profile' | 'lesson_composer' | 'ai_ustad' | 'early_years' | 'elearning' | 'language' | 'cohorts' | 'solver' | 'exam' | 'vocab_quiz' | 'academic' | 'tutor' | 'planner' | 'career' | 'leaderboard' | 'badges';
 
 interface StudentViewProps {
   profile: UserProfile;
@@ -405,6 +406,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
     if (activeTab === 'language') return { title: 'Academic Language Tree', subtitle: 'Structured mastery units' };
     if (activeTab === 'cohorts') return { title: 'Universal Arena', subtitle: 'Age-adaptive learning quests' };
     if (activeTab === 'lesson_composer') return { title: 'AI Lesson Composer', subtitle: 'Multilingual AI lessons & MySQL library' };
+    if (activeTab === 'ai_ustad') return { title: 'AI Ustad', subtitle: 'Pakistan Federal Curriculum · Classes 1–5' };
     if (activeTab === 'career') return { title: 'Career & Portfolio', subtitle: 'Roadmaps & certificates' };
     return { title: 'Student Portal', subtitle: todayLabel };
   })();
@@ -412,11 +414,37 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const pendingTasks = dailyTasks.filter((t) => !t.completed);
   const pendingTasksCount = pendingTasks.length;
 
+  // Authoritative server-side AI Ustad eligibility (Pakistan-only for non-admin; Admin always allowed)
+  const [aiUstadEligible, setAiUstadEligible] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
+    if (!token || !currentUser?.id) {
+      setAiUstadEligible(false);
+      return;
+    }
+    fetch('/api/ai-ustad/eligibility', {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store'
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active) setAiUstadEligible(Boolean(d?.success && d?.eligibility?.eligible));
+      })
+      .catch(() => {
+        if (active) setAiUstadEligible(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id, currentUser?.country, currentUser?.role]);
+
   return (
     <StudentPortalShell
       profile={profile}
       currentUser={currentUser}
       activeTab={activeTab}
+      aiUstadEligible={aiUstadEligible}
       unreadNotificationsCount={pendingTasksCount}
       notificationItems={pendingTasks.map((t) => ({
         id: t.id,
@@ -1229,6 +1257,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
             userRole={currentUser?.role || 'student'}
             ageCohort={profile.ageCohort || 'junior'}
           />
+        )}
+
+        {activeTab === 'ai_ustad' && aiUstadEligible && (
+          <AiUstadPortal userId={currentUser?.id || ''} />
         )}
 
         {activeTab === 'badges' && (
