@@ -281,6 +281,7 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
       email                     VARCHAR(191) NOT NULL UNIQUE,
       password                  VARCHAR(255) NOT NULL,
       date_of_birth             VARCHAR(32),
+      country                   VARCHAR(128) NOT NULL DEFAULT '',
       role                      VARCHAR(32) NOT NULL DEFAULT 'student',
       status                    VARCHAR(32) NOT NULL DEFAULT 'active',
       email_verified            TINYINT(1) DEFAULT 1,
@@ -291,6 +292,9 @@ async function initializeMysqlDatabase(sql: Sql): Promise<void> {
       profile_stats             LONGTEXT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+  try {
+    await sql`ALTER TABLE users ADD COLUMN country VARCHAR(128) NOT NULL DEFAULT '' AFTER date_of_birth`;
+  } catch {}
 
   await sql`
     CREATE TABLE IF NOT EXISTS sessions (
@@ -975,6 +979,7 @@ export async function initializeDatabase(): Promise<void> {
       email            TEXT NOT NULL UNIQUE,
       password         TEXT NOT NULL,
       date_of_birth    TEXT,
+      country          TEXT NOT NULL DEFAULT '',
       role             TEXT NOT NULL DEFAULT 'student',
       status           TEXT NOT NULL DEFAULT 'active',
       email_verified   BOOLEAN DEFAULT TRUE,
@@ -985,6 +990,9 @@ export async function initializeDatabase(): Promise<void> {
       profile_stats    JSONB DEFAULT '{}'
     )
   `;
+  try {
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT ''`;
+  } catch {}
 
   await sql`
     CREATE TABLE IF NOT EXISTS sessions (
@@ -2248,6 +2256,7 @@ function rowToUser(row: any): UserAccount {
     email: row.email,
     password: row.password,
     dateOfBirth: row.date_of_birth || '',
+    country: row.country || '',
     role: row.role,
     status: row.status,
     emailVerified: Boolean(row.email_verified ?? true),
@@ -2705,13 +2714,13 @@ export const DbStorage = {
     }
     await sql`
       INSERT INTO users (
-        id, name, username, email, password, date_of_birth,
+        id, name, username, email, password, date_of_birth, country,
         role, status, email_verified, email_verification_status,
         created_at, last_login_at, preferences, profile_stats
       )
       VALUES (
         ${user.id}, ${user.name}, ${user.username || null}, ${user.email},
-        ${user.password}, ${user.dateOfBirth}, ${user.role}, ${user.status},
+        ${user.password}, ${user.dateOfBirth}, ${user.country || ''}, ${user.role}, ${user.status},
         ${user.emailVerified ?? true}, ${user.emailVerificationStatus || 'verified'},
         ${user.createdAt}, ${user.lastLoginAt},
         ${JSON.stringify(user.preferences || {})}, ${JSON.stringify(user.profileStats || {})}
@@ -2747,6 +2756,7 @@ export const DbStorage = {
         email = ${merged.email},
         password = ${merged.password},
         date_of_birth = ${merged.dateOfBirth},
+        country = ${merged.country || ''},
         role = ${merged.role},
         status = ${merged.status},
         email_verified = ${merged.emailVerified ?? true},

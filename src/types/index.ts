@@ -552,6 +552,7 @@ export interface UserAccount {
   email: string;
   password: string; // simulated credentials
   dateOfBirth: string; // e.g. "2002-05-14"
+  country?: string; // Mandatory on user creation (e.g. "Pakistan", "Saudi Arabia", "United Kingdom")
   role: UserRole;
   status: 'active' | 'disabled';
   cohort?: string;

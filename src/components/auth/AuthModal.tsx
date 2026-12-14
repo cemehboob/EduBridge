@@ -16,9 +16,11 @@ import {
   CheckCircle2,
   Key,
   RefreshCw,
-  AlertCircle
+  AlertCircle,
+  Globe
 } from 'lucide-react';
 import { UserAccount, UserRole, FontScale } from '../../types';
+import { COUNTRIES_LIST } from '../../data/countries';
 import { sound } from '../../utils/audio';
 import { StorageService } from '../../services/storage';
 import { apiService } from '../../services/apiService';
@@ -63,6 +65,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regDob, setRegDob] = useState('2004-09-18');
+  const [regCountry, setRegCountry] = useState('');
   const [regRole, setRegRole] = useState<UserRole>('student');
   const [regTargetExam, setRegTargetExam] = useState('IELTS Academic');
   const [regLanguage, setRegLanguage] = useState('Spanish');
@@ -468,8 +471,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanUsername = (regUsername.trim() || cleanName.toLowerCase().replace(/\s+/g, '.')).toLowerCase();
     const cleanEmail = regEmail.trim().toLowerCase();
 
-    if (!cleanName || !cleanEmail || !regPassword.trim() || !regDob) {
-      setErrorMsg('Please fill in all required fields including Date of Birth.');
+    if (!cleanName || !cleanEmail || !regPassword.trim() || !regDob || !regCountry.trim()) {
+      setErrorMsg('Please fill in all required fields including Date of Birth and Country.');
       return;
     }
 
@@ -560,6 +563,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       email: cleanEmail,
       password: regPassword,
       dateOfBirth: regDob,
+      country: regCountry.trim(),
       role: regRole,
       status: 'active',
       emailVerified: false,
@@ -1322,23 +1326,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {/* Date of Birth */}
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Date of Birth (DOB)</label>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                  <input
-                    type="date"
-                    required
-                    value={regDob}
-                    onChange={(e) => setRegDob(e.target.value)}
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
+              {/* Date of Birth & Country (Mandatory) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    Date of Birth (DOB) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      type="date"
+                      required
+                      value={regDob}
+                      onChange={(e) => setRegDob(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  🔒 Establishes developmental age cohort: locked permanently after registration.
-                </p>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">
+                    Country <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Globe className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <select
+                      required
+                      value={regCountry}
+                      onChange={(e) => setRegCountry(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">Select your country...</option>
+                      {COUNTRIES_LIST.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
+              <p className="text-[10px] text-slate-400 -mt-2">
+                🔒 DOB establishes developmental age cohort (locked permanently after registration). Country is required.
+              </p>
 
               {/* Role Selection */}
               <div>

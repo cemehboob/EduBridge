@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   email                     VARCHAR(191) NOT NULL UNIQUE,
   password                  VARCHAR(255) NOT NULL,
   date_of_birth             VARCHAR(32),
+  country                   VARCHAR(128) NOT NULL DEFAULT '',
   role                      VARCHAR(32) NOT NULL DEFAULT 'student',
   status                    VARCHAR(32) NOT NULL DEFAULT 'active',
   email_verified            TINYINT(1) DEFAULT 1,

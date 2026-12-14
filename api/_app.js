@@ -19329,6 +19329,7 @@ async function initializeMysqlDatabase(sql) {
       email                     VARCHAR(191) NOT NULL UNIQUE,
       password                  VARCHAR(255) NOT NULL,
       date_of_birth             VARCHAR(32),
+      country                   VARCHAR(128) NOT NULL DEFAULT '',
       role                      VARCHAR(32) NOT NULL DEFAULT 'student',
       status                    VARCHAR(32) NOT NULL DEFAULT 'active',
       email_verified            TINYINT(1) DEFAULT 1,
@@ -19339,6 +19340,9 @@ async function initializeMysqlDatabase(sql) {
       profile_stats             LONGTEXT
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `;
+	try {
+		await sql`ALTER TABLE users ADD COLUMN country VARCHAR(128) NOT NULL DEFAULT '' AFTER date_of_birth`;
+	} catch {}
 	await sql`
     CREATE TABLE IF NOT EXISTS sessions (
       token       VARCHAR(191) PRIMARY KEY,
@@ -19975,6 +19979,7 @@ async function initializeDatabase() {
       email            TEXT NOT NULL UNIQUE,
       password         TEXT NOT NULL,
       date_of_birth    TEXT,
+      country          TEXT NOT NULL DEFAULT '',
       role             TEXT NOT NULL DEFAULT 'student',
       status           TEXT NOT NULL DEFAULT 'active',
       email_verified   BOOLEAN DEFAULT TRUE,
@@ -19985,6 +19990,9 @@ async function initializeDatabase() {
       profile_stats    JSONB DEFAULT '{}'
     )
   `;
+	try {
+		await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT ''`;
+	} catch {}
 	await sql`
     CREATE TABLE IF NOT EXISTS sessions (
       token       TEXT PRIMARY KEY,
@@ -21185,6 +21193,7 @@ function rowToUser(row) {
 		email: row.email,
 		password: row.password,
 		dateOfBirth: row.date_of_birth || "",
+		country: row.country || "",
 		role: row.role,
 		status: row.status,
 		emailVerified: Boolean(row.email_verified ?? true),
@@ -21547,13 +21556,13 @@ var DbStorage = {
 		}
 		await sql`
       INSERT INTO users (
-        id, name, username, email, password, date_of_birth,
+        id, name, username, email, password, date_of_birth, country,
         role, status, email_verified, email_verification_status,
         created_at, last_login_at, preferences, profile_stats
       )
       VALUES (
         ${user.id}, ${user.name}, ${user.username || null}, ${user.email},
-        ${user.password}, ${user.dateOfBirth}, ${user.role}, ${user.status},
+        ${user.password}, ${user.dateOfBirth}, ${user.country || ""}, ${user.role}, ${user.status},
         ${user.emailVerified ?? true}, ${user.emailVerificationStatus || "verified"},
         ${user.createdAt}, ${user.lastLoginAt},
         ${JSON.stringify(user.preferences || {})}, ${JSON.stringify(user.profileStats || {})}
@@ -21587,6 +21596,7 @@ var DbStorage = {
         email = ${merged.email},
         password = ${merged.password},
         date_of_birth = ${merged.dateOfBirth},
+        country = ${merged.country || ""},
         role = ${merged.role},
         status = ${merged.status},
         email_verified = ${merged.emailVerified ?? true},
@@ -69852,14 +69862,15 @@ serverApp.get("/api/auth/check-username", async (req, res) => {
 });
 serverApp.post("/api/auth/register", async (req, res) => {
 	try {
-		const { name, username, email, password, dateOfBirth, role, preferences, otp } = req.body;
-		if (!name || !email || !password || !dateOfBirth) {
+		const { name, username, email, password, dateOfBirth, country, role, preferences, otp } = req.body;
+		if (!name || !email || !password || !dateOfBirth || !String(country || "").trim()) {
 			res.status(400).json({
 				success: false,
-				error: "Name, email, password, and dateOfBirth are required."
+				error: "Name, email, password, dateOfBirth, and country are required."
 			});
 			return;
 		}
+		const cleanCountry = String(country).trim();
 		const cleanName = name.trim();
 		const cleanEmail = email.trim().toLowerCase();
 		const usernameCheck = validateUsernameFormat(username || cleanName.toLowerCase().replace(/\s+/g, "."));
@@ -69945,6 +69956,7 @@ serverApp.post("/api/auth/register", async (req, res) => {
 			email: cleanEmail,
 			password: password.trim(),
 			dateOfBirth,
+			country: cleanCountry,
 			role: role || "student",
 			status: "active",
 			emailVerified: OTP_EMAIL_VERIFICATION_ENABLED,
@@ -70171,14 +70183,15 @@ serverApp.post("/api/auth/session-sync", async (req, res) => {
 });
 serverApp.post("/api/auth/register/request-otp", async (req, res) => {
 	try {
-		const { name, username, email, password, dateOfBirth, role, preferences } = req.body;
-		if (!name || !email || !password || !dateOfBirth) {
+		const { name, username, email, password, dateOfBirth, country, role, preferences } = req.body;
+		if (!name || !email || !password || !dateOfBirth || !String(country || "").trim()) {
 			res.status(400).json({
 				success: false,
-				error: "Name, email, password, and dateOfBirth are required."
+				error: "Name, email, password, dateOfBirth, and country are required."
 			});
 			return;
 		}
+		const cleanCountry = String(country).trim();
 		const cleanEmail = email.trim().toLowerCase();
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
 			res.status(400).json({
@@ -70249,6 +70262,7 @@ serverApp.post("/api/auth/register/request-otp", async (req, res) => {
 				email: cleanEmail,
 				password: password.trim(),
 				dateOfBirth,
+				country: cleanCountry,
 				role: role || "student",
 				preferences
 			}
@@ -70335,6 +70349,7 @@ serverApp.post("/api/auth/register/verify-otp", async (req, res) => {
 			email: regData.email,
 			password: regData.password,
 			dateOfBirth: regData.dateOfBirth,
+			country: regData.country || "",
 			role: regData.role || "student",
 			status: "active",
 			emailVerified: true,
@@ -70666,14 +70681,15 @@ serverApp.get("/api/users", authenticateToken, requireAdmin, async (req, res) =>
 });
 serverApp.post("/api/users", authenticateTokenOptional, async (req, res) => {
 	try {
-		const { name, username, email, password, dateOfBirth, role, status, preferences, profileStats } = req.body;
-		if (!name || !email || !password) {
+		const { name, username, email, password, dateOfBirth, country, role, status, preferences, profileStats } = req.body;
+		if (!name || !email || !password || !String(country || "").trim()) {
 			res.status(400).json({
 				success: false,
-				error: "Name, email, and password are required."
+				error: "Name, email, password, and country are required."
 			});
 			return;
 		}
+		const cleanCountry = String(country).trim();
 		const cleanName = name.trim();
 		const cleanEmail = email.trim().toLowerCase();
 		const usernameCheck = validateUsernameFormat(username || cleanName.toLowerCase().replace(/\s+/g, "."));
@@ -70708,6 +70724,7 @@ serverApp.post("/api/users", authenticateTokenOptional, async (req, res) => {
 			email: cleanEmail,
 			password: password.trim(),
 			dateOfBirth: dateOfBirth || "2004-01-01",
+			country: cleanCountry,
 			role: role || "student",
 			status: status || "active",
 			emailVerified: true,

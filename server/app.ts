@@ -842,12 +842,13 @@ serverApp.get('/api/auth/check-username', async (req: Request, res: Response) =>
 
 serverApp.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
-    const { name, username, email, password, dateOfBirth, role, preferences, otp } = req.body;
+    const { name, username, email, password, dateOfBirth, country, role, preferences, otp } = req.body;
 
-    if (!name || !email || !password || !dateOfBirth) {
-      res.status(400).json({ success: false, error: 'Name, email, password, and dateOfBirth are required.' });
+    if (!name || !email || !password || !dateOfBirth || !String(country || '').trim()) {
+      res.status(400).json({ success: false, error: 'Name, email, password, dateOfBirth, and country are required.' });
       return;
     }
+    const cleanCountry = String(country).trim();
 
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -940,6 +941,7 @@ serverApp.post('/api/auth/register', async (req: Request, res: Response) => {
       email: cleanEmail,
       password: password.trim(),
       dateOfBirth,
+      country: cleanCountry,
       role: role || 'student',
       status: 'active',
       emailVerified: OTP_EMAIL_VERIFICATION_ENABLED,
@@ -1179,12 +1181,13 @@ serverApp.post('/api/auth/session-sync', async (req: Request, res: Response) => 
 // Request Registration OTP
 serverApp.post('/api/auth/register/request-otp', async (req: Request, res: Response) => {
   try {
-    const { name, username, email, password, dateOfBirth, role, preferences } = req.body;
+    const { name, username, email, password, dateOfBirth, country, role, preferences } = req.body;
 
-    if (!name || !email || !password || !dateOfBirth) {
-      res.status(400).json({ success: false, error: 'Name, email, password, and dateOfBirth are required.' });
+    if (!name || !email || !password || !dateOfBirth || !String(country || '').trim()) {
+      res.status(400).json({ success: false, error: 'Name, email, password, dateOfBirth, and country are required.' });
       return;
     }
+    const cleanCountry = String(country).trim();
 
     const cleanEmail = email.trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -1258,6 +1261,7 @@ serverApp.post('/api/auth/register/request-otp', async (req: Request, res: Respo
         email: cleanEmail,
         password: password.trim(),
         dateOfBirth,
+        country: cleanCountry,
         role: role || 'student',
         preferences
       }
@@ -1355,6 +1359,7 @@ serverApp.post('/api/auth/register/verify-otp', async (req: Request, res: Respon
       email: regData.email!,
       password: regData.password!,
       dateOfBirth: regData.dateOfBirth!,
+      country: (regData as any).country || '',
       role: regData.role || 'student',
       status: 'active',
       emailVerified: true,
@@ -1689,11 +1694,12 @@ serverApp.get('/api/users', authenticateToken, requireAdmin, async (req: Authent
 // Create user directly at the database level
 serverApp.post('/api/users', authenticateTokenOptional, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { name, username, email, password, dateOfBirth, role, status, preferences, profileStats } = req.body;
-    if (!name || !email || !password) {
-      res.status(400).json({ success: false, error: 'Name, email, and password are required.' });
+    const { name, username, email, password, dateOfBirth, country, role, status, preferences, profileStats } = req.body;
+    if (!name || !email || !password || !String(country || '').trim()) {
+      res.status(400).json({ success: false, error: 'Name, email, password, and country are required.' });
       return;
     }
+    const cleanCountry = String(country).trim();
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
     const rawUsername = username || cleanName.toLowerCase().replace(/\s+/g, '.');
@@ -1729,6 +1735,7 @@ serverApp.post('/api/users', authenticateTokenOptional, async (req: Authenticate
       email: cleanEmail,
       password: password.trim(),
       dateOfBirth: dateOfBirth || '2004-01-01',
+      country: cleanCountry,
       role: role || 'student',
       status: status || 'active',
       emailVerified: true,

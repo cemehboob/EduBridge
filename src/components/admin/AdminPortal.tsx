@@ -38,6 +38,7 @@ import {
   Check,
   Database
 } from 'lucide-react';
+import { COUNTRIES_LIST } from '../../data/countries';
 import {
   OllamaModelInfo,
   SystemMetric,
@@ -393,6 +394,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('Password123!');
   const [newUserDob, setNewUserDob] = useState('2002-05-14');
+  const [newUserCountry, setNewUserCountry] = useState('');
   const [newUserRole, setNewUserRole] = useState<UserRole>('student');
   const [createUserError, setCreateUserError] = useState<string | null>(null);
   const [newUserUsernameManuallyEdited, setNewUserUsernameManuallyEdited] = useState(false);
@@ -793,8 +795,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     const cleanUsername = (newUserUsername.trim() || cleanName.toLowerCase().replace(/\s+/g, '.')).toLowerCase();
     const cleanEmail = newUserEmail.trim().toLowerCase();
 
-    if (!cleanName || !cleanEmail || !newUserPassword.trim() || !newUserDob) {
-      setCreateUserError('Please fill in all required fields.');
+    if (!cleanName || !cleanEmail || !newUserPassword.trim() || !newUserDob || !newUserCountry.trim()) {
+      setCreateUserError('Please fill in all required fields including Country.');
       return;
     }
 
@@ -861,6 +863,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       email: cleanEmail,
       password: newUserPassword.trim(),
       dateOfBirth: newUserDob,
+      country: newUserCountry.trim(),
       role: newUserRole,
       status: 'active',
       emailVerified: true,
@@ -898,6 +901,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       setNewUserUsername('');
       setNewUserUsernameManuallyEdited(false);
       setNewUserEmail('');
+      setNewUserCountry('');
       setCreateUserError(null);
       setShowAddUserModal(false);
       setUserDashboardFetchFeedback({
@@ -4998,18 +5002,36 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 🔒 Note: Once filled and created, Legal Name and Date of Birth are locked as permanent credentials.
               </p>
 
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Assigned Role</label>
-                <select
-                  value={newUserRole}
-                  onChange={(e) => setNewUserRole(e.target.value as UserRole)}
-                  className="w-full p-2.5 rounded-xl border border-slate-300 text-xs"
-                >
-                  <option value="student">Student</option>
-                  <option value="parent">Parent (Progress Monitor)</option>
-                  <option value="teacher">Teacher (Curriculum &amp; Questions)</option>
-                  <option value="admin">Administrator (Cluster Overseer)</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Country <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={newUserCountry}
+                    onChange={(e) => setNewUserCountry(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Select country...</option>
+                    {COUNTRIES_LIST.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Assigned Role</label>
+                  <select
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as UserRole)}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-white text-xs"
+                  >
+                    <option value="student">Student</option>
+                    <option value="parent">Parent (Progress Monitor)</option>
+                    <option value="teacher">Teacher (Curriculum &amp; Questions)</option>
+                    <option value="admin">Administrator (Cluster Overseer)</option>
+                  </select>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
