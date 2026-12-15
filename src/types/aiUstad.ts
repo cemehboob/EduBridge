@@ -134,6 +134,8 @@ export interface AiUstadContentChunk {
   classId: string;
   subjectId: string;
   textbookId: string;
+  bookReference?: string;
+  gradeLevel?: string;
   chapterId: string;
   topicId: string;
   objectiveId: string | null;

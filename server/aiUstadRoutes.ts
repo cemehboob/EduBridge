@@ -252,6 +252,8 @@ export function registerAiUstadRoutes(
         originalContent: String(b.originalContent),
         sourcePage: b.sourcePage ? String(b.sourcePage) : undefined,
         sourceSection: b.sourceSection ? String(b.sourceSection) : undefined,
+        bookReference: b.bookReference ? String(b.bookReference) : undefined,
+        gradeLevel: b.gradeLevel ? String(b.gradeLevel) : undefined,
         approvalStatus: b.approvalStatus === 'approved' ? 'approved' : 'pending_review'
       });
       res.json({ success: true, chunk });

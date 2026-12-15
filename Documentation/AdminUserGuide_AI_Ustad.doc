@@ -229,7 +229,8 @@ SHOW INDEX FROM edu_content_chunks WHERE Index_type = 'FULLTEXT';</pre>
 <table>
   <tr><th style="width:24%;">Admin Sub-Tab</th><th>Purpose &amp; Operational Tasks</th></tr>
   <tr><td><strong>1. Reports &amp; Coverage</strong></td><td>View eligible Pakistan users, Federal Classes 1–5 topic counts, approved vs pending RAG chunks, validated questions, and flagged textbooks awaiting verified content.</td></tr>
-  <tr><td><strong>2. Pakistan Access Policy</strong></td><td>Inspect the locked Pakistan-only non-admin rule, view live counts of Eligible (PK), Ineligible (Foreign), Missing Country, and Admin accounts, and review recent Access-Denied audit events.</td></tr>
+  <tr><td><strong>2. Upload Book / Auto-Chunk</strong></td><td>Upload a full digital Federal textbook or chapter (<code>.pdf</code>, <code>.txt</code>, <code>.md</code>) directly in the browser, auto-split into formula-safe chunks with exact page numbers, flag any scanned pages, preview/edit chunks, and batch-import into MySQL.</td></tr>
+  <tr><td><strong>3. Pakistan Access Policy</strong></td><td>Inspect the locked Pakistan-only non-admin rule, view live counts of Eligible (PK), Ineligible (Foreign), Missing Country, and Admin accounts, and review recent Access-Denied audit events.</td></tr>
   <tr><td><strong>3. RAG Chunks</strong></td><td>Add new Federal syllabus lessons/explanations/worked examples into MySQL, review pending entries, and Approve or Reject chunks before students can see them.</td></tr>
   <tr><td><strong>4. Questions</strong></td><td>Add validated MCQ, True/False, Fill-in-the-Blank, and Short-Answer questions with answer keys, explanations, and automatic duplicate detection.</td></tr>
   <tr><td><strong>5. Test MySQL RAG</strong></td><td>Test English, Urdu script, and Roman Urdu student queries live against approved chunks and inspect relevance scores and textbook source citations.</td></tr>

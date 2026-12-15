@@ -158,6 +158,13 @@ export async function ensureAiUstadTables(): Promise<void> {
       INDEX idx_edu_chunks_scope (curriculum_id, class_id, subject_id, chapter_id, topic_id, language_code, approval_status),
       FULLTEXT INDEX ft_edu_chunks_search (chunk_title, original_content, normalized_content)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
+    try {
+      await sql`ALTER TABLE edu_content_chunks ADD COLUMN book_reference VARCHAR(255) NULL AFTER textbook_id`;
+    } catch {}
+    try {
+      await sql`ALTER TABLE edu_content_chunks ADD COLUMN grade_level VARCHAR(32) NOT NULL DEFAULT 'Grade 1' AFTER book_reference`;
+    } catch {}
   } else {
     await sql`CREATE TABLE IF NOT EXISTS edu_curriculum_settings (
       id TEXT PRIMARY KEY,
@@ -228,6 +235,13 @@ export async function ensureAiUstadTables(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
+
+    try {
+      await sql`ALTER TABLE edu_content_chunks ADD COLUMN IF NOT EXISTS book_reference TEXT NULL`;
+    } catch {}
+    try {
+      await sql`ALTER TABLE edu_content_chunks ADD COLUMN IF NOT EXISTS grade_level TEXT NOT NULL DEFAULT 'Grade 1'`;
+    } catch {}
   }
 
   // Seed approved Federal chunks into edu_content_chunks if empty
@@ -347,7 +361,7 @@ export async function retrieveApprovedFederalChunks(params: {
       const sql = getSql();
       const rows: any[] = isMysql()
         ? await sql`
-            SELECT id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+            SELECT id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
                    language_code, content_type, chunk_title, original_content, normalized_content,
                    source_page, source_section, content_version, approval_status
             FROM edu_content_chunks
@@ -358,7 +372,7 @@ export async function retrieveApprovedFederalChunks(params: {
             LIMIT 60
           `
         : await sql`
-            SELECT id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+            SELECT id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
                    language_code, content_type, chunk_title, original_content, normalized_content,
                    source_page, source_section, content_version, approval_status
             FROM edu_content_chunks
@@ -375,6 +389,8 @@ export async function retrieveApprovedFederalChunks(params: {
           classId: String(r.class_id),
           subjectId: String(r.subject_id),
           textbookId: String(r.textbook_id),
+          bookReference: r.book_reference ? String(r.book_reference) : undefined,
+          gradeLevel: r.grade_level ? String(r.grade_level) : undefined,
           chapterId: String(r.chapter_id),
           topicId: String(r.topic_id),
           objectiveId: r.objective_id ? String(r.objective_id) : null,
@@ -1279,16 +1295,22 @@ export async function adminCreateContentChunk(params: {
   originalContent: string;
   sourcePage?: string;
   sourceSection?: string;
+  bookReference?: string;
+  gradeLevel?: string;
   approvalStatus?: 'draft' | 'pending_review' | 'approved';
 }): Promise<AiUstadContentChunk> {
   await ensureAiUstadTables();
   const chapter = FEDERAL_CHAPTERS.find((c) => c.id === params.chapterId);
+  const resolvedBookRef = String(params.bookReference || '').trim() || getTextbookTitle(chapter?.textbookId || 'tb_fed_c1_math');
+  const resolvedGrade = String(params.gradeLevel || '').trim() || 'Grade 1';
   const chunk: AiUstadContentChunk = {
     id: makeId('chk'),
     curriculumId: FEDERAL_CURRICULUM_ID,
     classId: params.classId,
     subjectId: params.subjectId,
     textbookId: chapter?.textbookId || 'tb_fed_c1_math',
+    bookReference: resolvedBookRef,
+    gradeLevel: resolvedGrade,
     chapterId: params.chapterId,
     topicId: params.topicId,
     objectiveId: null,
@@ -1309,11 +1331,11 @@ export async function adminCreateContentChunk(params: {
     const sql = getSql();
     await sql`
       INSERT INTO edu_content_chunks (
-        id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id,
+        id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id,
         language_code, content_type, chunk_title, original_content, normalized_content,
         source_page, source_section, content_version, approval_status, approved_by
       ) VALUES (
-        ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId},
+        ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${resolvedBookRef}, ${resolvedGrade}, ${chunk.chapterId}, ${chunk.topicId},
         ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
         ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus}, ${chunk.approvalStatus === 'approved' ? params.adminUserId : null}
       )
@@ -1379,6 +1401,8 @@ export async function adminBulkImportChunks(params: {
     originalContent: string;
     sourcePage?: string;
     sourceSection?: string;
+    bookReference?: string;
+    gradeLevel?: string;
   }>;
   autoApprove?: boolean;
 }): Promise<{
@@ -1410,12 +1434,16 @@ export async function adminBulkImportChunks(params: {
     }
 
     const chapter = FEDERAL_CHAPTERS.find((c) => c.id === (item.chapterId || topic.chapterId));
+    const resolvedBookRef = String(item.bookReference || '').trim().slice(0, 250) || getTextbookTitle(chapter?.textbookId || 'tb_fed_c1_math');
+    const resolvedGrade = String(item.gradeLevel || '').trim().slice(0, 32) || 'Grade 1';
     const chunk: AiUstadContentChunk = {
       id: makeId('chk'),
       curriculumId: FEDERAL_CURRICULUM_ID,
       classId: item.classId || topic.classId,
       subjectId: item.subjectId || topic.subjectId,
       textbookId: chapter?.textbookId || 'tb_fed_c1_math',
+      bookReference: resolvedBookRef,
+      gradeLevel: resolvedGrade,
       chapterId: item.chapterId || topic.chapterId,
       topicId: topic.id,
       objectiveId: FEDERAL_OBJECTIVES.find((o) => o.topicId === topic.id)?.id || null,
@@ -1438,11 +1466,11 @@ export async function adminBulkImportChunks(params: {
       const sql = getSql();
       await sql`
         INSERT INTO edu_content_chunks (
-          id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+          id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
           language_code, content_type, chunk_title, original_content, normalized_content,
           source_page, source_section, content_version, approval_status, approved_by, approved_at
         ) VALUES (
-          ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId}, ${chunk.objectiveId},
+          ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${resolvedBookRef}, ${resolvedGrade}, ${chunk.chapterId}, ${chunk.topicId}, ${chunk.objectiveId},
           ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
           ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus},
           ${approvalStatus === 'approved' ? params.adminUserId : null},

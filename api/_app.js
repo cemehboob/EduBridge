@@ -67034,6 +67034,12 @@ async function ensureAiUstadTables() {
       INDEX idx_edu_chunks_scope (curriculum_id, class_id, subject_id, chapter_id, topic_id, language_code, approval_status),
       FULLTEXT INDEX ft_edu_chunks_search (chunk_title, original_content, normalized_content)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		try {
+			await sql`ALTER TABLE edu_content_chunks ADD COLUMN book_reference VARCHAR(255) NULL AFTER textbook_id`;
+		} catch {}
+		try {
+			await sql`ALTER TABLE edu_content_chunks ADD COLUMN grade_level VARCHAR(32) NOT NULL DEFAULT 'Grade 1' AFTER book_reference`;
+		} catch {}
 	} else {
 		await sql`CREATE TABLE IF NOT EXISTS edu_curriculum_settings (
       id TEXT PRIMARY KEY,
@@ -67104,6 +67110,12 @@ async function ensureAiUstadTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
+		try {
+			await sql`ALTER TABLE edu_content_chunks ADD COLUMN IF NOT EXISTS book_reference TEXT NULL`;
+		} catch {}
+		try {
+			await sql`ALTER TABLE edu_content_chunks ADD COLUMN IF NOT EXISTS grade_level TEXT NOT NULL DEFAULT 'Grade 1'`;
+		} catch {}
 	}
 	try {
 		const countRows = await sql`SELECT COUNT(*) AS cnt FROM edu_content_chunks`;
@@ -67172,7 +67184,7 @@ async function retrieveApprovedFederalChunks(params) {
 	if (useLiveDb$2()) try {
 		const sql = getSql();
 		const rows = isMysql() ? await sql`
-            SELECT id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+            SELECT id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
                    language_code, content_type, chunk_title, original_content, normalized_content,
                    source_page, source_section, content_version, approval_status
             FROM edu_content_chunks
@@ -67182,7 +67194,7 @@ async function retrieveApprovedFederalChunks(params) {
               AND (${params.subjectId || ""} = '' OR subject_id = ${params.subjectId || ""})
             LIMIT 60
           ` : await sql`
-            SELECT id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+            SELECT id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
                    language_code, content_type, chunk_title, original_content, normalized_content,
                    source_page, source_section, content_version, approval_status
             FROM edu_content_chunks
@@ -67198,6 +67210,8 @@ async function retrieveApprovedFederalChunks(params) {
 			classId: String(r.class_id),
 			subjectId: String(r.subject_id),
 			textbookId: String(r.textbook_id),
+			bookReference: r.book_reference ? String(r.book_reference) : void 0,
+			gradeLevel: r.grade_level ? String(r.grade_level) : void 0,
 			chapterId: String(r.chapter_id),
 			topicId: String(r.topic_id),
 			objectiveId: r.objective_id ? String(r.objective_id) : null,
@@ -67918,12 +67932,16 @@ async function getTopicLessonBundle(params) {
 async function adminCreateContentChunk(params) {
 	await ensureAiUstadTables();
 	const chapter = FEDERAL_CHAPTERS.find((c) => c.id === params.chapterId);
+	const resolvedBookRef = String(params.bookReference || "").trim() || getTextbookTitle(chapter?.textbookId || "tb_fed_c1_math");
+	const resolvedGrade = String(params.gradeLevel || "").trim() || "Grade 1";
 	const chunk = {
 		id: makeId$3("chk"),
 		curriculumId: FEDERAL_CURRICULUM_ID,
 		classId: params.classId,
 		subjectId: params.subjectId,
 		textbookId: chapter?.textbookId || "tb_fed_c1_math",
+		bookReference: resolvedBookRef,
+		gradeLevel: resolvedGrade,
 		chapterId: params.chapterId,
 		topicId: params.topicId,
 		objectiveId: null,
@@ -67941,11 +67959,11 @@ async function adminCreateContentChunk(params) {
 	dynamicChunks.unshift(chunk);
 	if (useLiveDb$2()) await getSql()`
       INSERT INTO edu_content_chunks (
-        id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id,
+        id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id,
         language_code, content_type, chunk_title, original_content, normalized_content,
         source_page, source_section, content_version, approval_status, approved_by
       ) VALUES (
-        ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId},
+        ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${resolvedBookRef}, ${resolvedGrade}, ${chunk.chapterId}, ${chunk.topicId},
         ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
         ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus}, ${chunk.approvalStatus === "approved" ? params.adminUserId : null}
       )
@@ -68000,12 +68018,16 @@ async function adminBulkImportChunks(params) {
 			continue;
 		}
 		const chapter = FEDERAL_CHAPTERS.find((c) => c.id === (item.chapterId || topic.chapterId));
+		const resolvedBookRef = String(item.bookReference || "").trim().slice(0, 250) || getTextbookTitle(chapter?.textbookId || "tb_fed_c1_math");
+		const resolvedGrade = String(item.gradeLevel || "").trim().slice(0, 32) || "Grade 1";
 		const chunk = {
 			id: makeId$3("chk"),
 			curriculumId: FEDERAL_CURRICULUM_ID,
 			classId: item.classId || topic.classId,
 			subjectId: item.subjectId || topic.subjectId,
 			textbookId: chapter?.textbookId || "tb_fed_c1_math",
+			bookReference: resolvedBookRef,
+			gradeLevel: resolvedGrade,
 			chapterId: item.chapterId || topic.chapterId,
 			topicId: topic.id,
 			objectiveId: FEDERAL_OBJECTIVES.find((o) => o.topicId === topic.id)?.id || null,
@@ -68024,11 +68046,11 @@ async function adminBulkImportChunks(params) {
 		importedIds.push(chunk.id);
 		if (useLiveDb$2()) await getSql()`
         INSERT INTO edu_content_chunks (
-          id, curriculum_id, class_id, subject_id, textbook_id, chapter_id, topic_id, objective_id,
+          id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
           language_code, content_type, chunk_title, original_content, normalized_content,
           source_page, source_section, content_version, approval_status, approved_by, approved_at
         ) VALUES (
-          ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${chunk.chapterId}, ${chunk.topicId}, ${chunk.objectiveId},
+          ${chunk.id}, ${chunk.curriculumId}, ${chunk.classId}, ${chunk.subjectId}, ${chunk.textbookId}, ${resolvedBookRef}, ${resolvedGrade}, ${chunk.chapterId}, ${chunk.topicId}, ${chunk.objectiveId},
           ${chunk.languageCode}, ${chunk.contentType}, ${chunk.chunkTitle}, ${chunk.originalContent}, ${chunk.normalizedContent},
           ${chunk.sourcePage}, ${chunk.sourceSection}, 1, ${chunk.approvalStatus},
           ${approvalStatus === "approved" ? params.adminUserId : null},
@@ -68424,6 +68446,8 @@ function registerAiUstadRoutes(serverApp, authenticateToken, requireAdmin) {
 				originalContent: String(b.originalContent),
 				sourcePage: b.sourcePage ? String(b.sourcePage) : void 0,
 				sourceSection: b.sourceSection ? String(b.sourceSection) : void 0,
+				bookReference: b.bookReference ? String(b.bookReference) : void 0,
+				gradeLevel: b.gradeLevel ? String(b.gradeLevel) : void 0,
 				approvalStatus: b.approvalStatus === "approved" ? "approved" : "pending_review"
 			});
 			res.json({

@@ -27,6 +27,19 @@ import type {
   AiUstadSettings
 } from '../../types/aiUstad';
 
+const GRADE_LEVEL_OPTIONS = [
+  'Grade 1',
+  'Grade 2',
+  'Grade 3',
+  'Grade 4',
+  'Grade 5',
+  'Grade 6',
+  'Grade 7',
+  'Grade 8',
+  'Grade 9',
+  'Grade 10'
+];
+
 export const AdminAiUstadPanel: React.FC = () => {
   const [subTab, setSubTab] = useState<'overview' | 'upload_book' | 'chunks' | 'questions' | 'rag_test' | 'access' | 'settings'>('overview');
   const [loading, setLoading] = useState(true);
@@ -38,6 +51,8 @@ export const AdminAiUstadPanel: React.FC = () => {
 
   // New Chunk form
   const [chunkTopicId, setChunkTopicId] = useState('top_c1_math_counting');
+  const [chunkGrade, setChunkGrade] = useState('Grade 1');
+  const [chunkBookRef, setChunkBookRef] = useState('');
   const [chunkLang, setChunkLang] = useState<'en' | 'ur'>('en');
   const [chunkTitle, setChunkTitle] = useState('');
   const [chunkBody, setChunkBody] = useState('');
@@ -60,6 +75,8 @@ export const AdminAiUstadPanel: React.FC = () => {
 
   // Full Book / Chapter Upload & Auto-Chunker state
   const [bookTopicId, setBookTopicId] = useState('top_c1_math_counting');
+  const [bookGrade, setBookGrade] = useState('Grade 1');
+  const [bookReference, setBookReference] = useState('');
   const [bookLang, setBookLang] = useState<'en' | 'ur'>('en');
   const [bookChunkSize, setBookChunkSize] = useState(650);
   const [bookChunkOverlap, setBookChunkOverlap] = useState(80);
@@ -140,6 +157,8 @@ export const AdminAiUstadPanel: React.FC = () => {
         chunkTitle,
         originalContent: chunkBody,
         sourcePage: chunkPage || 'Admin Entry',
+        bookReference: chunkBookRef.trim() || undefined,
+        gradeLevel: chunkGrade,
         approvalStatus: 'pending_review'
       })
     });
@@ -148,6 +167,7 @@ export const AdminAiUstadPanel: React.FC = () => {
       setChunkTitle('');
       setChunkBody('');
       setChunkPage('');
+      setChunkBookRef('');
       setNotice('Added new Federal curriculum chunk (Pending Review). Approve it below to publish into MySQL RAG.');
       loadOverview();
     } else {
@@ -189,6 +209,9 @@ export const AdminAiUstadPanel: React.FC = () => {
     setError(null);
     setNotice(null);
     setBookFileName(file.name);
+    if (!bookReference.trim()) {
+      setBookReference(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim());
+    }
     setBookExtracting(true);
     setBookScannedPages([]);
     setDraftChunks([]);
@@ -228,6 +251,10 @@ export const AdminAiUstadPanel: React.FC = () => {
 
   const handleImportDraftChunks = async () => {
     if (draftChunks.length === 0) return;
+    if (!bookReference.trim()) {
+      setError('Please enter a Book Reference / Title before importing chunks into MySQL.');
+      return;
+    }
     setImportingChunks(true);
     setError(null);
     setNotice(null);
@@ -258,7 +285,9 @@ export const AdminAiUstadPanel: React.FC = () => {
               chunkTitle: c.chunkTitle,
               originalContent: c.originalContent,
               sourcePage: c.sourcePage,
-              sourceSection: c.sourceSection
+              sourceSection: c.sourceSection,
+              bookReference: bookReference.trim(),
+              gradeLevel: bookGrade
             }))
           })
         });
@@ -455,6 +484,36 @@ export const AdminAiUstadPanel: React.FC = () => {
             <p className="text-emerald-800">
               Extracts text page-by-page inside your browser (zero heavy RAM load on Hostinger), preserves exact page numbers, flags any scanned image-only pages automatically, splits cleanly without cutting math formulas, and uploads in safe batches to MySQL.
             </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <label className="space-y-1">
+              <span className="font-bold text-slate-700 block">
+                Grade <span className="text-rose-500">*</span>
+              </span>
+              <select
+                value={bookGrade}
+                onChange={(e) => setBookGrade(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                {GRADE_LEVEL_OPTIONS.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 lg:col-span-2">
+              <span className="font-bold text-slate-700 block">
+                Book Reference / Title <span className="text-rose-500">*</span>
+              </span>
+              <input
+                type="text"
+                required
+                value={bookReference}
+                onChange={(e) => setBookReference(e.target.value)}
+                placeholder="e.g., English Grade 1 — Federal Textbook Board / NBF (NCP 2022–2024)"
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
+              />
+            </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -687,7 +746,16 @@ export const AdminAiUstadPanel: React.FC = () => {
             <div className="font-black text-slate-800 flex items-center gap-1.5">
               <Plus className="w-4 h-4 text-emerald-700" /> Add Federal Curriculum Content Chunk
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <select value={chunkGrade} onChange={(e) => setChunkGrade(e.target.value)} className="p-2 rounded-xl border border-slate-300 bg-white font-semibold">
+                {GRADE_LEVEL_OPTIONS.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
+              <input value={chunkBookRef} onChange={(e) => setChunkBookRef(e.target.value)} placeholder="Book Reference (e.g. English Grade 1 — NBF)" className="p-2 rounded-xl border border-slate-300 bg-white lg:col-span-2" />
+              <input value={chunkPage} onChange={(e) => setChunkPage(e.target.value)} placeholder="Source Page (e.g. Page 22)" className="p-2 rounded-xl border border-slate-300 bg-white" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select value={chunkTopicId} onChange={(e) => setChunkTopicId(e.target.value)} className="p-2 rounded-xl border border-slate-300 bg-white">
                 {topics.map((t) => (
                   <option key={t.id} value={t.id}>{t.topicTitle}</option>
@@ -697,7 +765,6 @@ export const AdminAiUstadPanel: React.FC = () => {
                 <option value="en">English (EN)</option>
                 <option value="ur">Urdu (UR)</option>
               </select>
-              <input value={chunkPage} onChange={(e) => setChunkPage(e.target.value)} placeholder="Source Page (e.g. Page 22)" className="p-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <input required value={chunkTitle} onChange={(e) => setChunkTitle(e.target.value)} placeholder="Chunk Title" className="w-full p-2 rounded-xl border border-slate-300 bg-white" />
             <textarea required rows={3} value={chunkBody} onChange={(e) => setChunkBody(e.target.value)} placeholder="Verified Federal curriculum explanation or worked example..." className="w-full p-2 rounded-xl border border-slate-300 bg-white" />
@@ -725,7 +792,10 @@ export const AdminAiUstadPanel: React.FC = () => {
               <div key={c.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-0.5 flex-1">
                   <div className="font-bold text-slate-900">
-                    {c.chunkTitle} <span className="font-mono text-[10px] text-slate-500">[{c.languageCode.toUpperCase()} · {c.sourcePage}]</span>
+                    {c.chunkTitle}{' '}
+                    <span className="font-mono text-[10px] text-slate-500">
+                      [{c.gradeLevel || 'Grade 1'} · {c.bookReference || c.textbookId} · {c.languageCode.toUpperCase()} · {c.sourcePage}]
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-600 line-clamp-2">{c.originalContent}</p>
                 </div>
