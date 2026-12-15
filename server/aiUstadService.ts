@@ -38,6 +38,7 @@ import type {
   AiUstadLanguageCode,
   AiUstadPlacement,
   AiUstadQuestionPublic,
+  AiUstadTopic,
   AiUstadTopicProgress,
   AiUstadTopicStatus
 } from '../src/types/aiUstad';
@@ -50,6 +51,7 @@ const UNSAFE_OR_OFFTOPIC_PATTERN =
 
 // In-memory working store (also synced with MySQL whenever DB is configured)
 let tablesBootstrapped = false;
+const dynamicTopics: AiUstadTopic[] = FEDERAL_TOPICS.map((t) => ({ ...t }));
 const dynamicChunks: AiUstadContentChunk[] = FEDERAL_CONTENT_CHUNKS.map((c) => ({ ...c }));
 const dynamicQuestions: SeedQuestionItem[] = FEDERAL_SEED_QUESTIONS.map((q) => ({ ...q }));
 const memPlacements = new Map<string, AiUstadPlacement>();
@@ -165,6 +167,21 @@ export async function ensureAiUstadTables(): Promise<void> {
     try {
       await sql`ALTER TABLE edu_content_chunks ADD COLUMN grade_level VARCHAR(32) NOT NULL DEFAULT 'Grade 1' AFTER book_reference`;
     } catch {}
+
+    await sql`CREATE TABLE IF NOT EXISTS edu_topics (
+      id VARCHAR(64) PRIMARY KEY,
+      chapter_id VARCHAR(64) NOT NULL,
+      class_id VARCHAR(64) NOT NULL,
+      subject_id VARCHAR(64) NOT NULL,
+      parent_topic_id VARCHAR(64) NULL,
+      topic_title VARCHAR(255) NOT NULL,
+      topic_title_ur VARCHAR(255) NULL,
+      topic_description TEXT NOT NULL,
+      display_order INT NOT NULL DEFAULT 1,
+      estimated_duration INT NOT NULL DEFAULT 15,
+      status VARCHAR(32) NOT NULL DEFAULT 'active',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
   } else {
     await sql`CREATE TABLE IF NOT EXISTS edu_curriculum_settings (
       id TEXT PRIMARY KEY,
@@ -242,6 +259,52 @@ export async function ensureAiUstadTables(): Promise<void> {
     try {
       await sql`ALTER TABLE edu_content_chunks ADD COLUMN IF NOT EXISTS grade_level TEXT NOT NULL DEFAULT 'Grade 1'`;
     } catch {}
+
+    await sql`CREATE TABLE IF NOT EXISTS edu_topics (
+      id TEXT PRIMARY KEY,
+      chapter_id TEXT NOT NULL,
+      class_id TEXT NOT NULL,
+      subject_id TEXT NOT NULL,
+      parent_topic_id TEXT NULL,
+      topic_title TEXT NOT NULL,
+      topic_title_ur TEXT NULL,
+      topic_description TEXT NOT NULL,
+      display_order INTEGER NOT NULL DEFAULT 1,
+      estimated_duration INTEGER NOT NULL DEFAULT 15,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+  }
+
+  // Load any previously imported/custom topics from edu_topics
+  try {
+    const dbTopics: any[] = await sql`
+      SELECT id, chapter_id, class_id, subject_id, parent_topic_id,
+             topic_title, topic_title_ur, topic_description,
+             display_order, estimated_duration, status
+      FROM edu_topics
+      WHERE status = 'active'
+      ORDER BY display_order ASC
+    `;
+    for (const r of dbTopics || []) {
+      if (!dynamicTopics.some((t) => t.id === String(r.id))) {
+        dynamicTopics.push({
+          id: String(r.id),
+          chapterId: String(r.chapter_id || 'ch_imported'),
+          classId: String(r.class_id || 'cls_fed_1'),
+          subjectId: String(r.subject_id || 'sub_eng'),
+          parentTopicId: r.parent_topic_id ? String(r.parent_topic_id) : null,
+          topicTitle: String(r.topic_title || 'Imported Topic'),
+          topicTitleUr: r.topic_title_ur ? String(r.topic_title_ur) : undefined,
+          topicDescription: String(r.topic_description || ''),
+          displayOrder: Number(r.display_order || dynamicTopics.length + 1),
+          estimatedDuration: Number(r.estimated_duration || 15),
+          status: r.status === 'inactive' ? 'inactive' : 'active'
+        });
+      }
+    }
+  } catch {
+    // Fallback to seeded topics if table is not yet populated
   }
 
   // Seed approved Federal chunks into edu_content_chunks if empty
@@ -601,7 +664,7 @@ export async function askAiUstad(params: {
   const action: AiUstadAskAction =
     params.action && params.action !== 'question' ? params.action : parsed.inferredAction;
 
-  const topic = params.topicId ? FEDERAL_TOPICS.find((t) => t.id === params.topicId) : undefined;
+  const topic = params.topicId ? dynamicTopics.find((t) => t.id === params.topicId) : undefined;
   const effClassId = params.classId || topic?.classId;
   const effSubjectId = params.subjectId || topic?.subjectId;
 
@@ -958,7 +1021,7 @@ export async function listStudentTopicProgress(studentId: string): Promise<AiUst
 
   for (const cls of FEDERAL_CLASSES) {
     for (const subj of FEDERAL_SUBJECTS) {
-      const topics = FEDERAL_TOPICS.filter((t) => t.classId === cls.id && t.subjectId === subj.id).sort(
+      const topics = dynamicTopics.filter((t) => t.classId === cls.id && t.subjectId === subj.id).sort(
         (a, b) => a.displayOrder - b.displayOrder
       );
       let prevMastered = true;
@@ -1177,9 +1240,9 @@ export async function submitTopicCheckpoint(params: {
   // Unlock next topic in same class & subject when mastered
   let unlockedNextTopicId: string | null = null;
   if (passed) {
-    const curTopic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
+    const curTopic = dynamicTopics.find((t) => t.id === params.topicId);
     if (curTopic) {
-      const siblings = FEDERAL_TOPICS.filter(
+      const siblings = dynamicTopics.filter(
         (t) => t.classId === curTopic.classId && t.subjectId === curTopic.subjectId
       ).sort((a, b) => a.displayOrder - b.displayOrder);
       const idx = siblings.findIndex((t) => t.id === curTopic.id);
@@ -1240,7 +1303,7 @@ export function getFederalCurriculumTree() {
     subjects: FEDERAL_SUBJECTS,
     textbooks: FEDERAL_TEXTBOOKS,
     chapters: FEDERAL_CHAPTERS,
-    topics: FEDERAL_TOPICS,
+    topics: dynamicTopics,
     objectives: FEDERAL_OBJECTIVES
   };
 }
@@ -1251,7 +1314,7 @@ export async function getTopicLessonBundle(params: {
   languageCode?: AiUstadLanguageCode;
 }) {
   await ensureAiUstadTables();
-  const topic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
+  const topic = dynamicTopics.find((t) => t.id === params.topicId);
   if (!topic) throw new Error('Topic not found in the Federal Curriculum (Classes 1–5).');
 
   const chapter = FEDERAL_CHAPTERS.find((c) => c.id === topic.chapterId) || null;
@@ -1388,13 +1451,109 @@ export async function adminUpdateChunkApproval(
   return local || null;
 }
 
+function inferClassIdFromGrade(gradeLevel?: string): string {
+  const m = String(gradeLevel || '').match(/(\d+)/);
+  const num = m ? Math.min(10, Math.max(1, Number(m[1]))) : 1;
+  return `cls_fed_${num}`;
+}
+
+function inferSubjectIdFromTitle(title: string, languageCode?: AiUstadLanguageCode): string {
+  const lower = title.toLowerCase();
+  if (/\b(math|mathematics|algebra|geometry|arithmetic|number|fraction|hisab)\b/.test(lower)) return 'sub_math';
+  if (/\b(urdu|اردو|nazm|qawaid|kahani)\b/.test(lower)) return 'sub_urdu';
+  if (/\b(english|grammar|phonics|reading|vocabulary|essay)\b/.test(lower)) return 'sub_eng';
+  if (/\b(science|physics|chemistry|biology|plant|animal|matter|energy)\b/.test(lower)) return 'sub_sci';
+  if (/\b(islamiat|islamic|quran|deen|seerat)\b/.test(lower)) return 'sub_isl';
+  if (/\b(general knowledge|social|pakistan|geography|history|civics)\b/.test(lower)) return 'sub_gk';
+  return languageCode === 'ur' ? 'sub_urdu' : 'sub_eng';
+}
+
+export async function findOrCreateTopicFromImport(params: {
+  topicTitle: string;
+  gradeLevel?: string;
+  languageCode?: AiUstadLanguageCode;
+  adminUserId: string;
+}): Promise<{ topic: AiUstadTopic; created: boolean }> {
+  await ensureAiUstadTables();
+  const cleanTitle = String(params.topicTitle || '').trim().slice(0, 220) || 'Imported Federal Book Topic';
+  const classId = inferClassIdFromGrade(params.gradeLevel);
+  const subjectId = inferSubjectIdFromTitle(cleanTitle, params.languageCode);
+  const norm = cleanTitle.toLowerCase().replace(/\s+/g, ' ');
+
+  const existing = dynamicTopics.find(
+    (t) => t.classId === classId && t.topicTitle.trim().toLowerCase().replace(/\s+/g, ' ') === norm
+  );
+  if (existing) {
+    return { topic: existing, created: false };
+  }
+
+  const chapterMatch = FEDERAL_CHAPTERS.find((c) => c.classId === classId && c.subjectId === subjectId);
+  const chapterId = chapterMatch?.id || `ch_${classId}_${subjectId}_imported`;
+  const topic: AiUstadTopic = {
+    id: makeId('top_imp'),
+    chapterId,
+    classId,
+    subjectId,
+    parentTopicId: null,
+    topicTitle: cleanTitle,
+    topicTitleUr: params.languageCode === 'ur' ? cleanTitle : undefined,
+    topicDescription: `Auto-created from Federal book import (${params.gradeLevel || 'Grade 1'}).`,
+    displayOrder: dynamicTopics.length + 1,
+    estimatedDuration: 20,
+    status: 'active'
+  };
+
+  dynamicTopics.push(topic);
+
+  if (useLiveDb()) {
+    const sql = getSql();
+    if (isMysql()) {
+      await sql`
+        INSERT IGNORE INTO edu_topics (
+          id, chapter_id, class_id, subject_id, parent_topic_id,
+          topic_title, topic_title_ur, topic_description,
+          display_order, estimated_duration, status
+        ) VALUES (
+          ${topic.id}, ${topic.chapterId}, ${topic.classId}, ${topic.subjectId}, ${topic.parentTopicId},
+          ${topic.topicTitle}, ${topic.topicTitleUr || null}, ${topic.topicDescription},
+          ${topic.displayOrder}, ${topic.estimatedDuration}, ${topic.status}
+        )
+      `;
+    } else {
+      await sql`
+        INSERT INTO edu_topics (
+          id, chapter_id, class_id, subject_id, parent_topic_id,
+          topic_title, topic_title_ur, topic_description,
+          display_order, estimated_duration, status
+        ) VALUES (
+          ${topic.id}, ${topic.chapterId}, ${topic.classId}, ${topic.subjectId}, ${topic.parentTopicId},
+          ${topic.topicTitle}, ${topic.topicTitleUr || null}, ${topic.topicDescription},
+          ${topic.displayOrder}, ${topic.estimatedDuration}, ${topic.status}
+        ) ON CONFLICT (id) DO NOTHING
+      `;
+    }
+  }
+
+  await logAiUstadAudit({
+    userId: params.adminUserId,
+    userRole: 'admin',
+    registeredCountry: 'ANY',
+    action: 'AUTO_CREATE_TOPIC_FROM_IMPORT',
+    outcome: 'admin_change',
+    reasonCode: 'topic_created_from_import',
+    detail: `Auto-created topic "${topic.topicTitle}" (${topic.id}, ${params.gradeLevel || 'Grade 1'}) from book import.`
+  });
+
+  return { topic, created: true };
+}
+
 export async function adminBulkImportChunks(params: {
   adminUserId: string;
   chunks: Array<{
     classId?: string;
     subjectId?: string;
     chapterId?: string;
-    topicId: string;
+    topicId?: string;
     languageCode: AiUstadLanguageCode;
     contentType?: string;
     chunkTitle: string;
@@ -1409,18 +1568,45 @@ export async function adminBulkImportChunks(params: {
   importedCount: number;
   skippedDuplicates: number;
   importedIds: string[];
+  resolvedTopicId: string | null;
+  createdTopic: { id: string; topicTitle: string } | null;
 }> {
   await ensureAiUstadTables();
   const batch = (params.chunks || []).slice(0, 50); // Hostinger-safe max 50 chunks per batch
   const approvalStatus: 'approved' | 'pending_review' = params.autoApprove ? 'approved' : 'pending_review';
   const importedIds: string[] = [];
   let skippedDuplicates = 0;
+  let batchAutoTopic: AiUstadTopic | null = null;
+  let createdTopic: { id: string; topicTitle: string } | null = null;
+  let resolvedTopicId: string | null = null;
 
   for (const item of batch) {
     const title = String(item.chunkTitle || '').trim();
     const body = String(item.originalContent || '').trim();
-    const topic = FEDERAL_TOPICS.find((t) => t.id === item.topicId);
-    if (!title || !body || !topic) continue;
+    if (!title || !body) continue;
+
+    const requestedTopicId = String(item.topicId || '').trim();
+    let topic = requestedTopicId ? dynamicTopics.find((t) => t.id === requestedTopicId) : undefined;
+    if (!topic) {
+      if (!batchAutoTopic) {
+        const inferredTitle =
+          String(item.bookReference || '').trim() ||
+          String(item.sourceSection || '').trim() ||
+          title;
+        const autoRes = await findOrCreateTopicFromImport({
+          topicTitle: inferredTitle,
+          gradeLevel: item.gradeLevel,
+          languageCode: item.languageCode,
+          adminUserId: params.adminUserId
+        });
+        batchAutoTopic = autoRes.topic;
+        if (autoRes.created) {
+          createdTopic = { id: autoRes.topic.id, topicTitle: autoRes.topic.topicTitle };
+        }
+      }
+      topic = batchAutoTopic;
+    }
+    resolvedTopicId = topic.id;
 
     const normBody = body.toLowerCase().replace(/\s+/g, ' ');
     const isDup = dynamicChunks.some(
@@ -1493,7 +1679,9 @@ export async function adminBulkImportChunks(params: {
   return {
     importedCount: importedIds.length,
     skippedDuplicates,
-    importedIds
+    importedIds,
+    resolvedTopicId,
+    createdTopic
   };
 }
 
@@ -1550,7 +1738,7 @@ export async function adminCreateQuestion(params: {
   explanation: string;
   languageCode: AiUstadLanguageCode;
 }): Promise<SeedQuestionItem> {
-  const topic = FEDERAL_TOPICS.find((t) => t.id === params.topicId);
+  const topic = dynamicTopics.find((t) => t.id === params.topicId);
   if (!topic) throw new Error('Invalid Federal curriculum topicId.');
   // Duplicate prevention check
   const norm = params.questionText.trim().toLowerCase();
@@ -1623,7 +1811,7 @@ export async function getAdminAiUstadOverview() {
     recentAudits,
     reporting: {
       totalClassesEnabled: FEDERAL_CLASSES.length,
-      totalTopics: FEDERAL_TOPICS.length,
+      totalTopics: dynamicTopics.length,
       totalApprovedChunks: dynamicChunks.filter((c) => c.approvalStatus === 'approved').length,
       chunksAwaitingApproval: pendingChunks.length,
       totalValidatedQuestions: dynamicQuestions.length,

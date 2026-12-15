@@ -74,7 +74,7 @@ export const AdminAiUstadPanel: React.FC = () => {
   const [ragMeta, setRagMeta] = useState<{ detectedRomanUrdu: boolean; normalizedQuery: string } | null>(null);
 
   // Full Book / Chapter Upload & Auto-Chunker state
-  const [bookTopicId, setBookTopicId] = useState('top_c1_math_counting');
+  const [bookTopicId, setBookTopicId] = useState('');
   const [bookGrade, setBookGrade] = useState('Grade 1');
   const [bookReference, setBookReference] = useState('');
   const [bookLang, setBookLang] = useState<'en' | 'ur'>('en');
@@ -209,8 +209,10 @@ export const AdminAiUstadPanel: React.FC = () => {
     setError(null);
     setNotice(null);
     setBookFileName(file.name);
+    const cleanedName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    const effectiveBookRef = bookReference.trim() || cleanedName;
     if (!bookReference.trim()) {
-      setBookReference(file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim());
+      setBookReference(cleanedName);
     }
     setBookExtracting(true);
     setBookScannedPages([]);
@@ -222,12 +224,12 @@ export const AdminAiUstadPanel: React.FC = () => {
       });
       setBookScannedPages(extracted.scannedPages);
       const topicsList: any[] = overview?.curriculumTree?.topics || [];
-      const selectedTop = topicsList.find((t) => t.id === bookTopicId);
+      const selectedTop = bookTopicId ? topicsList.find((t) => t.id === bookTopicId) : null;
       const generated = chunkPagesIntoRagChunks({
         pages: extracted.pages,
         chunkSizeChars: bookChunkSize,
         chunkOverlapChars: bookChunkOverlap,
-        defaultSection: selectedTop?.topicTitle || file.name.replace(/\.[^.]+$/, '')
+        defaultSection: selectedTop?.topicTitle || effectiveBookRef
       });
       setDraftChunks(generated);
       if (generated.length === 0) {
@@ -259,10 +261,12 @@ export const AdminAiUstadPanel: React.FC = () => {
     setError(null);
     setNotice(null);
     const topicsList: any[] = overview?.curriculumTree?.topics || [];
-    const top = topicsList.find((t) => t.id === bookTopicId);
+    const top = bookTopicId ? topicsList.find((t) => t.id === bookTopicId) : null;
     const BATCH_SIZE = 15; // Hostinger-safe small batches
     let totalImported = 0;
     let totalSkipped = 0;
+    let activeTopicId = bookTopicId;
+    let createdTopicTitle: string | null = null;
 
     try {
       for (let i = 0; i < draftChunks.length; i += BATCH_SIZE) {
@@ -276,10 +280,8 @@ export const AdminAiUstadPanel: React.FC = () => {
           body: JSON.stringify({
             autoApprove: bookAutoApprove,
             chunks: slice.map((c) => ({
-              classId: top?.classId || 'cls_fed_1',
-              subjectId: top?.subjectId || 'sub_math',
-              chapterId: top?.chapterId || 'ch_c1_math_1',
-              topicId: bookTopicId,
+              ...(top ? { classId: top.classId, subjectId: top.subjectId, chapterId: top.chapterId } : {}),
+              topicId: activeTopicId || undefined,
               languageCode: bookLang,
               contentType: c.contentType,
               chunkTitle: c.chunkTitle,
@@ -295,6 +297,12 @@ export const AdminAiUstadPanel: React.FC = () => {
         if (!res.ok || !data.success) {
           throw new Error(data.error || `Batch upload failed at chunk ${i + 1}.`);
         }
+        if (!activeTopicId && data.resolvedTopicId) {
+          activeTopicId = String(data.resolvedTopicId);
+        }
+        if (data.createdTopic?.topicTitle) {
+          createdTopicTitle = String(data.createdTopic.topicTitle);
+        }
         totalImported += Number(data.importedCount || 0);
         totalSkipped += Number(data.skippedDuplicates || 0);
       }
@@ -302,7 +310,7 @@ export const AdminAiUstadPanel: React.FC = () => {
       setDraftChunks([]);
       setBookFileName(null);
       setNotice(
-        `Successfully imported ${totalImported} Federal curriculum chunks into MySQL${totalSkipped > 0 ? ` (${totalSkipped} duplicates skipped)` : ''}${bookAutoApprove ? ' — Approved & live in MySQL RAG!' : ' — saved as Pending Review in RAG Chunks tab.'}`
+        `${createdTopicTitle ? `Auto-created Topic "${createdTopicTitle}" and imported ` : 'Successfully imported '}${totalImported} Federal curriculum chunks into MySQL${totalSkipped > 0 ? ` (${totalSkipped} duplicates skipped)` : ''}${bookAutoApprove ? ' — Approved & live in MySQL RAG!' : ' — saved as Pending Review in RAG Chunks tab.'}`
       );
       loadOverview();
     } catch (e: any) {
@@ -524,6 +532,7 @@ export const AdminAiUstadPanel: React.FC = () => {
                 onChange={(e) => setBookTopicId(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold"
               >
+                <option value="">— Auto-create Topic from File Import —</option>
                 {topics.map((t) => (
                   <option key={t.id} value={t.id}>{t.topicTitle}</option>
                 ))}
