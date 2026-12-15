@@ -1203,6 +1203,7 @@ export default function App() {
   };
 
   const handleUpdateCurrentUser = (updatedUser: UserAccount) => {
+    const prevUser = users.find((u) => u.id === updatedUser.id) || currentUser;
     const updated = users.map((u) => (u.id === updatedUser.id ? updatedUser : u));
     setUsers(updated);
     StorageService.saveUsers(updated);
@@ -1223,7 +1224,39 @@ export default function App() {
       applyThemeToDom(updatedUser.preferences.colorScheme);
       StorageService.saveColorScheme(updatedUser.preferences.colorScheme);
     }
-    apiService.users.update(updatedUser.id, { preferences: updatedUser.preferences }).catch(() => {});
+
+    const payload: Partial<UserAccount> = {
+      name: updatedUser.name,
+      dateOfBirth: updatedUser.dateOfBirth,
+      preferences: updatedUser.preferences
+    };
+    if (updatedUser.password && updatedUser.password !== prevUser?.password) {
+      payload.password = updatedUser.password;
+    }
+    // Only send country when it is being set from empty (or by admin); backend enforces the country lock authoritatively
+    const prevCountry = String(prevUser?.country || '').trim();
+    const nextCountry = String(updatedUser.country || '').trim();
+    if (nextCountry && (!prevCountry || currentUser?.role === 'admin')) {
+      payload.country = nextCountry;
+    }
+
+    apiService.users
+      .update(updatedUser.id, payload)
+      .then((savedUser) => {
+        if (!savedUser || !savedUser.id) return;
+        setUsers((prev) => {
+          const synced = prev.map((u) => (u.id === savedUser.id ? { ...u, ...savedUser } : u));
+          StorageService.saveUsers(synced);
+          return synced;
+        });
+        setCurrentUser((prev) => (prev && prev.id === savedUser.id ? { ...prev, ...savedUser } : prev));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('edubridge:user-profile-synced', { detail: savedUser }));
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to persist user profile update:', err);
+      });
   };
 
   const handleFontScaleChange = (newScale: FontScale) => {

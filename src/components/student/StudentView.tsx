@@ -418,24 +418,36 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const [aiUstadEligible, setAiUstadEligible] = useState(false);
   useEffect(() => {
     let active = true;
-    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
-    if (!token || !currentUser?.id) {
-      setAiUstadEligible(false);
-      return;
-    }
-    fetch('/api/ai-ustad/eligibility', {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store'
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (active) setAiUstadEligible(Boolean(d?.success && d?.eligibility?.eligible));
-      })
-      .catch(() => {
+    const checkEligibility = () => {
+      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
+      if (!currentUser?.id) {
         if (active) setAiUstadEligible(false);
-      });
+        return;
+      }
+      const headers: Record<string, string> = { 'X-User-Id': currentUser.id };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      fetch('/api/ai-ustad/eligibility', {
+        headers,
+        cache: 'no-store'
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (active) setAiUstadEligible(Boolean(d?.success && d?.eligibility?.eligible));
+        })
+        .catch(() => {
+          if (active) setAiUstadEligible(false);
+        });
+    };
+    checkEligibility();
+    const onSynced = () => checkEligibility();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('edubridge:user-profile-synced', onSynced);
+    }
     return () => {
       active = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('edubridge:user-profile-synced', onSynced);
+      }
     };
   }, [currentUser?.id, currentUser?.country, currentUser?.role]);
 
