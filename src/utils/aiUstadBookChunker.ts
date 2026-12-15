@@ -11,6 +11,7 @@ export interface ExtractedBookPage {
   pageNumber: number;
   text: string;
   isLikelyScanned: boolean;
+  extractedViaOcr?: boolean;
 }
 
 export interface GeneratedDraftChunk {
@@ -67,7 +68,7 @@ export function chunkPagesIntoRagChunks(params: {
       .replace(/[ \t]+/g, ' ')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    if (cleaned.length < 25) continue;
+    if (cleaned.length < 15) continue;
 
     const pageLabel = `Page ${page.pageNumber}`;
     const rawBlocks = cleaned
@@ -107,7 +108,7 @@ export function chunkPagesIntoRagChunks(params: {
       }
       if (cur && cur.length + seg.length + 2 > maxChars) {
         const content = cur.trim();
-        if (content.length >= 30) {
+        if (content.length >= 18) {
           chunks.push({
             tempId: `draft_${page.pageNumber}_${chunks.length + 1}`,
             chunkTitle: buildChunkTitle(content, currentSection, pageLabel, chunks.length),
@@ -128,7 +129,7 @@ export function chunkPagesIntoRagChunks(params: {
       }
     }
 
-    if (cur.trim().length >= 30) {
+    if (cur.trim().length >= 18) {
       const content = cur.trim();
       chunks.push({
         tempId: `draft_${page.pageNumber}_${chunks.length + 1}`,
@@ -146,17 +147,80 @@ export function chunkPagesIntoRagChunks(params: {
 }
 
 /**
- * Extracts text page-by-page from a PDF, TXT, or MD file directly in the browser.
- * Detects scanned/image-only PDF pages cleanly so Admin is alerted rather than storing empty text.
+ * Lightly cleans a rendered PDF/image canvas so faint pastel watermarks
+ * (such as the diagonal pink "National Book Foundation" watermark) become white
+ * while dark textbook text stays crisp for Tesseract OCR.
+ */
+function preprocessBookCanvasForOcr(canvas: HTMLCanvasElement): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  try {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      // Faint pink/peach/light-grey watermark or pale background -> push to pure white
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isFaintRedWatermark = r > 185 && g > 130 && b > 130 && r - g > 15;
+      if (lum > 195 || isFaintRedWatermark) {
+        d[i] = 255;
+        d[i + 1] = 255;
+        d[i + 2] = 255;
+      } else if (lum < 120) {
+        // Dark ink -> darken slightly for higher OCR contrast
+        d[i] = Math.max(0, r - 25);
+        d[i + 1] = Math.max(0, g - 25);
+        d[i + 2] = Math.max(0, b - 25);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  } catch {
+    // Ignore canvas security/memory errors and run OCR on original canvas
+  }
+}
+
+function cleanOcrBookText(raw: string): string {
+  return String(raw || '')
+    .replace(/national\s+book\s+foundation/gi, '')
+    .replace(/[|¦]{2,}/g, ' ')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export interface ExtractBookOptions {
+  languageCode?: 'en' | 'ur';
+  enableOcrFallback?: boolean;
+  startPage?: number;
+  endPage?: number;
+  signal?: AbortSignal;
+  onProgress?: (info: { currentPage: number; totalPages: number; mode?: 'text' | 'ocr' }) => void;
+}
+
+/**
+ * Extracts text page-by-page from a PDF, TXT, MD, or textbook page image directly in the browser.
+ * Automatically falls back to on-device browser OCR (tesseract.js) for scanned/image-only PDFs
+ * (such as National Book Foundation Federal textbooks) with zero Hostinger server load.
  */
 export async function extractBookFileInBrowser(
   file: File,
-  onProgress?: (info: { currentPage: number; totalPages: number }) => void
+  onProgressOrOptions?:
+    | ((info: { currentPage: number; totalPages: number; mode?: 'text' | 'ocr' }) => void)
+    | ExtractBookOptions
 ): Promise<{
   pages: ExtractedBookPage[];
   totalPages: number;
   scannedPages: number[];
+  ocrPagesCount: number;
+  stoppedEarly?: boolean;
 }> {
+  const opts: ExtractBookOptions =
+    typeof onProgressOrOptions === 'function'
+      ? { onProgress: onProgressOrOptions, enableOcrFallback: true }
+      : { enableOcrFallback: true, ...(onProgressOrOptions || {}) };
   const ext = (file.name.split('.').pop() || '').toLowerCase();
 
   if (ext === 'txt' || ext === 'md') {
@@ -166,14 +230,42 @@ export async function extractBookFileInBrowser(
     const pages: ExtractedBookPage[] = rawParts.map((txt, idx) => ({
       pageNumber: idx + 1,
       text: txt.trim(),
-      isLikelyScanned: txt.trim().length < 20
+      isLikelyScanned: txt.trim().length < 15
     }));
-    onProgress?.({ currentPage: pages.length, totalPages: pages.length });
+    opts.onProgress?.({ currentPage: pages.length, totalPages: pages.length, mode: 'text' });
     return {
       pages,
       totalPages: pages.length,
-      scannedPages: pages.filter((p) => p.isLikelyScanned).map((p) => p.pageNumber)
+      scannedPages: pages.filter((p) => p.isLikelyScanned).map((p) => p.pageNumber),
+      ocrPagesCount: 0
     };
+  }
+
+  // Direct image upload (PNG/JPG/WebP textbook page)
+  if (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp') {
+    opts.onProgress?.({ currentPage: 1, totalPages: 1, mode: 'ocr' });
+    const Tesseract: any = await import('tesseract.js');
+    const ocrLang = opts.languageCode === 'ur' ? 'urd+eng' : 'eng';
+    const worker = await Tesseract.createWorker(ocrLang);
+    try {
+      const url = URL.createObjectURL(file);
+      let text = '';
+      try {
+        const res = await worker.recognize(url);
+        text = cleanOcrBookText(res?.data?.text || '');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      const isLikelyScanned = text.length < 15;
+      return {
+        pages: [{ pageNumber: 1, text, isLikelyScanned, extractedViaOcr: !isLikelyScanned }],
+        totalPages: 1,
+        scannedPages: isLikelyScanned ? [1] : [],
+        ocrPagesCount: isLikelyScanned ? 0 : 1
+      };
+    } finally {
+      await worker.terminate().catch(() => {});
+    }
   }
 
   if (ext === 'pdf') {
@@ -186,35 +278,91 @@ export async function extractBookFileInBrowser(
     }
     const arrBuf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: arrBuf }).promise;
-    const totalPages = Math.min(250, Number(pdf.numPages || 1)); // Safety cap 250 pages per book
+    const docTotalPages = Math.min(250, Number(pdf.numPages || 1)); // Safety cap 250 pages per book
+    const startP = Math.max(1, Math.min(docTotalPages, Number(opts.startPage || 1)));
+    const endP = Math.max(startP, Math.min(docTotalPages, Number(opts.endPage || docTotalPages)));
     const pages: ExtractedBookPage[] = [];
     const scannedPages: number[] = [];
+    let ocrPagesCount = 0;
+    let stoppedEarly = false;
+    let ocrWorker: any = null;
 
-    for (let p = 1; p <= totalPages; p++) {
-      onProgress?.({ currentPage: p, totalPages });
-      const page = await pdf.getPage(p);
-      const content = await page.getTextContent();
-      let lastY: number | null = null;
-      let pageText = '';
-      for (const item of content.items || []) {
-        const str = String((item as any).str || '');
-        const y = Array.isArray((item as any).transform) ? Math.round((item as any).transform[5]) : null;
-        if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
-          pageText += '\n';
-        } else if (pageText && !pageText.endsWith(' ') && !pageText.endsWith('\n')) {
-          pageText += ' ';
+    try {
+      for (let p = startP; p <= endP; p++) {
+        if (opts.signal?.aborted) {
+          stoppedEarly = true;
+          break;
         }
-        pageText += str;
-        if (y !== null) lastY = y;
+        opts.onProgress?.({ currentPage: p, totalPages: endP, mode: 'text' });
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        let lastY: number | null = null;
+        let pageText = '';
+        for (const item of content.items || []) {
+          const str = String((item as any).str || '');
+          const y = Array.isArray((item as any).transform) ? Math.round((item as any).transform[5]) : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
+            pageText += '\n';
+          } else if (pageText && !pageText.endsWith(' ') && !pageText.endsWith('\n')) {
+            pageText += ' ';
+          }
+          pageText += str;
+          if (y !== null) lastY = y;
+        }
+        let trimmed = pageText.trim();
+        let extractedViaOcr = false;
+
+        // If page has no selectable text layer (e.g., NBF scanned/outlined PDF), run on-device browser OCR!
+        if (trimmed.length < 15 && opts.enableOcrFallback !== false && typeof document !== 'undefined') {
+          if (opts.signal?.aborted) {
+            stoppedEarly = true;
+            break;
+          }
+          opts.onProgress?.({ currentPage: p, totalPages: endP, mode: 'ocr' });
+          try {
+            if (!ocrWorker) {
+              const Tesseract: any = await import('tesseract.js');
+              const ocrLang = opts.languageCode === 'ur' ? 'urd+eng' : 'eng';
+              ocrWorker = await Tesseract.createWorker(ocrLang);
+            }
+            const viewport = page.getViewport({ scale: 1.65 });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.floor(viewport.width));
+            canvas.height = Math.max(1, Math.floor(viewport.height));
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              await page.render({ canvasContext: ctx, viewport, canvas } as any).promise;
+              preprocessBookCanvasForOcr(canvas);
+              const ocrRes = await ocrWorker.recognize(canvas);
+              const ocrText = cleanOcrBookText(ocrRes?.data?.text || '');
+              if (ocrText.length >= 15) {
+                trimmed = ocrText;
+                extractedViaOcr = true;
+                ocrPagesCount += 1;
+              }
+            }
+            // Free canvas memory immediately
+            canvas.width = 0;
+            canvas.height = 0;
+          } catch {
+            // Keep as scanned page if OCR fails on this specific page
+          }
+        }
+
+        const isLikelyScanned = trimmed.length < 15;
+        if (isLikelyScanned) scannedPages.push(p);
+        pages.push({ pageNumber: p, text: trimmed, isLikelyScanned, extractedViaOcr });
       }
-      const trimmed = pageText.trim();
-      const isLikelyScanned = trimmed.length < 20;
-      if (isLikelyScanned) scannedPages.push(p);
-      pages.push({ pageNumber: p, text: trimmed, isLikelyScanned });
+    } finally {
+      if (ocrWorker) {
+        await ocrWorker.terminate().catch(() => {});
+      }
     }
 
-    return { pages, totalPages, scannedPages };
+    return { pages, totalPages: endP - startP + 1, scannedPages, ocrPagesCount, stoppedEarly };
   }
 
-  throw new Error(`Unsupported file format (.${ext}). Please upload a digital PDF, TXT, or MD file.`);
+  throw new Error(`Unsupported file format (.${ext}). Please upload a PDF, TXT, MD, or textbook page image (.PNG/.JPG).`);
 }

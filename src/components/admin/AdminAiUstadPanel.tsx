@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -80,6 +80,8 @@ export const AdminAiUstadPanel: React.FC = () => {
   const [bookLang, setBookLang] = useState<'en' | 'ur'>('en');
   const [bookChunkSize, setBookChunkSize] = useState(650);
   const [bookChunkOverlap, setBookChunkOverlap] = useState(80);
+  const [bookStartPage, setBookStartPage] = useState('');
+  const [bookEndPage, setBookEndPage] = useState('');
   const [bookAutoApprove, setBookAutoApprove] = useState(false);
   const [bookFileName, setBookFileName] = useState<string | null>(null);
   const [bookExtracting, setBookExtracting] = useState(false);
@@ -87,6 +89,7 @@ export const AdminAiUstadPanel: React.FC = () => {
   const [bookScannedPages, setBookScannedPages] = useState<number[]>([]);
   const [draftChunks, setDraftChunks] = useState<GeneratedDraftChunk[]>([]);
   const [importingChunks, setImportingChunks] = useState(false);
+  const extractAbortRef = useRef<AbortController | null>(null);
 
   const authHeaders = () => {
     const token = typeof localStorage !== 'undefined' ? localStorage.getItem('edubridge_auth_token') : null;
@@ -218,9 +221,24 @@ export const AdminAiUstadPanel: React.FC = () => {
     setBookScannedPages([]);
     setDraftChunks([]);
     setBookProgressMsg(`Reading ${file.name} in browser...`);
+    const controller = new AbortController();
+    extractAbortRef.current = controller;
+    const parsedStart = Number(bookStartPage) > 0 ? Number(bookStartPage) : undefined;
+    const parsedEnd = Number(bookEndPage) > 0 ? Number(bookEndPage) : undefined;
     try {
-      const extracted = await extractBookFileInBrowser(file, ({ currentPage, totalPages }) => {
-        setBookProgressMsg(`Extracting Page ${currentPage} of ${totalPages} from ${file.name}...`);
+      const extracted = await extractBookFileInBrowser(file, {
+        languageCode: bookLang,
+        enableOcrFallback: true,
+        startPage: parsedStart,
+        endPage: parsedEnd,
+        signal: controller.signal,
+        onProgress: ({ currentPage, totalPages, mode }) => {
+          setBookProgressMsg(
+            mode === 'ocr'
+              ? `OCR scanning Page ${currentPage} of ${totalPages} (Scanned / NBF image PDF — running on-device in browser)...`
+              : `Extracting Page ${currentPage} of ${totalPages} from ${file.name}...`
+          );
+        }
       });
       setBookScannedPages(extracted.scannedPages);
       const topicsList: any[] = overview?.curriculumTree?.topics || [];
@@ -235,17 +253,18 @@ export const AdminAiUstadPanel: React.FC = () => {
       if (generated.length === 0) {
         setError(
           extracted.scannedPages.length > 0
-            ? `All ${extracted.totalPages} page(s) in "${file.name}" appear to be scanned images with no selectable text layer. Please use a digital text PDF/TXT or paste verified text manually under RAG Chunks.`
+            ? `Could not extract readable text from "${file.name}" even after browser OCR (pages may be pure illustrations or blank). Try selecting a specific page range with text or paste verified text manually under RAG Chunks.`
             : `No extractable curriculum text was found in "${file.name}".`
         );
       } else {
         setNotice(
-          `Generated ${generated.length} formula-safe RAG chunks from ${extracted.totalPages} page(s) of "${file.name}". Review below and click Import to save into MySQL.`
+          `Generated ${generated.length} formula-safe RAG chunks from ${extracted.pages.length} processed page(s) of "${file.name}"${extracted.ocrPagesCount > 0 ? ` (${extracted.ocrPagesCount} page(s) read via built-in browser OCR)` : ''}${extracted.stoppedEarly ? ' [stopped early by admin]' : ''}. Review below and click Import to save into MySQL.`
         );
       }
     } catch (e: any) {
       setError(e?.message || 'Failed to extract book file.');
     } finally {
+      extractAbortRef.current = null;
       setBookExtracting(false);
       setBookProgressMsg(null);
     }
@@ -524,8 +543,8 @@ export const AdminAiUstadPanel: React.FC = () => {
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <label className="space-y-1 lg:col-span-2">
               <span className="font-bold text-slate-700 block">Target Federal Topic</span>
               <select
                 value={bookTopicId}
@@ -550,7 +569,7 @@ export const AdminAiUstadPanel: React.FC = () => {
               </select>
             </label>
             <label className="space-y-1">
-              <span className="font-bold text-slate-700 block">Chunk Size (Chars)</span>
+              <span className="font-bold text-slate-700 block">Chunk Size</span>
               <input
                 type="number"
                 min={250}
@@ -561,7 +580,7 @@ export const AdminAiUstadPanel: React.FC = () => {
               />
             </label>
             <label className="space-y-1">
-              <span className="font-bold text-slate-700 block">Overlap (Chars)</span>
+              <span className="font-bold text-slate-700 block">Overlap</span>
               <input
                 type="number"
                 min={0}
@@ -571,19 +590,41 @@ export const AdminAiUstadPanel: React.FC = () => {
                 className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-bold"
               />
             </label>
+            <div className="space-y-1">
+              <span className="font-bold text-slate-700 block">Page Range (Opt.)</span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="1"
+                  value={bookStartPage}
+                  onChange={(e) => setBookStartPage(e.target.value)}
+                  className="w-1/2 p-2.5 rounded-xl border border-slate-300 bg-white font-bold text-center"
+                />
+                <span className="text-slate-400 font-bold">–</span>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="All"
+                  value={bookEndPage}
+                  onChange={(e) => setBookEndPage(e.target.value)}
+                  className="w-1/2 p-2.5 rounded-xl border border-slate-300 bg-white font-bold text-center"
+                />
+              </div>
+            </div>
           </div>
 
           <label className="flex flex-col items-center justify-center p-6 rounded-2xl border-2 border-dashed border-emerald-300 bg-slate-50 hover:bg-emerald-50/40 transition-colors cursor-pointer text-center gap-1.5">
             <Upload className="w-6 h-6 text-emerald-700" />
             <span className="font-black text-slate-800">
-              {bookExtracting ? (bookProgressMsg || 'Extracting pages...') : bookFileName ? `Selected: ${bookFileName} (click to choose another)` : 'Click to Select Federal Book / Chapter File (.PDF, .TXT, .MD)'}
+              {bookExtracting ? (bookProgressMsg || 'Extracting pages...') : bookFileName ? `Selected: ${bookFileName} (click to choose another)` : 'Click to Select Federal Book / Chapter File (.PDF, .TXT, .MD, .PNG, .JPG)'}
             </span>
             <span className="text-[11px] text-slate-500">
-              Digital text PDFs &amp; TXT files extract automatically · Scanned image-only pages are detected and flagged for manual entry
+              Supports digital PDFs AND scanned/NBF image PDFs (automatic on-device browser OCR with watermark cleanup — zero server load)
             </span>
             <input
               type="file"
-              accept=".pdf,.txt,.md"
+              accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp"
               disabled={bookExtracting || importingChunks}
               onChange={(e) => {
                 handleBookFileSelected(e.target.files?.[0]);
@@ -594,9 +635,20 @@ export const AdminAiUstadPanel: React.FC = () => {
           </label>
 
           {bookProgressMsg && (
-            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-bold flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>{bookProgressMsg}</span>
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-bold flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                <span>{bookProgressMsg}</span>
+              </div>
+              {bookExtracting && (
+                <button
+                  type="button"
+                  onClick={() => extractAbortRef.current?.abort()}
+                  className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  Stop &amp; Use Extracted Pages So Far
+                </button>
+              )}
             </div>
           )}
 
