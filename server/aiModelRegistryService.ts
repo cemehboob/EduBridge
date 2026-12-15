@@ -3,6 +3,169 @@ import { getSql, isDbConfigured, isMysql } from './db';
 
 export type AiApiProtocol = 'gemini' | 'openai_compat' | 'ollama';
 
+export interface AiModelUsageLocation {
+  feature: string;
+  filePath: string;
+  endpointOrFunction: string;
+  role: 'Primary' | 'Fallback' | 'Vision / OCR' | 'Optional';
+}
+
+export const AI_MODEL_USAGE_MAP: Record<string, AiModelUsageLocation[]> = {
+  gemini_free: [
+    {
+      feature: 'AI Multilingual Lesson Composer',
+      filePath: 'server/multilingualLessonService.ts',
+      endpointOrFunction: 'invokeFreeAiFromRegistry()',
+      role: 'Primary'
+    },
+    {
+      feature: 'eLearning AI Quiz & Lesson Generator',
+      filePath: 'server/elearningRoutes.ts',
+      endpointOrFunction: 'POST /api/elearning/ai/generate',
+      role: 'Primary'
+    },
+    {
+      feature: 'Play & Learn Studio AI Question Generator',
+      filePath: 'server/playLearnAiGenerator.ts + server/app.ts',
+      endpointOrFunction: 'POST /api/play-learn/admin/ai-generate',
+      role: 'Primary'
+    },
+    {
+      feature: 'Smart Assessment Builder (Text AI)',
+      filePath: 'server/aiProviderAdapter.ts',
+      endpointOrFunction: 'generateWithFreeAi()',
+      role: 'Primary'
+    },
+    {
+      feature: 'Bridgie Virtual Assistant',
+      filePath: 'server/virtualAssistantService.ts',
+      endpointOrFunction: 'callFreeAssistantModel()',
+      role: 'Primary'
+    }
+  ],
+  gemini_fallback: [
+    {
+      feature: 'Play & Learn Studio AI Generator Fallback',
+      filePath: 'server/playLearnAiGenerator.ts + server/app.ts',
+      endpointOrFunction: 'POST /api/play-learn/admin/ai-generate',
+      role: 'Fallback'
+    },
+    {
+      feature: 'eLearning AI Generator Fallback',
+      filePath: 'server/elearningRoutes.ts',
+      endpointOrFunction: 'POST /api/elearning/ai/generate',
+      role: 'Fallback'
+    },
+    {
+      feature: 'Document & Exam OCR Fallback',
+      filePath: 'server/app.ts',
+      endpointOrFunction: 'POST /api/ocr/recognize',
+      role: 'Fallback'
+    }
+  ],
+  gemini_vision: [
+    {
+      feature: 'Math Question Solver (Image & Camera OCR)',
+      filePath: 'server/mathQuestionSolverService.ts',
+      endpointOrFunction: 'extractMathQuestionWithFreeVision()',
+      role: 'Vision / OCR'
+    },
+    {
+      feature: 'Document & Exam Image OCR',
+      filePath: 'server/app.ts',
+      endpointOrFunction: 'POST /api/ocr/recognize',
+      role: 'Vision / OCR'
+    },
+    {
+      feature: 'Client OCR Service',
+      filePath: 'src/services/ocrService.ts',
+      endpointOrFunction: 'POST /api/ocr/recognize',
+      role: 'Vision / OCR'
+    }
+  ],
+  huggingface_free: [
+    {
+      feature: 'AI Multilingual Lesson Composer Backup',
+      filePath: 'server/multilingualLessonService.ts',
+      endpointOrFunction: 'invokeFreeAiFromRegistry()',
+      role: 'Fallback'
+    },
+    {
+      feature: 'Smart Assessment Builder Text Backup',
+      filePath: 'server/aiProviderAdapter.ts',
+      endpointOrFunction: 'generateWithFreeAi()',
+      role: 'Fallback'
+    },
+    {
+      feature: 'Bridgie Virtual Assistant Backup',
+      filePath: 'server/virtualAssistantService.ts',
+      endpointOrFunction: 'callFreeAssistantModel()',
+      role: 'Fallback'
+    }
+  ],
+  huggingface_vision: [
+    {
+      feature: 'Math Question Solver Vision OCR Backup',
+      filePath: 'server/mathQuestionSolverService.ts',
+      endpointOrFunction: 'extractMathQuestionWithFreeVision()',
+      role: 'Vision / OCR'
+    },
+    {
+      feature: 'Smart Assessment Builder Vision OCR',
+      filePath: 'server/aiProviderAdapter.ts',
+      endpointOrFunction: 'extractTextWithHuggingFaceVision()',
+      role: 'Vision / OCR'
+    }
+  ],
+  groq_free: [
+    {
+      feature: 'AI Multilingual Lesson Composer Failover',
+      filePath: 'server/multilingualLessonService.ts',
+      endpointOrFunction: 'invokeFreeAiFromRegistry()',
+      role: 'Optional'
+    },
+    {
+      feature: 'Bridgie Virtual Assistant Optional',
+      filePath: 'server/virtualAssistantService.ts',
+      endpointOrFunction: 'callFreeAssistantModel()',
+      role: 'Optional'
+    }
+  ],
+  openrouter_free: [
+    {
+      feature: 'AI Multilingual Lesson Composer Failover',
+      filePath: 'server/multilingualLessonService.ts',
+      endpointOrFunction: 'invokeFreeAiFromRegistry()',
+      role: 'Optional'
+    },
+    {
+      feature: 'Bridgie Virtual Assistant Optional',
+      filePath: 'server/virtualAssistantService.ts',
+      endpointOrFunction: 'callFreeAssistantModel()',
+      role: 'Optional'
+    }
+  ],
+  ollama_local: [
+    {
+      feature: 'Self-Hosted Local Free LLM Failover',
+      filePath: 'server/aiModelRegistryService.ts + server/aiProviderAdapter.ts',
+      endpointOrFunction: 'invokeFreeAiFromRegistry()',
+      role: 'Optional'
+    }
+  ]
+};
+
+export function getModelUsageLocations(providerCode: string): AiModelUsageLocation[] {
+  return AI_MODEL_USAGE_MAP[providerCode] || [
+    {
+      feature: 'Custom Admin-Registered Free AI Model',
+      filePath: 'server/aiModelRegistryService.ts',
+      endpointOrFunction: 'invokeFreeAiFromRegistry()',
+      role: 'Optional'
+    }
+  ];
+}
+
 export interface AiModelRegistryEntry {
   id: string;
   providerCode: string;
@@ -29,18 +192,26 @@ export interface AiModelRegistryEntry {
   envConfigured?: boolean;
   envResolvedVar?: string | null;
   envMaskedValue?: string | null;
+  /** Codebase features & files consuming this DB model entry */
+  usageLocations?: AiModelUsageLocation[];
 }
 
 export interface AiModelTestResult {
   providerCode: string;
   displayName: string;
   modelName: string;
+  endpointUrl?: string;
+  apiProtocol?: AiApiProtocol;
   apiKeyEnvVar: string;
+  fallbackEnvVar?: string | null;
+  enabled?: boolean;
+  envConfigured?: boolean;
   ok: boolean;
   latencyMs: number;
   httpStatus?: number;
   preview?: string;
   error?: string;
+  usageLocations?: AiModelUsageLocation[];
 }
 
 export const SEED_AI_MODELS: Omit<AiModelRegistryEntry, 'updatedAt' | 'envConfigured' | 'envResolvedVar' | 'envMaskedValue'>[] = [
@@ -66,6 +237,48 @@ export const SEED_AI_MODELS: Omit<AiModelRegistryEntry, 'updatedAt' | 'envConfig
     updatedBy: 'system'
   },
   {
+    id: 'aim_gemini_fallback',
+    providerCode: 'gemini_fallback',
+    displayName: 'Google Gemini Fallback (Text & Play/Learn)',
+    apiProtocol: 'gemini',
+    modelName: 'gemini-2.0-flash',
+    endpointUrl: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+    apiKeyEnvVar: 'GEMINI_API_KEY',
+    fallbackEnvVar: 'GOOGLE_API_KEY',
+    temperature: 0.35,
+    topP: 0.9,
+    maxTokens: 2048,
+    timeoutMs: 20000,
+    maxRetries: 1,
+    priorityOrder: 2,
+    isDefault: false,
+    enabled: true,
+    isFreeOnly: true,
+    customParams: { topK: 40, safetyMode: 'educational' },
+    updatedBy: 'system'
+  },
+  {
+    id: 'aim_gemini_vision',
+    providerCode: 'gemini_vision',
+    displayName: 'Google Gemini Vision (Document & Math OCR)',
+    apiProtocol: 'gemini',
+    modelName: 'gemini-2.5-flash',
+    endpointUrl: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+    apiKeyEnvVar: 'GEMINI_API_KEY',
+    fallbackEnvVar: 'GOOGLE_API_KEY',
+    temperature: 0.1,
+    topP: 0.9,
+    maxTokens: 1200,
+    timeoutMs: 20000,
+    maxRetries: 1,
+    priorityOrder: 3,
+    isDefault: false,
+    enabled: true,
+    isFreeOnly: true,
+    customParams: { modality: 'vision_ocr' },
+    updatedBy: 'system'
+  },
+  {
     id: 'aim_huggingface_free',
     providerCode: 'huggingface_free',
     displayName: 'Hugging Face Free Inference Router',
@@ -79,11 +292,32 @@ export const SEED_AI_MODELS: Omit<AiModelRegistryEntry, 'updatedAt' | 'envConfig
     maxTokens: 1800,
     timeoutMs: 25000,
     maxRetries: 1,
-    priorityOrder: 2,
+    priorityOrder: 4,
     isDefault: false,
     enabled: true,
     isFreeOnly: true,
     customParams: { frequency_penalty: 0, presence_penalty: 0 },
+    updatedBy: 'system'
+  },
+  {
+    id: 'aim_huggingface_vision',
+    providerCode: 'huggingface_vision',
+    displayName: 'Hugging Face Vision OCR (Math & Document Fallback)',
+    apiProtocol: 'openai_compat',
+    modelName: 'Qwen/Qwen2.5-VL-7B-Instruct',
+    endpointUrl: 'https://router.huggingface.co/v1/chat/completions',
+    apiKeyEnvVar: 'HF_TOKEN',
+    fallbackEnvVar: 'HUGGINGFACE_API_KEY',
+    temperature: 0.1,
+    topP: 0.9,
+    maxTokens: 1024,
+    timeoutMs: 25000,
+    maxRetries: 1,
+    priorityOrder: 5,
+    isDefault: false,
+    enabled: true,
+    isFreeOnly: true,
+    customParams: { modality: 'vision_ocr', fallbackModels: ['Qwen/Qwen2-VL-7B-Instruct', 'meta-llama/Llama-3.2-11B-Vision-Instruct'] },
     updatedBy: 'system'
   },
   {
@@ -184,7 +418,8 @@ function enrichWithEnvStatus(entry: AiModelRegistryEntry): AiModelRegistryEntry 
     ...entry,
     envConfigured: Boolean(value),
     envResolvedVar: resolvedVar,
-    envMaskedValue: entry.apiProtocol === 'ollama' ? (value || null) : maskSecret(value)
+    envMaskedValue: entry.apiProtocol === 'ollama' ? (value || null) : maskSecret(value),
+    usageLocations: getModelUsageLocations(entry.providerCode)
   };
 }
 
@@ -276,9 +511,22 @@ export async function ensureAiModelRegistryTable(): Promise<void> {
     )`;
   }
 
-  const existing = await sql`SELECT id FROM ai_provider_models LIMIT 1`;
-  if (!existing || existing.length === 0) {
-    for (const m of SEED_AI_MODELS) {
+  // Seed any missing default model roles idempotently without overwriting Admin customizations
+  for (const m of SEED_AI_MODELS) {
+    if (mysql) {
+      await sql`
+        INSERT IGNORE INTO ai_provider_models (
+          id, provider_code, display_name, api_protocol, model_name, endpoint_url,
+          api_key_env_var, fallback_env_var, temperature, top_p, max_tokens, timeout_ms,
+          max_retries, priority_order, is_default, enabled, is_free_only, custom_params_json, updated_by
+        ) VALUES (
+          ${m.id}, ${m.providerCode}, ${m.displayName}, ${m.apiProtocol}, ${m.modelName}, ${m.endpointUrl},
+          ${m.apiKeyEnvVar}, ${m.fallbackEnvVar}, ${m.temperature}, ${m.topP}, ${m.maxTokens}, ${m.timeoutMs},
+          ${m.maxRetries}, ${m.priorityOrder}, ${m.isDefault ? 1 : 0},
+          ${m.enabled ? 1 : 0}, 1, ${JSON.stringify(m.customParams)}, 'system'
+        )
+      `;
+    } else {
       await sql`
         INSERT INTO ai_provider_models (
           id, provider_code, display_name, api_protocol, model_name, endpoint_url,
@@ -287,13 +535,57 @@ export async function ensureAiModelRegistryTable(): Promise<void> {
         ) VALUES (
           ${m.id}, ${m.providerCode}, ${m.displayName}, ${m.apiProtocol}, ${m.modelName}, ${m.endpointUrl},
           ${m.apiKeyEnvVar}, ${m.fallbackEnvVar}, ${m.temperature}, ${m.topP}, ${m.maxTokens}, ${m.timeoutMs},
-          ${m.maxRetries}, ${m.priorityOrder}, ${mysql ? (m.isDefault ? 1 : 0) : m.isDefault},
-          ${mysql ? (m.enabled ? 1 : 0) : m.enabled}, ${mysql ? 1 : true}, ${JSON.stringify(m.customParams)}, 'system'
-        )
+          ${m.maxRetries}, ${m.priorityOrder}, ${m.isDefault},
+          ${m.enabled}, TRUE, ${JSON.stringify(m.customParams)}, 'system'
+        ) ON CONFLICT (provider_code) DO NOTHING
       `;
     }
   }
   registryReady = true;
+}
+
+/**
+ * Returns the live DB-configured model entry for a given providerCode (e.g., 'gemini_vision').
+ */
+export async function getConfiguredModelEntry(providerCode: string): Promise<AiModelRegistryEntry | null> {
+  try {
+    const all = await listAiModels(false);
+    return all.find((m) => m.providerCode === providerCode) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves an ordered, deduplicated list of DB-configured model names for the given providerCodes,
+ * appending fallbackModelNames only if a DB entry is missing.
+ */
+export async function getConfiguredModelList(
+  providerCodes: string[],
+  fallbackModelNames: string[]
+): Promise<string[]> {
+  const names: string[] = [];
+  try {
+    const all = await listAiModels(false);
+    for (const code of providerCodes) {
+      const entry = all.find((m) => m.providerCode === code && m.enabled);
+      if (entry?.modelName?.trim()) {
+        names.push(entry.modelName.trim());
+        const extras = Array.isArray(entry.customParams?.fallbackModels)
+          ? entry.customParams.fallbackModels
+          : [];
+        for (const ex of extras) {
+          if (typeof ex === 'string' && ex.trim()) names.push(ex.trim());
+        }
+      }
+    }
+  } catch {
+    // Graceful fallback if DB is temporarily unreachable
+  }
+  for (const fb of fallbackModelNames) {
+    if (fb && !names.includes(fb)) names.push(fb);
+  }
+  return Array.from(new Set(names));
 }
 
 export async function listAiModels(onlyEnabled = false): Promise<AiModelRegistryEntry[]> {

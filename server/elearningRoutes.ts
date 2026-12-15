@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import { DbStorage } from './db';
+import { getConfiguredModelList } from './aiModelRegistryService';
 import { ELearningStorage } from './elearningStorage';
 import { EmailService } from './emailService';
 import { createSmartBuilderRouter } from './smartBuilderRoutes';
@@ -1415,7 +1416,8 @@ export function createELearningRouter(deps: ELearningDeps): Router {
 
         const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
         if (apiKey) {
-          for (const m of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+          const dbGeminiModels = await getConfiguredModelList(['gemini_free', 'gemini_fallback'], ['gemini-2.5-flash', 'gemini-2.0-flash']);
+          for (const m of dbGeminiModels) {
             try {
               const gRes = await fetch(
                 `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`,

@@ -16,6 +16,13 @@ import {
 } from 'lucide-react';
 import { StorageService } from '../../services/storage';
 
+interface AiModelUsageLocation {
+  feature: string;
+  filePath: string;
+  endpointOrFunction: string;
+  role: 'Primary' | 'Fallback' | 'Vision / OCR' | 'Optional';
+}
+
 interface DbAiModel {
   id: string;
   providerCode: string;
@@ -37,18 +44,25 @@ interface DbAiModel {
   envConfigured?: boolean;
   envResolvedVar?: string | null;
   envMaskedValue?: string | null;
+  usageLocations?: AiModelUsageLocation[];
 }
 
 interface ProviderTestResult {
   providerCode: string;
   displayName: string;
   modelName: string;
+  endpointUrl?: string;
+  apiProtocol?: string;
   apiKeyEnvVar: string;
+  fallbackEnvVar?: string | null;
+  enabled?: boolean;
+  envConfigured?: boolean;
   ok: boolean;
   latencyMs: number;
   httpStatus?: number;
   preview?: string;
   error?: string;
+  usageLocations?: AiModelUsageLocation[];
 }
 
 const EMPTY_FORM: Partial<DbAiModel> & { customParamsText: string } = {
@@ -336,6 +350,14 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
               <div>
                 Params: temp={m.temperature} · topP={m.topP} · maxTokens={m.maxTokens} · timeout={m.timeoutMs}ms · retries={m.maxRetries}
               </div>
+              {m.usageLocations && m.usageLocations.length > 0 && (
+                <div className="pt-1 border-t border-slate-200/70 font-sans">
+                  <span className="font-bold text-slate-700">Used In ({m.usageLocations.length}): </span>
+                  <span className="text-slate-600">
+                    {m.usageLocations.map((u) => `${u.feature} [${u.role}]`).join(' · ')}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -604,58 +626,137 @@ export const AdminFreeAiTesterPanel: React.FC = () => {
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
           />
         </div>
-        <button
-          type="button"
-          disabled={testingTarget !== null}
-          onClick={() => runLiveTest('all')}
-          className="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-        >
-          {testingTarget === 'all' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-          <span>Test All Enabled Database Models</span>
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={testingTarget !== null}
+            onClick={() => runLiveTest('all')}
+            className="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            {testingTarget === 'all' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+            <span>Verify All Enabled Models</span>
+          </button>
+          <button
+            type="button"
+            disabled={testingTarget !== null}
+            onClick={() => runLiveTest('all_including_disabled')}
+            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            {testingTarget === 'all_including_disabled' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+            <span>Verify ALL Registered Models (Incl. Disabled)</span>
+          </button>
+        </div>
       </div>
 
-      {/* Live Results */}
+      {/* Live Results + Failed Model Usage Diagnostics */}
       {results.length > 0 && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-800">Live Connectivity Results</span>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-black text-slate-900">Live Model Verification Report</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                Passed: {results.filter((r) => r.ok).length}
+              </span>
+              <span className={`px-2.5 py-0.5 rounded-full font-bold ${results.some((r) => !r.ok) ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>
+                Failed: {results.filter((r) => !r.ok).length}
+              </span>
+            </div>
             {lastTestedAt && (
               <span className="text-[11px] text-slate-500 font-mono">
                 Tested: {new Date(lastTestedAt).toLocaleTimeString()}
               </span>
             )}
           </div>
-          {results.map((r) => (
-            <div
-              key={r.providerCode}
-              className={`p-4 rounded-2xl border text-xs space-y-1.5 ${
-                r.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-black text-slate-900">
-                  {r.ok ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  ) : (
-                    <XCircle className="w-4 h-4 text-rose-600" />
-                  )}
-                  <span>
-                    {r.displayName} ({r.modelName}) · Env: {r.apiKeyEnvVar}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] font-bold text-slate-700">
-                  {r.ok ? `PASS · HTTP ${r.httpStatus} · ${r.latencyMs}ms` : `FAIL · ${r.latencyMs}ms`}
+
+          {results.some((r) => !r.ok) && (
+            <div className="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 space-y-2 text-xs">
+              <div className="font-black text-rose-900 flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 text-rose-600" />
+                <span>
+                  Action Required: {results.filter((r) => !r.ok).length} AI Model(s) Failed to Connect or Reply — Impacted Implementation Positions Shown Below
                 </span>
               </div>
-              {r.preview && (
-                <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 text-slate-800 leading-relaxed">
-                  {r.preview}
-                </div>
-              )}
-              {r.error && <p className="font-semibold text-rose-800">Error: {r.error}</p>}
+              <p className="text-rose-800">
+                Review each failed model&apos;s exact implementation/usage locations below and click <strong>Update Model Now</strong> to switch to a working model name or environment key.
+              </p>
             </div>
-          ))}
+          )}
+
+          {results.map((r) => {
+            const matchedModel = models.find((m) => m.providerCode === r.providerCode);
+            return (
+              <div
+                key={r.providerCode}
+                className={`p-4 rounded-2xl border text-xs space-y-2 ${
+                  r.ok ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-black text-slate-900">
+                    {r.ok ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-rose-600" />
+                    )}
+                    <span>
+                      {r.displayName} · <code>{r.modelName}</code>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-bold text-slate-700">
+                      {r.ok ? `PASS · HTTP ${r.httpStatus} · ${r.latencyMs}ms` : `FAIL${r.httpStatus ? ` · HTTP ${r.httpStatus}` : ''} · ${r.latencyMs}ms`}
+                    </span>
+                    {!r.ok && matchedModel && (
+                      <button
+                        type="button"
+                        onClick={() => openEdit(matchedModel)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>Update Model Now</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-[11px] font-mono text-slate-700 flex flex-wrap gap-x-4 gap-y-0.5">
+                  <span>Code: <strong>{r.providerCode}</strong></span>
+                  <span>Env Key: <strong>{r.apiKeyEnvVar}</strong>{r.fallbackEnvVar ? ` / ${r.fallbackEnvVar}` : ''}</span>
+                  {r.apiProtocol && <span>Protocol: <strong>{r.apiProtocol}</strong></span>}
+                  {r.endpointUrl && <span className="truncate max-w-md">Endpoint: {r.endpointUrl}</span>}
+                </div>
+
+                {r.preview && (
+                  <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 text-slate-800 leading-relaxed">
+                    {r.preview}
+                  </div>
+                )}
+                {r.error && <p className="font-bold text-rose-800">Error: {r.error}</p>}
+
+                {/* Show full implementation / usage locations (always highlighted on failure, compact on pass) */}
+                {r.usageLocations && r.usageLocations.length > 0 && (
+                  <div className={`p-2.5 rounded-xl border ${r.ok ? 'bg-white/70 border-emerald-200/70' : 'bg-white border-rose-200'}`}>
+                    <div className={`font-black text-[11px] mb-1.5 ${r.ok ? 'text-slate-700' : 'text-rose-900'}`}>
+                      Implementation / Usage Positions ({r.usageLocations.length}):
+                    </div>
+                    <div className="space-y-1">
+                      {r.usageLocations.map((loc, idx) => (
+                        <div key={idx} className="flex flex-wrap items-center justify-between gap-1 text-[11px] border-b border-slate-100 last:border-0 pb-1 last:pb-0">
+                          <span className="font-bold text-slate-900">
+                            {loc.feature}{' '}
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">{loc.role}</span>
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-600">
+                            {loc.filePath} → {loc.endpointOrFunction}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

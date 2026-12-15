@@ -1,5 +1,6 @@
 import type { AgeCohortId } from '../src/types';
 import type { PlayLearnContentItem, PlayLearnEngineType } from '../src/types/playLearn';
+import { getConfiguredModelList } from './aiModelRegistryService';
 
 export interface GeneratedQuestionDraft {
   prompt: string;
@@ -40,8 +41,9 @@ export async function generateAuthenticPlayLearnDrafts(input: {
         `Return ONLY a JSON array of objects with keys: "prompt" (string), "hint" (string), "options" (array of 3 objects: { "label": string, "isCorrect": boolean } with exactly 1 isCorrect: true).`
       ].join('\n');
 
+      const [activeGeminiModel] = await getConfiguredModelList(['gemini_fallback', 'gemini_free'], ['gemini-2.0-flash']);
       const resp = await ai.models.generateContent({
-        model: 'gemini-2.0-flash',
+        model: activeGeminiModel,
         contents: prompt
       });
       const text = resp.text || '';

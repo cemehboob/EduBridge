@@ -1,4 +1,5 @@
 import { DbStorage } from './db';
+import { getConfiguredModelList } from './aiModelRegistryService';
 import { invokeFreeAiFromRegistry } from './aiModelRegistryService';
 
 export type FreeAiProviderName = 'huggingface' | 'ollama' | 'gemini_free';
@@ -516,15 +517,14 @@ export async function invokeHuggingFaceOcr(
   const endpoint = hfCfg?.endpoint || 'https://router.huggingface.co/v1/chat/completions';
   const configuredVlModel =
     hfCfg?.model && /vl|vision|ocr/i.test(hfCfg.model) ? hfCfg.model : '';
-  const modelsToTry = Array.from(
-    new Set(
-      [
-        process.env.HF_OCR_MODEL,
-        configuredVlModel,
-        'Qwen/Qwen2.5-VL-7B-Instruct',
-        'meta-llama/Llama-3.2-11B-Vision-Instruct'
-      ].filter(Boolean) as string[]
-    )
+  const modelsToTry = await getConfiguredModelList(
+    ['huggingface_vision'],
+    [
+      process.env.HF_OCR_MODEL || '',
+      configuredVlModel,
+      'Qwen/Qwen2.5-VL-7B-Instruct',
+      'meta-llama/Llama-3.2-11B-Vision-Instruct'
+    ].filter(Boolean)
   );
 
   const ocrPrompt =

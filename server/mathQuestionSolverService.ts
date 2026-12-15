@@ -9,6 +9,7 @@
 
 import crypto from 'node:crypto';
 import { getSql, isDbConfigured, isMysql } from './db';
+import { getConfiguredModelList } from './aiModelRegistryService';
 import { invokeFreeAiText } from './aiProviderAdapter';
 import {
   evaluateFractionOperation,
@@ -1300,10 +1301,13 @@ Return ONLY valid JSON:
 
   const failureReasons: string[] = [];
 
-  // 1. Try Free Google Gemini Vision (AI Studio key AIza...)
+  // 1. Try Free Google Gemini Vision (AI Studio key AIza...) — model name loaded dynamically from DB registry
   const geminiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   if (geminiKey && geminiKey.startsWith('AIza')) {
-    const model = (process.env.GEMINI_VISION_MODEL || 'gemini-2.5-flash').trim();
+    const [model] = await getConfiguredModelList(
+      ['gemini_vision', 'gemini_free'],
+      [(process.env.GEMINI_VISION_MODEL || 'gemini-2.5-flash').trim()]
+    );
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 14000);
@@ -1344,15 +1348,18 @@ Return ONLY valid JSON:
     }
   }
 
-  // 2. Fallback: Free Hugging Face Vision Router (uses existing HF_TOKEN / HUGGINGFACE_API_KEY)
+  // 2. Fallback: Free Hugging Face Vision Router — model names loaded dynamically from DB registry
   const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || '').trim();
   if (hfToken) {
-    const hfVisionModels = [
-      (process.env.HF_VISION_MODEL || '').trim(),
-      'Qwen/Qwen2.5-VL-7B-Instruct',
-      'Qwen/Qwen2-VL-7B-Instruct',
-      'meta-llama/Llama-3.2-11B-Vision-Instruct'
-    ].filter(Boolean);
+    const hfVisionModels = await getConfiguredModelList(
+      ['huggingface_vision'],
+      [
+        (process.env.HF_VISION_MODEL || '').trim(),
+        'Qwen/Qwen2.5-VL-7B-Instruct',
+        'Qwen/Qwen2-VL-7B-Instruct',
+        'meta-llama/Llama-3.2-11B-Vision-Instruct'
+      ].filter(Boolean)
+    );
 
     const dataUri = `data:${mimeType};base64,${rawBase64}`;
     for (const hfModel of hfVisionModels) {

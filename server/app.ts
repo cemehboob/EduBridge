@@ -216,7 +216,9 @@ import {
   listAiModels,
   upsertAiModel,
   deleteAiModel,
-  callSingleRegisteredModel
+  callSingleRegisteredModel,
+  getConfiguredModelList,
+  getModelUsageLocations
 } from './aiModelRegistryService';
 import {
   SIMULATION_DIMENSIONS_CATALOG,
@@ -3641,8 +3643,11 @@ serverApp.post('/api/ocr/recognize', async (req: Request, res: Response) => {
     const mimeType = match ? match[1] : 'image/jpeg';
     const base64Data = match ? match[2] : imageDataUrl.replace(/^data:image\/\w+;base64,/, '');
 
-    // Use active free-tier Gemini Flash models (3.5-flash-lite & 3.8-flash primary) + dynamic ListModels auto-discovery fallback
-    const freeModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+    // Load DB-configured Vision/OCR models first (editable by Admin), with active free-tier fallback
+    const freeModels = await getConfiguredModelList(
+      ['gemini_vision', 'gemini_free', 'gemini_fallback'],
+      ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash']
+    );
     let lastError = '';
 
     const tryGeminiModel = async (modelName: string): Promise<{ text: string } | null> => {
@@ -4225,7 +4230,7 @@ serverApp.post('/api/review/ai-explain', authenticateTokenOptional, async (req: 
 
       const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
       if (apiKey) {
-        const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        const models = await getConfiguredModelList(['gemini_free', 'gemini_fallback'], ['gemini-2.5-flash', 'gemini-2.0-flash']);
         for (const m of models) {
           try {
             const gRes = await fetch(
@@ -7487,13 +7492,16 @@ serverApp.delete('/api/admin/ai-models/registry/:providerCode', authenticateToke
 serverApp.post('/api/admin/ai-models/registry/test', authenticateToken, requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const targetCode = String(req.body?.providerCode || 'all');
+    const includeDisabled = Boolean(req.body?.includeDisabled) || targetCode === 'all_including_disabled';
     const prompt =
       String(req.body?.prompt || '').trim() ||
       'Reply in one short sentence confirming EduBridge Free AI connection in English and Urdu.';
     const allModels = await listAiModels(false);
     const toTest =
-      targetCode === 'all'
-        ? allModels.filter((m) => m.enabled)
+      targetCode === 'all' || targetCode === 'all_including_disabled'
+        ? includeDisabled
+          ? allModels
+          : allModels.filter((m) => m.enabled)
         : allModels.filter((m) => m.providerCode === targetCode);
 
     const results = [];
@@ -7503,15 +7511,33 @@ serverApp.post('/api/admin/ai-models/registry/test', authenticateToken, requireA
         providerCode: r.providerCode,
         displayName: r.displayName,
         modelName: r.modelName,
+        endpointUrl: m.endpointUrl,
+        apiProtocol: m.apiProtocol,
         apiKeyEnvVar: r.apiKeyEnvVar,
+        fallbackEnvVar: m.fallbackEnvVar,
+        enabled: m.enabled,
+        envConfigured: Boolean(m.envConfigured),
         ok: r.ok,
         latencyMs: r.latencyMs,
         httpStatus: r.httpStatus,
         preview: r.preview,
-        error: r.error
+        error: r.error,
+        usageLocations: m.usageLocations || getModelUsageLocations(m.providerCode)
       });
     }
-    res.json({ success: true, results, testedAt: new Date().toISOString() });
+    const passedCount = results.filter((r) => r.ok).length;
+    const failedResults = results.filter((r) => !r.ok);
+    res.json({
+      success: true,
+      results,
+      summary: {
+        total: results.length,
+        passed: passedCount,
+        failed: failedResults.length,
+        failedProviderCodes: failedResults.map((r) => r.providerCode)
+      },
+      testedAt: new Date().toISOString()
+    });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err?.message || 'Failed to execute AI model test.' });
   }
