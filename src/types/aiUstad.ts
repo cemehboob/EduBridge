@@ -324,3 +324,124 @@ export interface AiUstadPageValidationResult {
   verifiedBlockCount: number;
   unverifiedIllustrationCount: number;
 }
+
+export type AiUstadMediaLevel = 'level1_original_page' | 'level2_question_image' | 'level3_object_crop';
+
+export type AiUstadStructuredQuestionType =
+  | 'MATCH_NUMBER_TO_OBJECT_GROUP'
+  | 'COUNT_OBJECTS'
+  | 'MATCH_PICTURE_TO_WORD'
+  | 'MATCH_WORD_TO_PICTURE'
+  | 'MULTIPLE_CHOICE'
+  | 'TRUE_FALSE'
+  | 'FILL_IN_THE_BLANK'
+  | 'ORDER_NUMBERS'
+  | 'ORDER_OBJECTS'
+  | 'ADDITION'
+  | 'SUBTRACTION'
+  | 'IDENTIFY_SHAPES'
+  | 'MATCH_COLUMNS'
+  | 'READING_COMPREHENSION'
+  | 'SHORT_ANSWER';
+
+export interface AiUstadNormalizedCropCoords {
+  x: number; // 0..1 relative to original image width
+  y: number; // 0..1 relative to original image height
+  w: number; // 0..1 relative width
+  h: number; // 0..1 relative height
+}
+
+export interface AiUstadMediaAsset {
+  id: string;
+  textbookId: string;
+  pageId: string;
+  pageNumber: number;
+  mediaLevel: AiUstadMediaLevel;
+  parentAssetId?: string | null;
+  questionId?: string | null;
+  itemId?: string | null;
+  fileRef: string;
+  fileFormat: string;
+  widthPx: number;
+  heightPx: number;
+  fileSizeBytes: number;
+  cropCoords?: AiUstadNormalizedCropCoords | null;
+  cropType?: string;
+  label: string;
+  isDecorative: boolean;
+  verificationStatus: 'unverified' | 'verified' | 'rejected';
+  createdAt: string;
+}
+
+export interface AiUstadObjectGroupRecord {
+  id: string;
+  questionId: string;
+  objectName: string;
+  objectDescription: string;
+  quantity: number;
+  matchingValue: string;
+  isWorkedExample: boolean;
+  cropAssetId?: string | null;
+  cropCoords?: AiUstadNormalizedCropCoords | null;
+  verifiedByHuman: boolean;
+}
+
+export interface AiUstadStructuredQuestion {
+  id: string;
+  textbookId: string;
+  pageId: string;
+  pageNumber: number;
+  topicId: string;
+  questionType: AiUstadStructuredQuestionType;
+  exerciseNumber?: string;
+  instruction: string;
+  numberChoices?: number[];
+  questionMediaAssetId?: string | null;
+  languageCode: AiUstadLanguageCode;
+  isWorkedExample: boolean;
+  generationMethod: 'textbook_original' | 'generated_practice' | 'admin_created';
+  fingerprint: string;
+  objectGroups: AiUstadObjectGroupRecord[];
+  expectedAnswerMap: Record<string, string>;
+  explanation: string;
+  hints: string[];
+  difficultyLevel: 'foundational' | 'standard' | 'stretch';
+  approvalStatus: AiUstadApprovalStatus;
+  createdAt: string;
+}
+
+export interface AiUstadGeneratedLessonExplanation {
+  pageId: string;
+  textbookId: string;
+  pageNumber: number;
+  learningTopic: string;
+  learningObjective: string;
+  introduction: string;
+  simpleExplanationSteps: string[];
+  workedExamples: string[];
+  independentPracticePrompts: string[];
+  summary: string;
+  revisionActivity: string;
+  sourceTraceability: string;
+}
+
+export type AiUstadBookCategoryKey =
+  | 'counting_examples'
+  | 'picture_matching'
+  | 'text_lessons'
+  | 'worked_examples'
+  | 'exercises_assessment'
+  | 'full_book_import';
+
+export interface AiUstadBookCategoryApproval {
+  id: string;
+  textbookId: string;
+  bookTitle: string;
+  categoryKey: AiUstadBookCategoryKey;
+  categoryLabel: string;
+  status: 'pending_demo' | 'approved' | 'rejected';
+  pilotPageNumbers: number[];
+  notes?: string;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+}

@@ -33,6 +33,15 @@ import {
   listStructuredPages,
   publishStructuredPageToRag
 } from './aiUstadStructuredService';
+import {
+  adminCreateMediaAsset,
+  adminUpdateBookCategoryApproval,
+  checkFullBookImportGate,
+  generateReusablePracticeFromStructuredQuestion,
+  generateTeachingExplanationFromPage,
+  listMediaAssets,
+  listStructuredQuestions
+} from './aiUstadPictureEngineService';
 
 /**
  * Registers all EduBridge – AI Ustad API endpoints.
@@ -455,6 +464,127 @@ export function registerAiUstadRoutes(
       res.json({ success: true, ...out });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'Failed to generate verified questions.' });
+    }
+  });
+
+  // 9. PICTURE-TO-LEARNING ENGINE: 3-LEVEL MEDIA, EXPLANATIONS & 2-PAGE PILOT APPROVAL GATE
+  serverApp.get('/api/ai-ustad/admin/media', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const assets = await listMediaAssets({
+        textbookId: req.query?.textbookId ? String(req.query.textbookId) : undefined,
+        pageId: req.query?.pageId ? String(req.query.pageId) : undefined
+      });
+      res.json({ success: true, assets });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load media assets.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/media', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      const asset = await adminCreateMediaAsset({
+        adminUserId: String(req.user!.id),
+        textbookId: String(b.textbookId || ''),
+        pageId: String(b.pageId || ''),
+        pageNumber: Number(b.pageNumber || 1),
+        mediaLevel: b.mediaLevel || 'level3_object_crop',
+        parentAssetId: b.parentAssetId ? String(b.parentAssetId) : null,
+        questionId: b.questionId ? String(b.questionId) : null,
+        itemId: b.itemId ? String(b.itemId) : null,
+        fileRef: String(b.fileRef || ''),
+        fileFormat: b.fileFormat ? String(b.fileFormat) : 'png',
+        widthPx: Number(b.widthPx || 0),
+        heightPx: Number(b.heightPx || 0),
+        fileSizeBytes: Number(b.fileSizeBytes || 0),
+        cropCoords: b.cropCoords || null,
+        cropType: b.cropType ? String(b.cropType) : undefined,
+        label: String(b.label || 'Media Asset'),
+        isDecorative: Boolean(b.isDecorative),
+        verificationStatus: b.verificationStatus || 'unverified'
+      });
+      res.json({ success: true, asset });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to create media asset.' });
+    }
+  });
+
+  serverApp.get('/api/ai-ustad/admin/structured-questions', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const questions = await listStructuredQuestions({
+        textbookId: req.query?.textbookId ? String(req.query.textbookId) : undefined,
+        pageId: req.query?.pageId ? String(req.query.pageId) : undefined,
+        includeAnswers: true
+      });
+      res.json({ success: true, questions });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load structured questions.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/structured-questions/:questionId/generate-practice', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const out = await generateReusablePracticeFromStructuredQuestion({
+        questionId: String(req.params.questionId),
+        adminUserId: String(req.user!.id)
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to generate reusable practice.' });
+    }
+  });
+
+  serverApp.get('/api/ai-ustad/admin/pages/:pageId/teaching-explanation', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const explanation = await generateTeachingExplanationFromPage(String(req.params.pageId));
+      res.json({ success: true, explanation });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to generate teaching explanation.' });
+    }
+  });
+
+  serverApp.get('/api/ai-ustad/admin/book-approvals', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const textbookId = String(req.query?.textbookId || 'tb_fed_c1_math');
+      const bookTitle = req.query?.bookTitle ? String(req.query.bookTitle) : undefined;
+      const gate = await checkFullBookImportGate(textbookId, bookTitle);
+      res.json({ success: true, ...gate });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to check book category approvals.' });
+    }
+  });
+
+  serverApp.put('/api/ai-ustad/admin/book-approvals', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      const textbookId = String(b.textbookId || 'tb_fed_c1_math');
+      const bookTitle = b.bookTitle ? String(b.bookTitle) : undefined;
+      if (b.approveAll === true) {
+        const current = await checkFullBookImportGate(textbookId, bookTitle);
+        for (const cat of current.allCategories) {
+          await adminUpdateBookCategoryApproval({
+            textbookId,
+            bookTitle,
+            categoryKey: cat.categoryKey,
+            status: 'approved',
+            notes: b.notes ? String(b.notes) : 'Approved after reviewing 2-page pilot demonstration.',
+            adminUserId: String(req.user!.id)
+          });
+        }
+      } else {
+        await adminUpdateBookCategoryApproval({
+          textbookId,
+          bookTitle,
+          categoryKey: b.categoryKey,
+          status: b.status || 'approved',
+          notes: b.notes ? String(b.notes) : undefined,
+          adminUserId: String(req.user!.id)
+        });
+      }
+      const gate = await checkFullBookImportGate(textbookId, bookTitle);
+      res.json({ success: true, ...gate });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to update book category approval.' });
     }
   });
 }

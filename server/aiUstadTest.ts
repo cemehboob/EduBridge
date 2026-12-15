@@ -22,6 +22,16 @@ import {
   publishStructuredPageToRag,
   validateStructuredPageData
 } from './aiUstadStructuredService';
+import {
+  adminCreateMediaAsset,
+  adminUpdateBookCategoryApproval,
+  checkFullBookImportGate,
+  generateReusablePracticeFromStructuredQuestion,
+  generateTeachingExplanationFromPage,
+  listMediaAssets,
+  listStructuredQuestions,
+  validateStudentStructuredAnswer
+} from './aiUstadPictureEngineService';
 
 async function runAllAiUstadTests() {
   let passed = 0;
@@ -386,6 +396,134 @@ async function runAllAiUstadTests() {
       limit: 5
     });
     assert.equal(ragAfterReject.chunks.some((c) => c.sourcePage === 'Page 8' && c.originalContent.includes('Five blue pencils')), false);
+  });
+
+  // 24. Reference Page 13 (Exercise 6 Picture Matching): 9 choices, 1 Fish worked example separated from 8 student exercises
+  await check('Supplied Class 1 Math Page 13 stores Exercise 6 (1-9), Fish=1 worked example, and 8 student matches', async () => {
+    const pages = await listStructuredPages('tb_fed_c1_math');
+    const p13 = pages.find((p) => p.pageNumber === 13);
+    assert.ok(p13, 'Expected seeded Page 13');
+    const qs = await listStructuredQuestions({ pageId: 'pg_fed_c1_math_p13_v1', includeAnswers: true });
+    const ex6 = qs.find((q) => q.id === 'q_struct_c1_p13_ex6');
+    assert.ok(ex6, 'Expected Exercise 6 structured question');
+    assert.equal(ex6!.questionType, 'MATCH_NUMBER_TO_OBJECT_GROUP');
+    assert.deepEqual(ex6!.numberChoices, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const fish = ex6!.objectGroups.find((g) => g.objectName === 'fish');
+    assert.equal(fish?.isWorkedExample, true);
+    assert.equal(fish?.quantity, 1);
+    assert.equal(ex6!.objectGroups.filter((g) => !g.isWorkedExample).length, 8);
+    assert.equal(ex6!.expectedAnswerMap?.fish, undefined, 'Worked example must not be in unanswered expectedAnswerMap');
+    assert.equal(ex6!.expectedAnswerMap?.balls, '3');
+    assert.equal(ex6!.expectedAnswerMap?.['light bulbs'], '8');
+    assert.equal(ex6!.expectedAnswerMap?.torches, '9');
+  });
+
+  // 25. Answer-key protection & deterministic matching answer validation
+  await check('Public structured question hides answer keys & deterministic validator scores Exercise 6', async () => {
+    const publicQs = await listStructuredQuestions({ pageId: 'pg_fed_c1_math_p13_v1', includeAnswers: false });
+    const ex6Pub = publicQs.find((q) => q.id === 'q_struct_c1_p13_ex6');
+    assert.equal(ex6Pub?.expectedAnswerMap, undefined, 'Student-facing question must never expose expectedAnswerMap');
+
+    const perfect = await validateStudentStructuredAnswer({
+      questionId: 'q_struct_c1_p13_ex6',
+      studentAnswers: {
+        desks: '2',
+        balls: '3',
+        bags: '4',
+        flies: '5',
+        books: '6',
+        'ice creams': '7',
+        'light bulbs': '8',
+        torches: '9'
+      }
+    });
+    assert.equal(perfect.correct, true);
+    assert.equal(perfect.scorePercent, 100);
+    assert.equal(perfect.correctCount, 8);
+  });
+
+  // 26. 3-Level Media Assets & Normalized Crop Validation
+  await check('3-level media assets preserve original pages, validate [0..1] crop coords & block invalid crops', async () => {
+    const assets = await listMediaAssets({ textbookId: 'tb_fed_c1_math' });
+    assert.equal(assets.some((a) => a.mediaLevel === 'level1_original_page' && a.pageNumber === 6), true);
+    assert.equal(assets.some((a) => a.mediaLevel === 'level2_question_image' && a.pageNumber === 13), true);
+    assert.equal(assets.some((a) => a.mediaLevel === 'level3_object_crop' && a.parentAssetId === 'med_c1_p13_l1'), true);
+
+    const crop = await adminCreateMediaAsset({
+      adminUserId: 'usr_admin_04',
+      textbookId: 'tb_fed_c1_math',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      pageNumber: 13,
+      mediaLevel: 'level3_object_crop',
+      parentAssetId: 'med_c1_p13_l1',
+      questionId: 'q_struct_c1_p13_ex6',
+      fileRef: 'textbooks/nbf_math_g1/crops/p13_balls_3.png',
+      cropCoords: { x: 0.08, y: 0.35, w: 0.25, h: 0.1 },
+      label: 'Crop: 3 Balls (Page 13)'
+    });
+    assert.equal(crop.parentAssetId, 'med_c1_p13_l1');
+
+    let badCropThrew = false;
+    try {
+      await adminCreateMediaAsset({
+        adminUserId: 'usr_admin_04',
+        textbookId: 'tb_fed_c1_math',
+        pageId: 'pg_fed_c1_math_p13_v1',
+        pageNumber: 13,
+        mediaLevel: 'level3_object_crop',
+        parentAssetId: 'med_c1_p13_l1',
+        fileRef: 'textbooks/nbf_math_g1/crops/invalid.png',
+        cropCoords: { x: 0.8, y: 0.8, w: 0.5, h: 0.5 },
+        label: 'Invalid Out-of-Bounds Crop'
+      });
+    } catch {
+      badCropThrew = true;
+    }
+    assert.equal(badCropThrew, true, 'Out-of-bounds crop coordinates must be rejected');
+  });
+
+  // 27. Picture-to-Teaching-Explanation Converter
+  await check('Picture-to-teaching-explanation generates traceable lessons for Page 6 and Page 13 without LLM', async () => {
+    const exp13 = await generateTeachingExplanationFromPage('pg_fed_c1_math_p13_v1');
+    assert.equal(exp13.pageNumber, 13);
+    assert.equal(exp13.simpleExplanationSteps.length >= 4, true);
+    assert.equal(exp13.sourceTraceability.includes('Page 13'), true);
+  });
+
+  // 28. Reusable Practice Question Generator + Duplicate Prevention
+  await check('Reusable practice generator creates non-duplicate questions from Page 13 & skips duplicates on re-run', async () => {
+    const run1 = await generateReusablePracticeFromStructuredQuestion({
+      questionId: 'q_struct_c1_p13_ex6',
+      adminUserId: 'usr_admin_04'
+    });
+    assert.equal(run1.createdCount >= 5, true);
+    assert.equal(run1.generatedQuestions.some((q) => q.questionText.toLowerCase().includes('fish')), false, 'Worked example (fish) must not be turned into unanswered exercise');
+    const run2 = await generateReusablePracticeFromStructuredQuestion({
+      questionId: 'q_struct_c1_p13_ex6',
+      adminUserId: 'usr_admin_04'
+    });
+    assert.equal(run2.createdCount, 0);
+    assert.equal(run2.skippedDuplicates >= 5, true);
+  });
+
+  // 29. 2-Page Pilot Demonstration & Per-Book Category Approval Gate
+  await check('Per-book category approval gate blocks full book import until Admin approves all categories', async () => {
+    const before = await checkFullBookImportGate('tb_test_new_book', 'Mathematics Grade 2');
+    assert.equal(before.allowed, false);
+    assert.equal(before.unapprovedCategories.length, 6);
+
+    for (const cat of before.allCategories) {
+      await adminUpdateBookCategoryApproval({
+        textbookId: 'tb_test_new_book',
+        bookTitle: 'Mathematics Grade 2',
+        categoryKey: cat.categoryKey,
+        status: 'approved',
+        adminUserId: 'usr_admin_04'
+      });
+    }
+    const after = await checkFullBookImportGate('tb_test_new_book', 'Mathematics Grade 2');
+    assert.equal(after.allowed, true);
+    assert.equal(after.unapprovedCategories.length, 0);
   });
 
   console.log(`\nALL ${passed}/${passed} AI USTAD TESTS PASSED!`);

@@ -13,8 +13,12 @@ import {
   XCircle
 } from 'lucide-react';
 import type {
+  AiUstadBookCategoryApproval,
+  AiUstadBookCategoryKey,
   AiUstadContentBlockType,
+  AiUstadGeneratedLessonExplanation,
   AiUstadLanguageCode,
+  AiUstadMediaAsset,
   AiUstadPageContentBlock,
   AiUstadStructuredPage,
   AiUstadTextbookRecord
@@ -71,6 +75,10 @@ export const AdminAiUstadTextbooksPanel: React.FC<Props> = ({
   const [textbooks, setTextbooks] = useState<AiUstadTextbookRecord[]>([]);
   const [pages, setPages] = useState<AiUstadStructuredPage[]>([]);
   const [selectedTextbookId, setSelectedTextbookId] = useState<string>('tb_fed_c1_math');
+  const [categoryApprovals, setCategoryApprovals] = useState<AiUstadBookCategoryApproval[]>([]);
+  const [fullImportAllowed, setFullImportAllowed] = useState(false);
+  const [mediaAssets, setMediaAssets] = useState<AiUstadMediaAsset[]>([]);
+  const [lessonPreview, setLessonPreview] = useState<AiUstadGeneratedLessonExplanation | null>(null);
 
   // Stage 1: Register Textbook form
   const [showRegisterForm, setShowRegisterForm] = useState(false);
@@ -101,18 +109,34 @@ export const AdminAiUstadTextbooksPanel: React.FC<Props> = ({
   const loadData = async (tbId?: string) => {
     setLoading(true);
     setError(null);
+    const activeTb = tbId || selectedTextbookId || 'tb_fed_c1_math';
     try {
-      const [tbRes, pgRes] = await Promise.all([
+      const [tbRes, pgRes, appRes, medRes] = await Promise.all([
         fetch('/api/ai-ustad/admin/textbooks', { headers: authHeaders(), cache: 'no-store' }),
         fetch(`/api/ai-ustad/admin/pages${tbId ? `?textbookId=${encodeURIComponent(tbId)}` : ''}`, {
+          headers: authHeaders(),
+          cache: 'no-store'
+        }),
+        fetch(`/api/ai-ustad/admin/book-approvals?textbookId=${encodeURIComponent(activeTb)}`, {
+          headers: authHeaders(),
+          cache: 'no-store'
+        }),
+        fetch(`/api/ai-ustad/admin/media?textbookId=${encodeURIComponent(activeTb)}`, {
           headers: authHeaders(),
           cache: 'no-store'
         })
       ]);
       const tbData = await tbRes.json().catch(() => ({}));
       const pgData = await pgRes.json().catch(() => ({}));
+      const appData = await appRes.json().catch(() => ({}));
+      const medData = await medRes.json().catch(() => ({}));
       if (tbRes.ok && tbData.success) setTextbooks(tbData.textbooks || []);
       if (pgRes.ok && pgData.success) setPages(pgData.pages || []);
+      if (appRes.ok && appData.success) {
+        setCategoryApprovals(appData.allCategories || []);
+        setFullImportAllowed(Boolean(appData.allowed));
+      }
+      if (medRes.ok && medData.success) setMediaAssets(medData.assets || []);
     } catch {
       setError('Failed to load Textbook Registry and Structured Pages.');
     } finally {
@@ -121,8 +145,60 @@ export const AdminAiUstadTextbooksPanel: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(selectedTextbookId);
+  }, [selectedTextbookId]);
+
+  const handleCategoryApproval = async (categoryKey: AiUstadBookCategoryKey | 'ALL', status: 'approved' | 'rejected') => {
+    setNotice(null);
+    setError(null);
+    const res = await fetch('/api/ai-ustad/admin/book-approvals', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify(
+        categoryKey === 'ALL'
+          ? { textbookId: selectedTextbookId, approveAll: true }
+          : { textbookId: selectedTextbookId, categoryKey, status }
+      )
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      setCategoryApprovals(data.allCategories || []);
+      setFullImportAllowed(Boolean(data.allowed));
+      setNotice(data.message || 'Category approval updated.');
+    } else {
+      setError(data.error || 'Could not update category approval.');
+    }
+  };
+
+  const handlePreviewTeachingExplanation = async (pageId: string) => {
+    setError(null);
+    const res = await fetch(`/api/ai-ustad/admin/pages/${encodeURIComponent(pageId)}/teaching-explanation`, {
+      headers: authHeaders(),
+      cache: 'no-store'
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      setLessonPreview(data.explanation);
+    } else {
+      setError(data.error || 'Could not generate teaching explanation preview.');
+    }
+  };
+
+  const handleGenerateReusablePage13Practice = async () => {
+    setNotice(null);
+    setError(null);
+    const res = await fetch('/api/ai-ustad/admin/structured-questions/q_struct_c1_p13_ex6/generate-practice', {
+      method: 'POST',
+      headers: authHeaders()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      setNotice(`Generated ${data.createdCount} reusable practice questions from Page 13 Exercise 6 (${data.skippedDuplicates} duplicates skipped)!`);
+      onContentPublished();
+    } else {
+      setError(data.error || 'Could not generate reusable practice questions.');
+    }
+  };
 
   const handleRegisterTextbook = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -378,7 +454,131 @@ export const AdminAiUstadTextbooksPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* STAGES 4–7: STRUCTURED PAGES LIST (INCLUDING CANONICAL CLASS 1 MATH PAGE 6) */}
+      {/* 2-PAGE PILOT DEMONSTRATION & CATEGORY APPROVAL GATE */}
+      <div className={`p-4 rounded-2xl border space-y-3 ${fullImportAllowed ? 'bg-emerald-50/70 border-emerald-300' : 'bg-amber-50/70 border-amber-300'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-black text-slate-900 flex items-center gap-1.5">
+              <FileCheck2 className="w-4 h-4 text-emerald-700" />
+              <span>2-Page Pilot Demonstration &amp; Per-Book Category Approval Gate ({selectedTextbookId})</span>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Review Pilot Page 6 (Counting 1–4) &amp; Pilot Page 13 (Exercise 6 Picture Matching) below. Every unapproved category requires Admin approval before full book import can proceed.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${fullImportAllowed ? 'bg-emerald-700 text-white' : 'bg-amber-600 text-white'}`}>
+              {fullImportAllowed ? 'Approved for Full Import' : 'Approval Required Before Full Import'}
+            </span>
+            {!fullImportAllowed && (
+              <button
+                type="button"
+                onClick={() => handleCategoryApproval('ALL', 'approved')}
+                className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+              >
+                Approve All Categories &amp; Unlock Full Import
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {categoryApprovals.map((cat) => (
+            <div key={cat.categoryKey} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-slate-900 truncate">{cat.categoryLabel}</div>
+                <div className="text-[10px] text-slate-500">
+                  Pilot Pages: {cat.pilotPageNumbers.join(', ')} · Status: <strong>{cat.status}</strong>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {cat.status !== 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCategoryApproval(cat.categoryKey, 'approved')}
+                    className="px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold cursor-pointer"
+                  >
+                    Approve
+                  </button>
+                )}
+                {cat.status !== 'rejected' && (
+                  <button
+                    type="button"
+                    onClick={() => handleCategoryApproval(cat.categoryKey, 'rejected')}
+                    className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold cursor-pointer"
+                  >
+                    Reject
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 3-LEVEL MEDIA ASSETS & NORMALIZED CROPS SUMMARY */}
+      {mediaAssets.length > 0 && (
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-black text-slate-900">
+              3-Level Media Assets &amp; Normalized Crops ({mediaAssets.length} preserved — never stored in FULLTEXT)
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateReusablePage13Practice}
+              className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+            >
+              Generate Reusable Practice (Page 13 Ex. 6)
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+            {mediaAssets.map((m) => (
+              <div key={m.id} className="p-2 rounded-xl bg-white border border-slate-200 text-[11px] flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="font-bold text-slate-900">{m.label}</span>
+                  <div className="text-[10px] text-slate-500 font-mono truncate">
+                    [{m.mediaLevel}] {m.fileRef} {m.cropCoords ? `· crop(${m.cropCoords.x},${m.cropCoords.y},${m.cropCoords.w},${m.cropCoords.h})` : ''}
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
+                  {m.verificationStatus}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TEACHING EXPLANATION PREVIEW MODAL/CARD */}
+      {lessonPreview && (
+        <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="font-black text-indigo-950">
+              Picture-to-Teaching Explanation Preview — {lessonPreview.learningTopic} (Page {lessonPreview.pageNumber})
+            </div>
+            <button type="button" onClick={() => setLessonPreview(null)} className="text-indigo-700 font-bold underline cursor-pointer">
+              Close
+            </button>
+          </div>
+          <p className="text-indigo-900"><strong>Objective:</strong> {lessonPreview.learningObjective}</p>
+          <p className="text-indigo-900"><strong>Introduction:</strong> {lessonPreview.introduction}</p>
+          <div>
+            <strong className="text-indigo-950">Simple Explanation Steps:</strong>
+            <ul className="list-disc pl-5 text-indigo-900">
+              {lessonPreview.simpleExplanationSteps.map((s, i) => <li key={i}>{s}</li>)}
+            </ul>
+          </div>
+          <div>
+            <strong className="text-indigo-950">Worked Examples:</strong>
+            <ul className="list-disc pl-5 text-indigo-900">
+              {lessonPreview.workedExamples.map((ex, i) => <li key={i}>{ex}</li>)}
+            </ul>
+          </div>
+          <p className="text-[11px] text-indigo-700 font-mono">Source: {lessonPreview.sourceTraceability}</p>
+        </div>
+      )}
+
+      {/* STAGES 4–7: STRUCTURED PAGES LIST (INCLUDING CANONICAL CLASS 1 MATH PAGE 6 & PAGE 13) */}
       <div className="space-y-2.5">
         <div className="font-black text-slate-900 flex items-center gap-1.5">
           <Layers className="w-4 h-4 text-emerald-700" />
@@ -400,6 +600,13 @@ export const AdminAiUstadTextbooksPanel: React.FC<Props> = ({
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${STATUS_BADGE[p.workflowStatus] || 'bg-slate-100'}`}>
                   {p.workflowStatus}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => handlePreviewTeachingExplanation(p.id)}
+                  className="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-900 font-bold cursor-pointer"
+                >
+                  Teaching Preview
+                </button>
                 <button
                   type="button"
                   onClick={() => openPageForEdit(p)}

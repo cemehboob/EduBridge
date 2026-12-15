@@ -91,6 +91,7 @@ export const AdminAiUstadPanel: React.FC = () => {
   const [bookScannedPages, setBookScannedPages] = useState<number[]>([]);
   const [draftChunks, setDraftChunks] = useState<GeneratedDraftChunk[]>([]);
   const [importingChunks, setImportingChunks] = useState(false);
+  const [pendingGateCategories, setPendingGateCategories] = useState<Array<{ categoryKey: string; categoryLabel: string; status: string }>>([]);
   const extractAbortRef = useRef<AbortController | null>(null);
 
   const authHeaders = () => {
@@ -272,12 +273,35 @@ export const AdminAiUstadPanel: React.FC = () => {
     }
   };
 
-  const handleImportDraftChunks = async () => {
+  const handleImportDraftChunks = async (skipGateAfterApprove = false) => {
     if (draftChunks.length === 0) return;
     if (!bookReference.trim()) {
       setError('Please enter a Book Reference / Title before importing chunks into MySQL.');
       return;
     }
+
+    // Enforce 2-Page Pilot Demonstration & Per-Book Category Approval Gate before full book import
+    const bookGateKey = bookReference.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48) || 'tb_fed_c1_math';
+    if (!skipGateAfterApprove && draftChunks.length > 4) {
+      try {
+        const gateRes = await fetch(
+          `/api/ai-ustad/admin/book-approvals?textbookId=${encodeURIComponent(bookGateKey)}&bookTitle=${encodeURIComponent(bookReference.trim())}`,
+          { headers: authHeaders(), cache: 'no-store' }
+        );
+        const gateData = await gateRes.json().catch(() => ({}));
+        if (gateRes.ok && gateData.success && !gateData.allowed) {
+          setPendingGateCategories(gateData.unapprovedCategories || []);
+          setError(
+            gateData.message ||
+              'Full book import requires Admin approval for all pilot categories first. Please review and approve below to continue.'
+          );
+          return;
+        }
+      } catch {
+        // Continue if check fails
+      }
+    }
+    setPendingGateCategories([]);
     setImportingChunks(true);
     setError(null);
     setNotice(null);
@@ -678,6 +702,53 @@ export const AdminAiUstadPanel: React.FC = () => {
             </div>
           )}
 
+          {pendingGateCategories.length > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2.5">
+              <div className="font-black text-amber-950 flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span>Admin Category Approval Required Before Full Book Import ({pendingGateCategories.length} pending)</span>
+              </div>
+              <p className="text-amber-900">
+                Before importing the full book <strong>{bookReference}</strong>, confirm you have reviewed the 2-page pilot demonstration (Counting + Picture-Matching under <em>Textbooks &amp; Pages</em>) and approve the pending categories below:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {pendingGateCategories.map((c) => (
+                  <span key={c.categoryKey} className="px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-900 font-bold text-[11px]">
+                    {c.categoryLabel} ({c.status})
+                  </span>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const bookGateKey = bookReference.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 48) || 'tb_fed_c1_math';
+                    const res = await fetch('/api/ai-ustad/admin/book-approvals', {
+                      method: 'PUT',
+                      headers: authHeaders(),
+                      body: JSON.stringify({ textbookId: bookGateKey, bookTitle: bookReference.trim(), approveAll: true })
+                    });
+                    if (res.ok) {
+                      setPendingGateCategories([]);
+                      setError(null);
+                      handleImportDraftChunks(true);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+                >
+                  Approve All Categories &amp; Continue Full Book Import
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('textbooks_pages')}
+                  className="px-3.5 py-2 rounded-xl bg-white border border-amber-400 text-amber-900 font-bold cursor-pointer"
+                >
+                  Review 2-Page Pilot Demo First
+                </button>
+              </div>
+            </div>
+          )}
+
           {draftChunks.length > 0 && (
             <div className="space-y-3 border border-slate-200 rounded-2xl p-4 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -702,7 +773,7 @@ export const AdminAiUstadPanel: React.FC = () => {
                   <button
                     type="button"
                     disabled={importingChunks}
-                    onClick={handleImportDraftChunks}
+                    onClick={() => handleImportDraftChunks(false)}
                     className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     {importingChunks ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}

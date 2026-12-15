@@ -188,10 +188,195 @@ const SEED_CLASS1_MATH_PAGE6: AiUstadStructuredPage = {
   ]
 };
 
+const SEED_CLASS1_MATH_PAGE13: AiUstadStructuredPage = {
+  id: 'pg_fed_c1_math_p13_v1',
+  textbookId: 'tb_fed_c1_math',
+  curriculumId: FEDERAL_CURRICULUM_ID,
+  classId: 'cls_fed_1',
+  subjectId: 'sub_math',
+  chapterId: 'ch_c1_math_1',
+  topicId: 'top_c1_math_counting',
+  pageNumber: 13,
+  pageHeading: 'Exercise 6 — Match the numbers with objects',
+  pageLanguage: 'en',
+  rawExtractedText:
+    'Exercise 6\nMatch the numbers with objects.\nNumbers: 1, 2, 3, 4, 5, 6, 7, 8, 9\nWorked Example: 1 -> 1 Fish\nObject Groups: 2 Desks, 3 Balls, 4 Bags, 5 Flies, 6 Books, 7 Ice creams, 8 Light bulbs, 9 Torches',
+  extractionMethod: 'manual',
+  workflowStatus: 'published',
+  contentVersion: 1,
+  validationWarnings: [],
+  reviewedBy: 'system_seed',
+  approvedBy: 'system_seed',
+  publishedAt: new Date().toISOString(),
+  blocks: [
+    {
+      id: 'blk_c1_p13_1',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 1,
+      blockType: 'page_heading',
+      blockTitle: 'Exercise 6 — Match the numbers with objects',
+      contentText: 'Exercise 6: Match the numbers (1–9) with the matching groups of objects.',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_2',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 2,
+      blockType: 'instruction',
+      blockTitle: 'Matching Exercise Instruction',
+      contentText: 'Match the numbers with objects. Count each object group one by one and match it to the correct number (1 to 9).',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_3',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 3,
+      blockType: 'example',
+      blockTitle: 'Worked Example — 1 Fish ↔ Number 1',
+      contentText: 'Worked Example (already completed in textbook): There is 1 fish. A line is drawn from number 1 to the 1 fish.',
+      objectCategory: 'fish',
+      objectQuantity: 1,
+      mathRelationship: '1 = one fish (worked example)',
+      illustrationType: 'picture_matching_worked_example',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_4',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 4,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 2 Desks',
+      contentText: 'There are 2 desks. Match the group of two desks with number 2.',
+      objectCategory: 'desk',
+      objectQuantity: 2,
+      mathRelationship: '2 = two desks',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_5',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 5,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 3 Balls',
+      contentText: 'There are 3 balls. Match the group of three balls with number 3.',
+      objectCategory: 'ball',
+      objectQuantity: 3,
+      mathRelationship: '3 = three balls',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_6',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 6,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 4 Bags',
+      contentText: 'There are 4 bags. Match the group of four bags with number 4.',
+      objectCategory: 'bag',
+      objectQuantity: 4,
+      mathRelationship: '4 = four bags',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_7',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 7,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 5 Flies',
+      contentText: 'There are 5 flies. Match the group of five flies with number 5.',
+      objectCategory: 'fly',
+      objectQuantity: 5,
+      mathRelationship: '5 = five flies',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_8',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 8,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 6 Books',
+      contentText: 'There are 6 books. Match the group of six books with number 6.',
+      objectCategory: 'book',
+      objectQuantity: 6,
+      mathRelationship: '6 = six books',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_9',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 9,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 7 Ice Creams',
+      contentText: 'There are 7 ice creams. Match the group of seven ice creams with number 7.',
+      objectCategory: 'ice cream',
+      objectQuantity: 7,
+      mathRelationship: '7 = seven ice creams',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_10',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 10,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 8 Light Bulbs',
+      contentText: 'There are 8 light bulbs. Match the group of eight light bulbs with number 8.',
+      objectCategory: 'light bulb',
+      objectQuantity: 8,
+      mathRelationship: '8 = eight light bulbs',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    },
+    {
+      id: 'blk_c1_p13_11',
+      pageId: 'pg_fed_c1_math_p13_v1',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      blockOrder: 11,
+      blockType: 'illustration_description',
+      blockTitle: 'Object Group — 9 Torches',
+      contentText: 'There are 9 torches. Match the group of nine torches with number 9.',
+      objectCategory: 'torch',
+      objectQuantity: 9,
+      mathRelationship: '9 = nine torches',
+      illustrationType: 'picture_matching_group',
+      verifiedByHuman: true
+    }
+  ]
+};
+
 const dynamicPages: AiUstadStructuredPage[] = [
   {
     ...SEED_CLASS1_MATH_PAGE6,
     blocks: SEED_CLASS1_MATH_PAGE6.blocks.map((b) => ({ ...b }))
+  },
+  {
+    ...SEED_CLASS1_MATH_PAGE13,
+    blocks: SEED_CLASS1_MATH_PAGE13.blocks.map((b) => ({ ...b }))
   }
 ];
 const publishedPageChunkMap = new Map<string, string[]>();
