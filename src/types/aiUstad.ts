@@ -235,3 +235,92 @@ export interface AiUstadAccessAuditEvent {
   detail: string;
   createdAt: string;
 }
+
+export type AiUstadPageWorkflowStatus =
+  | 'draft'
+  | 'under_review'
+  | 'approved'
+  | 'published'
+  | 'rejected'
+  | 'archived';
+
+export type AiUstadContentBlockType =
+  | 'page_heading'
+  | 'subheading'
+  | 'introduction'
+  | 'paragraph'
+  | 'definition'
+  | 'learning_objective'
+  | 'example'
+  | 'number_expression'
+  | 'instruction'
+  | 'illustration_description'
+  | 'diagram_description'
+  | 'table'
+  | 'exercise'
+  | 'question'
+  | 'answer'
+  | 'important_note'
+  | 'vocabulary'
+  | 'summary';
+
+export interface AiUstadTextbookRecord extends AiUstadTextbook {
+  languageCode: AiUstadLanguageCode;
+  isbn?: string;
+  permissionStatus: 'authorized' | 'open_licensed' | 'pending_verification' | 'restricted';
+  originalFileRef?: string;
+  totalPageCount: number;
+  importStatus: 'not_imported' | 'in_progress' | 'imported' | 'published';
+  contentVersion: number;
+  verificationStatus: 'unverified' | 'partially_verified' | 'verified';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AiUstadPageContentBlock {
+  id: string;
+  pageId: string;
+  textbookId: string;
+  topicId: string;
+  blockOrder: number;
+  blockType: AiUstadContentBlockType;
+  blockTitle: string;
+  contentText: string;
+  objectCategory?: string;
+  objectQuantity?: number | null;
+  mathRelationship?: string;
+  illustrationType?: string;
+  verifiedByHuman: boolean;
+}
+
+export interface AiUstadStructuredPage {
+  id: string;
+  textbookId: string;
+  curriculumId: string;
+  classId: string;
+  subjectId: string;
+  chapterId: string;
+  topicId: string;
+  pageNumber: number;
+  pageHeading: string;
+  pageLanguage: AiUstadLanguageCode;
+  rawExtractedText: string;
+  extractionMethod: 'digital_pdf' | 'browser_ocr' | 'manual';
+  workflowStatus: AiUstadPageWorkflowStatus;
+  contentVersion: number;
+  validationWarnings: string[];
+  blocks: AiUstadPageContentBlock[];
+  reviewedBy?: string | null;
+  approvedBy?: string | null;
+  publishedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AiUstadPageValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  verifiedBlockCount: number;
+  unverifiedIllustrationCount: number;
+}

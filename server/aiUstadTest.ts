@@ -12,6 +12,16 @@ import {
   submitTopicCheckpoint,
   tryDeterministicPrimaryMathTutor
 } from './aiUstadService';
+import {
+  adminRegisterTextbook,
+  adminSaveStructuredPage,
+  adminUpdatePageWorkflowStatus,
+  generateVerifiedQuestionsFromPage,
+  listRegisteredTextbooks,
+  listStructuredPages,
+  publishStructuredPageToRag,
+  validateStructuredPageData
+} from './aiUstadStructuredService';
 
 async function runAllAiUstadTests() {
   let passed = 0;
@@ -227,6 +237,155 @@ async function runAllAiUstadTests() {
     assert.equal(res.passed, true);
     assert.equal(res.newStatus, 'mastered');
     assert.equal(res.unlockedNextTopicId, 'top_c1_math_add');
+  });
+
+  // 19. Stage 1: Textbook registration & non-destructive versioning
+  await check('Textbook registry supports non-destructive versioning (v1 -> v2)', async () => {
+    const v1 = await adminRegisterTextbook({
+      adminUserId: 'usr_admin_04',
+      classId: 'cls_fed_1',
+      subjectId: 'sub_math',
+      title: 'Federal Math Practice Workbook',
+      publisher: 'National Book Foundation (NBF)',
+      edition: '2024',
+      totalPageCount: 64
+    });
+    const v2 = await adminRegisterTextbook({
+      adminUserId: 'usr_admin_04',
+      classId: 'cls_fed_1',
+      subjectId: 'sub_math',
+      title: 'Federal Math Practice Workbook',
+      publisher: 'National Book Foundation (NBF)',
+      edition: '2025 Revised',
+      totalPageCount: 70
+    });
+    assert.equal(v1.contentVersion, 1);
+    assert.equal(v2.contentVersion, 2);
+    const all = await listRegisteredTextbooks();
+    assert.equal(all.some((t) => t.id === v1.id), true);
+    assert.equal(all.some((t) => t.id === v2.id), true);
+  });
+
+  // 20. Supplied Class 1 Mathematics Page 6 ("Counting 1 to 9") reference test case
+  await check('Supplied Class 1 Math Page 6 stores exact 1-4 objects & warns against fabricating 5-9', async () => {
+    const pages = await listStructuredPages('tb_fed_c1_math');
+    const p6 = pages.find((p) => p.pageNumber === 6);
+    assert.ok(p6, 'Expected seeded Page 6 for Mathematics Grade 1');
+    assert.equal(p6!.pageHeading, 'Counting 1 to 9');
+    const qtyBlocks = p6!.blocks.filter((b) => b.objectQuantity != null);
+    assert.equal(qtyBlocks.length, 4);
+    assert.equal(qtyBlocks.find((b) => b.objectCategory === 'teddy bear')?.objectQuantity, 1);
+    assert.equal(qtyBlocks.find((b) => b.objectCategory === 'aeroplane')?.objectQuantity, 2);
+    assert.equal(qtyBlocks.find((b) => b.objectCategory === 'green building block')?.objectQuantity, 3);
+    assert.equal(qtyBlocks.find((b) => b.objectCategory === 'toy car')?.objectQuantity, 4);
+    // Must NOT fabricate 5-9
+    assert.equal(qtyBlocks.some((b) => Number(b.objectQuantity) >= 5), false);
+    const val = validateStructuredPageData(p6!);
+    assert.equal(val.valid, true);
+    assert.equal(val.warnings.some((w) => w.includes('1–9') && w.includes('up to 4')), true);
+  });
+
+  // 21. Deterministic verified question generation from Page 6
+  await check('Page 6 generates exact verified counting questions (1 teddy bear, 2 aeroplanes, 3 blocks, 4 cars)', async () => {
+    const gen = await generateVerifiedQuestionsFromPage({
+      pageId: 'pg_fed_c1_math_p6_v1',
+      adminUserId: 'usr_admin_04'
+    });
+    assert.equal(gen.createdCount, 4);
+    const byCat = (word: string) => gen.questions.find((q) => q.questionText.toLowerCase().includes(word))?.answerKey;
+    assert.equal(byCat('teddy bear'), '1');
+    assert.equal(byCat('aeroplane'), '2');
+    assert.equal(byCat('green building block'), '3');
+    assert.equal(byCat('toy car'), '4');
+  });
+
+  // 22. Stage 5 Validation rejects unverified visual/quantity blocks from approval or publication
+  await check('Stage 5 validation blocks unverified illustration quantities from approval/RAG', async () => {
+    const saved = await adminSaveStructuredPage({
+      adminUserId: 'usr_admin_04',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      pageNumber: 7,
+      pageHeading: 'Counting 5 to 9',
+      extractionMethod: 'browser_ocr',
+      blocks: [
+        {
+          blockType: 'illustration_description',
+          blockTitle: 'Number 5 — Five Stars',
+          contentText: 'Number 5: Five yellow stars shown with 5 raised fingers.',
+          objectCategory: 'star',
+          objectQuantity: 5,
+          verifiedByHuman: false
+        }
+      ]
+    });
+    assert.equal(saved.validation.valid, false);
+    let threw = false;
+    try {
+      await adminUpdatePageWorkflowStatus({
+        pageId: saved.page.id,
+        workflowStatus: 'approved',
+        adminUserId: 'usr_admin_04'
+      });
+    } catch {
+      threw = true;
+    }
+    assert.equal(threw, true, 'Unverified OCR visual block must not be approved');
+  });
+
+  // 23. Stages 6-7 Publish verified page blocks to traceable MySQL RAG & verify retrieval + retraction
+  await check('Stages 6-7 publish verified structured blocks to RAG and retract on reject', async () => {
+    const saved = await adminSaveStructuredPage({
+      adminUserId: 'usr_admin_04',
+      textbookId: 'tb_fed_c1_math',
+      topicId: 'top_c1_math_counting',
+      pageNumber: 8,
+      pageHeading: 'Counting Zero and Five Pencils',
+      extractionMethod: 'manual',
+      blocks: [
+        {
+          blockType: 'illustration_description',
+          blockTitle: 'Five Blue Pencils',
+          contentText: 'Number 5: Five blue pencils are arranged neatly in a pencil box on Page 8.',
+          objectCategory: 'blue pencil',
+          objectQuantity: 5,
+          mathRelationship: '5 = five blue pencils',
+          verifiedByHuman: true
+        }
+      ]
+    });
+    assert.equal(saved.validation.valid, true);
+    await adminUpdatePageWorkflowStatus({
+      pageId: saved.page.id,
+      workflowStatus: 'approved',
+      adminUserId: 'usr_admin_04'
+    });
+    const pub = await publishStructuredPageToRag({
+      pageId: saved.page.id,
+      adminUserId: 'usr_admin_04'
+    });
+    assert.equal(pub.publishedChunkIds.length, 1);
+    const rag = await retrieveApprovedFederalChunks({
+      query: 'five blue pencils',
+      topicId: 'top_c1_math_counting',
+      languageCode: 'en',
+      limit: 5
+    });
+    assert.equal(rag.chunks.some((c) => c.sourcePage === 'Page 8' && c.originalContent.includes('Five blue pencils')), true);
+
+    // Rejecting a published page immediately retracts its RAG chunks
+    await adminUpdatePageWorkflowStatus({
+      pageId: saved.page.id,
+      workflowStatus: 'rejected',
+      adminUserId: 'usr_admin_04'
+    });
+    const ragAfterReject = await retrieveApprovedFederalChunks({
+      query: 'five blue pencils',
+      topicId: 'top_c1_math_counting',
+      languageCode: 'en',
+      limit: 5
+    });
+    assert.equal(ragAfterReject.chunks.some((c) => c.sourcePage === 'Page 8' && c.originalContent.includes('Five blue pencils')), false);
   });
 
   console.log(`\nALL ${passed}/${passed} AI USTAD TESTS PASSED!`);

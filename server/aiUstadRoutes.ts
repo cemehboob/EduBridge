@@ -24,6 +24,15 @@ import {
   submitFoundationalPlacement,
   submitTopicCheckpoint
 } from './aiUstadService';
+import {
+  adminRegisterTextbook,
+  adminSaveStructuredPage,
+  adminUpdatePageWorkflowStatus,
+  generateVerifiedQuestionsFromPage,
+  listRegisteredTextbooks,
+  listStructuredPages,
+  publishStructuredPageToRag
+} from './aiUstadStructuredService';
 
 /**
  * Registers all EduBridge – AI Ustad API endpoints.
@@ -340,6 +349,112 @@ export function registerAiUstadRoutes(
       res.json({ success: true, ...out });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'RAG test failed.' });
+    }
+  });
+
+  // 8. STRUCTURED TEXTBOOK REGISTRY & 7-STAGE PAGE-LEVEL CONTENT MODEL (Admin Only)
+  serverApp.get('/api/ai-ustad/admin/textbooks', authenticateToken, requireAdmin, async (_req: any, res: Response) => {
+    try {
+      const textbooks = await listRegisteredTextbooks();
+      res.json({ success: true, textbooks });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load textbooks.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/textbooks', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      const textbook = await adminRegisterTextbook({
+        adminUserId: String(req.user!.id),
+        classId: String(b.classId || 'cls_fed_1'),
+        subjectId: String(b.subjectId || 'sub_math'),
+        title: String(b.title || ''),
+        publisher: String(b.publisher || 'National Book Foundation (NBF)'),
+        edition: b.edition ? String(b.edition) : undefined,
+        publicationYear: b.publicationYear ? Number(b.publicationYear) : undefined,
+        languageCode: b.languageCode === 'ur' ? 'ur' : 'en',
+        isbn: b.isbn ? String(b.isbn) : undefined,
+        sourceUrl: b.sourceUrl ? String(b.sourceUrl) : undefined,
+        licenceReference: b.licenceReference ? String(b.licenceReference) : undefined,
+        permissionStatus: b.permissionStatus || 'authorized',
+        originalFileRef: b.originalFileRef ? String(b.originalFileRef) : undefined,
+        totalPageCount: b.totalPageCount ? Number(b.totalPageCount) : undefined,
+        contentVersion: b.contentVersion ? Number(b.contentVersion) : undefined
+      });
+      res.json({ success: true, textbook });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to register textbook.' });
+    }
+  });
+
+  serverApp.get('/api/ai-ustad/admin/pages', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const textbookId = req.query?.textbookId ? String(req.query.textbookId) : undefined;
+      const pages = await listStructuredPages(textbookId);
+      res.json({ success: true, pages });
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err?.message || 'Failed to load structured pages.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/pages', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const b = req.body || {};
+      const out = await adminSaveStructuredPage({
+        adminUserId: String(req.user!.id),
+        pageId: b.pageId ? String(b.pageId) : undefined,
+        textbookId: String(b.textbookId || ''),
+        topicId: String(b.topicId || ''),
+        pageNumber: Number(b.pageNumber || 1),
+        pageHeading: String(b.pageHeading || ''),
+        pageLanguage: b.pageLanguage === 'ur' ? 'ur' : 'en',
+        rawExtractedText: b.rawExtractedText ? String(b.rawExtractedText) : undefined,
+        extractionMethod: b.extractionMethod || 'manual',
+        workflowStatus: b.workflowStatus || 'draft',
+        blocks: Array.isArray(b.blocks) ? b.blocks : []
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to save structured page.' });
+    }
+  });
+
+  serverApp.put('/api/ai-ustad/admin/pages/:pageId/status', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const status = String(req.body?.workflowStatus || 'under_review') as any;
+      const out = await adminUpdatePageWorkflowStatus({
+        pageId: String(req.params.pageId),
+        workflowStatus: status,
+        adminUserId: String(req.user!.id)
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to update page status.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/pages/:pageId/publish', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const out = await publishStructuredPageToRag({
+        pageId: String(req.params.pageId),
+        adminUserId: String(req.user!.id)
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to publish page to RAG.' });
+    }
+  });
+
+  serverApp.post('/api/ai-ustad/admin/pages/:pageId/generate-questions', authenticateToken, requireAdmin, async (req: any, res: Response) => {
+    try {
+      const out = await generateVerifiedQuestionsFromPage({
+        pageId: String(req.params.pageId),
+        adminUserId: String(req.user!.id)
+      });
+      res.json({ success: true, ...out });
+    } catch (err: any) {
+      res.status(400).json({ success: false, error: err?.message || 'Failed to generate verified questions.' });
     }
   });
 }

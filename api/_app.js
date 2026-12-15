@@ -60251,10 +60251,10 @@ var memRecoveryLogs = [];
 var activeChallenges = /* @__PURE__ */ new Map();
 /** Tracks every question ID & normalized prompt already shown to a user today so quizzes/practices NEVER repeat */
 var userSeenQuestionKeys = /* @__PURE__ */ new Map();
-function useLiveDb$5() {
+function useLiveDb$6() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId$6(prefix) {
+function makeId$7(prefix) {
 	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
 }
 function getTodayQuotaDate() {
@@ -60265,7 +60265,7 @@ function getNextMidnightUtcIso() {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)).toISOString();
 }
 async function ensureMlcQuotaTables() {
-	if (quotaTablesReady || !useLiveDb$5()) {
+	if (quotaTablesReady || !useLiveDb$6()) {
 		quotaTablesReady = true;
 		return;
 	}
@@ -60345,11 +60345,11 @@ async function ensureMlcQuotaTables() {
 async function loadOrInitDailyRow(userId, quotaDate) {
 	await ensureMlcQuotaTables();
 	const key = `${userId}:${quotaDate}`;
-	if (!useLiveDb$5()) {
+	if (!useLiveDb$6()) {
 		const existing = memQuota.get(key);
 		if (existing) return existing;
 		const fresh = {
-			id: makeId$6("mlcq"),
+			id: makeId$7("mlcq"),
 			userId,
 			quotaDate,
 			usedCount: 0,
@@ -60383,7 +60383,7 @@ async function loadOrInitDailyRow(userId, quotaDate) {
 			updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : (/* @__PURE__ */ new Date()).toISOString()
 		};
 	}
-	const freshId = makeId$6("mlcq");
+	const freshId = makeId$7("mlcq");
 	if (isMysql()) await sql`
       INSERT IGNORE INTO mlc_daily_quota_usage (id, user_id, quota_date, used_count, bonus_granted, recovery_claims, recovery_tries)
       VALUES (${freshId}, ${userId}, ${quotaDate}, 0, 0, 0, 0)
@@ -60445,7 +60445,7 @@ async function consumeDailyLessonQuota(userId, lessonId, settings) {
 	row.usedCount = row.usedCount + 1;
 	row.lastLessonId = lessonId;
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-	if (!useLiveDb$5()) memQuota.set(`${userId}:${quotaDate}`, row);
+	if (!useLiveDb$6()) memQuota.set(`${userId}:${quotaDate}`, row);
 	else await getSql()`
       UPDATE mlc_daily_quota_usage
       SET used_count = used_count + 1, last_lesson_id = ${lessonId}
@@ -61547,7 +61547,7 @@ async function loadUserSeenQuestionKeys(userId, quotaDate) {
 		seen = /* @__PURE__ */ new Set();
 		userSeenQuestionKeys.set(memKey, seen);
 	}
-	if (useLiveDb$5()) try {
+	if (useLiveDb$6()) try {
 		const rows = await getSql()`
         SELECT served_question_ids_json
         FROM mlc_quota_recovery_logs
@@ -61577,7 +61577,7 @@ async function startAgeMatchedRecoveryChallenge(params) {
 	const freshCount = Math.max(2, 4 - unseenCurated.length);
 	const freshParam = generateFreshParameterizedQuestions(group.key, mode, freshCount, seenKeys);
 	const selected = shuffleUnique([...unseenCurated, ...freshParam]).slice(0, 4);
-	const challengeId = makeId$6("mlcrec");
+	const challengeId = makeId$7("mlcrec");
 	const nowMs = Date.now();
 	for (const [k, v] of activeChallenges.entries()) if (nowMs - v.createdAtMs > 18e5) activeChallenges.delete(k);
 	activeChallenges.set(challengeId, {
@@ -61637,7 +61637,7 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 		row.recoveryClaims += 1;
 	}
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-	if (!useLiveDb$5()) memQuota.set(`${params.userId}:${quotaDate}`, row);
+	if (!useLiveDb$6()) memQuota.set(`${params.userId}:${quotaDate}`, row);
 	else {
 		const sql = getSql();
 		if (bonusAwarded > 0) await sql`
@@ -61655,7 +61655,7 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 	}
 	const servedQuestionIds = ch.questions.map((q) => q.id);
 	const logEntry = {
-		id: makeId$6("mlcrl"),
+		id: makeId$7("mlcrl"),
 		userId: params.userId,
 		quotaDate,
 		ageCohort: ch.ageCohort,
@@ -61668,7 +61668,7 @@ async function submitAgeMatchedRecoveryChallenge(params) {
 		servedQuestionIds,
 		createdAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
-	if (!useLiveDb$5()) memRecoveryLogs.unshift(logEntry);
+	if (!useLiveDb$6()) memRecoveryLogs.unshift(logEntry);
 	else await getSql()`
       INSERT INTO mlc_quota_recovery_logs (
         id, user_id, quota_date, age_cohort, activity_mode,
@@ -61696,7 +61696,7 @@ async function getAdminMlcQuotaOverview(settings) {
 	await ensureMlcQuotaTables();
 	const quotaDate = getTodayQuotaDate();
 	const dailyLimit = Math.max(1, Number(settings.dailyLessonLimit ?? 10));
-	if (!useLiveDb$5()) return {
+	if (!useLiveDb$6()) return {
 		quotaDate,
 		dailyLimit,
 		todayUsage: Array.from(memQuota.values()).filter((r) => r.quotaDate === quotaDate).map((r) => {
@@ -61774,7 +61774,7 @@ async function adminAdjustUserMlcQuota(params) {
 	}
 	if (delta > 0) row.bonusGranted += delta;
 	row.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-	if (!useLiveDb$5()) memQuota.set(`${params.targetUserId}:${quotaDate}`, row);
+	if (!useLiveDb$6()) memQuota.set(`${params.targetUserId}:${quotaDate}`, row);
 	else {
 		const sql = getSql();
 		if (params.resetUsed && delta > 0) await sql`
@@ -62158,7 +62158,7 @@ function seedMemorySubjectTopics() {
 	for (const [subj, topics] of Object.entries(SUBJECT_SUGGESTED_TOPICS)) for (const tp of topics) {
 		const lang = subj === "Urdu" ? "ur" : subj === "Arabic" ? "ar" : "en";
 		memSubjectTopics.push({
-			id: makeId$5("mlcst"),
+			id: makeId$6("mlcst"),
 			languageCode: lang,
 			subject: subj,
 			topic: tp,
@@ -62167,18 +62167,18 @@ function seedMemorySubjectTopics() {
 		});
 	}
 }
-function useLiveDb$4() {
+function useLiveDb$5() {
 	return process.env.MLC_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
 function nowIso() {
 	return (/* @__PURE__ */ new Date()).toISOString();
 }
-function makeId$5(prefix) {
+function makeId$6(prefix) {
 	return `${prefix}_${crypto.randomBytes(8).toString("hex")}`;
 }
 async function ensureMultilingualLessonTables() {
 	await ensureMlcQuotaTables();
-	if (mlcTablesReady || !useLiveDb$4()) {
+	if (mlcTablesReady || !useLiveDb$5()) {
 		mlcTablesReady = true;
 		return;
 	}
@@ -62498,7 +62498,7 @@ async function ensureMultilingualLessonTables() {
 		for (const tp of topics) try {
 			await sql`
             INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-            VALUES (${makeId$5("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
+            VALUES (${makeId$6("mlcst")}, ${lang}, ${subj}, ${tp}, 'system', ${mysql ? 1 : true})
           `;
 		} catch {}
 	}
@@ -62518,7 +62518,7 @@ async function getLanguageLinkedCatalog(languageCode) {
 		if (!topicsBySubject[cleanS]) topicsBySubject[cleanS] = [];
 		if (cleanT && !topicsBySubject[cleanS].includes(cleanT)) topicsBySubject[cleanS].push(cleanT);
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		seedMemorySubjectTopics();
 		for (const row of memSubjectTopics) if (row.languageCode === lang) pushTopic(row.subject, row.topic);
 		if (lang !== "en") {
@@ -62544,10 +62544,10 @@ async function addUserSubjectTopic(params) {
 	const subject = String(params.subject || "").trim();
 	const topic = String(params.topic || "").trim();
 	if (!subject || !topic) throw new Error("Subject and Topic are required.");
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		seedMemorySubjectTopics();
 		if (!memSubjectTopics.some((r) => r.languageCode === languageCode && r.subject.toLowerCase() === subject.toLowerCase() && r.topic.toLowerCase() === topic.toLowerCase())) memSubjectTopics.unshift({
-			id: makeId$5("mlcst"),
+			id: makeId$6("mlcst"),
 			languageCode,
 			subject,
 			topic,
@@ -62559,7 +62559,7 @@ async function addUserSubjectTopic(params) {
 		try {
 			await sql`
         INSERT INTO mlc_subject_topics (id, language_code, subject, topic, created_by, is_system_seed)
-        VALUES (${makeId$5("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
+        VALUES (${makeId$6("mlcst")}, ${languageCode}, ${subject}, ${topic}, ${params.userId}, ${isMysql() ? 0 : false})
       `;
 		} catch {}
 	}
@@ -62570,7 +62570,7 @@ async function addUserSubjectTopic(params) {
 }
 async function getMlcSettings() {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$4()) return { ...memSettings };
+	if (!useLiveDb$5()) return { ...memSettings };
 	try {
 		const rows = await getSql()`SELECT config_json FROM mlc_settings WHERE id = 'default' LIMIT 1`;
 		if (rows?.[0]?.config_json) return {
@@ -62586,7 +62586,7 @@ async function updateMlcSettings(patch, actorId) {
 		...await getMlcSettings(),
 		...patch
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		memSettings = merged;
 		return merged;
 	}
@@ -62607,7 +62607,7 @@ async function updateMlcSettings(patch, actorId) {
 async function getMlcLanguages(onlyApprovedEnabled = false) {
 	await ensureMultilingualLessonTables();
 	let list;
-	if (!useLiveDb$4()) list = Array.from(memLanguages.values());
+	if (!useLiveDb$5()) list = Array.from(memLanguages.values());
 	else list = (await getSql()`SELECT * FROM mlc_languages ORDER BY is_default DESC, name ASC` || []).map((r) => ({
 		code: String(r.code),
 		name: String(r.name),
@@ -62632,7 +62632,7 @@ async function updateMlcLanguage(code, patch, actorId) {
 		...patch,
 		code
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		memLanguages.set(code, next);
 		return next;
 	}
@@ -62657,8 +62657,8 @@ async function updateMlcLanguage(code, patch, actorId) {
 	return next;
 }
 async function logAudit(lessonId, versionId, actorId, actorRole, action, details) {
-	const id = makeId$5("mlcaud");
-	if (!useLiveDb$4()) {
+	const id = makeId$6("mlcaud");
+	if (!useLiveDb$5()) {
 		memAudit.unshift({
 			id,
 			lessonId,
@@ -63810,7 +63810,7 @@ Generate ${count} unique practice questions and explanations in ${targetLang.nam
 	const updatedJson = JSON.stringify(updatedContent);
 	const contentBytes = Buffer.byteLength(updatedJson, "utf8");
 	const now = nowIso();
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const v = memVersions.get(activeVersion.id);
 		if (v) {
 			v.content = updatedContent;
@@ -63887,14 +63887,14 @@ async function composeAndSaveLesson(input) {
 			const rawBuf = Buffer.from(input.attachment.base64Data, "base64");
 			const maxBytes = settings.maxAttachmentMb * 1024 * 1024;
 			if (rawBuf.length > maxBytes) throw new Error(`Uploaded file exceeds Admin limit of ${settings.maxAttachmentMb} MB.`);
-			attachmentId = makeId$5("mlcatt");
+			attachmentId = makeId$6("mlcatt");
 			const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
 			attachmentMeta = {
 				fileName: input.attachment.fileName,
 				mimeType: input.attachment.mimeType || "application/octet-stream",
 				sizeBytes: rawBuf.length
 			};
-			if (!useLiveDb$4()) memAttachments.set(attachmentId, {
+			if (!useLiveDb$5()) memAttachments.set(attachmentId, {
 				id: attachmentId,
 				fileName: attachmentMeta.fileName,
 				mimeType: attachmentMeta.mimeType,
@@ -63916,7 +63916,7 @@ async function composeAndSaveLesson(input) {
 		if (input.learningMode === "existing_material") {
 			const sourceText = String(input.sourceText || "").trim();
 			if (!sourceText && !attachmentId) throw new Error("Please paste lesson text or upload a supported document for Mode B.");
-			materialId = makeId$5("mlcmat");
+			materialId = makeId$6("mlcmat");
 			const matTitle = (input.sourceTitle || `${topic} (Original Source)`).trim();
 			const now = nowIso();
 			savedMaterial = {
@@ -63938,7 +63938,7 @@ async function composeAndSaveLesson(input) {
 				createdAt: now,
 				updatedAt: now
 			};
-			if (!useLiveDb$4()) memMaterials.set(materialId, savedMaterial);
+			if (!useLiveDb$5()) memMaterials.set(materialId, savedMaterial);
 			else await getSql()`
           INSERT INTO mlc_learning_materials (id, title, subject, topic, source_language, source_type, original_text, content_version, creator_id, visibility, approval_status, attachment_id)
           VALUES (${savedMaterial.id}, ${savedMaterial.title}, ${savedMaterial.subject}, ${savedMaterial.topic}, ${savedMaterial.sourceLanguage}, ${savedMaterial.sourceType}, ${savedMaterial.originalText}, 1, ${savedMaterial.creatorId}, ${savedMaterial.visibility}, ${savedMaterial.approvalStatus}, ${attachmentId})
@@ -63954,8 +63954,8 @@ async function composeAndSaveLesson(input) {
 			sourceText: savedMaterial?.originalText,
 			focusContext: input.focusContext
 		});
-		const lessonId = makeId$5("mlcles");
-		const versionId = makeId$5("mlcver");
+		const lessonId = makeId$6("mlcles");
+		const versionId = makeId$6("mlcver");
 		const now = nowIso();
 		const contentJson = JSON.stringify(generated.content);
 		const contentBytes = Buffer.byteLength(contentJson, "utf8");
@@ -64001,7 +64001,7 @@ async function composeAndSaveLesson(input) {
 			originalMaterial: savedMaterial
 		};
 		try {
-			if (!useLiveDb$4()) {
+			if (!useLiveDb$5()) {
 				memLessons.set(lessonId, lessonRecord);
 				memVersions.set(versionId, versionRecord);
 			} else {
@@ -64043,7 +64043,7 @@ async function composeAndSaveLesson(input) {
 	}
 }
 async function findLessonByIdempotency(userId, key) {
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		for (const l of memLessons.values()) if (l.creatorId === userId && l.idempotencyKey === key) return l;
 		return null;
 	}
@@ -64059,7 +64059,7 @@ function canUserReadLesson(lesson, userId, userRole) {
 }
 async function getLessonById(lessonId, userId, userRole, preferredLanguage) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const l = memLessons.get(lessonId);
 		if (!l || !canUserReadLesson(l, userId, userRole)) return null;
 		const versions = Array.from(memVersions.values()).filter((v) => v.lessonId === lessonId);
@@ -64205,7 +64205,7 @@ async function getOrCreateLanguageVersion(params) {
 	const contentJson = JSON.stringify(generated.content);
 	const contentBytes = Buffer.byteLength(contentJson, "utf8");
 	let nextVerNum = 1;
-	if (!useLiveDb$4()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
+	if (!useLiveDb$5()) nextVerNum = Array.from(memVersions.values()).filter((v) => v.lessonId === lesson.id && v.languageCode === targetLang.code).reduce((m, v) => Math.max(m, v.versionNumber), 0) + 1;
 	else {
 		const rows = await getSql()`
       SELECT MAX(version_number) AS max_ver FROM mlc_lesson_versions
@@ -64214,7 +64214,7 @@ async function getOrCreateLanguageVersion(params) {
 		nextVerNum = Number(rows?.[0]?.max_ver || 0) + 1;
 	}
 	const versionRecord = {
-		id: makeId$5("mlcver"),
+		id: makeId$6("mlcver"),
 		lessonId: lesson.id,
 		languageCode: targetLang.code,
 		versionNumber: nextVerNum,
@@ -64231,7 +64231,7 @@ async function getOrCreateLanguageVersion(params) {
 		createdAt: now,
 		updatedAt: now
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		memVersions.set(versionRecord.id, versionRecord);
 		const updatedLesson = memLessons.get(lesson.id);
 		if (updatedLesson && !updatedLesson.availableLanguages.includes(targetLang.code)) updatedLesson.availableLanguages = [...updatedLesson.availableLanguages, targetLang.code];
@@ -64251,7 +64251,7 @@ async function getOrCreateLanguageVersion(params) {
 async function listLessonsForUser(params) {
 	await ensureMultilingualLessonTables();
 	const scope = params.scope || "mine";
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		let items = Array.from(memLessons.values());
 		if (scope === "mine") items = items.filter((l) => l.creatorId === params.userId);
 		else if (scope === "shared") items = items.filter((l) => l.visibility === "approved_shared" && (l.status === "approved" || l.status === "published"));
@@ -64327,7 +64327,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		else answerText = `Great question about "${lesson.topic}" (${lesson.subject})! ${lesson.activeVersion.content.summary} Try reviewing the step-by-step examples above or ask me for another real-world example.`;
 	}
 	const record = {
-		id: makeId$5("mlcint"),
+		id: makeId$6("mlcint"),
 		lessonId: lesson.id,
 		versionNumber: lesson.activeVersion.versionNumber,
 		studentId: params.studentId,
@@ -64338,7 +64338,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 		aiProviderUsed: providerUsed,
 		createdAt: nowIso()
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const key = `${lesson.id}:${params.studentId}`;
 		const prev = memInteractions.get(key) || [];
 		memInteractions.set(key, [...prev, record]);
@@ -64350,7 +64350,7 @@ Keep explanations age-appropriate, clear, encouraging, and faithful to the lesso
 }
 async function getLessonInteractions(lessonId, studentId) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$4()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
+	if (!useLiveDb$5()) return memInteractions.get(`${lessonId}:${studentId}`) || [];
 	return (await getSql()`
     SELECT * FROM mlc_lesson_interactions
     WHERE lesson_id = ${lessonId} AND student_id = ${studentId}
@@ -64374,11 +64374,11 @@ async function saveStudentProgress(params) {
 	const status = params.completed ? "completed" : "in_progress";
 	const progKey = `${params.studentId}:${params.lessonId}:${params.languageCode}`;
 	if (params.completed && (!params.savedAnswers || Object.keys(params.savedAnswers).length === 0)) throw new Error("Please select an answer for every practice question before saving.");
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const prev = memProgress$1.get(progKey);
 		if (prev?.completionStatus === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
 		const rec = {
-			id: prev?.id || makeId$5("mlcprg"),
+			id: prev?.id || makeId$6("mlcprg"),
 			studentId: params.studentId,
 			lessonId: params.lessonId,
 			languageCode: params.languageCode,
@@ -64401,7 +64401,7 @@ async function saveStudentProgress(params) {
     WHERE student_id = ${params.studentId} AND lesson_id = ${params.lessonId} AND language_code = ${params.languageCode}
     LIMIT 1
   `)?.[0]?.completion_status === "completed") throw new Error("Practice answers for this lesson are already submitted and locked.");
-	const id = makeId$5("mlcprg");
+	const id = makeId$6("mlcprg");
 	const savedJson = JSON.stringify(params.savedAnswers || {});
 	const completedAt = params.completed ? /* @__PURE__ */ new Date() : null;
 	if (isMysql()) await sql`
@@ -64457,7 +64457,7 @@ async function updateLessonStatusAndPublish(params) {
 	if (!existing) throw new Error("Lesson not found or access denied.");
 	if (params.actorRole === "teacher" && existing.creatorId !== params.actorId) throw new Error("Teachers can only approve or publish their own created lessons.");
 	const nextVisibility = params.publishToShared && (params.nextStatus === "approved" || params.nextStatus === "published") ? "approved_shared" : existing.visibility;
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const rec = memLessons.get(params.lessonId);
 		rec.status = params.nextStatus;
 		rec.visibility = nextVisibility;
@@ -64487,7 +64487,7 @@ async function updateLessonStatusAndPublish(params) {
 }
 async function getChildMultilingualProgress(childId) {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const out = [];
 		for (const p of memProgress$1.values()) {
 			if (p.studentId !== childId) continue;
@@ -64528,7 +64528,7 @@ async function getChildMultilingualProgress(childId) {
 }
 async function getStorageMonitoringReport() {
 	await ensureMultilingualLessonTables();
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const lessons = Array.from(memLessons.values());
 		const versions = Array.from(memVersions.values());
 		const attachments = Array.from(memAttachments.values());
@@ -64625,7 +64625,7 @@ async function getUserLanguagePreferences(userId) {
 		voicePersona: "friendly_teacher",
 		updatedAt: nowIso()
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		const existing = memUserLangPrefs.get(userId);
 		if (!existing) return fallbackDefault;
 		const preferredLanguages = normalizePreferredLanguageCodes(existing.preferredLanguages, validCodes);
@@ -64677,7 +64677,7 @@ async function updateUserLanguagePreferences(userId, patch) {
 		voicePersona,
 		updatedAt: nowIso()
 	};
-	if (!useLiveDb$4()) {
+	if (!useLiveDb$5()) {
 		memUserLangPrefs.set(userId, record);
 		return record;
 	}
@@ -64794,10 +64794,10 @@ var DEFAULT_AI_USTAD_SETTINGS = {
 };
 var cachedSettings = { ...DEFAULT_AI_USTAD_SETTINGS };
 var memAuditEvents = [];
-function useLiveDb$3() {
+function useLiveDb$4() {
 	return process.env.AI_USTAD_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId$4(prefix) {
+function makeId$5(prefix) {
 	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
 }
 /**
@@ -64812,7 +64812,7 @@ function normalizeCountryCode(rawCountry) {
 	return clean.toUpperCase().slice(0, 64);
 }
 async function getAiUstadSettings() {
-	if (!useLiveDb$3()) return { ...cachedSettings };
+	if (!useLiveDb$4()) return { ...cachedSettings };
 	try {
 		const rows = await getSql()`
       SELECT config_json FROM edu_curriculum_settings WHERE id = 'ai_ustad_global' LIMIT 1
@@ -64841,7 +64841,7 @@ async function updateAiUstadSettings(patch, adminUserId) {
 		maxCheckpointAttemptsPerSession: Math.max(1, Math.min(20, Number(patch.maxCheckpointAttemptsPerSession ?? current.maxCheckpointAttemptsPerSession)))
 	};
 	cachedSettings = next;
-	if (useLiveDb$3()) {
+	if (useLiveDb$4()) {
 		const sql = getSql();
 		const json = JSON.stringify(next);
 		if (isMysql()) await sql`
@@ -64868,13 +64868,13 @@ async function updateAiUstadSettings(patch, adminUserId) {
 }
 async function logAiUstadAudit(entry) {
 	const record = {
-		id: makeId$4("eduaud"),
+		id: makeId$5("eduaud"),
 		...entry,
 		createdAt: (/* @__PURE__ */ new Date()).toISOString()
 	};
 	memAuditEvents.unshift(record);
 	if (memAuditEvents.length > 300) memAuditEvents.length = 300;
-	if (useLiveDb$3()) try {
+	if (useLiveDb$4()) try {
 		await getSql()`
         INSERT INTO edu_content_audit (id, user_id, user_role, registered_country, action, outcome, reason_code, detail)
         VALUES (
@@ -64885,7 +64885,7 @@ async function logAiUstadAudit(entry) {
 	} catch {}
 }
 async function listAiUstadAuditEvents(limit = 50) {
-	if (!useLiveDb$3()) return memAuditEvents.slice(0, limit);
+	if (!useLiveDb$4()) return memAuditEvents.slice(0, limit);
 	try {
 		return (await getSql()`
       SELECT id, user_id, user_role, registered_country, action, outcome, reason_code, detail, created_at
@@ -66950,14 +66950,14 @@ var memProgress = /* @__PURE__ */ new Map();
 var memSeenTopicQuestions = /* @__PURE__ */ new Map();
 var memRagFailures = [];
 var activeCheckpoints = /* @__PURE__ */ new Map();
-function useLiveDb$2() {
+function useLiveDb$3() {
 	return process.env.AI_USTAD_IN_MEMORY_TEST !== "1" && isDbConfigured();
 }
-function makeId$3(prefix) {
+function makeId$4(prefix) {
 	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
 }
 async function ensureAiUstadTables() {
-	if (tablesBootstrapped || !useLiveDb$2()) {
+	if (tablesBootstrapped || !useLiveDb$3()) {
 		tablesBootstrapped = true;
 		return;
 	}
@@ -67233,7 +67233,7 @@ async function retrieveApprovedFederalChunks(params) {
 	const { normalizedText, expandedTokens, detectedRomanUrdu } = normalizeQueryAndDetectRomanUrdu(params.query);
 	const limit = Math.max(1, Math.min(8, Number(params.limit || 4)));
 	let candidates = [];
-	if (useLiveDb$2()) try {
+	if (useLiveDb$3()) try {
 		const sql = getSql();
 		const rows = isMysql() ? await sql`
             SELECT id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
@@ -67629,7 +67629,7 @@ function getFoundationalPlacementQuestions() {
 }
 async function getStudentPlacement(studentId) {
 	await ensureAiUstadTables();
-	if (!useLiveDb$2()) return memPlacements.get(studentId) || null;
+	if (!useLiveDb$3()) return memPlacements.get(studentId) || null;
 	try {
 		const rows = await getSql()`
       SELECT student_id, curriculum_id, selected_class_id, recommended_class_id,
@@ -67671,9 +67671,9 @@ async function submitFoundationalPlacement(params) {
 		assessmentCompletedAt: now
 	};
 	memPlacements.set(params.studentId, placement);
-	if (useLiveDb$2()) {
+	if (useLiveDb$3()) {
 		const sql = getSql();
-		const id = makeId$3("edupl");
+		const id = makeId$4("edupl");
 		if (isMysql()) await sql`
         INSERT INTO edu_student_placement (id, student_id, curriculum_id, selected_class_id, recommended_class_id, language_preference, placement_status, assessment_completed_at)
         VALUES (${id}, ${params.studentId}, ${FEDERAL_CURRICULUM_ID}, ${validChosen}, ${recommendedClassId}, ${lang}, 'completed', NOW())
@@ -67708,7 +67708,7 @@ async function submitFoundationalPlacement(params) {
 async function listStudentTopicProgress(studentId) {
 	await ensureAiUstadTables();
 	const map = /* @__PURE__ */ new Map();
-	if (useLiveDb$2()) try {
+	if (useLiveDb$3()) try {
 		const rows = await getSql()`
         SELECT student_id, topic_id, status, attempts, correct_answers, incorrect_answers,
                best_score, latest_score, mastery_percentage, started_at, mastered_at, updated_at
@@ -67766,9 +67766,9 @@ async function listStudentTopicProgress(studentId) {
 }
 async function upsertTopicProgress(rec) {
 	memProgress.set(`${rec.studentId}:${rec.topicId}`, rec);
-	if (!useLiveDb$2()) return;
+	if (!useLiveDb$3()) return;
 	const sql = getSql();
-	const id = makeId$3("edupr");
+	const id = makeId$4("edupr");
 	if (isMysql()) await sql`
       INSERT INTO edu_student_topic_progress (
         id, student_id, topic_id, status, attempts, correct_answers, incorrect_answers,
@@ -67826,7 +67826,7 @@ async function startTopicCheckpoint(params) {
 	}
 	const chosen = [...unseen].sort(() => Math.random() - .5).slice(0, Math.min(settings.checkpointQuestionCount, pool.length));
 	for (const q of chosen) seen.add(q.id);
-	const checkpointId = makeId$3("educhk");
+	const checkpointId = makeId$4("educhk");
 	activeCheckpoints.set(checkpointId, {
 		checkpointId,
 		studentId: params.studentId,
@@ -67987,7 +67987,7 @@ async function adminCreateContentChunk(params) {
 	const resolvedBookRef = String(params.bookReference || "").trim() || getTextbookTitle(chapter?.textbookId || "tb_fed_c1_math");
 	const resolvedGrade = String(params.gradeLevel || "").trim() || "Grade 1";
 	const chunk = {
-		id: makeId$3("chk"),
+		id: makeId$4("chk"),
 		curriculumId: FEDERAL_CURRICULUM_ID,
 		classId: params.classId,
 		subjectId: params.subjectId,
@@ -68009,7 +68009,7 @@ async function adminCreateContentChunk(params) {
 		keywords: []
 	};
 	dynamicChunks.unshift(chunk);
-	if (useLiveDb$2()) await getSql()`
+	if (useLiveDb$3()) await getSql()`
       INSERT INTO edu_content_chunks (
         id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id,
         language_code, content_type, chunk_title, original_content, normalized_content,
@@ -68035,7 +68035,7 @@ async function adminUpdateChunkApproval(chunkId, approvalStatus, adminUserId) {
 	await ensureAiUstadTables();
 	const local = dynamicChunks.find((c) => c.id === chunkId);
 	if (local) local.approvalStatus = approvalStatus;
-	if (useLiveDb$2()) await getSql()`
+	if (useLiveDb$3()) await getSql()`
       UPDATE edu_content_chunks
       SET approval_status = ${approvalStatus},
           approved_by = ${approvalStatus === "approved" ? adminUserId : null},
@@ -68080,7 +68080,7 @@ async function findOrCreateTopicFromImport(params) {
 	};
 	const chapterId = FEDERAL_CHAPTERS.find((c) => c.classId === classId && c.subjectId === subjectId)?.id || `ch_${classId}_${subjectId}_imported`;
 	const topic = {
-		id: makeId$3("top_imp"),
+		id: makeId$4("top_imp"),
 		chapterId,
 		classId,
 		subjectId,
@@ -68093,7 +68093,7 @@ async function findOrCreateTopicFromImport(params) {
 		status: "active"
 	};
 	dynamicTopics.push(topic);
-	if (useLiveDb$2()) {
+	if (useLiveDb$3()) {
 		const sql = getSql();
 		if (isMysql()) await sql`
         INSERT IGNORE INTO edu_topics (
@@ -68173,7 +68173,7 @@ async function adminBulkImportChunks(params) {
 		const resolvedBookRef = String(item.bookReference || "").trim().slice(0, 250) || getTextbookTitle(chapter?.textbookId || "tb_fed_c1_math");
 		const resolvedGrade = String(item.gradeLevel || "").trim().slice(0, 32) || "Grade 1";
 		const chunk = {
-			id: makeId$3("chk"),
+			id: makeId$4("chk"),
 			curriculumId: FEDERAL_CURRICULUM_ID,
 			classId: item.classId || topic.classId,
 			subjectId: item.subjectId || topic.subjectId,
@@ -68196,7 +68196,7 @@ async function adminBulkImportChunks(params) {
 		};
 		dynamicChunks.unshift(chunk);
 		importedIds.push(chunk.id);
-		if (useLiveDb$2()) await getSql()`
+		if (useLiveDb$3()) await getSql()`
         INSERT INTO edu_content_chunks (
           id, curriculum_id, class_id, subject_id, textbook_id, book_reference, grade_level, chapter_id, topic_id, objective_id,
           language_code, content_type, chunk_title, original_content, normalized_content,
@@ -68237,7 +68237,7 @@ async function adminBulkApproveChunks(params) {
 			local.approvalStatus = params.approvalStatus;
 			updatedCount += 1;
 		}
-		if (useLiveDb$2()) await getSql()`
+		if (useLiveDb$3()) await getSql()`
         UPDATE edu_content_chunks
         SET approval_status = ${params.approvalStatus},
             approved_by = ${params.approvalStatus === "approved" ? params.adminUserId : null},
@@ -68262,7 +68262,7 @@ async function adminCreateQuestion(params) {
 	const norm = params.questionText.trim().toLowerCase();
 	if (dynamicQuestions.some((q) => q.topicId === params.topicId && q.questionText.trim().toLowerCase() === norm)) throw new Error("A duplicate question with the same text already exists in this topic.");
 	const item = {
-		id: makeId$3("q_adm"),
+		id: makeId$4("q_adm"),
 		classId: topic.classId,
 		subjectId: topic.subjectId,
 		chapterId: topic.chapterId,
@@ -68329,6 +68329,762 @@ async function getAdminAiUstadOverview() {
 			missingContentTextbooks,
 			recentRagFailures: memRagFailures.slice(0, 15)
 		}
+	};
+}
+// server/aiUstadStructuredService.ts
+/**
+* EduBridge – AI Ustad Structured Textbook Registry & 7-Stage Page-Level Content Engine
+*
+* Implements:
+* - Stage 1: Textbook Registry with edition, permission/licence & non-destructive versioning
+* - Stages 3–4: Structured Page-Level Content Model (18 block types, illustrations & quantities)
+* - Stage 5: Deterministic Page Validation (page numbers, human-verified quantities, range boundary guard)
+* - Stages 6–7: Verified-Only Publishing to MySQL RAG + Deterministic Counting/Math Question Generation
+* - Canonical Reference Test Case: Class 1 Mathematics Page 6 ("Counting 1 to 9", visibly demonstrating 1–4 only)
+*/
+function useLiveDb$2() {
+	return process.env.AI_USTAD_IN_MEMORY_TEST !== "1" && isDbConfigured();
+}
+function makeId$3(prefix) {
+	return `${prefix}_${crypto$1.randomBytes(6).toString("hex")}`;
+}
+function gradeFromClassId(classId) {
+	const m = String(classId || "").match(/(\d+)/);
+	return `Grade ${m ? Math.min(10, Math.max(1, Number(m[1]))) : 1}`;
+}
+var dynamicTextbooks = FEDERAL_TEXTBOOKS.map((tb) => ({
+	...tb,
+	languageCode: tb.subjectId === "sub_urdu" ? "ur" : "en",
+	permissionStatus: tb.missingContentFlag ? "pending_verification" : "authorized",
+	totalPageCount: tb.id === "tb_fed_c1_math" ? 98 : 0,
+	importStatus: tb.missingContentFlag ? "not_imported" : "published",
+	contentVersion: 1,
+	verificationStatus: tb.missingContentFlag ? "unverified" : "verified"
+}));
+var SEED_CLASS1_MATH_PAGE6 = {
+	id: "pg_fed_c1_math_p6_v1",
+	textbookId: "tb_fed_c1_math",
+	curriculumId: FEDERAL_CURRICULUM_ID,
+	classId: "cls_fed_1",
+	subjectId: "sub_math",
+	chapterId: "ch_c1_math_1",
+	topicId: "top_c1_math_counting",
+	pageNumber: 6,
+	pageHeading: "Counting 1 to 9",
+	pageLanguage: "en",
+	rawExtractedText: "Counting 1 to 9\nI have a lot of toys. Can you help me to count them?\nLet's count and read.\n1 (one teddy bear)\n2 (two aeroplanes)\n3 (three green building blocks)\n4 (four toy cars)",
+	extractionMethod: "manual",
+	workflowStatus: "published",
+	contentVersion: 1,
+	validationWarnings: ["Heading mentions range 1–9, but Page 6 visibly demonstrates numbers 1–4 only. Numbers 5–9 must be retrieved from Page 7+ before teaching them as textbook-derived examples."],
+	reviewedBy: "system_seed",
+	approvedBy: "system_seed",
+	publishedAt: (/* @__PURE__ */ new Date()).toISOString(),
+	blocks: [
+		{
+			id: "blk_c1_p6_1",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 1,
+			blockType: "page_heading",
+			blockTitle: "Counting 1 to 9",
+			contentText: "Counting 1 to 9",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_2",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 2,
+			blockType: "introduction",
+			blockTitle: "Toy Counting Introduction",
+			contentText: "I have a lot of toys. Can you help me to count them?",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_3",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 3,
+			blockType: "instruction",
+			blockTitle: "Student Activity Instruction",
+			contentText: "Let's count and read.",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_4",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 4,
+			blockType: "illustration_description",
+			blockTitle: "Number 1 — One Teddy Bear",
+			contentText: "Number 1: One teddy bear is shown with 1 raised finger for counting.",
+			objectCategory: "teddy bear",
+			objectQuantity: 1,
+			mathRelationship: "1 = one teddy bear (1 finger raised)",
+			illustrationType: "counting_object_and_fingers",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_5",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 5,
+			blockType: "illustration_description",
+			blockTitle: "Number 2 — Two Aeroplanes",
+			contentText: "Number 2: Two red aeroplanes are shown with 2 raised fingers for counting.",
+			objectCategory: "aeroplane",
+			objectQuantity: 2,
+			mathRelationship: "2 = two aeroplanes (2 fingers raised)",
+			illustrationType: "counting_object_and_fingers",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_6",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 6,
+			blockType: "illustration_description",
+			blockTitle: "Number 3 — Three Green Building Blocks",
+			contentText: "Number 3: Three green building blocks are shown with 3 raised fingers (count whole building-block objects, not individual studs).",
+			objectCategory: "green building block",
+			objectQuantity: 3,
+			mathRelationship: "3 = three green building blocks (3 fingers raised)",
+			illustrationType: "counting_object_and_fingers",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_7",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 7,
+			blockType: "illustration_description",
+			blockTitle: "Number 4 — Four Toy Cars",
+			contentText: "Number 4: Four toy cars are shown with 4 raised fingers for counting.",
+			objectCategory: "toy car",
+			objectQuantity: 4,
+			mathRelationship: "4 = four toy cars (4 fingers raised)",
+			illustrationType: "counting_object_and_fingers",
+			verifiedByHuman: true
+		},
+		{
+			id: "blk_c1_p6_8",
+			pageId: "pg_fed_c1_math_p6_v1",
+			textbookId: "tb_fed_c1_math",
+			topicId: "top_c1_math_counting",
+			blockOrder: 8,
+			blockType: "important_note",
+			blockTitle: "Page 6 Coverage Boundary (1–4 Only)",
+			contentText: "Although the heading says \"Counting 1 to 9\", Page 6 visibly demonstrates numbers 1 to 4 only. Do not invent examples for numbers 5 to 9 from Page 6; use Page 7+ for numbers 5–9.",
+			verifiedByHuman: true
+		}
+	]
+};
+var dynamicPages = [{
+	...SEED_CLASS1_MATH_PAGE6,
+	blocks: SEED_CLASS1_MATH_PAGE6.blocks.map((b) => ({ ...b }))
+}];
+var publishedPageChunkMap = /* @__PURE__ */ new Map();
+var structuredTablesBootstrapped = false;
+async function ensureStructuredTextbookTables() {
+	await ensureAiUstadTables();
+	if (structuredTablesBootstrapped || !useLiveDb$2()) {
+		structuredTablesBootstrapped = true;
+		return;
+	}
+	const sql = getSql();
+	if (isMysql()) {
+		await sql`CREATE TABLE IF NOT EXISTS edu_textbooks (
+      id VARCHAR(64) PRIMARY KEY,
+      curriculum_id VARCHAR(64) NOT NULL DEFAULT 'cur_fed_pk',
+      class_id VARCHAR(64) NOT NULL,
+      subject_id VARCHAR(64) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      publisher VARCHAR(255) NOT NULL,
+      edition VARCHAR(128) NOT NULL DEFAULT 'NCP 2022–2024',
+      publication_year INT NOT NULL DEFAULT 2024,
+      language_code VARCHAR(16) NOT NULL DEFAULT 'en',
+      isbn VARCHAR(64) NULL,
+      source_url VARCHAR(512) NULL,
+      usage_permission VARCHAR(128) NOT NULL DEFAULT 'Federal Textbook Board / NBF Educational Use',
+      licence_reference VARCHAR(255) NOT NULL DEFAULT 'Authorized Government Federal Textbook',
+      source_document_reference VARCHAR(255) NULL,
+      permission_status VARCHAR(32) NOT NULL DEFAULT 'authorized',
+      original_file_ref VARCHAR(255) NULL,
+      total_page_count INT NOT NULL DEFAULT 0,
+      import_status VARCHAR(32) NOT NULL DEFAULT 'not_imported',
+      content_version INT NOT NULL DEFAULT 1,
+      verification_status VARCHAR(32) NOT NULL DEFAULT 'unverified',
+      approval_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      missing_content_flag TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_textbook_pages (
+      id VARCHAR(64) PRIMARY KEY,
+      textbook_id VARCHAR(64) NOT NULL,
+      curriculum_id VARCHAR(64) NOT NULL DEFAULT 'cur_fed_pk',
+      class_id VARCHAR(64) NOT NULL,
+      subject_id VARCHAR(64) NOT NULL,
+      chapter_id VARCHAR(64) NOT NULL,
+      topic_id VARCHAR(64) NOT NULL,
+      page_number INT NOT NULL,
+      page_heading VARCHAR(255) NOT NULL,
+      page_language VARCHAR(16) NOT NULL DEFAULT 'en',
+      raw_extracted_text LONGTEXT NOT NULL,
+      extraction_method VARCHAR(32) NOT NULL DEFAULT 'manual',
+      workflow_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+      content_version INT NOT NULL DEFAULT 1,
+      validation_warnings_json TEXT NULL,
+      reviewed_by VARCHAR(128) NULL,
+      approved_by VARCHAR(128) NULL,
+      published_at DATETIME NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_page_content_blocks (
+      id VARCHAR(64) PRIMARY KEY,
+      page_id VARCHAR(64) NOT NULL,
+      textbook_id VARCHAR(64) NOT NULL,
+      topic_id VARCHAR(64) NOT NULL,
+      block_order INT NOT NULL DEFAULT 1,
+      block_type VARCHAR(48) NOT NULL DEFAULT 'paragraph',
+      block_title VARCHAR(255) NOT NULL,
+      content_text LONGTEXT NOT NULL,
+      object_category VARCHAR(128) NULL,
+      object_quantity INT NULL,
+      math_relationship VARCHAR(255) NULL,
+      illustration_type VARCHAR(64) NULL,
+      verified_by_human TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+	} else {
+		await sql`CREATE TABLE IF NOT EXISTS edu_textbooks (
+      id TEXT PRIMARY KEY,
+      curriculum_id TEXT NOT NULL DEFAULT 'cur_fed_pk',
+      class_id TEXT NOT NULL,
+      subject_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      publisher TEXT NOT NULL,
+      edition TEXT NOT NULL DEFAULT 'NCP 2022–2024',
+      publication_year INTEGER NOT NULL DEFAULT 2024,
+      language_code TEXT NOT NULL DEFAULT 'en',
+      isbn TEXT NULL,
+      source_url TEXT NULL,
+      usage_permission TEXT NOT NULL DEFAULT 'Federal Textbook Board / NBF Educational Use',
+      licence_reference TEXT NOT NULL DEFAULT 'Authorized Government Federal Textbook',
+      source_document_reference TEXT NULL,
+      permission_status TEXT NOT NULL DEFAULT 'authorized',
+      original_file_ref TEXT NULL,
+      total_page_count INTEGER NOT NULL DEFAULT 0,
+      import_status TEXT NOT NULL DEFAULT 'not_imported',
+      content_version INTEGER NOT NULL DEFAULT 1,
+      verification_status TEXT NOT NULL DEFAULT 'unverified',
+      approval_status TEXT NOT NULL DEFAULT 'draft',
+      missing_content_flag BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_textbook_pages (
+      id TEXT PRIMARY KEY,
+      textbook_id TEXT NOT NULL,
+      curriculum_id TEXT NOT NULL DEFAULT 'cur_fed_pk',
+      class_id TEXT NOT NULL,
+      subject_id TEXT NOT NULL,
+      chapter_id TEXT NOT NULL,
+      topic_id TEXT NOT NULL,
+      page_number INTEGER NOT NULL,
+      page_heading TEXT NOT NULL,
+      page_language TEXT NOT NULL DEFAULT 'en',
+      raw_extracted_text TEXT NOT NULL,
+      extraction_method TEXT NOT NULL DEFAULT 'manual',
+      workflow_status TEXT NOT NULL DEFAULT 'draft',
+      content_version INTEGER NOT NULL DEFAULT 1,
+      validation_warnings_json TEXT NULL,
+      reviewed_by TEXT NULL,
+      approved_by TEXT NULL,
+      published_at TIMESTAMPTZ NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+		await sql`CREATE TABLE IF NOT EXISTS edu_page_content_blocks (
+      id TEXT PRIMARY KEY,
+      page_id TEXT NOT NULL,
+      textbook_id TEXT NOT NULL,
+      topic_id TEXT NOT NULL,
+      block_order INTEGER NOT NULL DEFAULT 1,
+      block_type TEXT NOT NULL DEFAULT 'paragraph',
+      block_title TEXT NOT NULL,
+      content_text TEXT NOT NULL,
+      object_category TEXT NULL,
+      object_quantity INTEGER NULL,
+      math_relationship TEXT NULL,
+      illustration_type TEXT NULL,
+      verified_by_human BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+	}
+	try {
+		const dbBooks = await sql`SELECT * FROM edu_textbooks ORDER BY created_at DESC`;
+		for (const r of dbBooks || []) if (!dynamicTextbooks.some((t) => t.id === String(r.id))) dynamicTextbooks.unshift({
+			id: String(r.id),
+			curriculumId: String(r.curriculum_id || "cur_fed_pk"),
+			classId: String(r.class_id || "cls_fed_1"),
+			subjectId: String(r.subject_id || "sub_math"),
+			title: String(r.title || "Federal Textbook"),
+			publisher: String(r.publisher || "National Book Foundation"),
+			edition: String(r.edition || "NCP 2022–2024"),
+			publicationYear: Number(r.publication_year || 2024),
+			languageCode: r.language_code === "ur" ? "ur" : "en",
+			isbn: r.isbn ? String(r.isbn) : void 0,
+			sourceUrl: String(r.source_url || ""),
+			usagePermission: String(r.usage_permission || ""),
+			licenceReference: String(r.licence_reference || ""),
+			sourceDocumentReference: String(r.source_document_reference || ""),
+			permissionStatus: r.permission_status || "authorized",
+			originalFileRef: r.original_file_ref ? String(r.original_file_ref) : void 0,
+			totalPageCount: Number(r.total_page_count || 0),
+			importStatus: r.import_status || "not_imported",
+			contentVersion: Number(r.content_version || 1),
+			verificationStatus: r.verification_status || "unverified",
+			approvalStatus: r.approval_status || "draft",
+			missingContentFlag: Boolean(r.missing_content_flag)
+		});
+		const dbPages = await sql`SELECT * FROM edu_textbook_pages ORDER BY page_number ASC`;
+		const dbBlocks = await sql`SELECT * FROM edu_page_content_blocks ORDER BY block_order ASC`;
+		for (const p of dbPages || []) if (!dynamicPages.some((x) => x.id === String(p.id))) {
+			const blocks = (dbBlocks || []).filter((b) => String(b.page_id) === String(p.id)).map((b) => ({
+				id: String(b.id),
+				pageId: String(b.page_id),
+				textbookId: String(b.textbook_id),
+				topicId: String(b.topic_id),
+				blockOrder: Number(b.block_order || 1),
+				blockType: String(b.block_type || "paragraph"),
+				blockTitle: String(b.block_title || ""),
+				contentText: String(b.content_text || ""),
+				objectCategory: b.object_category ? String(b.object_category) : void 0,
+				objectQuantity: b.object_quantity !== null && b.object_quantity !== void 0 ? Number(b.object_quantity) : null,
+				mathRelationship: b.math_relationship ? String(b.math_relationship) : void 0,
+				illustrationType: b.illustration_type ? String(b.illustration_type) : void 0,
+				verifiedByHuman: Boolean(b.verified_by_human)
+			}));
+			let warnings = [];
+			try {
+				warnings = JSON.parse(String(p.validation_warnings_json || "[]"));
+			} catch {}
+			dynamicPages.push({
+				id: String(p.id),
+				textbookId: String(p.textbook_id),
+				curriculumId: String(p.curriculum_id || "cur_fed_pk"),
+				classId: String(p.class_id || "cls_fed_1"),
+				subjectId: String(p.subject_id || "sub_math"),
+				chapterId: String(p.chapter_id || "ch_c1_math_1"),
+				topicId: String(p.topic_id || "top_c1_math_counting"),
+				pageNumber: Number(p.page_number || 1),
+				pageHeading: String(p.page_heading || ""),
+				pageLanguage: p.page_language === "ur" ? "ur" : "en",
+				rawExtractedText: String(p.raw_extracted_text || ""),
+				extractionMethod: p.extraction_method || "manual",
+				workflowStatus: p.workflow_status || "draft",
+				contentVersion: Number(p.content_version || 1),
+				validationWarnings: warnings,
+				blocks,
+				reviewedBy: p.reviewed_by ? String(p.reviewed_by) : null,
+				approvedBy: p.approved_by ? String(p.approved_by) : null,
+				publishedAt: p.published_at ? new Date(p.published_at).toISOString() : null
+			});
+		}
+	} catch {}
+	structuredTablesBootstrapped = true;
+}
+async function listRegisteredTextbooks() {
+	await ensureStructuredTextbookTables();
+	return dynamicTextbooks;
+}
+async function adminRegisterTextbook(params) {
+	await ensureStructuredTextbookTables();
+	const title = String(params.title || "").trim();
+	const publisher = String(params.publisher || "").trim() || "National Book Foundation (NBF)";
+	if (!title) throw new Error("Official textbook title is required.");
+	const existingVersions = dynamicTextbooks.filter((t) => t.classId === params.classId && t.subjectId === params.subjectId && t.title.trim().toLowerCase() === title.toLowerCase());
+	const nextVersion = params.contentVersion && params.contentVersion > 0 ? params.contentVersion : existingVersions.length > 0 ? Math.max(...existingVersions.map((v) => v.contentVersion)) + 1 : 1;
+	const record = {
+		id: makeId$3("tb_fed"),
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: params.classId || "cls_fed_1",
+		subjectId: params.subjectId || "sub_math",
+		title,
+		publisher,
+		edition: String(params.edition || "NCP 2022–2024").trim(),
+		publicationYear: Number(params.publicationYear || 2024),
+		languageCode: params.languageCode === "ur" ? "ur" : "en",
+		isbn: params.isbn ? String(params.isbn).trim() : void 0,
+		sourceUrl: String(params.sourceUrl || "").trim(),
+		usagePermission: "Authorized Educational Use",
+		licenceReference: String(params.licenceReference || "Federal Textbook Board / NBF Official Edition").trim(),
+		sourceDocumentReference: String(params.originalFileRef || title).trim(),
+		permissionStatus: params.permissionStatus || "authorized",
+		originalFileRef: params.originalFileRef ? String(params.originalFileRef).trim() : void 0,
+		totalPageCount: Math.max(0, Number(params.totalPageCount || 0)),
+		importStatus: "not_imported",
+		contentVersion: nextVersion,
+		verificationStatus: "unverified",
+		approvalStatus: "draft",
+		missingContentFlag: false,
+		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	dynamicTextbooks.unshift(record);
+	if (useLiveDb$2()) await getSql()`
+      INSERT INTO edu_textbooks (
+        id, curriculum_id, class_id, subject_id, title, publisher, edition, publication_year,
+        language_code, isbn, source_url, usage_permission, licence_reference, source_document_reference,
+        permission_status, original_file_ref, total_page_count, import_status, content_version,
+        verification_status, approval_status
+      ) VALUES (
+        ${record.id}, ${record.curriculumId}, ${record.classId}, ${record.subjectId}, ${record.title},
+        ${record.publisher}, ${record.edition}, ${record.publicationYear}, ${record.languageCode},
+        ${record.isbn || null}, ${record.sourceUrl || null}, ${record.usagePermission},
+        ${record.licenceReference}, ${record.sourceDocumentReference}, ${record.permissionStatus},
+        ${record.originalFileRef || null}, ${record.totalPageCount}, ${record.importStatus},
+        ${record.contentVersion}, ${record.verificationStatus}, ${record.approvalStatus}
+      )
+    `;
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "REGISTER_TEXTBOOK",
+		outcome: "admin_change",
+		reasonCode: "textbook_registered",
+		detail: `Registered textbook "${record.title}" v${record.contentVersion} (${record.permissionStatus})`
+	});
+	return record;
+}
+async function listStructuredPages(textbookId) {
+	await ensureStructuredTextbookTables();
+	if (textbookId) return dynamicPages.filter((p) => p.textbookId === textbookId).sort((a, b) => a.pageNumber - b.pageNumber);
+	return [...dynamicPages].sort((a, b) => a.pageNumber - b.pageNumber);
+}
+function validateStructuredPageData(page) {
+	const errors = [];
+	const warnings = [];
+	if (!Number.isInteger(page.pageNumber) || page.pageNumber < 1) errors.push("Page number must be a valid positive integer (>= 1).");
+	const textbook = dynamicTextbooks.find((t) => t.id === page.textbookId);
+	if (!textbook) errors.push(`Textbook "${page.textbookId}" is not registered in the Federal Textbook Registry.`);
+	else if (textbook.permissionStatus === "restricted") errors.push("Textbook permission status is \"restricted\". Only authorized or open-licensed textbooks may be published.");
+	if (!getFederalCurriculumTree().topics.find((t) => t.id === page.topicId)) errors.push(`Topic "${page.topicId}" does not exist in the active Federal curriculum.`);
+	if (!page.pageHeading.trim()) errors.push("Page heading is required.");
+	if (!page.blocks || page.blocks.length === 0) errors.push("At least one structured content block is required before validation.");
+	let verifiedBlockCount = 0;
+	let unverifiedIllustrationCount = 0;
+	const seenTexts = /* @__PURE__ */ new Set();
+	const verifiedQuantities = [];
+	for (const blk of page.blocks || []) {
+		const norm = `${blk.blockType}|${blk.contentText.trim().toLowerCase()}`;
+		if (seenTexts.has(norm)) warnings.push(`Duplicate content block detected: "${blk.blockTitle || blk.contentText.slice(0, 40)}".`);
+		seenTexts.add(norm);
+		if (blk.verifiedByHuman) verifiedBlockCount += 1;
+		if ((blk.blockType === "illustration_description" || blk.blockType === "diagram_description" || blk.objectQuantity !== null && blk.objectQuantity !== void 0) && !blk.verifiedByHuman) {
+			unverifiedIllustrationCount += 1;
+			errors.push(`Visual/quantity block "${blk.blockTitle || blk.id}" requires explicit human verification before publication.`);
+		}
+		if (blk.objectQuantity !== null && blk.objectQuantity !== void 0) {
+			if (!Number.isFinite(blk.objectQuantity) || blk.objectQuantity < 0) errors.push(`Invalid object quantity (${blk.objectQuantity}) in block "${blk.blockTitle}".`);
+			else if (blk.verifiedByHuman) verifiedQuantities.push(blk.objectQuantity);
+		}
+	}
+	const rangeMatch = page.pageHeading.match(/\b(\d+)\s*(?:to|-|–)\s*(\d+)\b/i);
+	if (rangeMatch && verifiedQuantities.length > 0) {
+		const startN = Number(rangeMatch[1]);
+		const endN = Number(rangeMatch[2]);
+		const maxFound = Math.max(...verifiedQuantities);
+		if (endN > maxFound) warnings.push(`Heading mentions range ${startN}–${endN}, but Page ${page.pageNumber} visibly demonstrates numbers up to ${maxFound} only. Do not fabricate examples for ${maxFound + 1}–${endN} from this page.`);
+	}
+	return {
+		valid: errors.length === 0,
+		errors,
+		warnings,
+		verifiedBlockCount,
+		unverifiedIllustrationCount
+	};
+}
+async function adminSaveStructuredPage(params) {
+	await ensureStructuredTextbookTables();
+	const textbook = dynamicTextbooks.find((t) => t.id === params.textbookId);
+	if (!textbook) throw new Error("Selected textbook not found in registry.");
+	const topic = getFederalCurriculumTree().topics.find((t) => t.id === params.topicId);
+	if (!topic) throw new Error("Selected topic not found in Federal curriculum.");
+	const existing = params.pageId ? dynamicPages.find((p) => p.id === params.pageId) : void 0;
+	const pageId = existing?.id || makeId$3("pg_fed");
+	const normalizedBlocks = (params.blocks || []).map((b, idx) => ({
+		id: b.id || makeId$3("blk"),
+		pageId,
+		textbookId: textbook.id,
+		topicId: topic.id,
+		blockOrder: b.blockOrder ?? idx + 1,
+		blockType: b.blockType || "paragraph",
+		blockTitle: String(b.blockTitle || `Block ${idx + 1}`).trim(),
+		contentText: String(b.contentText || "").trim(),
+		objectCategory: b.objectCategory ? String(b.objectCategory).trim() : void 0,
+		objectQuantity: b.objectQuantity !== null && b.objectQuantity !== void 0 && String(b.objectQuantity) !== "" ? Number(b.objectQuantity) : null,
+		mathRelationship: b.mathRelationship ? String(b.mathRelationship).trim() : void 0,
+		illustrationType: b.illustrationType ? String(b.illustrationType).trim() : void 0,
+		verifiedByHuman: Boolean(b.verifiedByHuman)
+	}));
+	const requestedStatus = params.workflowStatus || (existing?.workflowStatus === "published" ? "under_review" : "draft");
+	const safeStatus = requestedStatus === "published" ? "under_review" : requestedStatus;
+	const page = {
+		id: pageId,
+		textbookId: textbook.id,
+		curriculumId: FEDERAL_CURRICULUM_ID,
+		classId: topic.classId || textbook.classId,
+		subjectId: topic.subjectId || textbook.subjectId,
+		chapterId: topic.chapterId || "ch_c1_math_1",
+		topicId: topic.id,
+		pageNumber: Number(params.pageNumber),
+		pageHeading: String(params.pageHeading || "").trim(),
+		pageLanguage: params.pageLanguage === "ur" ? "ur" : "en",
+		rawExtractedText: String(params.rawExtractedText || normalizedBlocks.map((b) => b.contentText).join("\n")).trim(),
+		extractionMethod: params.extractionMethod || "manual",
+		workflowStatus: safeStatus,
+		contentVersion: existing ? existing.contentVersion : textbook.contentVersion,
+		validationWarnings: [],
+		blocks: normalizedBlocks,
+		reviewedBy: params.adminUserId,
+		approvedBy: existing?.approvedBy || null,
+		publishedAt: existing?.publishedAt || null,
+		createdAt: existing?.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+	};
+	const validation = validateStructuredPageData(page);
+	page.validationWarnings = validation.warnings;
+	if (existing) {
+		const idx = dynamicPages.findIndex((p) => p.id === existing.id);
+		if (idx >= 0) dynamicPages[idx] = page;
+	} else dynamicPages.push(page);
+	if (useLiveDb$2()) {
+		const sql = getSql();
+		const warnJson = JSON.stringify(page.validationWarnings);
+		if (isMysql()) await sql`
+        INSERT INTO edu_textbook_pages (
+          id, textbook_id, curriculum_id, class_id, subject_id, chapter_id, topic_id,
+          page_number, page_heading, page_language, raw_extracted_text, extraction_method,
+          workflow_status, content_version, validation_warnings_json, reviewed_by
+        ) VALUES (
+          ${page.id}, ${page.textbookId}, ${page.curriculumId}, ${page.classId}, ${page.subjectId},
+          ${page.chapterId}, ${page.topicId}, ${page.pageNumber}, ${page.pageHeading}, ${page.pageLanguage},
+          ${page.rawExtractedText}, ${page.extractionMethod}, ${page.workflowStatus}, ${page.contentVersion},
+          ${warnJson}, ${params.adminUserId}
+        )
+        ON DUPLICATE KEY UPDATE
+          topic_id = VALUES(topic_id),
+          page_heading = VALUES(page_heading),
+          page_language = VALUES(page_language),
+          raw_extracted_text = VALUES(raw_extracted_text),
+          workflow_status = VALUES(workflow_status),
+          validation_warnings_json = VALUES(validation_warnings_json),
+          reviewed_by = VALUES(reviewed_by)
+      `;
+		else await sql`
+        INSERT INTO edu_textbook_pages (
+          id, textbook_id, curriculum_id, class_id, subject_id, chapter_id, topic_id,
+          page_number, page_heading, page_language, raw_extracted_text, extraction_method,
+          workflow_status, content_version, validation_warnings_json, reviewed_by
+        ) VALUES (
+          ${page.id}, ${page.textbookId}, ${page.curriculumId}, ${page.classId}, ${page.subjectId},
+          ${page.chapterId}, ${page.topicId}, ${page.pageNumber}, ${page.pageHeading}, ${page.pageLanguage},
+          ${page.rawExtractedText}, ${page.extractionMethod}, ${page.workflowStatus}, ${page.contentVersion},
+          ${warnJson}, ${params.adminUserId}
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          topic_id = EXCLUDED.topic_id,
+          page_heading = EXCLUDED.page_heading,
+          page_language = EXCLUDED.page_language,
+          raw_extracted_text = EXCLUDED.raw_extracted_text,
+          workflow_status = EXCLUDED.workflow_status,
+          validation_warnings_json = EXCLUDED.validation_warnings_json,
+          reviewed_by = EXCLUDED.reviewed_by
+      `;
+		await sql`DELETE FROM edu_page_content_blocks WHERE page_id = ${page.id}`;
+		for (const blk of page.blocks) await sql`
+        INSERT INTO edu_page_content_blocks (
+          id, page_id, textbook_id, topic_id, block_order, block_type, block_title, content_text,
+          object_category, object_quantity, math_relationship, illustration_type, verified_by_human
+        ) VALUES (
+          ${blk.id}, ${page.id}, ${page.textbookId}, ${page.topicId}, ${blk.blockOrder},
+          ${blk.blockType}, ${blk.blockTitle}, ${blk.contentText}, ${blk.objectCategory || null},
+          ${blk.objectQuantity ?? null}, ${blk.mathRelationship || null}, ${blk.illustrationType || null},
+          ${blk.verifiedByHuman ? 1 : 0}
+        )
+      `;
+	}
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "SAVE_STRUCTURED_PAGE",
+		outcome: "admin_change",
+		reasonCode: "page_saved",
+		detail: `Saved Page ${page.pageNumber} ("${page.pageHeading}") with ${page.blocks.length} structured blocks [${page.workflowStatus}]`
+	});
+	return {
+		page,
+		validation
+	};
+}
+async function adminUpdatePageWorkflowStatus(params) {
+	await ensureStructuredTextbookTables();
+	const page = dynamicPages.find((p) => p.id === params.pageId);
+	if (!page) throw new Error("Structured page not found.");
+	const validation = validateStructuredPageData(page);
+	if ((params.workflowStatus === "approved" || params.workflowStatus === "published") && !validation.valid) throw new Error(`Page failed Stage 5 validation: ${validation.errors.join(" ")}`);
+	page.workflowStatus = params.workflowStatus;
+	page.validationWarnings = validation.warnings;
+	page.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+	if (params.workflowStatus === "approved") page.approvedBy = params.adminUserId;
+	if (params.workflowStatus === "rejected" || params.workflowStatus === "archived") {
+		const chunkIds = publishedPageChunkMap.get(page.id) || [];
+		for (const cid of chunkIds) await adminUpdateChunkApproval(cid, "rejected", params.adminUserId);
+	}
+	if (useLiveDb$2()) await getSql()`
+      UPDATE edu_textbook_pages
+      SET workflow_status = ${page.workflowStatus},
+          approved_by = ${page.approvedBy || null}
+      WHERE id = ${page.id}
+    `;
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "UPDATE_PAGE_STATUS",
+		outcome: "admin_change",
+		reasonCode: `page_${params.workflowStatus}`,
+		detail: `Set Page ${page.pageNumber} (${page.id}) status -> ${params.workflowStatus}`
+	});
+	return {
+		page,
+		validation
+	};
+}
+async function publishStructuredPageToRag(params) {
+	await ensureStructuredTextbookTables();
+	const page = dynamicPages.find((p) => p.id === params.pageId);
+	if (!page) throw new Error("Structured page not found.");
+	const validation = validateStructuredPageData(page);
+	if (!validation.valid) throw new Error(`Cannot publish page to RAG — validation failed: ${validation.errors.join(" ")}`);
+	if (page.workflowStatus !== "approved" && page.workflowStatus !== "published") throw new Error("Only Approved pages may be published to student-facing MySQL RAG. Please approve the page first.");
+	const textbook = dynamicTextbooks.find((t) => t.id === page.textbookId);
+	const bookRef = textbook ? `${textbook.title} (${textbook.edition})` : page.textbookId;
+	const gradeLevel = gradeFromClassId(page.classId);
+	const publishedChunkIds = [];
+	for (const blk of page.blocks) {
+		if (!blk.verifiedByHuman) continue;
+		if (blk.blockType === "answer") continue;
+		if (!blk.contentText.trim()) continue;
+		const chunk = await adminCreateContentChunk({
+			adminUserId: params.adminUserId,
+			classId: page.classId,
+			subjectId: page.subjectId,
+			chapterId: page.chapterId,
+			topicId: page.topicId,
+			languageCode: page.pageLanguage,
+			contentType: blk.blockType === "example" || blk.blockType === "illustration_description" ? "worked_example" : "explanation",
+			chunkTitle: `${page.pageHeading} — ${blk.blockTitle}`,
+			originalContent: blk.mathRelationship ? `${blk.contentText}\nMathematical relationship: ${blk.mathRelationship}` : blk.contentText,
+			sourcePage: `Page ${page.pageNumber}`,
+			sourceSection: page.pageHeading,
+			bookReference: bookRef,
+			gradeLevel,
+			approvalStatus: "approved"
+		});
+		publishedChunkIds.push(chunk.id);
+	}
+	publishedPageChunkMap.set(page.id, publishedChunkIds);
+	page.workflowStatus = "published";
+	page.publishedAt = (/* @__PURE__ */ new Date()).toISOString();
+	page.updatedAt = page.publishedAt;
+	if (textbook) {
+		textbook.importStatus = "published";
+		textbook.verificationStatus = "verified";
+		textbook.approvalStatus = "approved";
+	}
+	if (useLiveDb$2()) await getSql()`
+      UPDATE edu_textbook_pages
+      SET workflow_status = 'published', published_at = ${/* @__PURE__ */ new Date()}
+      WHERE id = ${page.id}
+    `;
+	await logAiUstadAudit({
+		userId: params.adminUserId,
+		userRole: "admin",
+		registeredCountry: "ANY",
+		action: "PUBLISH_STRUCTURED_PAGE_RAG",
+		outcome: "admin_change",
+		reasonCode: "page_published_to_rag",
+		detail: `Published Page ${page.pageNumber} ("${page.pageHeading}") -> ${publishedChunkIds.length} verified RAG chunks.`
+	});
+	return {
+		page,
+		publishedChunkIds,
+		validation
+	};
+}
+function pluralizeCategory(cat) {
+	const c = cat.trim();
+	if (/s$/i.test(c)) return c;
+	return `${c}s`;
+}
+async function generateVerifiedQuestionsFromPage(params) {
+	await ensureStructuredTextbookTables();
+	const page = dynamicPages.find((p) => p.id === params.pageId);
+	if (!page) throw new Error("Structured page not found.");
+	const verifiedQuantBlocks = page.blocks.filter((b) => b.verifiedByHuman && b.objectCategory && b.objectQuantity !== null && b.objectQuantity !== void 0);
+	if (verifiedQuantBlocks.length === 0) throw new Error("No human-verified counting/quantity blocks found on this page.");
+	const created = [];
+	let skippedCount = 0;
+	for (const blk of verifiedQuantBlocks) {
+		const qty = Number(blk.objectQuantity);
+		const catPlural = pluralizeCategory(blk.objectCategory);
+		const questionText = `On Page ${page.pageNumber} (${page.pageHeading}), how many ${catPlural} are shown?`;
+		const answerKey = String(qty);
+		const optionSet = Array.from(/* @__PURE__ */ new Set([
+			qty,
+			Math.max(1, qty + 1),
+			qty + 2,
+			qty === 1 ? 4 : Math.max(1, qty - 1)
+		])).slice(0, 4).sort((a, b) => a - b).map(String);
+		try {
+			await adminCreateQuestion({
+				adminUserId: params.adminUserId,
+				topicId: page.topicId,
+				questionType: "mcq",
+				questionText,
+				options: optionSet,
+				answerKey,
+				explanation: `Verified from Federal Textbook Page ${page.pageNumber}: ${blk.contentText}`,
+				languageCode: page.pageLanguage
+			});
+			created.push({
+				questionText,
+				answerKey
+			});
+		} catch {
+			skippedCount += 1;
+		}
+	}
+	return {
+		createdCount: created.length,
+		skippedCount,
+		questions: created
 	};
 }
 // server/aiUstadRoutes.ts
@@ -68720,6 +69476,145 @@ function registerAiUstadRoutes(serverApp, authenticateToken, requireAdmin) {
 			res.status(400).json({
 				success: false,
 				error: err?.message || "RAG test failed."
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/admin/textbooks", authenticateToken, requireAdmin, async (_req, res) => {
+		try {
+			const textbooks = await listRegisteredTextbooks();
+			res.json({
+				success: true,
+				textbooks
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load textbooks."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/textbooks", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const b = req.body || {};
+			const textbook = await adminRegisterTextbook({
+				adminUserId: String(req.user.id),
+				classId: String(b.classId || "cls_fed_1"),
+				subjectId: String(b.subjectId || "sub_math"),
+				title: String(b.title || ""),
+				publisher: String(b.publisher || "National Book Foundation (NBF)"),
+				edition: b.edition ? String(b.edition) : void 0,
+				publicationYear: b.publicationYear ? Number(b.publicationYear) : void 0,
+				languageCode: b.languageCode === "ur" ? "ur" : "en",
+				isbn: b.isbn ? String(b.isbn) : void 0,
+				sourceUrl: b.sourceUrl ? String(b.sourceUrl) : void 0,
+				licenceReference: b.licenceReference ? String(b.licenceReference) : void 0,
+				permissionStatus: b.permissionStatus || "authorized",
+				originalFileRef: b.originalFileRef ? String(b.originalFileRef) : void 0,
+				totalPageCount: b.totalPageCount ? Number(b.totalPageCount) : void 0,
+				contentVersion: b.contentVersion ? Number(b.contentVersion) : void 0
+			});
+			res.json({
+				success: true,
+				textbook
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to register textbook."
+			});
+		}
+	});
+	serverApp.get("/api/ai-ustad/admin/pages", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const pages = await listStructuredPages(req.query?.textbookId ? String(req.query.textbookId) : void 0);
+			res.json({
+				success: true,
+				pages
+			});
+		} catch (err) {
+			res.status(500).json({
+				success: false,
+				error: err?.message || "Failed to load structured pages."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/pages", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const b = req.body || {};
+			const out = await adminSaveStructuredPage({
+				adminUserId: String(req.user.id),
+				pageId: b.pageId ? String(b.pageId) : void 0,
+				textbookId: String(b.textbookId || ""),
+				topicId: String(b.topicId || ""),
+				pageNumber: Number(b.pageNumber || 1),
+				pageHeading: String(b.pageHeading || ""),
+				pageLanguage: b.pageLanguage === "ur" ? "ur" : "en",
+				rawExtractedText: b.rawExtractedText ? String(b.rawExtractedText) : void 0,
+				extractionMethod: b.extractionMethod || "manual",
+				workflowStatus: b.workflowStatus || "draft",
+				blocks: Array.isArray(b.blocks) ? b.blocks : []
+			});
+			res.json({
+				success: true,
+				...out
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to save structured page."
+			});
+		}
+	});
+	serverApp.put("/api/ai-ustad/admin/pages/:pageId/status", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const status = String(req.body?.workflowStatus || "under_review");
+			const out = await adminUpdatePageWorkflowStatus({
+				pageId: String(req.params.pageId),
+				workflowStatus: status,
+				adminUserId: String(req.user.id)
+			});
+			res.json({
+				success: true,
+				...out
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to update page status."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/pages/:pageId/publish", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const out = await publishStructuredPageToRag({
+				pageId: String(req.params.pageId),
+				adminUserId: String(req.user.id)
+			});
+			res.json({
+				success: true,
+				...out
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to publish page to RAG."
+			});
+		}
+	});
+	serverApp.post("/api/ai-ustad/admin/pages/:pageId/generate-questions", authenticateToken, requireAdmin, async (req, res) => {
+		try {
+			const out = await generateVerifiedQuestionsFromPage({
+				pageId: String(req.params.pageId),
+				adminUserId: String(req.user.id)
+			});
+			res.json({
+				success: true,
+				...out
+			});
+		} catch (err) {
+			res.status(400).json({
+				success: false,
+				error: err?.message || "Failed to generate verified questions."
 			});
 		}
 	});

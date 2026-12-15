@@ -13,8 +13,10 @@ import {
   Sliders,
   AlertTriangle,
   Upload,
-  Trash2
+  Trash2,
+  Layers
 } from 'lucide-react';
+import { AdminAiUstadTextbooksPanel } from './AdminAiUstadTextbooksPanel';
 import { StorageService } from '../../services/storage';
 import {
   chunkPagesIntoRagChunks,
@@ -41,7 +43,7 @@ const GRADE_LEVEL_OPTIONS = [
 ];
 
 export const AdminAiUstadPanel: React.FC = () => {
-  const [subTab, setSubTab] = useState<'overview' | 'upload_book' | 'chunks' | 'questions' | 'rag_test' | 'access' | 'settings'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'textbooks_pages' | 'upload_book' | 'chunks' | 'questions' | 'rag_test' | 'access' | 'settings'>('overview');
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -434,6 +436,7 @@ export const AdminAiUstadPanel: React.FC = () => {
       <div className="flex flex-wrap gap-1.5">
         {[
           { id: 'overview', label: 'Reports & Coverage', icon: <Database className="w-3.5 h-3.5" /> },
+          { id: 'textbooks_pages', label: 'Textbooks & Pages', icon: <Layers className="w-3.5 h-3.5" /> },
           { id: 'upload_book', label: 'Upload Book / Auto-Chunk', icon: <Upload className="w-3.5 h-3.5" /> },
           { id: 'access', label: 'Pakistan Access Policy', icon: <Globe className="w-3.5 h-3.5" /> },
           { id: 'chunks', label: `RAG Chunks (${chunks.length})`, icon: <BookOpen className="w-3.5 h-3.5" /> },
@@ -498,6 +501,17 @@ export const AdminAiUstadPanel: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {/* 1A. STRUCTURED TEXTBOOK REGISTRY & 7-STAGE PAGE REVIEW */}
+      {subTab === 'textbooks_pages' && (
+        <AdminAiUstadTextbooksPanel
+          authHeaders={authHeaders}
+          topics={topics}
+          classes={overview?.curriculumTree?.classes || []}
+          subjects={overview?.curriculumTree?.subjects || []}
+          onContentPublished={loadOverview}
+        />
       )}
 
       {/* 1B. UPLOAD FULL BOOK / CHAPTER -> FORMULA-SAFE AUTO-CHUNKER */}
